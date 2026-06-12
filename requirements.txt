@@ -1,0 +1,9 @@
+earthengine-api>=1.5
+geemap>=0.35
+numpy>=1.26
+pandas>=2.2
+scikit-learn>=1.5
+xgboost>=2.1
+shap>=0.46
+matplotlib>=3.9
+jupyter>=1.0
