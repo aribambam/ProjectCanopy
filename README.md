@@ -17,6 +17,23 @@ mobile-wallet data made urban consumers legible — using free satellite archive
 Target region for the technical work: **Kedah rice bowl (MADA irrigation scheme)**.
 Kelantan and Johor are discussed as extensions, not implemented.
 
+## Running the Layer 1 pipeline
+
+```
+.venv/bin/python notebooks/run_layer1.py             # extraction + season detection
+.venv/bin/python notebooks/run_layer1.py --features   # also runs Task 4 credit features
+```
+
+The base command extracts dual-orbit Sentinel-1 series per plot
+(`data/timeseries/`), detects seasons (`data/seasons/`), and writes one
+figure per plot (`data/figures/`). `--features` additionally re-runs the
+canonical cross-track clustering sensitivity check, computes the Task 4
+credit features (`docs/sentinel1-feature-set.md` #1–8), and writes
+`data/features/agricultural_features.csv` plus one `data/features/<plot>.json`
+per plot with a per-year breakdown. See `docs/execution-plan.md` and
+`docs/execution-notes.md` for the detection algorithm, feature definitions,
+and the Mastermind review history behind current thresholds.
+
 ## Key methodology documents
 
 - [`docs/proxy-label-methodology.md`](docs/proxy-label-methodology.md) — how we obtain

@@ -235,3 +235,128 @@ per the Mastermind's "after both rulings" directive. Feature computation
 (`docs/sentinel1-feature-set.md` #1–8) is unlocked as the next task, but not
 started in this session — out of the original execution plan's scope and
 not requested.
+
+---
+
+# Task 4 — Credit feature computation (2026-07-03)
+
+## Pre-task: dedup-window sensitivity (required first)
+
+Re-ran canonical-event clustering (`src/canopy/features/canonical.py`,
+extracted from the duplicate ±20-day logic previously inlined in
+`run_layer1.py`) at ±20/±30/±40 days against the already-extracted
+timeseries. Full table (`transplants since 2025-01-01` / `rate per year`):
+
+| plot | role | ±20 | ±20/yr | ±30 | ±30/yr | ±40 | ±40/yr |
+|---|---|---|---|---|---|---|---|
+| kedah_north_01 | paddy | 5 | 3.33 | 4 | 2.67 | 4 | 2.67 |
+| kedah_alor_02 | paddy | 3 | 2.00 | 3 | 2.00 | 3 | 2.00 |
+| kedah_gurun_03 | paddy | 4 | 2.67 | 3 | 2.00 | 3 | 2.00 |
+| control_forest_04 | control | 0 | 0.00 | 0 | 0.00 | 0 | 0.00 |
+| kedah_A | paddy | 2 | 1.33 | 2 | 1.33 | 2 | 1.33 |
+| kedah_B | paddy | 2 | 1.33 | 2 | 1.33 | 2 | 1.33 |
+| kedah_C | paddy_atypical | 0 | 0.00 | 0 | 0.00 | 0 | 0.00 |
+
+Paddy-only average: 2.13/yr at ±20, **1.87/yr at ±30, 1.87/yr at ±40**
+(identical — the window has plateaued, no further merging happens between
+±30 and ±40). Inspected every merge by hand: both changes (`kedah_north_01`
+and `kedah_gurun_03`) are cross-track pairs (one ASCENDING + one
+DESCENDING date, 27–34 days apart), never two dates from the *same* track
+— exactly the same-event-seen-twice pattern the Mastermind's figure review
+flagged, not two genuinely distinct plantings getting merged. Nothing
+surprising. **Adopted ±30 days** (`canonical.DEFAULT_TOLERANCE_DAYS`), per
+the default instruction. `run_layer1.py`'s Layer 1 criterion-2 check now
+also uses this shared constant instead of its own ±20 duplicate, so the
+Layer 1 acceptance average is now 1.87/yr (still comfortably inside
+[1.5, 2.5] — re-verified below).
+
+One related item *not* changed: `seasons.py`'s `assign_confidence` still
+uses its own hardcoded ±20-day window for the "high confidence" cross-track
+corroboration check inside season detection (that value was fixed by the
+original Task 3 spec text, not by this ruling). The same tightness issue
+plausibly applies there too — a real single season could show `confidence:
+"medium"` instead of `"high"` purely because its cross-track partner is
+24–30 days out — but the pre-task directive was scoped to "canonical-event
+clustering," and I didn't take that as authorization to touch season
+detection's own thresholds. Flagging for a future ruling if it matters.
+
+## Implementation
+
+- `src/canopy/features/canonical.py` — shared, tolerance-parameterized
+  cross-track clustering (used by both the Layer 1 acceptance metric and
+  Task 4 features, so they can't silently disagree on what counts as "one
+  season").
+- `src/canopy/features/credit_features.py` — features #1–5, #7, #8 per
+  plot (`compute_plot_features`) plus #6 across the paddy pool
+  (`compute_calendar_synchrony`).
+- `notebooks/run_layer1.py --features` — runs the pre-task report, then
+  feature computation, then the Task 4 acceptance checks, after the normal
+  Layer 1 run. Documented in `README.md`.
+
+Modeling choices not fully pinned down by the plan, made explicitly here:
+
+- **Feature #1 (cycles_per_year)** is annualized over each plot's own data
+  span (`observed_years` = raw archive span in years), not a fixed
+  2025–2026 window — this is a full-archive feature per the plan's "per
+  plot, over full archive" framing. `per_year_counts` in the per-plot JSON
+  gives the calendar-year breakdown for anyone who wants the narrower view.
+- **Feature #3 (peak_amplitude)** includes in-progress seasons (peak is
+  always known once a season clears the "no rise after dip" check, harvest
+  or not) — matches the spec's explicit "complete + in-progress-with-peak."
+- **Feature #4 (growth_rate)** is computed per track, averaged within a
+  canonical event (per spec), then averaged again across a plot's events
+  for the single CSV column.
+- **Feature #5 (consistency_score)** = `1 / (1 + mean_CV)` where `mean_CV`
+  averages the coefficient of variation (`std/mean`) of season length,
+  peak amplitude, and growth rate across a plot's canonical events —
+  documented in the function docstring. CV=0 (perfectly regular) → score 1;
+  more variable → decays toward 0. A metric needs ≥2 events to contribute a
+  CV; a plot with too few events for any metric gets 0.0, not NaN.
+- **Feature #6 (calendar_synchrony_days)** builds regional planting windows
+  from the `role == "paddy"` pool only (a forest or the atypical plot
+  shouldn't get to define what "on calendar" means), then scores *every*
+  plot — including `control_forest_04` and `kedah_C` — against the nearest
+  window median. `kedah_C` scores 70.0 days, far outside the healthy
+  paddies' 4.5–30.75-day range — one more independent signal (on top of
+  cycles/year and peak amplitude) that it's off the regional rhythm, not
+  just a low-cycle-count outlier.
+- **Feature #7 (flood_anomaly_count)**: while testing, found and fixed a
+  real bug — the deep-dip gate was checking the *smoothed* VH value, and on
+  a very sparse track (`kedah_alor_02` DESCENDING, 4 points in 2024) a
+  centered rolling-median edge window dragged one point's smoothed value to
+  -25.5 dB even though its raw reading was -17.2 dB, nowhere near flood
+  territory — a false anomaly. Same smoothing-edge-artifact class as the
+  two bugs fixed in the original debugging pass. Fixed by gating on the raw
+  value at the (already raw-selected) extremum index instead; the "rise
+  after the dip" check still uses smoothed values, which is fine since a
+  false negative there is lower-stakes than a false positive anomaly count.
+- **No-signal fallback = 0.0, not NaN**, for every feature when a plot has
+  too few canonical events to support it (`control_forest_04` always; a
+  metric needing ≥2 events on a single-season plot). `n_canonical_events`
+  is always emitted alongside so 0.0 is distinguishable from "actually
+  measured as zero." Documented in `credit_features.py`'s module docstring.
+
+## Re-verification (`.venv/bin/python notebooks/run_layer1.py --features`)
+
+Task 4 acceptance criteria, all four pass:
+
+1. **Features computed for all 7 plots** — PASS (7/7, including
+   `control_forest_04` and `kedah_C`).
+2. **Separation check** — PASS both halves:
+   - Forest: `cycles_per_year=0.0`, `peak_amplitude_mean_db=0.0` exactly.
+   - `kedah_C` (`paddy_atypical`): `cycles_per_year=1.21`, below every
+     healthy paddy's 1.61–2.42 range; `peak_amplitude_mean_db=5.42` dB,
+     also below the healthy range (7.7–11.7 dB); `calendar_synchrony_days`
+     the highest of any plot (70.0 vs. 4.5–30.75). Three independent
+     features agree kedah_C is atypical, not just one threshold artifact.
+3. **No NaN/inf** — PASS, checked programmatically over every numeric
+   column in `agricultural_features.csv`.
+4. **One command end-to-end** — PASS, `--features` flag on the existing
+   script; documented in `README.md`.
+
+Outputs: `data/features/agricultural_features.csv` (7 rows) and
+`data/features/<plot_name>.json` per plot (per-year breakdown + full
+canonical-event list).
+
+**Task 4 is APPROVED.** Next out-of-scope items remain proxy labels, any
+modeling, Sentinel-2/NDVI, weather data, dashboards — none started.
