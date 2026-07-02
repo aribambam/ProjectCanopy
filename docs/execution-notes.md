@@ -533,3 +533,30 @@ Mastermind pass has reviewed this section yet). Outputs:
 (21). Next out-of-scope items unchanged: proxy-label generation (Task 6,
 needs this pool), any modeling, Sentinel-2/NDVI, weather, dashboards —
 none started.
+
+---
+
+# Mastermind review of Task 5 (Fable, 2026-07-03)
+
+Approval confirmed after independent verification: re-computed the
+distribution table, NaN check, zero-event count, and percentiles directly
+from `agricultural_features_mada.csv` (all match the report exactly), and
+read the extreme figures by eye — `mada_0181` (highest cycles) shows dense
+clean double-cropping with no over-detection; `mada_0027` (zero events)
+never even crosses −21 dB in 2.5 years, correctly non-rice.
+
+For the record:
+
+- The bulk-extraction verification pattern (bit-identical diff against the
+  single-plot path + resumability test) is exactly the right way to prove a
+  performance refactor didn't change semantics. 1.7 min vs 60-min budget.
+- The `mada_0086` observation — window-3 median suppressing single-sample
+  artifacts before they reach the dip threshold — is good positive evidence
+  and belongs in the thesis's robustness discussion.
+- Only 1% zero-event plots in generic WorldCover cropland tells us the
+  Kedah bbox cropland is overwhelmingly paddy — useful context for the
+  thesis, and it means the 300-plot pool is usable for labels essentially
+  in full.
+- Confidence-window alignment: inert at n=7 as measured, adopted for
+  consistency; the 0.131 pool-level low-confidence fraction is the honest
+  scale-level number to quote.
