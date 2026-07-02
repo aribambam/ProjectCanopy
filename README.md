@@ -91,6 +91,24 @@ SHAP summary figure to `data/models/shap_summary.png`. See
 `docs/execution-notes.md` (Task 7) for the full results, including an
 investigated red flag in feature attribution.
 
+## Running the Task 8 mobile-analytics sensitivity study
+
+```
+.venv/bin/python notebooks/run_layer8.py
+```
+
+**Makes no empirical claim that mobile behavioral signal exists** — it
+generates synthetic mobile features (`src/canopy/mobile/generator.py`)
+calibrated to a controlled, assumed correlation-with-distress `rho`, fuses
+them with the Task 7 headline (11-feature) satellite set, and reruns the
+exact Task 7 pipeline (same temporal split, same grouped CV, same
+metrics) across a `rho` grid with 5 seeds each, to show what such a signal
+WOULD be worth if it existed at that strength. Outputs:
+`data/mobile/lift_curve.csv`, `data/mobile/achieved_correlations.csv`,
+`data/figures/mobile_lift_curve.png` (delta AUC-ROC / PR-AUC vs. rho). See
+`docs/execution-notes.md` (Task 8) for the full results and the
+conditional-simulation disclosure this task is built around.
+
 ## Key methodology documents
 
 - [`docs/proxy-label-methodology.md`](docs/proxy-label-methodology.md) — how we obtain
