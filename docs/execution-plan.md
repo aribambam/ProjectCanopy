@@ -99,5 +99,59 @@ evidence) and tell the user it needs mastermind review.
 
 ## Out of scope (do not start)
 
-Feature computation beyond seasons (docs/sentinel1-feature-set.md #1–8),
+~~Feature computation beyond seasons~~ (unlocked 2026-07-03 as Task 4, below),
 proxy labels, any modeling, Sentinel-2/NDVI, weather data, dashboards.
+
+---
+
+# Task 4 — Credit feature computation (unlocked 2026-07-03)
+
+Season detection is APPROVED (see execution-notes.md). Compute per-plot
+credit features from the season objects + raw series. Reference:
+`docs/sentinel1-feature-set.md` #1–8. Same ground rules and escalation
+clause as above.
+
+## Pre-task: dedup-window sensitivity (REQUIRED first)
+
+Mastermind figure review found transplant pairs ~4–5 weeks apart on
+`kedah_north_01` (e.g. 2025-04 + 2025-05) that are likely ONE transplanting
+seen by different orbit tracks, split by the ±20-day cross-track clustering
+window — too tight when track spacing stretches to ~24 days. Before
+computing features: re-run canonical-event clustering at ±20/±30/±40 days,
+report the transplants/plot/year table for each, and adopt ±30 unless the
+table shows something surprising (then escalate). Feature #1 must not
+double-count a single field flooding.
+
+## Features (per plot, over full archive; emit per-year values too)
+
+1. `cycles_per_year` — canonical transplant events / observed years.
+2. `season_length_mean_days`, `_std` — complete seasons only.
+3. `peak_amplitude_mean_db`, `_std` — complete + in-progress-with-peak.
+4. `growth_rate_mean_db_per_day` — (peak − dip) / (peak_date − transplant_date),
+   per track, then averaged within a canonical event.
+5. `consistency_score` — coefficient of variation of #2–4 across seasons,
+   inverted/scaled to [0,1] where 1 = perfectly regular. Document the formula.
+6. `calendar_synchrony_days` — abs deviation of each transplant date from the
+   regional median transplant date of that season window, computed across our
+   paddy plots (stand-in for the MADA official calendar, which we don't have;
+   note this in a docstring).
+7. `flood_anomaly_count` — deep dips (VH < −25) outside any detected season's
+   transplant phase that are NOT followed by a canopy rise (≥ 4 dB within
+   40 days). Distinguishes damage-floods from farming-floods.
+8. `observation_quality` — n_obs/year, fraction of low-confidence seasons,
+   longest gap in days. Honesty features for downstream confidence.
+
+Output: `data/features/agricultural_features.csv` (one row per plot) and a
+per-plot JSON with per-year breakdowns. This is the artifact Layer 2 consumes.
+
+## Acceptance criteria
+
+1. Features computed for ALL 7 plots including forest control and kedah_C.
+2. **Separation check:** forest control must score ~0 on cycles_per_year and
+   peak_amplitude; kedah_C must land visibly below the 5 healthy paddies on
+   cycles_per_year. Print a small table (plots × features) and eyeball it —
+   if a feature fails to separate roles that we KNOW differ, it's broken.
+3. No NaN/inf in outputs; in-progress seasons contribute only to features
+   that don't need a harvest date.
+4. One command end-to-end: `.venv/bin/python notebooks/run_layer1.py --features`
+   (or a new script; document it in README).
