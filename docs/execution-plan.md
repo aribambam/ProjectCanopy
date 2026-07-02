@@ -229,3 +229,76 @@ The per-plot `getInfo` loop is fine for 7 plots and hopeless for 300
 
 Proxy-label generation (Task 6, needs this pool first), any modeling,
 Sentinel-2/NDVI, weather, dashboards.
+
+---
+
+# Task 6 — Proxy distress labels (unlocked 2026-07-03)
+
+Task 5 APPROVED. This task turns the 300-plot pool into a supervised
+learning dataset per docs/proxy-label-methodology.md. It is the
+methodological heart of the thesis — precision here matters more than
+speed. Same ground rules and escalation clause.
+
+## Label unit
+
+One label per **(plot, regional season window)**. Build regional windows
+by clustering the pool's transplant dates (they already cluster into
+MADA's two annual planting waves); each plot-window either contains a
+canonical season or it doesn't. This design lets "no season where one was
+expected" be labeled — a plot-season list alone cannot express absence.
+
+## Distress = 1 when ANY of:
+
+1. **Amplitude shortfall:** season's peak_amplitude_db < reference − 3 dB.
+   Amplitude is logarithmic, so a fixed-dB deficit (−3 dB ≈ half the
+   linear power ratio) is the physically meaningful comparison — do NOT
+   use a percentage of a dB value. Reference = median peak_amplitude over
+   the plot's OTHER complete seasons when it has ≥ 3; else the pool
+   median for that window. Sensitivity: report prevalence at −2/−3/−4 dB.
+2. **Missed season:** no transplant in window w, for a plot that planted
+   in ≥ 2 corresponding prior windows (historically active). Plots never
+   active in that window's wave are excluded, not labeled.
+3. **Flood damage:** flood anomaly (feature #7 logic) inside the season's
+   growth phase AND the season fails criterion 1's reference. Record which
+   criteria fired per label (criteria_flags column).
+
+`in_progress` seasons are NEVER label targets (outcome unknown). The
+final (trailing-edge) window of the archive is excluded entirely.
+
+## Temporal firewall (the non-negotiable)
+
+Training rows pair label(plot, window w) with features computed ONLY from
+observations strictly before w's start: trailing cycles/year, amplitude
+mean/std, growth rate, consistency, flood count, calendar synchrony,
+observation quality — the Task 4 feature logic re-scoped to a cutoff
+date. Require ≥ 2 complete prior seasons for a row to exist.
+
+**Programmatic leakage check (required, in code, run every build):**
+assert max(feature source observation date) < window w start for every
+row. A single violation fails the build.
+
+## Outputs
+
+- `data/labels/season_labels.csv` — (plot, window, label, criteria_flags,
+  n_prior_seasons, confidence_context)
+- `data/training/training_table.csv` — one row per labeled (plot, window)
+  with trailing features + label. This is Layer 2's direct input.
+
+## Acceptance criteria
+
+1. ≥ 400 training rows after all exclusions.
+2. Distress prevalence at baseline (−3 dB) in [2%, 25%]. Outside that
+   band: DO NOT tune — escalate with histograms of amplitude deficits and
+   per-criterion counts. (Too low → labels may be missing real distress;
+   too high → reference definition may be broken. Either needs a ruling.)
+3. Leakage check passes (and is wired to fail loudly, not warn).
+4. Pull figures for 6 distress-labeled seasons (mix of criteria) — the VH
+   curves must visibly look like bad seasons next to that plot's normal
+   ones. Eyeball evidence, in the notes.
+5. Report: prevalence by year, by criterion, by sensitivity setting;
+   rows-per-plot distribution; example rows.
+
+## Out of scope (do not start)
+
+Model training (Task 7), mobile behavioral features, Sentinel-2/NDVI,
+weather integration, dashboards.
