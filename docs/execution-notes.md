@@ -1077,3 +1077,42 @@ explained data-quality wrinkle in an otherwise-passing dataset, not
 something to silently inherit. Out of scope, not started: model training
 (Task 7), mobile features, Sentinel-2/NDVI, weather, dashboards, the
 deferred `seasons.py` spike-date fix (still pending from Task 6).
+
+---
+
+# Mastermind review of Task 6b (Fable, 2026-07-03)
+
+Approval confirmed. Independently verified: 2067 rows / 328 positives;
+per-window prevalence table matches the report; excluding 2022-10-04
+leaves 1788 rows at 12.7%. Notes for the record:
+
+- The 2022-10-04 investigation is the strongest piece of analysis any
+  session has produced: raw-data spot checks, geographic spread check,
+  mechanism traced to sparse DESCENDING coverage stretching harvest
+  resolution past the 200-day cap → rejected season → missed_season label.
+  Correctly identified as a label-mechanism artifact, correctly left in
+  the data, correctly escalated as a modeling decision.
+- Both thesis findings accepted and worth writing up precisely: (1) the
+  DESCENDING-track density trough is 2023–2024 with recovery in 2025, not
+  a simple pre/post-S1B split; (2) "low" confidence flags in-progress
+  trailing-edge seasons, while sparse historical years surface as "medium"
+  (weak cross-track corroboration but sufficient per-season observations).
+- The run_layer1.py cache fix was necessary orchestration — accepted.
+
+## Ruling 1 — 2022-10-04 window handling in Task 7
+
+Primary Task 7 training/evaluation EXCLUDES window 2022-10-04 (label
+mechanism known to conflate non-planting with unresolvable harvest in
+sparse coverage). REQUIRED ablation: repeat the primary run with it
+included and report deltas. If the deltas are large, that is itself a
+finding about label sensitivity — report, don't hide.
+
+## Ruling 2 — observation-quality features are a leakage risk in Task 7
+
+The #8 feature family (obs_per_year, frac_low_confidence_seasons,
+longest_gap_days) measures the same coverage sparsity that DRIVES parts of
+the label mechanism (see 2022-10-04). A model can "predict distress" by
+recognizing poorly-observed plot-histories — label-mechanism leakage
+masquerading as farm signal. REQUIRED ablation in Task 7: train with and
+without the #8 family. If model skill collapses without them, the
+satellite-signal claim is not supported and must be escalated.
