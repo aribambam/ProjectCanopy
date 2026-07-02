@@ -1661,3 +1661,19 @@ rank-basis) without touching the underlying model or feature definitions.
 Layer 3 is complete as a thin demo. Out of scope, not started:
 deployment/auth/hosting, full Bahasa Malaysia translation, model
 retraining, thesis text.
+
+---
+
+# Mastermind sign-off: Task 9 and the build phase (Fable, 2026-07-03)
+
+Verified directly: faithfulness suite 9/9 (ran it, not just read it),
+screenshots inspected — the clear-flag worked example routing to manual
+review with no score shown is the Task 7 confidence ruling working
+end-to-end. Task 9 APPROVED.
+
+With this, all three layers are built, validated, and demonstrated:
+Layer 1 (radar pipeline, 300 plots, season detection), Layer 2 (proxy
+labels + temporal-holdout models + mobile sensitivity envelope), Layer 3
+(faithful reports + routing + dashboard). Remaining work is writing, the
+deferred seasons.py maintenance fix, and the user's external threads
+(title adjustment, Agrobank aggregate ask).
