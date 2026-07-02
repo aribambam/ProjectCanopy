@@ -102,3 +102,57 @@ warns against). Two honest paths forward, for the mastermind to weigh in on:
 2. Treat `kedah_C` as a genuine single-cropping / non-representative plot
    and either exclude it from the seasons/year average or investigate its
    plot geometry — this is a data/methodology question, not a detector fix.
+
+---
+
+# Mastermind review (Fable, 2026-07-03)
+
+Reviewed the notes, all three bug fixes, and the figures directly
+(kedah_B, kedah_C, control_forest_04). Verdict on each open item:
+
+## Accepted
+
+- All three debugging-pass fixes (plateau tie-breaking, harvest-window
+  off-by-one, −35 dB physical floor) are legitimate engineering, not
+  threshold tuning. Keep them.
+- Forest control result verified by eye: flat, never near threshold, and the
+  ~4.5 dB ascending/descending level offset on the same land is visible —
+  standing confirmation of the never-mix-orbits rule.
+
+## Ruling 1 — criterion 2 was mis-specified (metric bug, mine)
+
+Counting only *completed* seasons (observed harvest required) right-censors
+any season in progress at the query date, biasing seasons/year downward.
+The right-censoring hypothesis is accepted.
+
+**Directive for next implementing session:** redefine the seasons/year
+metric to count **transplant events per year** (season initiations). Keep
+seasons whose harvest has not yet been observed, marked
+`"status": "in_progress"` in the season JSON (with transplant/peak fields
+as available, harvest fields null). Rejection for "no harvest observed"
+applies only when the *next* transplant dip arrives without any harvest
+crossing — i.e., mid-archive, not at the trailing edge. Re-run and
+re-verify criterion 2 (target 1.5–2.5 transplants/plot/year over
+2025–2026) on paddy plots **excluding kedah_C** (see Ruling 2). No changes
+to the −21 dB / 4 dB / 70–200 day thresholds are authorized.
+
+## Ruling 2 — kedah_C is atypical data, not a detector failure
+
+Figure inspection confirms: after 2024-10 the plot genuinely never
+develops deep flood dips; there is no near-threshold missed dip. It was a
+hand-placed demo plot (not among the user-verified four). Directive:
+change its role in `config/plots.csv` from `paddy` to `paddy_atypical`,
+exclude `paddy_atypical` from acceptance-criterion averages, but KEEP it
+in extraction and season detection — zero detected cycles on an active
+registry plot is exactly the heterogeneity the credit features must be
+able to express (feature #2, cycles/year). Adapt any code that filters on
+`role == "paddy"` accordingly. Optional follow-up (not required to pass):
+re-check kedah_C with a smaller geometry (half_side_m=75) to test the
+boundary-dilution hypothesis; report, don't tune.
+
+## After both rulings
+
+If criterion 2 then passes, Layer 1 season detection is APPROVED and
+feature computation (docs/sentinel1-feature-set.md #1–8) is unlocked as
+the next task. If it still fails, stop and escalate again with the new
+numbers — do not proceed to features on an unvalidated detector.
