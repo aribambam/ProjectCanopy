@@ -302,3 +302,65 @@ row. A single violation fails the build.
 
 Model training (Task 7), mobile behavioral features, Sentinel-2/NDVI,
 weather integration, dashboards.
+
+---
+
+# Task 6b — Archive extension to 2021 (unlocked 2026-07-03)
+
+Resolves the Task 6 row-count escalation. Same ground rules and
+escalation clause. This is a data-range change, NOT an algorithm change —
+detection, features, and label code run unmodified.
+
+## Why 2021-01-01
+
+- Matches the vintage of the ESA WorldCover v200 (2021) map used for plot
+  sampling — land cover is verified *as of* the archive's start, a
+  principled floor (don't extend earlier without a new land-cover check).
+- 2021 still has Sentinel-1B (failed Dec 2021), so the earliest year is
+  densely observed; 2022–2023 are single-satellite (sparser, like 2024) —
+  the existing confidence flags already express this honestly.
+- Expected effect: labelable windows roughly 4 → ~9–10, and ≥2-complete-
+  priors eligibility reached by most plots from ~mid-2022 onward.
+
+## 6b-1 — Backward extraction
+
+Extend the archive to 2021-01-01 → today for ALL plots (300 mada + 7
+registry). The existing cache covers 2024-01-01 → today: extract ONLY the
+missing 2021-01-01 → 2024-01-01 range and concatenate with the existing
+parquet per plot (sort by date, dedupe on (date, orbit_pass,
+relative_orbit) exact matches at the boundary). Do not silently re-extract
+the whole range; do not invalidate the cache wholesale. Verify: row counts
+strictly increase for every plot; VH stays within [-35, -10] dB sane range;
+per-track observation density 2021 > 2022 (S1B loss visible in OUR data —
+report the per-year obs/plot table).
+
+## 6b-2 — Re-run detection → features → windows → labels → training
+
+Full re-run downstream on the extended archive, all code unmodified.
+Expectations to check (report, don't tune):
+
+- The Task 6 archive-start artifact cluster (2024-01-03, n=35, span=0)
+  should DISAPPEAR — those dips now have preceding maxima to test against.
+  Its 2021 analogue may appear at the new start; drop it by the same rule.
+- Season/window structure 2024–2026 should be broadly stable vs Task 6
+  (same waves found); large disagreements = escalate.
+- 2021–2023 will carry more low-confidence seasons (sparser tracks) —
+  expected and honest; report frac_low_confidence by year.
+
+## Acceptance criteria
+
+1. ≥ 400 training rows (expectation is now comfortably above; if STILL
+   short, escalate with the rows-by-window table — do not touch the
+   ≥2-priors rule).
+2. Baseline prevalence in [2%, 25%] on the extended label set; sensitivity
+   table re-reported at −2/−3/−4 dB.
+3. Leakage check passes on every cutoff.
+4. Windows 2024–2026 broadly match Task 6's structure (stability check).
+5. Training table includes rows from ≥ 6 distinct windows spanning ≥ 3
+   calendar years — this is what unlocks temporal holdout in Task 7.
+
+## Out of scope
+
+Model training (Task 7 — directive comes after 6b passes), mobile
+features, Sentinel-2/NDVI, weather, dashboards, the deferred seasons.py
+spike-date fix.
