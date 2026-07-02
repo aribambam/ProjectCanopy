@@ -43,3 +43,29 @@ def save_plot_timeseries(df: pd.DataFrame, plot_name: str, out_dir: Path = Path(
     out_path = out_dir / f"{plot_name}.parquet"
     df.to_parquet(out_path, index=False)
     return out_path
+
+
+# Satellite passes are ~12 days apart, so a cache's real min date is
+# essentially never exactly `start` — compare with a tolerance rather than
+# an exact match (same convention as bulk_extraction.extend_plots_backward).
+CACHE_START_TOLERANCE_DAYS = 15
+
+
+def load_or_extract_plot_timeseries(
+    plot_name: str, lon: float, lat: float, start: str, end: str, out_dir: Path = Path("data/timeseries")
+) -> pd.DataFrame:
+    """Resumable wrapper: loads the cached parquet if it already covers
+    `start`, otherwise extracts fresh (and caches the result). Without
+    this, every run_layer1.py run would silently re-extract the whole
+    archive from Earth Engine even when the cache already has it — fine
+    for correctness (same data either way) but wasteful, and exactly what
+    Task 6b's backward-extension work was designed to avoid repeating."""
+    out_dir = Path(out_dir)
+    path = out_dir / f"{plot_name}.parquet"
+    if path.exists():
+        cached = pd.read_parquet(path)
+        if len(cached) and (cached["date"].min() - pd.Timestamp(start)).days <= CACHE_START_TOLERANCE_DAYS:
+            return cached
+    df = extract_plot_timeseries(lon, lat, start, end)
+    save_plot_timeseries(df, plot_name, out_dir=out_dir)
+    return df

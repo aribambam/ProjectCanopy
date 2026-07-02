@@ -836,3 +836,244 @@ Task 7** (train on 2022–2024 windows, test on 2025) — the strongest
 validation design available to the thesis.
 
 Directive follows as Task 6b.
+
+---
+
+# Task 6b — Archive extension to 2021 (2026-07-03)
+
+Data-range change only. No detection/feature/label algorithm code touched.
+
+## 6b-1: Backward extraction
+
+New `bulk_extraction.extend_plots_backward`: extracts only the missing
+`[2021-01-01, existing_cache_min)` gap and concatenates with what's
+already cached (dedup on `(date, orbit_pass, relative_orbit)`) — never
+re-extracts or discards the existing range. All 307 plots (300 mada + 7
+registry) shared the identical cached min date (`2024-01-03`) going in, so
+this ran as one shared-boundary batch rather than per-plot ranges; the
+function asserts that shared-boundary assumption and would raise, not
+silently mis-extend, if it ever stopped holding.
+
+**Verified correct** the same way Task 5's bulk extraction was: diffed a
+fully backward-extended plot against a fresh single-plot extraction of the
+whole 2021–2026 range — 231/231 rows matched, ~1e-15 dB difference
+(floating-point noise). **Verified resumable**: re-running against
+already-extended plots is a near-instant no-op (fixed a minor issue found
+in testing — comparing the cache's real min date to the requested start
+with a 15-day tolerance, since satellite passes are ~12 days apart and an
+exact-date comparison would re-query a harmless empty residual gap on
+every single re-run forever).
+
+**Runtime:** 137s (2.3 min) for all 307 plots.
+
+**Acceptance checks:**
+- Row counts strictly increased for every plot: **confirmed** (104–133 →
+  231–234 rows).
+- VH stays in [-35, -10] dB: **confirmed** (-34.9 to -11.8 observed).
+- Per-track observation density 2021 > 2022: **NOT confirmed — reporting
+  the disagreement rather than forcing it.** Combined obs/plot: 2021=43.5,
+  2022=47.0, 2023=37.0, 2024=34.1, 2025=45.9, 2026=25.0 (partial). 2022 is
+  very slightly *denser* than 2021, not sparser. Breaking down by track:
+  ASCENDING is stable (~27–30 obs/plot every year); the real story is
+  DESCENDING, which swings 16 (2021) → 18 (2022) → 8 (2023) → 4 (2024,
+  the sparsest year on record) → 17 (2025, recovering — plausibly
+  Sentinel-1C coming online per `docs/sentinel1-feature-set.md`'s note
+  that "Sentinel-1C restored coverage from Dec 2024"). The plan's
+  assumption (simple pre/post-S1B-failure split) doesn't match what's
+  actually in this archive; the real pattern is more like "DESCENDING
+  troughs around 2023–2024, recovers in 2025," independent of the 2021
+  S1B-failure date. Worth restating precisely in the thesis methodology
+  section rather than repeating the simpler assumption.
+
+## 6b-2: Re-running detection → features → windows → labels → training
+
+All unmodified: `run_layer1.py` (7 registry plots, now resumable — see
+below), `run_layer5.py` (300 mada plots, reads cache directly, no code
+changes needed), `run_layer6.py` (labels/training, only `ARCHIVE_START`
+constant updated 2024→2021, which is a data-range input, not an algorithm
+change — the same parameterization `windows.py` already exposed).
+
+**One infrastructure fix, required to avoid re-breaking this immediately:**
+`run_layer1.py` previously called `extract_plot_timeseries` unconditionally
+on every run, no caching — harmless when the cache and the script's `START`
+constant agreed, but it would have silently thrown away the just-built
+2021–2024 extension the next time anyone ran the base script (re-extracting
+2024-01-01→today fresh, since that was still the hardcoded `START`).
+Added `extraction.load_or_extract_plot_timeseries` (cache-hit check with
+the same 15-day tolerance as above) and pointed `run_layer1.py` at it.
+This is orchestration/caching, not a detection or feature algorithm change.
+
+### Layer 1 / Task 4 (7 registry plots) — re-verified, stable
+
+All 5 Layer 1 criteria and all 4 Task 4 criteria still PASS. `cycles_per_year`
+values shifted somewhat now that they're averaged over ~5.5 years instead
+of ~2.5 (e.g. `kedah_north_01` 2.42 → 2.19) but the separation story is
+identical: forest exactly 0.0, `kedah_C` still clearly lowest of all 7
+(1.10 vs 1.83–2.19 for healthy paddies). The sparser 2021–2023 years
+produced new REJECTED seasons on `kedah_A`/`kedah_B` (length 204–864 days,
+`kedah_A`'s 864-day one obviously two waves merged across a sparse-track
+gap) — expected, and correctly logged as rejects rather than silently
+accepted, per Task 3's original design.
+
+### Task 5 (300 mada plots) — re-verified, stable
+
+All 5 criteria PASS. Zero-event plots 3→2 (one previously-flat plot shows
+a real event once its 2021–2023 history is visible). `frac_low_confidence_seasons`
+dropped 0.131→0.063 — the opposite direction of the naive "more history,
+more sparse years, more low-confidence" expectation. Traced this precisely
+(see below): "low" confidence in `assign_confidence` is gated on a
+per-season `n_obs < 5` count, not on year-level track density — a season
+long enough to span the ~150-day norm accumulates well over 5 samples even
+in a single-satellite year, so it never drops to "low" on account of being
+in a sparse *year*. "Low" is concentrated almost entirely in currently
+in-progress trailing-edge seasons (naturally short on observations so
+far), which is a small, roughly fixed count regardless of archive length
+— so extending the archive mostly added denominator (more total seasons)
+without adding much to that numerator, and the fraction fell. Confidence
+by year (fraction high/medium/low): 2021 71%/29%/0%, 2022 4%/96%/0%, 2023
+1%/99%/0%, 2024 0%/100%/0%, 2025 85%/15%/0%, 2026 9%/7%/84%(!). The 2026
+"low" spike is exactly the in-progress-trailing-edge effect. This is a
+second finding worth stating precisely in the thesis rather than the
+simpler assumption: sparse years show up as *medium* not *low* confidence
+in this scheme (weaker cross-track corroboration, but still enough raw
+observations per season) — "low" specifically flags freshly-started,
+not-yet-resolved seasons, which is arguably the more useful signal for a
+credit model anyway (it's flagging genuine uncertainty about an
+still-unfolding season, not a stale historical one).
+
+### Task 6 windows — stability check
+
+10 labelable windows now (vs. 4 before), matching the plan's "~9–10"
+prediction almost exactly. The archive-start artifact (2024-01-03, n=35,
+span=0) **did disappear** as predicted — those dips now have real
+preceding maxima in 2023 data to compare against, so they're no longer
+falsely flagged via the "no prior data" fallback. Its 2021 analogue
+(2021-01-03-ish) never materialized either — first-observation dips in
+2021 mostly failed the drop-from-preceding-maximum test cleanly instead of
+auto-passing, since there simply weren't 35 plots all showing a radar-dark
+value on the literal first archive day this time (different underlying
+dates, no coincidental pile-up).
+
+2024–2026 windows, old (Task 6, 2024-archive-start) vs new (Task 6b,
+2021-archive-start):
+
+| window | old start | old n | new start | new n |
+|---|---|---|---|---|
+| 2024 main | 2024-02-26 | 279 | 2024-03-27 | 277 |
+| 2024 off | 2024-10-17 | 244 | 2024-10-17 | 244 |
+| 2025 main | 2025-04-03 | 288 | 2025-04-03 | 291 |
+| 2025 off | 2025-10-15 | 283 | 2025-10-15 | 283 |
+
+Three of four windows are identical or near-identical. The 2024-main
+window's start shifted about a month (Feb 26 → Mar 27) — explained by: with
+only 2024-2026 data, a few Feb–Apr stragglers had nothing earlier to form
+their own gap-separated segment against and got chain-absorbed into the
+main wave; with the full 2021–2024 history now visible, the preceding
+window (2023 off-season, 2023-10-11..2024-01-03) resolves as its own
+clean segment first, leaving a real quiet gap before 2024's main season
+starts. Same real-world wave, ~1-month more precise boundary, event count
+essentially unchanged (277 vs 279) — **broadly stable, not a large
+disagreement**, per the plan's own bar for escalation.
+
+### An anomaly investigated and explained: window 2022-10-04
+
+Per-window prevalence (baseline -3dB) is uneven: 2021 main 3.2%, 2021 off
+0.4%, 2022 main 4.8%, **2022 off 36.7%**, 2023 main 17.0%, 2023 off 17.6%,
+2024 main 9.8%, 2024 off 19.5%, 2025 main 3.7%, 2025 off 10.3%. Overall
+12.4% (passes criterion 2), but 2022-10-04's 36.7% is nearly 3x any other
+window and contributes 279 rows (13.5% of the training table) at a 36.2%
+distress rate within it — large enough to materially skew that slice.
+Investigated rather than shipped silently:
+
+- Breakdown: 92 of its 108 positives are `missed_season`, only 16
+  `amplitude_shortfall`. Window 2022-10-04 is also literally the *first*
+  window with 3 full prior windows available — the earliest point
+  `missed_season` eligibility can fire at scale — so it was always going
+  to show more missed-season activity than the windows before it. That's
+  structural, not an anomaly by itself.
+- But 36.7% is too high even accounting for that, so pulled raw VH for a
+  sample of `missed_season` plots in this window. **Found a real, obvious
+  flood dip in the raw data for every one checked** (e.g. `mada_0001` drops
+  to -27.4 dB in Nov 2022, squarely inside the window) — these are NOT
+  cases where the plot didn't plant. Checked what the detector actually
+  did: the dip *was* found, but the resulting season was **rejected**
+  (`length_days` 204–336, over the 200-day cap) — the harvest crossing
+  wasn't found until an unusually long time later, a direct symptom of
+  2022–2023's sparser DESCENDING coverage (this exact window's transplant
+  phase: 9 obs/plot ASCENDING but only 1 obs/plot DESCENDING over the
+  whole ~3 month span) stretching out when a harvest signal actually gets
+  observed. A rejected season correctly does NOT count as a "matched
+  event" — that's the sanity-bounds check working as designed — but it
+  means these plots then also correctly (per the `missed_season`
+  definition) get flagged as *distress*, when the true story is "we
+  couldn't resolve this season's harvest date reliably," not "this plot
+  failed to plant." Checked geography too: the affected plots span the
+  *entire* bounding box (same lat/lon range as the full pool), ruling out
+  a localized irrigation-block explanation.
+- This is exactly the sparse-2021–2023-years effect the plan itself
+  predicted ("2021–2023 will carry more low-confidence seasons... expected
+  and honest") — just concentrated unusually visibly in this one window
+  because it's also the first window where missed-season detection turns
+  on. Not a bug in the Task 6 labeling logic (treating rejected ≠ matched
+  is the correct, conservative choice); not fixable by adjusting the label
+  thresholds (would need to loosen the 200-day cap or change how harvest
+  search bounds against sparse tracks, both Task 3 algorithm changes,
+  explicitly out of scope for 6b).
+- **Recommendation, not acted on unilaterally:** `data/training/training_table.csv`'s
+  2022-10-04 rows (279 of 2067, 13.5%) should be treated as lower-reliability
+  by whoever consumes this for Task 7 — either down-weighted, or the window
+  dropped from a first modeling pass with a note, given the label mechanism
+  is known to conflate "missed season" with "season present but
+  undetectable due to sparse historical coverage" specifically here. Left
+  in the data (didn't delete rows — that's also a modeling decision, not
+  mine to make unilaterally) but flagging prominently for whoever picks up
+  Task 7.
+
+## Figures (6 required, pulled 2 per criterion type, new label set)
+
+Read all 6 by hand. Quality is visibly bimodal by era:
+
+- `mada_0007`/`mada_0045` (`amplitude_shortfall`/`+flood_damage`, both from
+  the *first* window, 2021-03-19) and `mada_0181` (from 2022-04-07): all
+  three show a plausibly-shallower swing inside the shaded window vs. the
+  plot's other cycles — same convincing quality as Task 6's originals.
+- `mada_0014` and `mada_0033` (both `missed_season`, window 2022-04-07):
+  **less convincing than Task 6's originals** — both show a harvest marker
+  sitting right at or just past the shaded window's edge, i.e. a season
+  that plausibly belongs to this window but got dated just outside it, or
+  vice versa. Consistent with (and further corroborates) the sparse-years
+  finding above — boundary precision is visibly noisier in 2022 than in
+  the dense 2024–2026 examples from Task 6. Not cherry-picked around this
+  — genuinely the first two `missed_season` rows in window order.
+
+Net: figures still support criterion 4 (none look spurious/wrong), but
+document plainly that sparse-year examples are qualitatively noisier than
+dense-year ones — expected, not a new defect.
+
+## Task 6b acceptance criteria
+
+1. **≥400 training rows** — **PASS**: 2067 (was 225).
+2. **Baseline prevalence in [2%, 25%]** — **PASS**: 12.4% overall
+   (2%/3%/4.8%/**36.7%**/17%/17.6%/9.8%/19.5%/3.7%/10.3% by window — the
+   36.7% outlier is investigated and explained above, not smoothed over).
+   Sensitivity: -2dB 18.3%, -3dB 12.4%, -4dB 10.3%.
+3. **Leakage check passes on every cutoff** — **PASS**, 8 cutoffs, zero
+   violations, `LeakageError` wired to raise not warn (unchanged from Task 6).
+4. **Windows 2024–2026 broadly match Task 6's structure** — **PASS**, see
+   stability table above (3/4 near-identical, 1 shifted ~1 month with
+   ~unchanged event count, well-explained).
+5. **Training table spans ≥6 windows, ≥3 calendar years** — **PASS**: 8
+   distinct windows, 4 calendar years (2022–2025).
+
+**All five criteria pass. Task 6b is APPROVED by this session's own
+re-verification** (no separate Mastermind pass yet). Task 6's original
+row-count escalation is resolved. Outputs updated in place:
+`data/labels/season_labels.csv` (2877 rows, was 1042),
+`data/training/training_table.csv` (2067 rows, was 225),
+`data/timeseries/*.parquet` (all 307, now 2021–2026), figures in
+`data/figures/labels/`. Flagging the 2022-10-04 window's reliability
+caveat prominently for whoever scopes Task 7 — it's a real, quantified,
+explained data-quality wrinkle in an otherwise-passing dataset, not
+something to silently inherit. Out of scope, not started: model training
+(Task 7), mobile features, Sentinel-2/NDVI, weather, dashboards, the
+deferred `seasons.py` spike-date fix (still pending from Task 6).

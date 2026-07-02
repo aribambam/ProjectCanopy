@@ -116,3 +116,103 @@ def extract_plots_bulk(
         log(f"batch {batch_start}-{batch_start + len(batch) - 1}: wrote {len(batch)} plot files")
 
     return written
+
+
+def _clean_chunk_df(rows: list) -> pd.DataFrame:
+    if not rows:
+        return pd.DataFrame(columns=["date", "VV", "VH", "orbit_pass", "relative_orbit"])
+    df = pd.DataFrame(rows)[["date", "VV", "VH", "orbit_pass", "relative_orbit"]]
+    df["date"] = pd.to_datetime(df["date"])
+    df = df.dropna(subset=["VH"])
+    df = df[df["VH"] >= VH_PHYSICAL_FLOOR_DB]
+    return df
+
+
+def extend_plots_backward(
+    plots_df: pd.DataFrame,
+    new_start: str,
+    out_dir: Path = Path("data/timeseries"),
+    batch_size: int = PLOT_BATCH_SIZE,
+    date_chunk_days: int = DATE_CHUNK_DAYS,
+    log=print,
+) -> list:
+    """Extends each plot's cached parquet backward to `new_start` (Task 6b).
+
+    Extracts ONLY the [new_start, existing_cache_min) gap and concatenates
+    it with what's already cached — never re-extracts or discards the
+    existing range. A plot whose cache already starts at/before new_start
+    is skipped entirely (resumable, same convention as extract_plots_bulk).
+
+    All plots in this project share one cached start date in practice (one
+    bulk extraction run wrote them all with the same `start`), so this
+    fetches the gap once per batch using that shared boundary rather than
+    per-plot date ranges — cheaper and simpler. Asserts that assumption
+    holds (fails loudly, doesn't silently mis-extend) rather than quietly
+    assuming it.
+    """
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    new_start_ts = pd.Timestamp(new_start)
+    # Satellite passes are ~12 days apart, so the cache's actual min date is
+    # essentially never exactly new_start — comparing with a tolerance
+    # avoids re-querying a harmless near-empty residual gap on every re-run.
+    already_extended_tolerance_days = 15
+
+    existing_by_plot = {}
+    existing_mins = set()
+    todo_names = []
+    for name in plots_df["name"]:
+        path = out_dir / f"{name}.parquet"
+        existing_df = pd.read_parquet(path) if path.exists() else pd.DataFrame(
+            columns=["date", "VV", "VH", "orbit_pass", "relative_orbit"]
+        )
+        existing_by_plot[name] = existing_df
+        existing_min = existing_df["date"].min() if len(existing_df) else None
+        if existing_min is None or (existing_min - new_start_ts).days > already_extended_tolerance_days:
+            todo_names.append(name)
+            existing_mins.add(existing_min)
+
+    log(f"{len(plots_df)} plots total, {len(plots_df) - len(todo_names)} already extend to "
+        f"{new_start} or earlier, {len(todo_names)} to extend")
+    if not todo_names:
+        return []
+
+    non_null_mins = {m for m in existing_mins if m is not None}
+    if len(non_null_mins) > 1:
+        raise ValueError(
+            f"Plots to extend have inconsistent cache start dates {sorted(non_null_mins)} — "
+            "the shared-boundary assumption this function relies on doesn't hold; "
+            "extend per-plot date ranges instead of using this fast path."
+        )
+    gap_end = non_null_mins.pop().strftime("%Y-%m-%d") if non_null_mins else pd.Timestamp.today().strftime("%Y-%m-%d")
+
+    todo = plots_df[plots_df["name"].isin(todo_names)].reset_index(drop=True)
+    written = []
+    for batch_start in range(0, len(todo), batch_size):
+        batch = todo.iloc[batch_start : batch_start + batch_size]
+        log(f"batch {batch_start}-{batch_start + len(batch) - 1} ({len(batch)} plots), "
+            f"gap {new_start}..{gap_end}...")
+
+        feats = [
+            ee.Feature(s1.plot_geometry(row.lon, row.lat), {"plot": row["name"]})
+            for _, row in batch.iterrows()
+        ]
+        fc = ee.FeatureCollection(feats)
+
+        rows_by_plot = {name: [] for name in batch["name"]}
+        for chunk_start, chunk_end in _date_chunks(new_start, gap_end, date_chunk_days):
+            props_list = _reduce_batch(fc, chunk_start, chunk_end)
+            for p in props_list:
+                rows_by_plot[p["plot"]].append(p)
+            log(f"  {chunk_start}..{chunk_end}: +{len(props_list)} rows")
+
+        for name in batch["name"]:
+            new_df = _clean_chunk_df(rows_by_plot[name])
+            combined = pd.concat([new_df, existing_by_plot[name]], ignore_index=True)
+            combined = combined.drop_duplicates(subset=["date", "orbit_pass", "relative_orbit"])
+            combined = combined.sort_values(["orbit_pass", "relative_orbit", "date"]).reset_index(drop=True)
+            save_plot_timeseries(combined, name, out_dir=out_dir)
+            written.append(name)
+        log(f"batch {batch_start}-{batch_start + len(batch) - 1}: extended {len(batch)} plot files")
+
+    return written

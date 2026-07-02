@@ -29,7 +29,7 @@ TIMESERIES_DIR = Path("data/timeseries")
 LABELS_DIR = Path("data/labels")
 TRAINING_DIR = Path("data/training")
 FIGURES_DIR = Path("data/figures/labels")
-ARCHIVE_START = pd.Timestamp("2024-01-01")
+ARCHIVE_START = pd.Timestamp("2021-01-01")  # extended from 2024-01-01, Task 6b
 
 SENSITIVITY_MARGINS = (2.0, 3.0, 4.0)
 N_FIGURES_PER_CRITERION = 2

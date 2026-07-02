@@ -17,14 +17,14 @@ import numpy as np
 import pandas as pd
 
 from canopy.data import sentinel1 as s1
-from canopy.data.extraction import extract_plot_timeseries, save_plot_timeseries
+from canopy.data.extraction import load_or_extract_plot_timeseries
 from canopy.data.plots import load_plots
 from canopy.features.canonical import DEFAULT_TOLERANCE_DAYS, cluster_canonical_events
 from canopy.features.credit_features import build_feature_table
 from canopy.features.plotting import plot_plot_seasons
 from canopy.features.seasons import detect_plot_seasons, seasons_to_dict
 
-START = "2024-01-01"
+START = "2021-01-01"  # extended from 2024-01-01, Task 6b
 END = date.today().isoformat()
 TIMESERIES_DIR = Path("data/timeseries")
 SEASONS_DIR = Path("data/seasons")
@@ -41,10 +41,9 @@ def run_layer1(plots):
         name = row["name"]
         print(f"\n=== {name} ({row.role}) ===")
 
-        ts_df = extract_plot_timeseries(row.lon, row.lat, START, END)
-        ts_path = save_plot_timeseries(ts_df, name, out_dir=TIMESERIES_DIR)
+        ts_df = load_or_extract_plot_timeseries(name, row.lon, row.lat, START, END, out_dir=TIMESERIES_DIR)
         ts_by_plot[name] = ts_df
-        print(f"  extracted {len(ts_df)} passes -> {ts_path}")
+        print(f"  {len(ts_df)} passes (cached or extracted) -> {TIMESERIES_DIR / f'{name}.parquet'}")
 
         seasons, rejections = detect_plot_seasons(ts_df)
         plot_seasons[name] = (seasons, rejections, row.role)
