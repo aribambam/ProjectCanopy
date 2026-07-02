@@ -1320,3 +1320,41 @@ has a trustworthy SHAP story) is a framing decision for the mastermind.
 Out of scope, not started: mobile features/synthetic data (Task 8), LLM
 reports & dashboard (Layer 3), score calibration, the deferred
 `seasons.py` spike-date fix.
+
+---
+
+# Mastermind review of Task 7 (Fable, 2026-07-03)
+
+Approval confirmed; numbers verified against data/models/metrics.json.
+This session's handling of the SHAP red flag — investigating obs_per_year's
+dominance down to its 6-unit range and ~zero label correlation, then
+proving via ablation that the attribution wasn't load-bearing — is the
+standard for how the "investigate before reporting" instruction should be
+executed. The temporal-holdout discipline (train-only stages built and
+verified before any test-touching code existed) is likewise accepted as
+exemplary and should be described in the thesis methodology.
+
+## Ruling — headline model is the 11-feature (without-#8) XGBoost
+
+AUC-ROC 0.707 / PR-AUC 0.369 on the once-touched temporal test set, with
+a well-graded agronomic SHAP ranking (cycles_per_year > growth_rate >
+observed_years > amplitude features > consistency). Rationale:
+
+1. It is better on both headline metrics.
+2. Its explainability narrative is clean — essential in a credit-scoring
+   thesis where SHAP is a stated deliverable, and where the alternative's
+   top feature is a bookkeeping variable no loan officer could act on.
+3. The #8 observation-quality family is hereby RE-FRAMED, not discarded:
+   in a deployed system those signals belong in a CONFIDENCE layer
+   (abstain / route-to-manual-review when coverage is poor), not inside
+   the score. This is a better system design and a stronger thesis
+   argument than either silently including or silently dropping them.
+4. The 14-feature run remains in the thesis as the leakage-audit ablation
+   — it demonstrates the methodology that caught the issue.
+
+The thesis's central empirical claim stands: satellite features predict
+next-season smallholder agricultural distress on a genuine temporal
+holdout (AUC 0.707, PR-AUC 3.2x prevalence), with fully agronomic
+explanations. Layer 2's empirical core is COMPLETE.
+
+Directive for the mobile-analytics sensitivity study follows as Task 8.
