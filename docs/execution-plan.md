@@ -515,3 +515,73 @@ write this caveat into the results doc verbatim-level clearly.
 
 Layer 3 (LLM reports, dashboard), real mobile data integration, thesis
 text, the deferred seasons.py fix.
+
+---
+
+# Task 9 — Layer 3: Reports + lender dashboard, THIN demo (unlocked 2026-07-03)
+
+Tasks 7 & 8 APPROVED. Layer 3 is deliberately the thinnest layer — a demo
+that makes the pipeline legible to a loan officer, NOT a product. Resist
+every temptation to gold-plate it. Same ground rules and escalation clause.
+
+## 9a — Production-style scoring pass
+
+Score ALL 300 mada plots with the headline 11-feature XGBoost
+(data/models/xgboost.joblib is the 14-feature primary — refit/reload the
+11-feature ablation config as the served model, or persist it now under
+data/models/xgboost_11feat.joblib): features computed as-of today over
+each plot's full history. Output data/scores/scores.csv: plot, P(distress),
+top-3 SHAP drivers (feature, sign, magnitude), confidence route (below).
+
+## 9b — Confidence layer (Task 7 ruling made real)
+
+The #8 observation-quality family routes, it does not score: a plot in the
+worst decile of longest_gap_days OR with n_canonical_events < 3 gets
+`route = "manual_review"` (no displayed score); all others `route = "auto"`.
+Document the thresholds in one place; they are demo defaults, not tuned
+constants.
+
+## 9c — Report generator (src/canopy/reports/)
+
+DETERMINISTIC template core — this is a regulated-industry design choice,
+state it in the module docstring: every number in the narrative is
+rendered directly from scores.csv, every directional phrase from the SHAP
+sign. Output per plot: a short structured assessment (risk level, top
+drivers in plain agronomic language, recommendation line, confidence
+note). English; leave `TODO(user)` slots for Bahasa Malaysia translation
+review. OPTIONAL LLM polish pass strictly behind an ANTHROPIC_API_KEY env
+check — absent key, deterministic output ships as-is (it is the
+deliverable, not a fallback).
+
+**Faithfulness is an automated test, not a hope:** a unit test that parses
+every rendered narrative and asserts (a) each number matches its source
+value, (b) each direction word matches its SHAP sign. This test is the
+whole point of the layer — an LLM hallucinating a credit justification is
+a regulatory nightmare; our design makes it structurally impossible.
+
+## 9d — Dashboard, minimal
+
+FastAPI backend + ONE static HTML/JS page (no React build chain — thin):
+
+- GET /plots → list with score/route; GET /plots/{name} → detail.
+- List view: sortable table (plot, score or "manual review" badge, top
+  driver). Detail view: score, SHAP bar chart (top 5), the narrative, the
+  confidence badge, and the plot's VH series image if present.
+- Feature the three Task 7 worked examples (mada_0117 approve, mada_0072
+  flag, mada_0086 borderline) as linked demo cases on the list view.
+
+## Acceptance criteria
+
+1. One command launches everything (document in README); all 300 plots
+   scored and browsable.
+2. Faithfulness unit test exists, runs in the one-command flow, passes.
+3. Confidence routing active and visible (some plots genuinely route to
+   manual review; report how many).
+4. Screenshots of list + detail (one per worked example) saved under
+   data/figures/dashboard/ and READ by eye before claiming done.
+5. No GEE calls at serve time — the dashboard reads only local artifacts.
+
+## Out of scope
+
+Deployment/auth/hosting, full BM translation, model retraining, thesis
+text, the deferred seasons.py fix.
