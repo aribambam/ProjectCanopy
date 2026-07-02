@@ -364,3 +364,86 @@ Expectations to check (report, don't tune):
 Model training (Task 7 — directive comes after 6b passes), mobile
 features, Sentinel-2/NDVI, weather, dashboards, the deferred seasons.py
 spike-date fix.
+
+---
+
+# Task 7 — Layer 2: Credit-risk models, satellite-only (unlocked 2026-07-03)
+
+Task 6b APPROVED. This is the results chapter of the thesis: do satellite
+features predict next-season agricultural distress? Same ground rules and
+escalation clause. Empirical core is SATELLITE-ONLY — no synthetic mobile
+features anywhere in this task (that is Task 8, later, as a declared
+sensitivity study).
+
+## Data
+
+`data/training/training_table.csv`. PRIMARY runs exclude window
+2022-10-04 (Mastermind Ruling 1 — label mechanism contaminated by sparse
+coverage there): 1788 rows, 12.7% prevalence. Keep the excluded rows for
+the required ablation.
+
+## Models (in this order)
+
+1. **Logistic regression** — baseline. Standardized features, class
+   weights for imbalance, L2. Report coefficients with signs.
+2. **XGBoost** — primary. Modest depth (3–5), early stopping against the
+   grouped validation folds. No exotic tuning; this is not a Kaggle run.
+3. **Feedforward NN** — contrast only. Small MLP (1–2 hidden layers),
+   dropout, early stopping. If it can't beat LogReg on 1788 rows, say so
+   plainly — that IS the expected outcome and it's a fine result.
+
+## Validation design (the crown of the thesis — no shortcuts)
+
+- **Temporal holdout (headline):** train on windows through 2024-10-17,
+  test on 2025-04-03 + 2025-10-15 (~539 rows). Test windows are touched
+  EXACTLY ONCE, by the final fitted models. No peeking, no re-runs after
+  seeing test numbers — if something looks wrong, escalate before
+  re-touching.
+- **Hyperparameter selection:** grouped CV *within the training windows
+  only*, grouped by plot (a plot never appears in both train and val
+  folds).
+- **Spatial holdout (secondary):** assign plots to blocks via a 4×4
+  lat/lon grid over the bbox; leave-blocks-out CV within training
+  windows. Reports geographic generalization.
+
+## Metrics — report for every model, every split
+
+AUC-ROC, PR-AUC (prevalence ~13%, PR-AUC matters more), precision/recall/
+F1 at the max-F1 operating point, Brier score, and a reliability
+(calibration) table. Per-window breakdown on the temporal test set.
+
+## Required ablations (Mastermind rulings — not optional)
+
+1. **± window 2022-10-04** in training (test set unchanged). Report deltas.
+2. **± the #8 observation-quality feature family** (obs_per_year,
+   frac_low_confidence_seasons, longest_gap_days). If skill collapses
+   without them, that is label-mechanism leakage — escalate, do not ship
+   the with-#8 numbers as the headline.
+
+## Explainability
+
+SHAP on the final XGBoost (global importance + 3 worked examples: one
+clear approve, one clear flag, one borderline). LogReg coefficients
+alongside. Sanity: agronomic features (amplitude, consistency, cycles)
+should carry real weight; if a single bookkeeping feature dominates,
+treat as a red flag and investigate before reporting.
+
+## Acceptance criteria
+
+1. Best model temporal-holdout AUC-ROC ≥ 0.60 AND PR-AUC ≥ 1.5× prevalence.
+   Below that: escalate (the honest possibility that satellite features
+   lack signal must be reported, not tuned away).
+2. Test windows evaluated exactly once; tuning logs demonstrate grouped
+   CV within training windows only.
+3. Both required ablations run and reported.
+4. SHAP + coefficient report with the three worked examples.
+5. Reproducible: fixed seeds, one command
+   (`.venv/bin/python notebooks/run_layer7.py`), models saved under
+   `data/models/`, metrics to `data/models/metrics.json`, human-readable
+   summary appended to execution-notes.md.
+
+## Out of scope (do not start)
+
+Mobile features / synthetic data (Task 8), LLM reports & dashboard
+(Layer 3), score calibration to a credit scale, the deferred seasons.py
+spike-date fix.
