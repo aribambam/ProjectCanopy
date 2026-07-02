@@ -447,3 +447,71 @@ treat as a red flag and investigate before reporting.
 Mobile features / synthetic data (Task 8), LLM reports & dashboard
 (Layer 3), score calibration to a credit scale, the deferred seasons.py
 spike-date fix.
+
+---
+
+# Task 8 — Mobile-analytics sensitivity study (unlocked 2026-07-03)
+
+Task 7 APPROVED; headline model = 11-feature XGBoost (see notes). This
+task quantifies what mobile behavioral data WOULD add, as a function of
+its assumed signal strength. It makes NO empirical claim that the signal
+exists — that honesty is the design, state it in every output. Same
+ground rules and escalation clause.
+
+## Generator design (src/canopy/mobile/)
+
+Synthetic mobile features per training-table row, built on a latent-
+variable construction:
+
+- Latent u ~ N(0,1) per row, correlated with the TRUE label at a
+  controlled point-biserial level ρ (the dial). Mobile features derive
+  from u plus independent noise, calibrated so each feature's correlation
+  with the label ≈ ρ (report achieved correlations; exact hit not
+  required).
+- Features (marginals to be literature-grounded; leave the citation slots
+  as TODO(user) comments for the lit review): ewallet_txn_per_month
+  (lognormal), txn_regularity_score [0,1] (beta), topup_frequency_per_month
+  (negative binomial), mobile_money_tenure_months (uniform-ish),
+  night_usage_fraction [0,1] (beta).
+- ρ grid: {0.0, 0.05, 0.1, 0.2, 0.3}. Seeds: ≥5 per ρ; report mean ± std
+  of every metric. Direction of correlation: distress ↔ LOWER regularity/
+  frequency (document the sign convention).
+
+## Evaluation protocol
+
+For each (ρ, seed): fuse synthetic features with the 11-feature satellite
+set; rerun the EXACT Task 7 pipeline — same temporal split, same grouped
+CV for hyperparameters, same metrics. Two configurations per cell:
+satellite+mobile (fused) vs satellite-only (the Task 7 headline re-run
+under the identical harness, as the paired baseline).
+
+**Disclosure requirement:** the temporal test set is being reused across
+cells. That is acceptable ONLY because Task 8's claims are conditional
+statements about a simulation, not empirical generalization claims —
+write this caveat into the results doc verbatim-level clearly.
+
+## Outputs
+
+- `data/mobile/lift_curve.csv` — per (ρ, seed): AUC-ROC, PR-AUC for fused
+  and baseline, deltas.
+- `data/figures/mobile_lift_curve.png` — delta AUC-ROC and delta PR-AUC
+  vs ρ, mean ± std band across seeds. This figure is the entire point of
+  the task; give it care.
+- Summary appended to execution-notes.md.
+
+## Acceptance criteria
+
+1. **Null check:** at ρ=0.0, |mean delta AUC-ROC| < 0.02. If synthetic
+   noise "adds skill," the harness leaks — stop and escalate. This is the
+   criterion designed to fail if the construction is wrong.
+2. Mean lift is non-decreasing in ρ (within seed noise; a single
+   inversion inside ±1 std is tolerable, a trend is not).
+3. Achieved feature-label correlations within ±0.05 of target ρ per cell
+   (report the table).
+4. ≥5 seeds per ρ; all results reported as mean ± std.
+5. Reproducible: one command (`notebooks/run_layer8.py`), fixed seed list.
+
+## Out of scope (do not start)
+
+Layer 3 (LLM reports, dashboard), real mobile data integration, thesis
+text, the deferred seasons.py fix.
