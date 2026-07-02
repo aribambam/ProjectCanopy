@@ -20,7 +20,7 @@ from canopy.data import sentinel1 as s1
 from canopy.data.extraction import extract_plot_timeseries, save_plot_timeseries
 from canopy.data.plots import load_plots
 from canopy.features.canonical import DEFAULT_TOLERANCE_DAYS, cluster_canonical_events
-from canopy.features.credit_features import compute_calendar_synchrony, compute_plot_features
+from canopy.features.credit_features import build_feature_table
 from canopy.features.plotting import plot_plot_seasons
 from canopy.features.seasons import detect_plot_seasons, seasons_to_dict
 
@@ -149,56 +149,14 @@ def run_features(plots, plot_seasons, ts_by_plot):
     print("TASK 4: credit feature computation")
     print("=" * 60)
 
-    features_by_plot = {}
-    events_by_plot = {}
-    for _, row in plots.iterrows():
-        name = row["name"]
-        seasons, _, role = plot_seasons[name]
-        feats = compute_plot_features(name, ts_by_plot[name], seasons)
-        features_by_plot[name] = feats
-        events_by_plot[name] = feats["events"]
-
+    seasons_by_plot = {name: seasons for name, (seasons, _, _) in plot_seasons.items()}
     paddy_names = plots[plots.role == "paddy"]["name"].tolist()
-    all_names = plots["name"].tolist()
-    synchrony = compute_calendar_synchrony(events_by_plot, paddy_names, all_names)
+    csv_df, per_plot_json = build_feature_table(plots, seasons_by_plot, ts_by_plot, calendar_pool_names=paddy_names)
 
     FEATURES_DIR.mkdir(parents=True, exist_ok=True)
-    csv_rows = []
-    for _, row in plots.iterrows():
-        name = row["name"]
-        feats = features_by_plot[name]
-        csv_rows.append({
-            "plot": name,
-            "role": row.role,
-            "cycles_per_year": feats["cycles_per_year"],
-            "season_length_mean_days": feats["season_length_mean_days"],
-            "season_length_std_days": feats["season_length_std_days"],
-            "peak_amplitude_mean_db": feats["peak_amplitude_mean_db"],
-            "peak_amplitude_std_db": feats["peak_amplitude_std_db"],
-            "growth_rate_mean_db_per_day": feats["growth_rate_mean_db_per_day"],
-            "consistency_score": feats["consistency_score"],
-            "calendar_synchrony_days": synchrony[name],
-            "flood_anomaly_count": feats["flood_anomaly_count"],
-            "obs_per_year": feats["obs_per_year"],
-            "frac_low_confidence_seasons": feats["frac_low_confidence_seasons"],
-            "longest_gap_days": feats["longest_gap_days"],
-            "n_canonical_events": feats["n_canonical_events"],
-            "observed_years": feats["observed_years"],
-        })
+    for name, record in per_plot_json.items():
+        (FEATURES_DIR / f"{name}.json").write_text(json.dumps(record, indent=2, default=str))
 
-        per_plot_json = {
-            "plot": name,
-            "role": row.role,
-            **{k: v for k, v in csv_rows[-1].items() if k not in ("plot", "role")},
-            "per_year_counts": feats["per_year_counts"],
-            "events": [
-                {**e, "transplant_date": e["transplant_date"].strftime("%Y-%m-%d")}
-                for e in feats["events"]
-            ],
-        }
-        (FEATURES_DIR / f"{name}.json").write_text(json.dumps(per_plot_json, indent=2, default=str))
-
-    csv_df = pd.DataFrame(csv_rows)
     csv_path = FEATURES_DIR / "agricultural_features.csv"
     csv_df.to_csv(csv_path, index=False)
     print(f"\nwrote {csv_path}")

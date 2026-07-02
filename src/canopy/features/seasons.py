@@ -15,12 +15,18 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
+from canopy.features.canonical import DEFAULT_TOLERANCE_DAYS
+
 DIP_VH_THRESHOLD_DB = -21.0
 DIP_MIN_DROP_DB = 4.0
 MIN_SEASON_DAYS = 70
 MAX_SEASON_DAYS = 200
 MIN_OBS_FOR_CONFIDENCE = 5
-CROSS_TRACK_TRANSPLANT_TOLERANCE_DAYS = 20
+# Was a separate hardcoded 20-day window; aligned to the canonical-event
+# clustering tolerance (Task 5 pre-task, 2026-07-03) so a pair of tracks
+# that canonical.py already treats as "the same planting" can't end up
+# tagged confidence="medium" here just because this window was tighter.
+CROSS_TRACK_TRANSPLANT_TOLERANCE_DAYS = DEFAULT_TOLERANCE_DAYS
 
 
 @dataclass

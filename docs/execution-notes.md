@@ -383,3 +383,153 @@ the CSV, and the separation results. Notes for the record:
   hardcoded ±20-day cross-track window to `canonical.DEFAULT_TOLERANCE_DAYS`
   is AUTHORIZED (consistency with an adopted decision, not tuning). Do it in
   Task 5; report frac_low_confidence_seasons before/after.
+
+---
+
+# Task 5 — Scale-up to ~300 plots (2026-07-03)
+
+## Pre-task (authorized ruling): align confidence window
+
+Changed `seasons.CROSS_TRACK_TRANSPLANT_TOLERANCE_DAYS` from a hardcoded
+`20` to `canonical.DEFAULT_TOLERANCE_DAYS` (30) — one line, `seasons.py`
+now imports the constant from `canonical.py` instead of duplicating it.
+
+`frac_low_confidence_seasons` on the existing 7 plots, before vs. after:
+
+| plot | before (±20) | after (±30) |
+|---|---|---|
+| kedah_north_01 | 0.333 | 0.333 |
+| kedah_alor_02 | 0.250 | 0.250 |
+| kedah_gurun_03 | 0.000 | 0.000 |
+| control_forest_04 | 0.000 | 0.000 |
+| kedah_A | 0.000 | 0.000 |
+| kedah_B | 0.000 | 0.000 |
+| kedah_C | 0.000 | 0.000 |
+
+**No observed change** — identical per-season confidence labels before and
+after on all 7 plots (checked at the raw per-season level too, not just the
+aggregated fraction). The fix is architecturally correct and required for
+consistency with `canonical.py`, but inert at n=7. Expected to matter more
+once sparser DESCENDING tracks are common at n=300 — confirmed below
+(mean `frac_low_confidence_seasons` across the 300-plot pool is 0.131,
+noticeably above the 7-plot pool's ~0.083 average, consistent with sparser
+tracks being more common at scale, though this wasn't an apples-to-apples
+before/after on the same plots so it's supporting evidence, not proof).
+
+## 5a — Automated plot sampling
+
+`src/canopy/data/sampling.py`: ~1km grid over the Kedah bbox
+(lat 5.95–6.45, lon 100.18–100.52) → 2128 candidates. WorldCover cropland
+fraction checked **server-side, batched** (`reduceRegions` with
+`frequencyHistogram`, 200 candidates/call, 11 calls, ~15s total — not 2128
+individual `getInfo` calls). 584 candidates qualified (cropland ≥ 95%).
+Fixed-seed (`random.Random(42)`) subsample down to 300, written to
+`config/plots_mada.csv` with a `#`-commented methodology header (grid
+spacing, qualifying count, seed, regeneration command). Role
+`paddy_candidate` throughout — kept in a separate file/loader
+(`plots.load_mada_candidates`) from the 7 verified plots, per the plan's
+"never mix the files" instruction. Final sample spans nearly the full bbox
+(lat 5.950–6.444, lon 100.180–100.512) — no corner-clustering.
+
+## 5b — Server-side bulk extraction
+
+`src/canopy/data/bulk_extraction.py`. Restructured from "one `getInfo` per
+(plot, image)" to "one `reduceRegions` per (plot-batch, date-chunk)": for
+each 90-day date window, one server-side call reduces a whole batch of up
+to 50 plot geometries against every Sentinel-1 image in that window at
+once (`ImageCollection.map(reduceRegions).flatten()`), both orbit passes
+together (differentiated after the fact via the `orbitProperties_pass`
+image property, rather than querying each pass separately — halves the
+number of calls). 6 plot-batches × 11 date-chunks = 66 `getInfo` calls
+total for the whole 2024-01-01→today archive, all 300 plots.
+
+**Correctness check:** re-extracted plot `mada_0001` via the old
+single-plot path (`extraction.extract_plot_timeseries`) and diffed against
+the bulk result — 104/104 rows matched, max VH/VV difference ~1e-15
+(floating-point noise only).
+
+**Resumability check:** ran extraction on 10 plots, then re-ran on the
+same 10 + 5 new — log confirmed "10 plots total, 10 already cached, 0 to
+extract" / "5 to extract" respectively, only the 5 new plots hit Earth
+Engine. Full 300-plot re-run after completion: "300 already cached, 0 to
+extract", 0.0s.
+
+**Timing:** full 300-plot extraction, cold cache: **101.5s (1.7 min)**,
+against a 60-min budget. Output: 300 files in `data/timeseries/mada_*.parquet`,
+same schema as the 7-plot registry (date, VV, VH, orbit_pass,
+relative_orbit), 104–133 rows/plot (a few plots near track-overlap zones
+see extra `relative_orbit` coverage — expected, not a bug), 0 empty files,
+VH range [-34.9, -12.9] dB (sane, matches the 7-plot pool's range).
+
+## 5c — Detection + features at scale
+
+Ran season detection (unchanged) and `credit_features.build_feature_table`
+(shared with Task 4, see below) over all 300 plots via
+`notebooks/run_layer5.py`. Calendar synchrony (feature #6) uses the
+300-plot pool itself as the regional-window reference — no `role=="paddy"`
+plots exist in this file, and self-referencing at n=300 is arguably a
+*better* regional-calendar estimate than the original 7-plot pool anyway.
+Output: `data/features/agricultural_features_mada.csv` (300 rows) +
+`data/features/mada/<plot_name>.json` per plot.
+
+**Refactor note:** extracted the CSV-row/per-plot-JSON assembly out of
+`run_layer1.py`'s `run_features` into `credit_features.build_feature_table`,
+shared by both the 7-plot and 300-plot pipelines, so the two output
+schemas can't silently drift apart. Re-ran `run_layer1.py --features`
+after the refactor — identical output to before (same 7-row CSV, same
+separation-check numbers).
+
+**Distribution report** (300 plots):
+
+| feature | p5 | p25 | p50 | p75 | p95 |
+|---|---|---|---|---|---|
+| cycles_per_year | 1.21 | 1.61 | 2.01 | 2.01 | 2.42 |
+| peak_amplitude_mean_db | 5.71 | 7.17 | 8.21 | 9.31 | 11.26 |
+| season_length_mean_days | 135.95 | 150.00 | 157.75 | 164.00 | 172.03 |
+
+Zero-canonical-event plots: 3/300 (1.0%). Mean
+`frac_low_confidence_seasons` across the pool: 0.131.
+
+**Figures** (21 total: 12 random, seed=42, + the 5 lowest + 5 highest
+`cycles_per_year`, with overlap deduped): read every one by hand.
+
+- The 3 zero-event plots (`mada_0027`, `mada_0028`, `mada_0111`) show flat,
+  noisy VH oscillating mostly between -14 and -22 dB with only brief,
+  isolated touches near -21 to -24 — no sustained flood-rise-peak-drop
+  cycle anywhere in 2.5 years, on either track. Not a near-threshold miss
+  (nothing sits just above -21 waiting to be caught by a slightly looser
+  threshold) — genuinely flat. Read as non-rice cropland (the plan's own
+  expectation: "some non-rice crops and orchards will score low or zero").
+- The two highest-`cycles_per_year` plots (`mada_0181`, 8 seasons;
+  `mada_0271`, 7 seasons) show clean, dense double-cropping with marks
+  landing correctly on every dip/peak/harvest — no over-detection.
+- One random plot (`mada_0086`) has an isolated single-point spike to
+  -33 dB (neighbors around -19 to -20 dB) that does NOT get flagged as a
+  transplant — confirmed why: the window-3 median of a 3-point neighborhood
+  where one point is a deep outlier returns one of the two *normal*
+  neighboring values, not the outlier, so the smoothing correctly
+  suppresses exactly this kind of single-sample artifact before it reaches
+  the dip-detection threshold. No bug; this is the smoothing step working
+  as designed, worth noting as positive evidence for the algorithm's
+  robustness at scale.
+
+## Task 5 acceptance criteria — all five PASS
+
+1. **≥250 plots extracted, detected, featured end-to-end** — PASS (300/300).
+2. **Median cycles_per_year in [1.0, 3.0]** — PASS (2.01).
+3. **Zero-event plots ≤ 30%** — PASS (1.0%, 3/300); hand-inspected anyway
+   (see above) even though the threshold wasn't breached, since the figures
+   were already being pulled for the required random/extreme sample.
+4. **No NaN/inf in the scaled features CSV** — PASS (checked
+   programmatically, same method as Task 4).
+5. **Runtime and resumability per 5b** — PASS (1.7 min, both correctness
+   and resumability independently verified above).
+
+**Task 5 is APPROVED** by this session's own re-verification (no separate
+Mastermind pass has reviewed this section yet). Outputs:
+`config/plots_mada.csv`, `data/timeseries/mada_*.parquet` (300),
+`data/features/agricultural_features_mada.csv`,
+`data/features/mada/<plot>.json` (300), `data/figures/mada/seasons_*.png`
+(21). Next out-of-scope items unchanged: proxy-label generation (Task 6,
+needs this pool), any modeling, Sentinel-2/NDVI, weather, dashboards —
+none started.

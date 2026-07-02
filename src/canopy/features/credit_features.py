@@ -258,3 +258,61 @@ def compute_calendar_synchrony(plot_events_by_name: dict, pool_plot_names: list,
                 devs.append(min(abs(e["transplant_date"].toordinal() - m) for m in window_medians))
         deviations_by_plot[name] = _safe_mean(devs)
     return deviations_by_plot
+
+
+_CSV_FEATURE_KEYS = (
+    "cycles_per_year",
+    "season_length_mean_days",
+    "season_length_std_days",
+    "peak_amplitude_mean_db",
+    "peak_amplitude_std_db",
+    "growth_rate_mean_db_per_day",
+    "consistency_score",
+    "flood_anomaly_count",
+    "obs_per_year",
+    "frac_low_confidence_seasons",
+    "longest_gap_days",
+    "n_canonical_events",
+    "observed_years",
+)
+
+
+def build_feature_table(plots_df: pd.DataFrame, seasons_by_plot: dict, ts_by_plot: dict, calendar_pool_names: list = None):
+    """Runs compute_plot_features + compute_calendar_synchrony over every
+    plot in plots_df and returns (csv_df, per_plot_json_dict) ready to
+    write out. Shared by the 7-plot Task 4 pipeline and the ~300-plot
+    Task 5 one so the row schema can't drift between them.
+
+    calendar_pool_names: plots whose events define the regional calendar
+    window (see compute_calendar_synchrony); defaults to all of plots_df.
+    """
+    features_by_plot = {}
+    events_by_plot = {}
+    for _, row in plots_df.iterrows():
+        name = row["name"]
+        feats = compute_plot_features(name, ts_by_plot[name], seasons_by_plot[name])
+        features_by_plot[name] = feats
+        events_by_plot[name] = feats["events"]
+
+    all_names = plots_df["name"].tolist()
+    pool_names = calendar_pool_names if calendar_pool_names is not None else all_names
+    synchrony = compute_calendar_synchrony(events_by_plot, pool_names, all_names)
+
+    csv_rows = []
+    per_plot_json = {}
+    for _, row in plots_df.iterrows():
+        name = row["name"]
+        feats = features_by_plot[name]
+        rec = {"plot": name, "role": row["role"]}
+        rec.update({k: feats[k] for k in _CSV_FEATURE_KEYS})
+        rec["calendar_synchrony_days"] = synchrony[name]
+        csv_rows.append(rec)
+        per_plot_json[name] = {
+            **rec,
+            "per_year_counts": feats["per_year_counts"],
+            "events": [
+                {**e, "transplant_date": e["transplant_date"].strftime("%Y-%m-%d")}
+                for e in feats["events"]
+            ],
+        }
+    return pd.DataFrame(csv_rows), per_plot_json

@@ -34,6 +34,26 @@ per plot with a per-year breakdown. See `docs/execution-plan.md` and
 `docs/execution-notes.md` for the detection algorithm, feature definitions,
 and the Mastermind review history behind current thresholds.
 
+## Running the Task 5 scale-up (~300 plots)
+
+```
+.venv/bin/python notebooks/sample_mada_plots.py     # regenerate config/plots_mada.csv (rarely needed, fixed seed)
+.venv/bin/python notebooks/run_bulk_extraction.py   # server-side bulk extraction, resumable
+.venv/bin/python notebooks/run_layer5.py            # season detection + features over the pool
+```
+
+`plots_mada.csv` holds ~300 auto-sampled, *unverified* candidate plots
+(role `paddy_candidate`) across the Kedah rice bowl — kept separate from
+the 7 hand-picked/verified plots in `plots.csv`. `run_bulk_extraction.py`
+uses `reduceRegions` batched server-side (not a per-plot `getInfo` loop);
+full extraction is ~2 minutes and safe to re-run (skips already-cached
+plots). `run_layer5.py` runs the same season-detection/feature code as
+`run_layer1.py --features`, writing
+`data/features/agricultural_features_mada.csv` and
+`data/features/mada/<plot>.json`, plus a sample of figures in
+`data/figures/mada/`. See `docs/execution-notes.md` (Task 5) for the
+sampling methodology and distribution report.
+
 ## Key methodology documents
 
 - [`docs/proxy-label-methodology.md`](docs/proxy-label-methodology.md) — how we obtain
