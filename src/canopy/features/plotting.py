@@ -14,9 +14,21 @@ TRACK_COLORS = {"ASCENDING": "tab:green", "DESCENDING": "tab:blue"}
 
 
 def plot_plot_seasons(
-    plot_name: str, timeseries_df: pd.DataFrame, seasons: list[Season], out_path: Path
+    plot_name: str,
+    timeseries_df: pd.DataFrame,
+    seasons: list[Season],
+    out_path: Path,
+    highlight_window: tuple = None,
+    title_suffix: str = "",
 ) -> Path:
+    """highlight_window: optional (start, end, label) to shade a specific
+    labeled window on the figure — used by Task 6 to show a distress
+    example in the context of the plot's whole history."""
     fig, ax = plt.subplots(figsize=(13, 4.5))
+
+    if highlight_window is not None:
+        start, end, label = highlight_window
+        ax.axvspan(start, end, color="purple", alpha=0.08, zorder=0, label=label)
 
     for (orbit_pass, relative_orbit), track_df in timeseries_df.groupby(["orbit_pass", "relative_orbit"]):
         track_df = track_df.sort_values("date")
@@ -64,7 +76,7 @@ def plot_plot_seasons(
     ax.set_xlabel("date")
     ax.set_title(
         f"{plot_name} — {len(seasons)} season(s) detected across tracks "
-        f"(dashed line = -21 dB dip threshold)"
+        f"(dashed line = -21 dB dip threshold){title_suffix}"
     )
     ax.grid(alpha=0.3)
     ax.legend(loc="upper right", fontsize=8, ncol=2)

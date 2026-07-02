@@ -54,6 +54,23 @@ plots). `run_layer5.py` runs the same season-detection/feature code as
 `data/figures/mada/`. See `docs/execution-notes.md` (Task 5) for the
 sampling methodology and distribution report.
 
+## Running the Task 6 proxy labels
+
+```
+.venv/bin/python notebooks/run_layer6.py
+```
+
+Builds regional season windows from the 300-plot pool's pooled transplant
+dates, labels every (plot, window) per
+`docs/proxy-label-methodology.md`/`docs/execution-plan.md` Task 6, and
+writes `data/labels/season_labels.csv` (every labeled row) and
+`data/training/training_table.csv` (the temporally-firewalled subset —
+Layer 2's direct input, features computed only from observations strictly
+before each window's start). No Earth Engine calls — reuses Task 5's
+cached timeseries. See `docs/execution-notes.md` (Task 6) for the window-
+detection methodology, label criteria, leakage-check design, and the
+training-row-count shortfall under mastermind review.
+
 ## Key methodology documents
 
 - [`docs/proxy-label-methodology.md`](docs/proxy-label-methodology.md) — how we obtain

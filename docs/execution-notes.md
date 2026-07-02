@@ -560,3 +560,234 @@ For the record:
 - Confidence-window alignment: inert at n=7 as measured, adopted for
   consistency; the 0.131 pool-level low-confidence fraction is the honest
   scale-level number to quote.
+
+---
+
+# Task 6 — Proxy distress labels (2026-07-03)
+
+Implements docs/proxy-label-methodology.md over the 300-plot pool. New
+modules: `src/canopy/labels/windows.py` (regional-window detection),
+`src/canopy/labels/proxy_labels.py` (label criteria + season_labels.csv),
+`src/canopy/labels/training.py` (temporal firewall + training_table.csv).
+Driver: `notebooks/run_layer6.py`. No GEE calls needed — everything reuses
+Task 5's cached timeseries and Task 3/4's (unmodified) detection/feature
+code.
+
+## Label unit: regional season windows
+
+Pooled all 300 plots' canonical transplant dates (1347 events) and looked
+at the actual monthly distribution before designing anything — it showed
+two clean annual waves (main season ~Apr–Jul, off season ~Oct–Jan)
+separated by low-density gaps (~Aug–Sep, ~Feb–Mar), confirming the plan's
+expectation directly.
+
+**Design choice (not fully specified by the plan): gap-based 1D
+segmentation, not the cluster-anchor dedup used elsewhere.** `canonical.py`
+and `credit_features.compute_calendar_synchrony` both anchor a cluster to
+its first member — fine at low density (7 plots, or one plot's own
+history), but at 300-plot density the pooled timeline is dense enough for
+consecutive dates to stay under any reasonable tolerance for months,
+risking the entire year chain-merging into one blob. Implemented instead
+in `windows.py`: sort the pool, cut wherever the gap since the previous
+date exceeds `GAP_THRESHOLD_DAYS` (30) — a partition on quiet stretches,
+which is what a window boundary should mean. Verified stable across
+20/25/30/35-day thresholds (same 7-segment structure each time, differing
+only in whether a few noise stragglers get their own tiny segment) —
+adopted 30 for consistency with the rest of the project's tolerance.
+
+Segments under `MIN_WINDOW_EVENTS` (30, ~10% of the pool) are dropped as
+noise. One additional rule, not in the plan text but symmetric with it:
+**the leading segment is dropped if it's a same-day (or near-same-day)
+cluster sitting at the archive's own start date** — `2024-01-03`, n=35,
+span=0 days. This is `transplant_dip_indices`' documented "no preceding
+maximum, auto-pass" edge case firing on many plots' very first observation
+simultaneously (the archive happens to start mid-flood for some plots),
+not a real synchronized planting decision. Symmetric to the plan's own
+explicit trailing-window exclusion, and clearly evidenced (a real wave
+doesn't land on one calendar day for 35 independent plots). Result: **4
+labelable windows** (2024 main, 2024 off, 2025 main, 2025 off) after also
+dropping the trailing 2026-03-20 window per the plan's explicit rule.
+
+## Label criteria — implementation notes
+
+- **Amplitude shortfall** (`proxy_labels.amplitude_reference`): plot's own
+  median peak_amplitude over its OTHER complete seasons if ≥3 exist, else
+  the pool median for that specific window. Margin: -3 dB baseline,
+  -2/-4 dB for the sensitivity report (see below). `canonical_event_summary`
+  doesn't carry harvest_date directly (only transplant_date + length_days,
+  aggregated the same way) — derived it as
+  `transplant_date + length_days` rather than touching Task 4's approved
+  code (`event_harvest_date` helper).
+- **Missed season**: fires (label=1, always — there's no "not missed but
+  also no season" case) when a plot has no canonical event in window w AND
+  was active (had a matched event) in ≥2 of the *chronologically prior*
+  recognized windows. Interpreted "prior windows" as any prior recognized
+  window, not "the same wave type in a prior year" — the latter would need
+  2 prior *same-wave* windows, but at most 1 same-wave window exists this
+  early in the archive (e.g. only one prior "off season" exists before
+  2025's off season), making the criterion permanently unsatisfiable under
+  that stricter reading. Documented as a judgment call, not a plan
+  ambiguity resolved by evidence.
+- **Flood damage**: only ever co-occurs with amplitude_shortfall (the plan's
+  "AND fails criterion 1" makes it a refinement flag, not independent) —
+  confirmed in the data: `criteria_flags` values are exactly
+  `{none, amplitude_shortfall, missed_season, amplitude_shortfall+flood_damage}`,
+  never `flood_damage` alone.
+- Reference/history calculations for the **label** are NOT temporally
+  firewalled (a label can legitimately use the plot's whole history,
+  including seasons chronologically after window w, to ask "was this
+  particular season weak for this plot") — the firewall is a **training-
+  feature** constraint (next section), not a label-definition constraint.
+  The plan's structure keeps these two concerns separate and this
+  implementation preserves that separation.
+
+**Found while testing, not fixed (out of scope, flagging for review):** a
+narrow edge case in the already-approved `seasons.py` local-extrema
+selection. When a single raw upward *spike* sits between two genuinely low
+neighbors (e.g. `mada_0077` ASCENDING: ...,-24.3,-16.38,-23.7,... on
+consecutive passes), the window-3 median at the spike's own position
+computes a value from its low neighbors, correctly identifying "a dip
+happened near here" — but the spike's own index (and thus its own
+unrepresentative raw date) gets reported as the transplant date, since
+that position isn't a tied plateau (the plateau/raw-argmin fix from Task 3
+doesn't apply — there's no tie to break). Effect: the transplant date for
+that specific season is off by about one revisit cycle (~12 days), and in
+6/300 plots (2%) this is severe enough that two adjacent real dips both
+get attributed inside one labeling window, producing a duplicate
+plot/window match (handled defensively — `find_matched_event` takes the
+earliest, documented in code). Verified this does NOT inflate season
+*counts* (both events are locally real, physically-grounded flood
+signatures — this is a date-precision bug, not a false-detection bug), and
+it's rare enough (2%) not to materially affect any label statistic checked
+here. Not fixed: it lives in Task 3/4/5's Mastermind-approved detection
+code, and fixing a raw-spike-vs-plateau distinction is a real algorithm
+change, not something to make unilaterally inside a labeling task.
+
+## Temporal firewall + training table
+
+`training.py`: `truncate_for_cutoff` restricts both the raw timeseries
+(`date < cutoff`) and the season list (`status == "complete" and
+harvest_date < cutoff`) before calling the *unmodified* Task 4
+`build_feature_table` — cutoff-scoping happens entirely by restricting the
+inputs, so trailing features can't silently diverge from the Task 4
+feature definitions. `assert_no_leakage` raises `LeakageError` (not a
+warning) if the max date seen in the truncated inputs isn't strictly
+before the cutoff; called once per window-batch AND redundantly once per
+row (the plan says "required... run every build", so the redundant check
+stays even though the batch-level one already covers it structurally).
+**Ran clean — zero leakage violations across all 3 cutoffs tested.**
+
+## Sensitivity + distribution report
+
+| margin | n labels | prevalence | n positive |
+|---|---|---|---|
+| -2 dB | 1042 | 17.0% | 177 |
+| -3 dB (baseline) | 1042 | 8.1% | 84 |
+| -4 dB | 1042 | 3.0% | 31 |
+
+Prevalence by window (baseline): 2024 main 5.8%, 2024 off 6.2%, 2025 main
+5.2%, 2025 off **16.1%** — the last window's elevated rate is a real
+finding (not a bug — traced to more amplitude_shortfall detections in that
+specific window; plausibly a genuine off-season/monsoon effect worth a
+mention in the thesis, not investigated further here since it doesn't fail
+any acceptance criterion).
+
+Criteria breakdown (1042 total labels): `none` 958, `amplitude_shortfall`
+69, `missed_season` 12, `amplitude_shortfall+flood_damage` 3.
+
+Rows-per-plot (season_labels.csv): min 1, median 4, max 4, mean 3.56 (293
+of 300 plots have ≥1 label row; 7 plots have zero label rows across all 4
+windows — worth a follow-up look if this project continues, not required
+by any acceptance criterion here).
+
+## Figures (6 required, pulled 2 per criterion type)
+
+Read all 6 by hand (`data/figures/labels/`), each with the labeled window
+shaded and the fired criteria in the title:
+
+- **amplitude_shortfall** (`mada_0007`, `mada_0078`): both show a visibly
+  shallow dip-to-peak swing inside the shaded window (~4–5 dB) against a
+  clearly taller swing (~9–11 dB) elsewhere in the same plot's own history
+  — the label matches what a human would call a weak season by eye.
+- **missed_season** (`mada_0042`, `mada_0101`): both show a clean, regular
+  dip-rise-peak-drop rhythm before and after the shaded window, and a flat,
+  noisy, threshold-never-crossed stretch *during* it — a visually obvious
+  "the cycle just didn't happen this time."
+- **amplitude_shortfall+flood_damage** (`mada_0049`, `mada_0201`): both
+  show a double-dip shape — transplant, then an *even deeper* drop shortly
+  after, before finally recovering — consistent with re-flooding/damage
+  during the growth phase rather than a normal single flood-rise-peak arc.
+
+No spurious-looking labels among the 6.
+
+## Task 6 acceptance criteria
+
+1. **≥400 training rows** — **FAIL: 225 rows.** See escalation below.
+2. **Baseline (-3dB) prevalence in [2%, 25%]** — **PASS** (8.1%).
+3. **Leakage check passes, wired to fail loudly** — **PASS** (raises
+   `LeakageError`; zero violations across 3 cutoffs).
+4. **6 distress figures, visibly bad seasons** — **PASS** (see above).
+5. **Report:** prevalence by year/criterion/sensitivity, rows-per-plot,
+   example rows — **PASS** (see above; all in `notebooks/run_layer6.py`
+   console output and `data/labels/task6_summary.json`).
+
+## Escalation: criterion 1 (training rows) — structural, not a bug
+
+**One honest debugging pass, root cause quantified:** the archive is 2.5
+years; MADA seasons in this data run **median 156 days** long
+(mean 156.9); the median transplant-to-transplant gap between a plot's own
+consecutive waves is **180 days**. 64% of seasons take ≥150 days. That
+means a season's harvest typically lands only ~24 days before the *next*
+wave's window opens — there is very little slack. Consequently, most
+plots' off-season-2024 harvest doesn't resolve until *after* main-2025's
+window has already started, so by main-2025's cutoff most plots have only
+1 complete prior season, not 2. Only by the *fourth* window (off-2025) do
+most plots (190/236 eligible rows there) finally clear the ≥2-complete-
+priors bar. The first two windows (main-2024, off-2024) can *never*
+produce eligible rows — 0 and ≤1 prior windows exist for them respectively,
+structurally below the ≥2 threshold regardless of any plot's individual
+history. Row counts by window: main-2024 0, off-2024 1, main-2025 34,
+off-2025 190 → **225 total**.
+
+**Checked for a bug before concluding this is structural:**
+- Verified `n_prior_seasons` counts **canonical** (cross-track-deduped)
+  seasons, not per-track `Season` objects — using per-track counts would
+  let a single physical planting seen by 2 tracks satisfy "≥2 prior
+  seasons" on its own, which is exactly the double-counting the Task 4
+  pre-task explicitly ruled out. Not a bug; switching to per-track counting
+  to inflate the row count would introduce one.
+- Verified the window-detection isn't hiding a smaller, real window that
+  would add historical depth earlier — the 20/25/30/35-day threshold sweep
+  produced the same 4-labelable-window structure every time.
+- Verified `event_harvest_date`'s derivation (`transplant_date +
+  length_days`) against a few individual `Season` objects' own real
+  `harvest_date` — matches to within aggregation rounding, not an
+  off-by-something error inflating apparent season duration.
+
+**This is a genuine archive-length vs. season-length constraint, not
+fixable by adjusting the ≥2-prior-seasons rule** (explicitly "non-
+negotiable" in the plan) **or the window/gap thresholds** (already
+insensitive over a wide range). Two honest paths forward, mirroring the
+Task 3 escalation pattern:
+
+1. **Let more data accumulate.** Once 2026's main season resolves (harvest
+   ~around Q4 2026) it becomes includable, and by then most plots will
+   have 3+ resolved priors — off-2025-style eligibility (190/236 ≈ 80%)
+   should extend to it, roughly doubling the pool. Cheapest, no code
+   change, needs several more months of archive.
+2. **Scale the plot pool** (Task 5 revision, out of this task's scope):
+   eligible-row count scaled roughly linearly with plot count in the
+   current run (225 rows / 300 plots ≈ 0.75/plot) — reaching 400 at the
+   current per-plot rate would need on the order of 530+ plots, a
+   deliberate Task 5 pool-size decision, not something to change
+   unilaterally here.
+
+Recommend the mastermind weigh in on whether 225 rows is acceptable for a
+first modeling pass (Task 7) given the short archive is a known, disclosed
+constraint (echoes the plan's own "2024 may undercount" caveat from Task 3),
+or whether Task 7 should wait for path 1 or 2 above.
+
+**Everything else in Task 6 (criteria 2–5, all outputs) is complete and
+correct as built; only criterion 1's row count is short, for the
+structural reason above — not proceeding to Task 7 without a ruling on
+this, per the plan's escalation clause.**

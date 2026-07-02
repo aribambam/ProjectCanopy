@@ -1,0 +1,211 @@
+"""Proxy distress labels — one row per (plot, regional season window).
+
+See docs/proxy-label-methodology.md for the why (anti-circularity firewall,
+validation plan) and docs/execution-plan.md Task 6 for the exact label
+definition this implements. Distress = 1 if ANY of:
+
+1. amplitude_shortfall — season's peak amplitude < reference - margin_db.
+2. missed_season — no transplant in a window where the plot is
+   historically active (planted in >=2 prior recognized windows).
+3. flood_damage — a flood anomaly inside the season's growth phase, AND
+   the season already fails criterion 1 (this is a refinement flag, never
+   independent of amplitude_shortfall).
+
+in_progress seasons are never label targets (their outcome isn't known
+yet) — a (plot, window) with an in_progress match is skipped entirely, not
+labeled 0. A plot with no season in a window it was never historically
+active in is also skipped — "missed" is only meaningful for a plot that
+actually had a pattern to miss.
+"""
+
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+
+from canopy.features.canonical import DEFAULT_TOLERANCE_DAYS, cluster_canonical_events
+from canopy.features.credit_features import canonical_event_summary, detect_flood_anomalies
+
+AMPLITUDE_MARGIN_DB_DEFAULT = 3.0
+MIN_OWN_SEASONS_FOR_OWN_REFERENCE = 3
+MIN_PRIOR_WINDOWS_FOR_HISTORICAL_ACTIVITY = 2
+
+
+def build_events_by_plot(plots_df: pd.DataFrame, seasons_by_plot: dict, tolerance_days: int = DEFAULT_TOLERANCE_DAYS) -> dict:
+    events_by_plot = {}
+    for name in plots_df["name"]:
+        clusters = cluster_canonical_events(seasons_by_plot[name], tolerance_days=tolerance_days)
+        events = sorted((canonical_event_summary(c) for c in clusters), key=lambda e: e["transplant_date"])
+        events_by_plot[name] = events
+    return events_by_plot
+
+
+def plot_flood_anomaly_dates(ts_df: pd.DataFrame, seasons: list, tolerance_days: int = DEFAULT_TOLERANCE_DAYS) -> list:
+    """Deduped flood-anomaly dates for one plot, across all its tracks —
+    same dedup approach as credit_features.compute_plot_features's feature
+    #7 (a real anomaly can be seen by more than one track)."""
+    all_transplants = [s.transplant_date for s in seasons]
+    raw = []
+    for _, track_df in ts_df.groupby(["orbit_pass", "relative_orbit"]):
+        raw.extend(detect_flood_anomalies(track_df, all_transplants))
+    clusters = []
+    for d in sorted(raw):
+        placed = False
+        for c in clusters:
+            if abs((c[0] - d).days) <= tolerance_days:
+                c.append(d)
+                placed = True
+                break
+        if not placed:
+            clusters.append([d])
+    return [c[0] for c in clusters]
+
+
+def event_harvest_date(event: dict):
+    """canonical_event_summary doesn't carry harvest_date directly (only
+    transplant_date + length_days, mean-aggregated across cluster members
+    the same way) — derive it the same way rather than touching Task 4's
+    approved code. None for in_progress events (no length_days)."""
+    if event["status"] != "complete" or event["length_days"] is None:
+        return None
+    return event["transplant_date"] + pd.Timedelta(days=event["length_days"])
+
+
+def find_matched_event(events: list, window) -> dict:
+    """The plot's canonical event (if any) whose transplant falls in this
+    window. Windows are built from these same events with a gap-based cut,
+    so at most one should match; defensively returns the earliest."""
+    matches = [e for e in events if window.start <= e["transplant_date"] <= window.end]
+    return matches[0] if matches else None
+
+
+def amplitude_reference(this_event: dict, own_events: list, window, margin_db: float):
+    """Reference peak_amplitude_db for the amplitude-shortfall criterion.
+    Plot's own OTHER complete seasons if it has >=3; else the pool median
+    of other plots' complete seasons within this same window."""
+    own_others = [
+        e["peak_amplitude_db"]
+        for e in own_events
+        if e is not this_event and e["status"] == "complete"
+    ]
+    if len(own_others) >= MIN_OWN_SEASONS_FOR_OWN_REFERENCE:
+        return float(np.median(own_others)), "own_history", len(own_others)
+
+    pool_vals = [
+        e["peak_amplitude_db"] for _, e in window.plot_events if e["status"] == "complete"
+    ]
+    if not pool_vals:
+        return None, "pool_window", 0
+    return float(np.median(pool_vals)), "pool_window", len(pool_vals)
+
+
+@dataclass
+class LabelRow:
+    plot: str
+    window_id: str
+    window_start: pd.Timestamp
+    window_end: pd.Timestamp
+    label: int
+    criteria_flags: str
+    n_prior_seasons: int
+    confidence_context: str
+    peak_amplitude_db: float
+    reference_db: float
+    reference_source: str
+
+
+def label_plot_window(
+    plot_name: str,
+    window,
+    prior_windows: list,
+    events_by_plot: dict,
+    flood_dates_by_plot: dict,
+    margin_db: float = AMPLITUDE_MARGIN_DB_DEFAULT,
+) -> LabelRow:
+    """Returns None if this (plot, window) is excluded entirely (in-progress
+    match, or no season and not historically active)."""
+    events = events_by_plot[plot_name]
+    this_event = find_matched_event(events, window)
+
+    if this_event is not None and this_event["status"] == "in_progress":
+        return None
+
+    n_prior_seasons = sum(
+        1
+        for e in events
+        if e["status"] == "complete" and event_harvest_date(e) is not None and event_harvest_date(e) < window.start
+    )
+
+    if this_event is not None:
+        ref_db, ref_source, _ = amplitude_reference(this_event, events, window, margin_db)
+        amp_fired = ref_db is not None and this_event["peak_amplitude_db"] < ref_db - margin_db
+        flood_dates = flood_dates_by_plot[plot_name]
+        this_harvest = event_harvest_date(this_event)
+        flood_fired = amp_fired and this_harvest is not None and any(
+            this_event["transplant_date"] <= d <= this_harvest for d in flood_dates
+        )
+        flags = []
+        if amp_fired:
+            flags.append("amplitude_shortfall")
+        if flood_fired:
+            flags.append("flood_damage")
+        return LabelRow(
+            plot=plot_name,
+            window_id=window.window_id,
+            window_start=window.start,
+            window_end=window.end,
+            label=1 if flags else 0,
+            criteria_flags=",".join(flags) if flags else "none",
+            n_prior_seasons=n_prior_seasons,
+            confidence_context=this_event["confidence"],
+            peak_amplitude_db=this_event["peak_amplitude_db"],
+            reference_db=ref_db,
+            reference_source=ref_source,
+        )
+
+    # No season in this window — only "missed" if historically active.
+    active_prior_matches = [
+        find_matched_event(events, w) for w in prior_windows
+    ]
+    n_active = sum(1 for m in active_prior_matches if m is not None)
+    if n_active < MIN_PRIOR_WINDOWS_FOR_HISTORICAL_ACTIVITY:
+        return None  # never active in this wave — excluded, not labeled
+
+    last_active = next((m for m in reversed(active_prior_matches) if m is not None), None)
+    return LabelRow(
+        plot=plot_name,
+        window_id=window.window_id,
+        window_start=window.start,
+        window_end=window.end,
+        label=1,
+        criteria_flags="missed_season",
+        n_prior_seasons=n_prior_seasons,
+        confidence_context=last_active["confidence"] if last_active else "unknown",
+        peak_amplitude_db=None,
+        reference_db=None,
+        reference_source=None,
+    )
+
+
+def build_season_labels(
+    plots_df: pd.DataFrame,
+    seasons_by_plot: dict,
+    ts_by_plot: dict,
+    windows: list,
+    margin_db: float = AMPLITUDE_MARGIN_DB_DEFAULT,
+) -> pd.DataFrame:
+    events_by_plot = build_events_by_plot(plots_df, seasons_by_plot)
+    flood_dates_by_plot = {
+        name: plot_flood_anomaly_dates(ts_by_plot[name], seasons_by_plot[name])
+        for name in plots_df["name"]
+    }
+
+    rows = []
+    for w_idx, window in enumerate(windows):
+        prior_windows = windows[:w_idx]
+        for name in plots_df["name"]:
+            row = label_plot_window(name, window, prior_windows, events_by_plot, flood_dates_by_plot, margin_db)
+            if row is not None:
+                rows.append(row)
+
+    return pd.DataFrame([r.__dict__ for r in rows])
