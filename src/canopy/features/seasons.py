@@ -1,0 +1,217 @@
+"""Season detection from a single (plot, track) Sentinel-1 VH series.
+
+Physics: flooded paddy is radar-dark (VH dip = transplanting); growing canopy
+raises VH to a peak at max biomass; harvest drops VH back down. One
+dip-rise-peak-drop is one cropping cycle. See docs/sentinel1-feature-set.md.
+
+Detection runs per track (one orbit_pass + relative_orbit series) — never
+across tracks, since mixing viewing geometries reintroduces the level shifts
+this whole pipeline exists to avoid. Cross-track agreement is only used
+afterwards, to upgrade confidence.
+"""
+
+from dataclasses import dataclass, field
+
+import numpy as np
+import pandas as pd
+
+DIP_VH_THRESHOLD_DB = -21.0
+DIP_MIN_DROP_DB = 4.0
+MIN_SEASON_DAYS = 70
+MAX_SEASON_DAYS = 200
+MIN_OBS_FOR_CONFIDENCE = 5
+CROSS_TRACK_TRANSPLANT_TOLERANCE_DAYS = 20
+
+
+@dataclass
+class Season:
+    track: str
+    transplant_date: pd.Timestamp
+    peak_date: pd.Timestamp
+    harvest_date: pd.Timestamp
+    peak_amplitude_db: float
+    length_days: int
+    n_obs: int
+    confidence: str = "low"
+
+
+@dataclass
+class Rejection:
+    track: str
+    reason: str
+    transplant_date: pd.Timestamp = None
+
+
+def smooth(vh: pd.Series) -> np.ndarray:
+    """Rolling median, window 3, centered. Edges use whatever window is available."""
+    return vh.rolling(window=3, center=True, min_periods=1).median().to_numpy()
+
+
+def local_extrema(smoothed: np.ndarray, raw: np.ndarray) -> tuple[list[int], list[int]]:
+    """Extrema of the smoothed series; edge points count if extreme vs. their
+    one neighbor.
+
+    The window-3 median smoothing routinely produces runs of equal
+    consecutive values around a real dip/peak (a plateau), which a naive
+    strict `<`/`>` comparison never flags — the tie defeats itself on both
+    sides. Plateaus are grouped and compared as a unit instead; the returned
+    index is the raw observation within the plateau closest to the true
+    extreme, per "report dates from nearest raw observation".
+    """
+    n = len(smoothed)
+    plateaus = []
+    i = 0
+    while i < n:
+        j = i
+        while j + 1 < n and smoothed[j + 1] == smoothed[i]:
+            j += 1
+        plateaus.append((i, j))
+        i = j + 1
+
+    minima, maxima = [], []
+    for k, (s, e) in enumerate(plateaus):
+        v = smoothed[s]
+        left_v = smoothed[plateaus[k - 1][0]] if k > 0 else None
+        right_v = smoothed[plateaus[k + 1][0]] if k < len(plateaus) - 1 else None
+        is_min = (left_v is None or v < left_v) and (right_v is None or v < right_v)
+        is_max = (left_v is None or v > left_v) and (right_v is None or v > right_v)
+        if is_min:
+            minima.append(s + int(np.argmin(raw[s : e + 1])))
+        if is_max:
+            maxima.append(s + int(np.argmax(raw[s : e + 1])))
+    return minima, maxima
+
+
+def transplant_dip_indices(values: np.ndarray, minima: list[int], maxima: list[int]) -> list[int]:
+    """Local minima that are radar-dark AND a sharp drop from the preceding peak.
+
+    If a minimum sits before any observed peak (series starts mid-flood), the
+    drop condition is treated as satisfied by the absolute threshold alone —
+    there is no prior data to compare against.
+    """
+    dips = []
+    for i in minima:
+        preceding_maxima = [m for m in maxima if m < i]
+        if preceding_maxima:
+            drop = values[preceding_maxima[-1]] - values[i]
+        else:
+            drop = (max(values[:i]) - values[i]) if i > 0 else float("inf")
+        if values[i] < DIP_VH_THRESHOLD_DB and drop >= DIP_MIN_DROP_DB:
+            dips.append(i)
+    return dips
+
+
+def detect_track_seasons(track_df: pd.DataFrame, track_name: str) -> tuple[list[Season], list[Rejection]]:
+    """track_df: one (plot, orbit_pass, relative_orbit) series, sorted by date."""
+    dates = track_df["date"].to_numpy()
+    raw = track_df["VH"].to_numpy()
+    smoothed = smooth(track_df["VH"])
+    minima, maxima = local_extrema(smoothed, raw)
+    dips = transplant_dip_indices(smoothed, minima, maxima)
+
+    seasons, rejections = [], []
+    for k, dip in enumerate(dips):
+        window_end = dips[k + 1] if k + 1 < len(dips) else len(smoothed)
+        if window_end <= dip + 1:
+            continue
+        peak_offset = int(np.argmax(smoothed[dip:window_end]))
+        peak = dip + peak_offset
+        if peak == dip:
+            rejections.append(Rejection(track_name, "no rise after dip", pd.Timestamp(dates[dip])))
+            continue
+        midpoint = (smoothed[dip] + smoothed[peak]) / 2.0
+        # Harvest search includes the next dip's own index: a field can go
+        # straight from harvest into the next flood with no intermediate
+        # sample between them, and that next dip is obviously below the
+        # midpoint. Excluding it wrongly rejected fast-turnaround seasons
+        # as "no harvest observed" even though the drop is right there.
+        harvest_search_end = window_end + 1 if k + 1 < len(dips) else window_end
+        harvest = next(
+            (j for j in range(peak + 1, harvest_search_end) if smoothed[j] <= midpoint),
+            None,
+        )
+        if harvest is None:
+            rejections.append(Rejection(track_name, "no harvest observed before next dip/series end", pd.Timestamp(dates[dip])))
+            continue
+
+        transplant_date = pd.Timestamp(dates[dip])
+        harvest_date = pd.Timestamp(dates[harvest])
+        length_days = (harvest_date - transplant_date).days
+        n_obs = harvest - dip + 1
+
+        if not (MIN_SEASON_DAYS <= length_days <= MAX_SEASON_DAYS):
+            rejections.append(
+                Rejection(track_name, f"length_days={length_days} outside [{MIN_SEASON_DAYS},{MAX_SEASON_DAYS}]", transplant_date)
+            )
+            continue
+
+        seasons.append(
+            Season(
+                track=track_name,
+                transplant_date=transplant_date,
+                peak_date=pd.Timestamp(dates[peak]),
+                harvest_date=harvest_date,
+                peak_amplitude_db=float(smoothed[peak] - smoothed[dip]),
+                length_days=length_days,
+                n_obs=n_obs,
+            )
+        )
+    return seasons, rejections
+
+
+def assign_confidence(seasons: list[Season]) -> None:
+    """Mutates seasons in place: high if corroborated by another track within
+    +/-20 days of transplant, else low/high by observation count."""
+    for s in seasons:
+        corroborated = any(
+            other.track != s.track
+            and abs((other.transplant_date - s.transplant_date).days) <= CROSS_TRACK_TRANSPLANT_TOLERANCE_DAYS
+            for other in seasons
+        )
+        if corroborated:
+            s.confidence = "high"
+        elif s.n_obs < MIN_OBS_FOR_CONFIDENCE:
+            s.confidence = "low"
+        else:
+            s.confidence = "medium"
+
+
+def detect_plot_seasons(timeseries_df: pd.DataFrame) -> tuple[list[Season], list[Rejection]]:
+    """timeseries_df: full per-plot frame (date, VV, VH, orbit_pass, relative_orbit)."""
+    all_seasons, all_rejections = [], []
+    for (orbit_pass, relative_orbit), track_df in timeseries_df.groupby(["orbit_pass", "relative_orbit"]):
+        track_name = f"{orbit_pass}_{relative_orbit}"
+        track_df = track_df.sort_values("date").reset_index(drop=True)
+        seasons, rejections = detect_track_seasons(track_df, track_name)
+        all_seasons.extend(seasons)
+        all_rejections.extend(rejections)
+    assign_confidence(all_seasons)
+    all_seasons.sort(key=lambda s: (s.track, s.transplant_date))
+    return all_seasons, all_rejections
+
+
+def seasons_to_dict(plot_name: str, seasons: list[Season], rejections: list[Rejection]) -> dict:
+    return {
+        "plot": plot_name,
+        "seasons": [
+            {
+                "track": s.track,
+                "transplant_date": s.transplant_date.strftime("%Y-%m-%d"),
+                "peak_date": s.peak_date.strftime("%Y-%m-%d"),
+                "harvest_date": s.harvest_date.strftime("%Y-%m-%d"),
+                "peak_amplitude_db": round(s.peak_amplitude_db, 2),
+                "length_days": s.length_days,
+                "n_obs": s.n_obs,
+                "confidence": s.confidence,
+            }
+            for s in seasons
+        ],
+        "rejected_seasons": [
+            {
+                "track": r.track,
+                "reason": r.reason,
+                "near_date": r.transplant_date.strftime("%Y-%m-%d") if r.transplant_date is not None else None,
+            }
+            for r in rejections
+        ],
+    }

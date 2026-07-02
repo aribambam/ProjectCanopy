@@ -1,0 +1,104 @@
+# Execution Notes — Layer 1
+
+Written per the execution plan's Escalation clause: acceptance criterion 2
+still fails after one honest debugging pass. Not tuning thresholds further
+by hand — flagging for mastermind review instead.
+
+## Status of acceptance criteria
+
+1. **Forest control detects ZERO seasons** — PASS. `control_forest_04` VH
+   stays in [-18.0, -11.8] dB across both tracks over the full 2024-01 →
+   2026-07 window, never close to the -21 dB dip threshold.
+2. **Paddy plots average 1.5–2.5 seasons/year over 2025–2026** — **FAIL**.
+   Measured average: **1.33/yr** (12 canonical seasons across 6 paddy plots
+   over a 1.508-year window). See breakdown and hypothesis below.
+3. **Expected dB ranges** — PASS. Paddy plots range roughly -34 to -14.4 dB;
+   no positive/near-zero values.
+4. **Figures visually correct** — PASS. Read every `data/figures/seasons_*.png`
+   by hand; transplant/peak/harvest marks land on the actual dips/peaks/drops
+   on all 6 paddy plots and the control. No spurious marks.
+5. **Runs end-to-end via one script** — PASS. `.venv/bin/python notebooks/run_layer1.py`.
+
+## What was fixed during the debugging pass (real bugs, not threshold tuning)
+
+1. **Plateau tie-breaking bug in local-extrema detection.** The window-3
+   rolling median routinely produces runs of *equal* consecutive smoothed
+   values around a real dip (e.g. two samples both at -25.66 dB). A naive
+   strict `<`/`>` neighbor comparison never flags a tie as a local extremum —
+   it defeats itself on both sides — so several genuine transplant dips were
+   silently skipped (e.g. `kedah_A`'s 2025-06 dip). Fixed by grouping
+   consecutive equal-valued smoothed points into plateaus and comparing
+   plateaus as a unit; the reported index is the raw observation within the
+   plateau closest to the true extreme.
+2. **Off-by-one in the harvest search window.** `range(peak+1, window_end)`
+   with `window_end = next_dip_index` excluded the next dip's own point from
+   the harvest search. When a field goes from harvest almost straight into
+   the next flood (no intermediate sample crosses the dip/peak midpoint),
+   the season was wrongly rejected as "no harvest observed" even though the
+   drop is right there at the next dip. Fixed by extending the harvest
+   search to include the next dip's index when one exists.
+3. **Single-point sensor artifact.** `kedah_gurun_03` had one GRD scene
+   (2025-04-15, ASCENDING) at VH = -48.2 dB, sandwiched between -18.0 and
+   -25.4 dB neighbors — physically implausible even for specular flooded
+   water (paddy floor is ~-28 to -30 dB in this dataset). Added a
+   `VH_PHYSICAL_FLOOR_DB = -35` floor in `extraction.py` that drops such
+   scenes before they reach detection. This is a data-quality guard, not a
+   change to the season-detection thresholds themselves.
+
+These three fixes moved the measured average from 1.22/yr to 1.33/yr. Still
+short of the 1.5 floor.
+
+## Hypothesis for the remaining shortfall
+
+**Right-censoring at the data window's trailing edge.** The extraction runs
+`2024-01-01 → today (2026-07-03)`. A season needs an *observed* harvest
+(smoothed VH crossing back below the dip/peak midpoint) to count; a field
+transplanted in spring 2026 whose canopy is still rising as of today has no
+harvest yet and is correctly excluded — but that means any season still
+in-progress at the query date is invisible to the criterion 2 count, biasing
+it downward. Evidence: rerunning detection and looking at "no harvest
+observed" rejections with `transplant_date >= 2025-01-01`:
+
+| plot | 2025 full-year seasons (raw, pre-dedup) | right-censored candidates since 2025 |
+|---|---|---|
+| kedah_north_01 | 4 | 2026-04-16, 2026-05-28 |
+| kedah_alor_02 | 3 | 2025-11-23, 2026-06-09 |
+| kedah_gurun_03 | 3 | 2025-10-30, 2026-05-16 |
+| kedah_A | 2 | 2025-11-23 |
+| kedah_B | 3 | 2025-11-29 |
+| kedah_C | 0 | (none) |
+
+5 of 6 paddy plots have at least one plausible transplant dip near the
+window's trailing edge that is being held back purely because no harvest
+crossing has been observed yet — not because the detector missed it. If even
+half of these resolve into real seasons on the next data pull, the average
+would land inside [1.5, 2.5].
+
+**Separately, `kedah_C` looks like a real outlier, not a detector bug.**
+Unlike the other 5 paddy plots — which all show clean dip→rise→peak→drop
+cycles by eye — `kedah_C`'s VH after 2024-10 oscillates in a narrow band
+(roughly -14 to -22 dB) and never cleanly crosses the -21 dB dip threshold
+again through mid-2026. It contributes 0 seasons to the 2025-2026 window
+(0 even before dedup). Visual inspection of `data/figures/seasons_kedah_C.png`
+doesn't show a missed dip sitting just above threshold — the pattern is
+genuinely flatter than the other plots. Possible causes: this plot may be
+single-cropping rather than double-cropping (the plan already flags this as
+expected farmer heterogeneity), or the 125 m buffer boundary may include a
+non-flooding edge (road, bund, drainage) that dilutes the per-plot mean
+backscatter below the paddy plots' typical amplitude. Not resolved here;
+would need a smaller/adjusted plot geometry or ground-truth to disambiguate,
+which is a threshold/geometry change, not something to hand-tune to pass
+this criterion.
+
+## Recommendation
+
+Both effects are plausible and neither is fixable by adjusting the -21 dB /
+4 dB / 70–200 day thresholds without risking overfitting the detector to
+this particular snapshot of data (exactly what the plan's escalation clause
+warns against). Two honest paths forward, for the mastermind to weigh in on:
+
+1. Let more data accumulate (the right-censored seasons above should
+   resolve naturally within 1–2 months) and re-run — cheapest, no code change.
+2. Treat `kedah_C` as a genuine single-cropping / non-representative plot
+   and either exclude it from the seasons/year average or investigate its
+   plot geometry — this is a data/methodology question, not a detector fix.
