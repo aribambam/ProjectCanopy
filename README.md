@@ -69,7 +69,27 @@ Layer 2's direct input, features computed only from observations strictly
 before each window's start). No Earth Engine calls — reuses Task 5's
 cached timeseries. See `docs/execution-notes.md` (Task 6) for the window-
 detection methodology, label criteria, leakage-check design, and the
-training-row-count shortfall under mastermind review.
+training-row-count shortfall under mastermind review (resolved in Task 6b
+by extending the archive to 2021).
+
+## Running the Task 7 credit-risk models
+
+```
+.venv/bin/python notebooks/run_layer7.py
+```
+
+Trains LogReg / XGBoost / feedforward NN on `data/training/training_table.csv`
+(window 2022-10-04 excluded from the primary run per Mastermind ruling —
+see `docs/execution-notes.md` Task 6b), with hyperparameters selected via
+grouped-by-plot CV on training windows only, then evaluates a genuine
+temporal holdout (train through 2024-10-17, test on the two 2025 windows)
+exactly once. Also runs a spatial leave-block-out CV, the two required
+ablations (± window 2022-10-04, ± the observation-quality feature family),
+and SHAP explainability on the final XGBoost. Saves models to
+`data/models/*.joblib`, full metrics to `data/models/metrics.json`, and a
+SHAP summary figure to `data/models/shap_summary.png`. See
+`docs/execution-notes.md` (Task 7) for the full results, including an
+investigated red flag in feature attribution.
 
 ## Key methodology documents
 
