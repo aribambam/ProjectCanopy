@@ -109,6 +109,30 @@ WOULD be worth if it existed at that strength. Outputs:
 `docs/execution-notes.md` (Task 8) for the full results and the
 conditional-simulation disclosure this task is built around.
 
+## Running the Task 9 reports + dashboard (Layer 3, thin demo)
+
+```
+.venv/bin/python notebooks/run_layer9.py     # score all 300 plots, route, generate narratives, run faithfulness test
+.venv/bin/python notebooks/run_dashboard.py   # serve the dashboard at http://127.0.0.1:8000/
+```
+
+Deliberately the thinnest layer — legible to a loan officer, not a
+product. `run_layer9.py` refits the Task 7 headline (11-feature) XGBoost
+on all labeled data (`data/models/xgboost_11feat.joblib`), scores all 300
+mada plots as-of-today, applies the confidence-routing layer (worst-decile
+observation gap OR <3 observed cycles → `manual_review`, no displayed
+score), renders a fully deterministic narrative per plot (no LLM — an
+optional wording-only polish pass exists strictly behind an
+`ANTHROPIC_API_KEY` check), and runs the faithfulness unit test
+(`tests/test_narrative_faithfulness.py`) as part of the same command —
+it fails loudly if any narrative's numbers or directional language drift
+from its source data. `run_dashboard.py` serves a single static HTML/JS
+page (no build chain) over a small FastAPI backend reading only
+`data/scores/*` and cached VH figures — no Earth Engine calls at serve
+time. See `docs/execution-notes.md` (Task 9) for the full results,
+including two investigated red flags in the scoring/routing pipeline
+(one directly analogous to Task 7's).
+
 ## Key methodology documents
 
 - [`docs/proxy-label-methodology.md`](docs/proxy-label-methodology.md) — how we obtain

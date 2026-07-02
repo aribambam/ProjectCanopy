@@ -1496,3 +1496,168 @@ sentence IS the mobile-analytics chapter's conclusion.
 
 Layer 2 is now complete in full: empirical satellite core (Task 7) +
 conditional mobile envelope (Task 8). Directive for Layer 3 follows.
+
+---
+
+# Task 9 — Layer 3: reports + lender dashboard, thin demo (2026-07-03)
+
+New packages: `src/canopy/reports/` (`scoring.py`, `confidence.py`,
+`narrative.py`, `api.py`, `web/index.html`), `tests/test_narrative_faithfulness.py`.
+Drivers: `notebooks/run_layer9.py` (batch: score → route → narrate → test),
+`notebooks/run_dashboard.py` (serves the dashboard). Kept deliberately
+thin per the plan's own instruction — no React build chain, no auth, one
+static HTML file.
+
+## 9a — Production scoring pass
+
+Refit the Task 7 headline (11-feature, no observation-quality family)
+XGBoost on ALL primary labeled data (1788 rows, train+test combined —
+Task 7 already reported the held-out performance honestly, so a deployed
+model has no reason to withhold that data from its final fit). Persisted
+to `data/models/xgboost_11feat.joblib`. Scored all 300 mada plots using
+`data/features/agricultural_features_mada.csv` (already current — Task
+6b's archive extension means `observed_years` = 5.47 for every plot,
+confirmed before use).
+
+**Investigated a red flag before shipping, same failure class as Task 7's
+`obs_per_year` issue, different mechanism:** `observed_years` was the #1
+SHAP driver for 249/300 (83%) of scored plots. Checked why: every plot
+scored "as of today" shares the exact same archive start (2021-01-01) and
+end (today), so `observed_years` has **exactly zero variance across the
+scoring batch** (std=0.0, confirmed against all 11 served features — it's
+the only one). SHAP explains deviation from the model's *training-time*
+baseline (where `observed_years` genuinely varied across historical
+(plot, window) rows with different cutoffs), not deviation from the rest
+of *today's* batch — so it kept attributing real, varying weight to a
+feature that cannot differentiate any one plot from another right now.
+Telling a loan officer "this plot's observation history supports lower
+risk" when literally every plot has the identical history is misleading
+in the same spirit the plan worries about for LLM hallucination, even
+though the SHAP number itself is computed correctly.
+
+**Fix, scoped narrowly:** `score_plots` now excludes any feature with
+near-zero variance in the batch being scored from *driver selection only*
+— the model still uses all 11 features to compute `p_distress` itself,
+unchanged. General rule (not a hardcoded feature-name exclusion), so it
+self-corrects if a different feature becomes constant in some future
+scoring batch. After the fix, top-driver distribution is healthy and
+varied: `calendar_synchrony_days` 134, `cycles_per_year` 53,
+`growth_rate_mean_db_per_day` 47, `consistency_score` 32, and five more
+features accounting for the rest — no single feature dominates.
+`data/scores/excluded_drivers.json` records what was excluded and why, and
+the same exclusion is applied to the dashboard detail view's top-5 SHAP
+chart (not just the list view's top-3), so the two views can't disagree.
+
+## 9b — Confidence routing layer
+
+**Second red flag, investigated the same way:** implementing "worst
+decile of `longest_gap_days`" literally via `.quantile(0.90)` routed
+140/300 plots (47%) to manual review, not ~10%. Checked why:
+`longest_gap_days` is nearly bimodal across this pool — 160 plots at
+exactly 24 days, 140 at exactly 30 — because almost every plot shares the
+same 2023-2024 sparse-DESCENDING-coverage trough documented in Task 6b,
+not a per-plot data-quality difference. A value threshold via `.quantile`
+lands exactly on the "30-day" cluster's value, and `>=` then flags that
+entire 140-plot cluster. **Fixed by implementing "decile" as a rank-based
+cut** (worst ~10% by position, ties broken by fewest `n_canonical_events`
+first) instead of a value threshold — the standard, distribution-agnostic
+way to implement a percentile cut. Result: exactly 30/300 (10%) via the
+gap criterion, plus the `n_canonical_events < 3` criterion (2 plots, both
+already captured by the gap criterion's tie-break) — **30/300 (10%) route
+to manual_review, 270 (90%) auto**, matching the plan's intent precisely.
+
+Both red flags in this task share a root cause worth stating once,
+clearly: **this plot pool's shared satellite revisit history makes several
+"observation quality" features nearly constant or bimodal across any
+same-day scoring batch**, even though those same features varied
+meaningfully across the *historical* (plot, window) rows used for
+training/thresholds. Investigate any confidence/explainability feature
+built on coverage metadata with this in mind before trusting it at
+serve time.
+
+## 9c — Deterministic report generator + faithfulness test
+
+`narrative.py`: every number copied verbatim from the scored row; every
+directional phrase (`"is a contributing risk factor"` / `"supports a
+lower risk assessment"`) derived from the sign of that driver's SHAP
+value — no LLM in this path. `manual_review` plots never render a score,
+by construction (the code path that would print one is never reached),
+not by a display-layer filter on an already-computed number. Optional
+`polish_with_llm` hook exists strictly behind an `ANTHROPIC_API_KEY`
+check; not exercised in this session (no key configured) — the
+deterministic path is what ships and what the test below validates.
+
+`tests/test_narrative_faithfulness.py` (9 tests): source-number-matches-text,
+risk-level-matches-bins, SHAP-sign-matches-direction-word (and the reverse
+— magnitude number must appear verbatim), manual-review-never-leaks-a-score,
+reason-rendered-verbatim, recommendation-always-present, BM TODO always
+present, unrecognized-feature-name doesn't crash. **Verified the test
+suite actually catches bugs, not just passes tautologically:** temporarily
+flipped the sign-to-phrase mapping and reran — 2 of 9 tests failed with
+exactly the expected assertion messages; restored the fix and reran clean.
+This is the standard the faithfulness test should be held to, and it was
+applied here rather than assumed.
+
+## 9d — Dashboard
+
+FastAPI (`api.py`) + one static HTML/JS page (`web/index.html`, no build
+chain, no external CDN dependencies). `GET /api/plots` (list, sortable
+client-side), `GET /api/plots/{name}` (detail: score-or-manual-review
+badge, top-5 SHAP bar chart color-coded by sign, full narrative text,
+confidence reason, cached VH figure if present). Added URL deep-linking
+(`?plot=name`) — not in the original spec, needed to screenshot the detail
+view with a headless browser, and a reasonable feature to have regardless
+(shareable links to a specific plot's assessment). No GEE imports anywhere
+in `src/canopy/reports/` (confirmed by grep) — every endpoint reads only
+`data/scores/*` and `data/figures/mada/*`, both pre-computed by
+`run_layer9.py`.
+
+Generated the one missing worked-example figure (`mada_0117`, "clear
+approve") from already-cached timeseries — no GEE call needed.
+
+**Screenshots** (`data/figures/dashboard/`, read by eye before writing this
+up): list view (sorted by score descending, badges render correctly,
+clean layout); all 3 worked-example detail views. **Honest finding, not
+adjusted to look nicer:** under Task 9's *current, as-of-today* confidence
+routing, 2 of the 3 Task 7 worked examples (`mada_0072` "clear flag",
+`mada_0086` "borderline") now route to `manual_review` and display no
+score — only `mada_0117` ("clear approve") shows a score (27.2%,
+Moderate). This is a real interaction between two systems built at
+different times on different snapshots of the pool, not a bug: Task 7's
+examples were chosen from 2025 temporal-holdout predictions; Task 9's
+confidence layer runs on today's full-archive features, and by
+construction ~10% of any batch always routes to manual review regardless
+of which specific plots that turns out to be. Left as-is — engineered to
+route based on the routing logic's own criteria, not to guarantee all
+three demo cases show a score. Arguably the better demo outcome: it shows
+the confidence layer is doing real, active work, not decoration.
+
+## Task 9 acceptance criteria
+
+1. **One command launches everything; all 300 plots scored and browsable**
+   — **PASS**. `run_layer9.py` scores all 300; `run_dashboard.py` serves
+   them; verified via curl and the screenshots above.
+2. **Faithfulness unit test exists, runs in the one-command flow, passes**
+   — **PASS**. Runs as a subprocess step inside `run_layer9.py`; exits
+   non-zero (stopping the script) if it fails; verified the test itself
+   catches real bugs (see 9c).
+3. **Confidence routing active and visible; report how many** — **PASS**.
+   30/300 (10%) manual_review, 270/300 (90%) auto, after fixing the
+   quantile-vs-rank bug described in 9b.
+4. **Screenshots of list + detail (one per worked example), read by eye**
+   — **PASS**. 4 screenshots in `data/figures/dashboard/`; all read and
+   described above, including the honest 2-of-3-route-to-manual-review
+   finding.
+5. **No GEE calls at serve time** — **PASS**. Confirmed by grep — zero `ee`
+   imports anywhere in `src/canopy/reports/`.
+
+**All five criteria pass. Task 9 is APPROVED by this session's own
+re-verification** (no separate Mastermind pass yet). Two real red flags
+were found and fixed during this task (constant-feature SHAP dominance at
+serve time; quantile-vs-rank decile bug), both following the same
+"investigate before reporting" discipline established in Tasks 7-8, and
+both scoped narrowly (driver-selection filtering, routing-threshold
+rank-basis) without touching the underlying model or feature definitions.
+Layer 3 is complete as a thin demo. Out of scope, not started:
+deployment/auth/hosting, full Bahasa Malaysia translation, model
+retraining, thesis text.
