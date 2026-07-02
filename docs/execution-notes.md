@@ -791,3 +791,48 @@ or whether Task 7 should wait for path 1 or 2 above.
 correct as built; only criterion 1's row count is short, for the
 structural reason above — not proceeding to Task 7 without a ruling on
 this, per the plan's escalation clause.**
+
+---
+
+# Mastermind ruling on Task 6 escalation (Fable, 2026-07-03)
+
+Independently verified: 1042 labels at 8.1% prevalence, 225 training rows
+(within-table prevalence 15.6%, 35 positives — the eligible rows
+concentrate in the elevated off-2025 window; the report's pool-level 8.1%
+is not the training-table rate, worth being precise about in the thesis).
+Missed-season figure inspected — clean rhythm before/after, nothing in the
+window. The escalation's root-cause analysis (156-day seasons vs 180-day
+wave spacing in a 2.5-year archive) is accepted as structural.
+
+## Accepted design decisions
+
+- Gap-based window segmentation over cluster-anchor dedup at pool density:
+  correct, and the 20–35-day threshold stability check is the right
+  evidence. Fraction-based MIN_WINDOW_EVENTS (~10% of pool) is the right
+  reading going forward.
+- Dropping the archive-start same-day artifact cluster: correct and well
+  evidenced (35 plots don't transplant on one calendar day).
+- Missed-season "any prior recognized window" interpretation: accepted.
+- Label-vs-firewall separation (labels may use full history; training
+  features may not): exactly the methodology doc's intent.
+- The flagged seasons.py raw-spike date-precision edge case (2% of plots,
+  ~12-day transplant-date error, season counts unaffected): fix is
+  DEFERRED — it lives in approved detection code and touching it now would
+  ripple through every downstream artifact mid-pipeline. Document as a
+  known limitation in the thesis; revisit as a maintenance task after the
+  first modeling pass, with a regression diff against current outputs.
+- Off-2025's elevated 16.1% prevalence: noted as a real finding for the
+  thesis (plausible monsoon effect); no action.
+
+## Ruling on criterion 1: REJECTED both proposed paths; a third is better
+
+Waiting for archive growth kills momentum, and scaling the plot pool
+multiplies breadth without fixing the real constraint: history depth. The
+archive's 2024-01-01 start date was an arbitrary choice in the original
+Task 2 directive — Sentinel-1 reaches back much further. **Extend the
+archive backward instead: this multiplies labelable windows AND deepens
+every plot's feature history AND makes real temporal holdout possible in
+Task 7** (train on 2022–2024 windows, test on 2025) — the strongest
+validation design available to the thesis.
+
+Directive follows as Task 6b.
