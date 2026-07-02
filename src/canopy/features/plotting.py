@@ -40,15 +40,21 @@ def plot_plot_seasons(
     plotted_labels = set()
     for s in seasons:
         for field, marker, color, label in marker_specs:
+            value = getattr(s, field)
+            if value is None:
+                # in-progress season: harvest hasn't happened yet
+                continue
             show_label = label not in plotted_labels
-            ax.axvline(getattr(s, field), color=color, alpha=0.15, lw=1)
+            ax.axvline(value, color=color, alpha=0.15, lw=1)
             ax.scatter(
-                [getattr(s, field)],
-                [timeseries_df.loc[timeseries_df.date == getattr(s, field), "VH"].mean()],
+                [value],
+                [timeseries_df.loc[timeseries_df.date == value, "VH"].mean()],
                 marker=marker,
                 color=color,
                 s=70,
                 zorder=5,
+                edgecolors="black" if s.status == "in_progress" else "none",
+                linewidths=1.2 if s.status == "in_progress" else 0,
                 label=label if show_label else None,
             )
             plotted_labels.add(label)

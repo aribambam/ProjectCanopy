@@ -28,11 +28,12 @@ class Season:
     track: str
     transplant_date: pd.Timestamp
     peak_date: pd.Timestamp
-    harvest_date: pd.Timestamp
+    harvest_date: pd.Timestamp | None
     peak_amplitude_db: float
-    length_days: int
+    length_days: int | None
     n_obs: int
     confidence: str = "low"
+    status: str = "complete"
 
 
 @dataclass
@@ -111,7 +112,8 @@ def detect_track_seasons(track_df: pd.DataFrame, track_name: str) -> tuple[list[
 
     seasons, rejections = [], []
     for k, dip in enumerate(dips):
-        window_end = dips[k + 1] if k + 1 < len(dips) else len(smoothed)
+        has_next_dip = k + 1 < len(dips)
+        window_end = dips[k + 1] if has_next_dip else len(smoothed)
         if window_end <= dip + 1:
             continue
         peak_offset = int(np.argmax(smoothed[dip:window_end]))
@@ -120,21 +122,46 @@ def detect_track_seasons(track_df: pd.DataFrame, track_name: str) -> tuple[list[
             rejections.append(Rejection(track_name, "no rise after dip", pd.Timestamp(dates[dip])))
             continue
         midpoint = (smoothed[dip] + smoothed[peak]) / 2.0
-        # Harvest search includes the next dip's own index: a field can go
-        # straight from harvest into the next flood with no intermediate
-        # sample between them, and that next dip is obviously below the
-        # midpoint. Excluding it wrongly rejected fast-turnaround seasons
-        # as "no harvest observed" even though the drop is right there.
-        harvest_search_end = window_end + 1 if k + 1 < len(dips) else window_end
+        # Harvest search includes the next dip's own index when one exists:
+        # a field can go straight from harvest into the next flood with no
+        # intermediate sample between them, and that next dip is obviously
+        # below the midpoint. Excluding it wrongly rejected fast-turnaround
+        # seasons as "no harvest observed" even though the drop is right there.
+        harvest_search_end = window_end + 1 if has_next_dip else window_end
         harvest = next(
             (j for j in range(peak + 1, harvest_search_end) if smoothed[j] <= midpoint),
             None,
         )
+        transplant_date = pd.Timestamp(dates[dip])
+
         if harvest is None:
-            rejections.append(Rejection(track_name, "no harvest observed before next dip/series end", pd.Timestamp(dates[dip])))
+            if has_next_dip:
+                # Genuine mid-archive miss: the cycle should have completed
+                # before the next flood but no drop showed up. That's a
+                # real detection gap, not censoring — reject it.
+                rejections.append(
+                    Rejection(track_name, "no harvest observed before next dip", transplant_date)
+                )
+                continue
+            # Trailing edge of the series: the season may simply not be
+            # finished yet as of the query date. Report it rather than
+            # silently discarding a real transplant (Mastermind ruling 1) —
+            # counting seasons/year on completed-only seasons right-censors
+            # anything still in progress.
+            seasons.append(
+                Season(
+                    track=track_name,
+                    transplant_date=transplant_date,
+                    peak_date=pd.Timestamp(dates[peak]),
+                    harvest_date=None,
+                    peak_amplitude_db=float(smoothed[peak] - smoothed[dip]),
+                    length_days=None,
+                    n_obs=window_end - dip,
+                    status="in_progress",
+                )
+            )
             continue
 
-        transplant_date = pd.Timestamp(dates[dip])
         harvest_date = pd.Timestamp(dates[harvest])
         length_days = (harvest_date - transplant_date).days
         n_obs = harvest - dip + 1
@@ -198,11 +225,12 @@ def seasons_to_dict(plot_name: str, seasons: list[Season], rejections: list[Reje
                 "track": s.track,
                 "transplant_date": s.transplant_date.strftime("%Y-%m-%d"),
                 "peak_date": s.peak_date.strftime("%Y-%m-%d"),
-                "harvest_date": s.harvest_date.strftime("%Y-%m-%d"),
+                "harvest_date": s.harvest_date.strftime("%Y-%m-%d") if s.harvest_date is not None else None,
                 "peak_amplitude_db": round(s.peak_amplitude_db, 2),
                 "length_days": s.length_days,
                 "n_obs": s.n_obs,
                 "confidence": s.confidence,
+                "status": s.status,
             }
             for s in seasons
         ],

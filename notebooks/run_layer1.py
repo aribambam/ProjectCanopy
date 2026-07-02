@@ -80,25 +80,34 @@ def main():
     ok1 = len(forest_seasons) == 0
     print(f"1. Forest control zero seasons: {'PASS' if ok1 else 'FAIL'} ({len(forest_seasons)} detected)")
 
-    # 2. Paddy plots average 1.5-2.5 seasons/year over 2025-2026.
+    # 2. Paddy plots average 1.5-2.5 TRANSPLANT EVENTS/year over 2025-2026.
+    # Mastermind ruling 1: count season initiations, not completed-harvest
+    # seasons only — the latter right-censors anything still growing as of
+    # the query date. In-progress seasons (status="in_progress") count here.
+    # Ruling 2: kedah_C is reclassified paddy_atypical and excluded.
     span_years = (date.today() - date(2025, 1, 1)).days / 365.25
     rates = []
     for name, (seasons, _, role) in plot_seasons.items():
         if role != "paddy":
             continue
         clusters = cluster_canonical_seasons(seasons)
-        n_2025_26 = sum(1 for c in clusters if c[0].transplant_date >= pd.Timestamp("2025-01-01"))
+        recent = [c for c in clusters if c[0].transplant_date >= pd.Timestamp("2025-01-01")]
+        n_2025_26 = len(recent)
+        n_in_progress = sum(1 for c in recent if any(s.status == "in_progress" for s in c))
         rate = n_2025_26 / span_years
         rates.append(rate)
-        print(f"   {name}: {n_2025_26} canonical season(s) since 2025-01-01 -> {rate:.2f}/yr")
+        print(
+            f"   {name}: {n_2025_26} transplant event(s) since 2025-01-01 "
+            f"({n_in_progress} still in progress) -> {rate:.2f}/yr"
+        )
     avg_rate = sum(rates) / len(rates) if rates else 0.0
     ok2 = 1.5 <= avg_rate <= 2.5
-    print(f"2. Paddy avg seasons/year (2025-2026): {'PASS' if ok2 else 'FAIL'} (avg={avg_rate:.2f})")
+    print(f"2. Paddy avg transplants/year (2025-2026, excl. paddy_atypical): {'PASS' if ok2 else 'FAIL'} (avg={avg_rate:.2f})")
 
-    # 3. Expected dB ranges for paddy plots.
+    # 3. Expected dB ranges for all rice-candidate plots (paddy + paddy_atypical).
     range_ok = True
     for name, (_, _, role) in plot_seasons.items():
-        if role != "paddy":
+        if role not in ("paddy", "paddy_atypical"):
             continue
         ts = pd.read_parquet(TIMESERIES_DIR / f"{name}.parquet")
         vmin, vmax = ts.VH.min(), ts.VH.max()

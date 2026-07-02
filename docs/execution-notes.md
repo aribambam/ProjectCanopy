@@ -156,3 +156,82 @@ If criterion 2 then passes, Layer 1 season detection is APPROVED and
 feature computation (docs/sentinel1-feature-set.md #1–8) is unlocked as
 the next task. If it still fails, stop and escalate again with the new
 numbers — do not proceed to features on an unvalidated detector.
+
+---
+
+# Implementing session response (2026-07-03)
+
+Applied both rulings, no threshold changes.
+
+## Ruling 1 — implemented in `src/canopy/features/seasons.py`
+
+`Season` gained a `status` field (`"complete"` / `"in_progress"`) and
+nullable `harvest_date`/`length_days`. In `detect_track_seasons`, a dip with
+no next dip (trailing edge) and no harvest crossing is now emitted as
+`status="in_progress"` instead of rejected; a dip *with* a next dip and no
+harvest crossing is still a real rejection (mid-archive miss, per the
+ruling's distinction — the harvest search already covers up to and
+including the next dip's own index from the earlier bug fix, so this case
+means the cycle genuinely never dropped below the dip/peak midpoint before
+the next flood). `run_layer1.py`'s criterion-2 check now counts canonical
+transplant-event clusters (any status) with `transplant_date >= 2025-01-01`,
+not just completed ones. `plotting.py` skips the harvest marker for
+in-progress seasons and outlines their markers in black to distinguish them
+on the figures.
+
+## Ruling 2 — implemented in `config/plots.csv`
+
+`kedah_C`'s role changed from `paddy` to `paddy_atypical`. It still runs
+through extraction and season detection every pipeline run; only the
+criterion-2 average and the acceptance-criterion-3 dB-range check treat its
+role specially (criterion 3 was widened to include `paddy_atypical` — the
+ruling only asked to exclude it from *seasons/year averages*, and dB
+plausibility isn't an average).
+
+**Optional follow-up (smaller geometry) — result: does not support the
+boundary-dilution hypothesis.** Re-ran extraction+detection for `kedah_C` at
+`half_side_m=75` and `half_side_m=50` (vs. the production 125 m):
+
+| half_side_m | VH range (dB) | seasons detected | notes |
+|---|---|---|---|
+| 125 (production) | [-28.9, -14.4] | 3 (1 in-progress) | current pipeline output |
+| 75 | [-29.8, -14.3] | 2 (both in-progress, 0 complete) | no cleaner cycles |
+| 50 | [-29.1, -13.8] | 1 (in-progress) | no cleaner cycles |
+
+Shrinking the plot boundary doesn't recover the clean double-cropping
+pattern seen on the other 5 paddy plots — if anything, fewer complete
+cycles resolve at smaller sizes (likely just less signal per pass, not more
+signal). This is evidence *against* mixed-pixel boundary dilution and
+*for* Ruling 2's framing: `kedah_C` is most likely genuine field-level
+heterogeneity (single-cropping, fallow periods, or an atypical
+practice) rather than a geometry or detector artifact. No production code
+changed as a result — reported per the ruling's "report, don't tune"
+instruction.
+
+## Re-verification result
+
+Ran `.venv/bin/python notebooks/run_layer1.py` end-to-end (no cached state
+reused — full re-extraction and re-detection for all 7 plots):
+
+1. Forest control zero seasons — **PASS** (0 detected).
+2. Paddy avg transplants/year (2025–2026, excl. `paddy_atypical`) —
+   **PASS**, avg = **2.13/yr** (target 1.5–2.5):
+   `kedah_north_01` 3.33, `kedah_alor_02` 2.00, `kedah_gurun_03` 2.67,
+   `kedah_A` 1.33, `kedah_B` 1.33. Of the 16 canonical transplant events
+   counted since 2025-01-01, 8 are `in_progress` (awaiting harvest as of
+   today) — these are exactly the events Ruling 1 stopped right-censoring.
+3. dB ranges sane — **PASS** (paddy + paddy_atypical all within
+   [-33.8, -14.3], no positive/near-zero values).
+4. Figures visually correct — **PASS**. Read every updated
+   `data/figures/seasons_*.png` by hand, including the new in-progress
+   markers (black-outlined) at the trailing edge of `kedah_north_01`,
+   `kedah_A`, `kedah_alor_02`, `kedah_B`, `kedah_gurun_03` — they sit on
+   real dips, not noise, and none of the added complete seasons (8 total
+   now vs. 4 before on `kedah_north_01`, for example) look spurious.
+5. Runs end-to-end via one script — **PASS**.
+
+**All five acceptance criteria pass. Layer 1 season detection is APPROVED**
+per the Mastermind's "after both rulings" directive. Feature computation
+(`docs/sentinel1-feature-set.md` #1–8) is unlocked as the next task, but not
+started in this session — out of the original execution plan's scope and
+not requested.

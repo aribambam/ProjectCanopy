@@ -5,4 +5,4 @@ kedah_gurun_03,5.947846,100.384723,paddy,user-picked; 97.6% cropland
 control_forest_04,6.345113,100.611815,control,user-picked; 100% trees — negative control
 kedah_A,6.205000,100.385000,paddy,demo plot; 100% cropland
 kedah_B,6.300000,100.330000,paddy,demo plot; 100% cropland
-kedah_C,5.985000,100.420000,paddy,demo plot; 100% cropland
+kedah_C,5.985000,100.420000,paddy_atypical,"demo plot; 100% cropland; no clean flood dips since 2024-10 -- mastermind ruling 2026-07-03: excluded from seasons/year average, kept in pipeline"
