@@ -155,3 +155,77 @@ per-plot JSON with per-year breakdowns. This is the artifact Layer 2 consumes.
    that don't need a harvest date.
 4. One command end-to-end: `.venv/bin/python notebooks/run_layer1.py --features`
    (or a new script; document it in README).
+
+---
+
+# Task 5 — Scale-up to ~300 plots (unlocked 2026-07-03)
+
+Task 4 APPROVED (see execution-notes.md). Proxy labels (see
+docs/proxy-label-methodology.md) need plot-seasons in the thousands, which
+means hundreds of plots. This task scales the pipeline from 7 hand-picked
+plots to ~300 auto-sampled ones. Same ground rules and escalation clause.
+
+## Pre-task (authorized ruling)
+
+Align `seasons.assign_confidence`'s hardcoded ±20-day window to
+`canonical.DEFAULT_TOLERANCE_DAYS`. Report `frac_low_confidence_seasons`
+before/after on the existing 7 plots. No other detection changes.
+
+## 5a — Automated plot sampling
+
+Generate `config/plots_mada.csv` (~300 plots) inside the Kedah rice bowl
+bounding box (lat 5.95–6.45, lon 100.18–100.52):
+
+- Sample candidate centers on a regular grid (~1 km spacing), then filter:
+  WorldCover cropland fraction ≥ 0.95 within the standard 250 m box
+  (reuse `landcover_check`, but batch it server-side — see 5b — not one
+  getInfo per candidate).
+- Keep a stratified spread (don't let all 300 land in one corner): simple
+  approach — sample the qualifying grid cells uniformly at random with a
+  fixed seed, recorded in the CSV header comment.
+- Roles: all `paddy_candidate` (unverified). The original 7 keep their
+  roles and stay in `config/plots.csv`; never mix the files.
+
+## 5b — Extraction must move server-side
+
+The per-plot `getInfo` loop is fine for 7 plots and hopeless for 300
+(2 tracks × ~230 images × 300 plots of sequential blocking calls). Restructure:
+
+- Build one `ee.FeatureCollection` of all plot geometries; for each
+  Sentinel-1 image use `reduceRegions` (mean, scale=10) over the whole
+  collection; flatten to a long table (plot, date, orbit metadata, VV, VH).
+- Pull results in chunks (by date range or plot batch) sized to stay under
+  GEE's payload limits; `ee.data.computeFeatures` or chunked `getInfo` both
+  acceptable. NO Export-to-Drive tasks.
+- Cache to `data/timeseries/` parquet as today, one file per plot, same
+  schema — season detection and features must run UNCHANGED downstream.
+- Acceptance: full 300-plot extraction completes in < 60 min wall-clock and
+  is resumable (re-running skips already-cached plots).
+
+## 5c — Run detection + features at scale, report distributions
+
+- Run season detection and Task 4 features over all ~300 plots.
+- Figures: random sample of 12 plots + the 5 highest and 5 lowest
+  cycles_per_year (eyeball the extremes, they're where bugs live).
+- Report (append to execution-notes.md): percentiles (5/25/50/75/95) of
+  cycles_per_year, peak_amplitude, season_length; % of plots with zero
+  canonical events; % low-confidence seasons.
+
+## Acceptance criteria
+
+1. ≥ 250 plots extracted, detected, and featured end-to-end.
+2. Median cycles_per_year of the sampled pool in [1.0, 3.0]. (The pool is
+   generic cropland, not verified paddy — some non-rice crops and orchards
+   will score low or zero. That's expected; we're measuring the pipeline,
+   not the farmers.)
+3. Zero-event plots ≤ 30% of the pool. If higher, don't tune — inspect 5 of
+   them by hand (figure + WorldCover + a look at the raw series) and
+   escalate with evidence: are they non-rice cropland (fine, document) or
+   is detection failing at scale (stop)?
+4. No NaN/inf anywhere in the scaled features CSV.
+5. Runtime and resumability per 5b.
+
+## Out of scope (do not start)
+
+Proxy-label generation (Task 6, needs this pool first), any modeling,
+Sentinel-2/NDVI, weather, dashboards.

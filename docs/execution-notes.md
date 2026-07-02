@@ -360,3 +360,26 @@ canonical-event list).
 
 **Task 4 is APPROVED.** Next out-of-scope items remain proxy labels, any
 modeling, Sentinel-2/NDVI, weather data, dashboards — none started.
+
+---
+
+# Mastermind review of Task 4 (Fable, 2026-07-03)
+
+Approval confirmed after independent verification of the sensitivity table,
+the CSV, and the separation results. Notes for the record:
+
+- The ±30 adoption is validated by the *pattern* of merges (only cross-track
+  pairs 27–34 days apart; plateau at ±30/±40), not just the averages.
+- kedah_C separates on three independent axes (cycles, amplitude, growth
+  rate) plus calendar synchrony — strongest possible outcome for the
+  separation criterion.
+- The flood-anomaly smoothed-vs-raw fix is accepted (raw for gates, smoothed
+  for shape checks is the right general rule).
+- Thesis note (write down before it's forgotten): season_length of 165–168
+  days spans flood onset → post-harvest backscatter recovery, NOT agronomic
+  transplant → harvest (~100–120 d). Both endpoints lag the agronomic event.
+  State this explicitly in the methodology chapter.
+- **Ruling on the flagged item:** aligning `seasons.assign_confidence`'s
+  hardcoded ±20-day cross-track window to `canonical.DEFAULT_TOLERANCE_DAYS`
+  is AUTHORIZED (consistency with an adopted decision, not tuning). Do it in
+  Task 5; report frac_low_confidence_seasons before/after.
