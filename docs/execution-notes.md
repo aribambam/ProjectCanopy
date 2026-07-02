@@ -1478,3 +1478,21 @@ Out of scope, not started: Layer 3 (LLM reports, dashboard), real mobile
 data integration, thesis text, the deferred `seasons.py` spike-date fix.
 
 Directive for the mobile-analytics sensitivity study follows as Task 8.
+
+---
+
+# Mastermind review of Task 8 (Fable, 2026-07-03)
+
+Approval confirmed; lift-curve figure inspected directly. The two details
+that make this defensible are both present: the bit-for-bit baseline
+reproduction (proving "the exact Task 7 harness" is literal, not
+aspirational) and the copula-with-bisection calibration (achieved
+correlations within 0.003 for every rho>0). The volunteered PR-AUC
+early-dip observation is accepted and belongs in the thesis — the two
+crossing points (AUC-ROC ~0.07, PR-AUC ~0.15) are themselves informative:
+they say how strong a real mobile signal would need to be before fusing
+it stops costing precision-recall performance at this sample size. That
+sentence IS the mobile-analytics chapter's conclusion.
+
+Layer 2 is now complete in full: empirical satellite core (Task 7) +
+conditional mobile envelope (Task 8). Directive for Layer 3 follows.
