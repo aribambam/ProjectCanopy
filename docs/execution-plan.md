@@ -585,3 +585,118 @@ FastAPI backend + ONE static HTML/JS page (no React build chain — thin):
 
 Deployment/auth/hosting, full BM translation, model retraining, thesis
 text, the deferred seasons.py fix.
+
+---
+
+# Task 10 — Survey-calibrated mobile fusion (written 2026-07-06)
+
+**Status: buildable NOW against a fixture; final calibration blocked on
+real survey data.** The user is fielding the survey in
+`docs/mobile-survey-instrument.md`. Build the entire pipeline against
+`tests/fixtures/survey_fixture.csv`; the day real responses land at
+`data/survey/responses.csv`, the only change is the input path.
+
+**Context.** Task 8 established the honest instrument: a lift curve of
+fusion benefit vs assumed mobile-signal strength ρ, with zero-crossings
+at ρ≈0.07 (AUC) and ρ≈0.15 (PR-AUC). Task 10 localizes Malaysia on that
+curve using the survey: real marginals for the five generator features,
+and an empirical anchor *band* for ρ derived from the correlation between
+mobile behaviors and formal-loan rejection within the survey sample.
+
+**The epistemic rule, non-negotiable.** Nothing in code, docs, figures,
+or UI may claim mobile data empirically improves the model. Every fused
+artifact is a *conditional, survey-calibrated simulation*. The verbatim
+caveat sentence in docs/mobile-survey-instrument.md (§ρ anchor) must
+appear on every artifact that shows the band or a fused score. Rejection
+≠ default ≠ distress; the band locates a plausible region, nothing more.
+
+**Hard privacy rule.** Survey respondents are a population-level
+calibration sample. They are NOT the 300 plots. No join, no linkage, no
+per-respondent scoring — ever. Real responses (`data/survey/`) are never
+committed (already covered by the anchored `/data/` gitignore rule —
+which, permanent note, is anchored precisely so `src/canopy/data/` still
+commits; do not "fix" it).
+
+## 10a — Survey ingestion (`src/canopy/mobile/survey.py`)
+
+- `load_responses(path)` — read the CSV per the data-entry schema in
+  docs/mobile-survey-instrument.md; validate every column against its
+  legal values; blanks are legal everywhere; reject unknown values loudly.
+- `fit_marginals(df)` — implement the calibration-mapping table exactly
+  (lognormal MLE / nbinom moments / empirical quantiles / two betas via
+  method of moments, using the bin midpoints and declared anchors from
+  the instrument doc). Return fitted params + `n` used per feature +
+  non-user share for `ewallet_txn_per_month` (zero-inflation reported
+  separately, not folded in).
+- `estimate_rho_band(df)` — point-biserial |r| of each mapped feature vs
+  `rejected` among `applied_loan == "y"` with a decided outcome; pooled
+  mean; 1,000-resample bootstrap → 90% CI. Return
+  `(lo, mid, hi, n_applied)`. If `n_applied < 25`, return
+  `(0.0, mid, hi, n_applied)` and set a `wide_band` flag that every
+  downstream consumer must surface.
+- Author `tests/fixtures/survey_fixture.csv`: n=60 hand-written rows,
+  plausible but INVENTED values, ~30 applicants, header comment line
+  marking it as fixture. Unit tests for all three functions run on it.
+
+## 10b — Generator calibration upgrade (`src/canopy/mobile/generator.py`)
+
+- `MARGINALS` becomes provenance-aware: survey-fitted params when
+  provided, existing literature-guess defaults otherwise; every generated
+  batch's metadata records `marginal_source: survey | default` per
+  feature. The five `TODO(user)` citation slots close when source=survey.
+- Do NOT touch the copula/bisection machinery. Regression gate: at ρ=0
+  with default marginals, Task 7 headline metrics reproduce bit-for-bit
+  (Task 8 already proved this path; keep it proven).
+
+## 10c — Locate Malaysia on the lift curve
+
+- Re-render the Task 8 lift curve with the ρ band shaded (band from 10a
+  on the fixture for now), zero-crossings annotated, and the verbatim
+  caveat sentence as the figure caption. Save to
+  `data/figures/mobile_lift_band.png`.
+- Emit the expected-lift statement with CI, read at band edges:
+  "at ρ ∈ [lo, hi], simulated fusion changes AUC by [Δlo, Δhi]".
+
+## 10d — Fused model at the anchored operating point
+
+- Same evaluation protocol as Task 8 (this adds a band readout to the
+  existing sensitivity family — no new holdout exposure beyond Task 8's
+  accepted design). Train the fused XGBoost (11 satellite + 5 mobile) at
+  ρ = band mid and both edges; report AUC/PR-AUC deltas vs the Task 7
+  headline; SHAP on the mid-point model, noting the mixed-sign
+  convention (night_usage_fraction is +1, the rest −1).
+
+## 10e — Dashboard fusion view
+
+- Each auto-routed plot gets a second score: "Satellite + mobile
+  (SIMULATED)". The word SIMULATED must be visible everywhere the number
+  appears — list view, detail view, narrative text. Toggle default OFF;
+  satellite-only remains the headline score.
+- Narrative template: simulated mobile drivers rendered in their own
+  subsection headed "Simulated mobile signal (survey-calibrated)", never
+  interleaved with real satellite drivers.
+- Extend the faithfulness suite: any narrative that mentions a mobile
+  feature without the SIMULATED marker fails; the fused probability in
+  prose must equal the stored value; manual-review plots show neither
+  score. Prove the new tests can fail (break one narrative deliberately,
+  observe red, restore).
+
+## Acceptance criteria
+
+1. Full pipeline runs end-to-end on the fixture CSV with one command;
+   report the fixture-derived band and expected-lift statement.
+2. ρ=0 regression gate passes (Task 7 metrics bit-for-bit).
+3. Shaded lift-curve figure exists with the caveat caption.
+4. Extended faithfulness suite passes, and the deliberate-break check
+   demonstrated red-then-green.
+5. Dashboard fused view behind a default-off toggle, SIMULATED labeling
+   on every surface; screenshots saved and READ by eye.
+6. Self-check before claiming done: grep the diff and web/ strings for
+   claim language ("mobile data improves", "mobile analytics shows") —
+   any hit is a bug.
+
+## Out of scope
+
+Real telco/bank data ingestion; any respondent-to-plot linkage; BM
+dashboard translation; re-tuning satellite features or thresholds;
+thesis text; the deferred seasons.py fix.
