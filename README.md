@@ -133,6 +133,25 @@ time. See `docs/execution-notes.md` (Task 9) for the full results,
 including two investigated red flags in the scoring/routing pipeline
 (one directly analogous to Task 7's).
 
+## Running the decision-economics layer (post-build)
+
+```
+.venv/bin/python notebooks/run_economics.py
+```
+
+Re-expresses the Task 7 headline (11-feature) temporal-holdout predictions
+in lender economics: portfolio profit vs approval cutoff under documented
+demo loan assumptions (RM3,000 principal, 6% margin, 40% loss-given-distress;
+3×3 sensitivity grid). Reproduces the exact holdout predictions from the
+hyperparameters recorded in `data/models/metrics.json` and aborts if the
+reproduced AUC/PR-AUC differ — the economics must describe the same
+predictions Task 7 published. Applies the optimal policy to the production
+scores by approval RATE (raw cutoffs don't transfer across the refit score
+scale — see the note in the script). Outputs
+`data/economics/{profit_curves.csv,summary.json}` and
+`data/figures/economics_profit_curve.png`. Monetary parameters are demo
+defaults pending the loan-officer interview.
+
 ## Key methodology documents
 
 - [`docs/proxy-label-methodology.md`](docs/proxy-label-methodology.md) — how we obtain

@@ -14,3 +14,9 @@ venv/
 .config/earthengine/
 *.json.key
 .env
+
+# macOS
+.DS_Store
+
+# Claude Code local state / worktrees
+.claude/
