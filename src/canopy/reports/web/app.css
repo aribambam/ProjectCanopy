@@ -167,7 +167,24 @@ tbody tr:hover td{background:var(--sunk)}
 .tl-strip button[aria-current="true"]{outline:2px solid var(--accent)}
 .tl-strip button:focus-visible{outline:2px solid var(--ink)}
 
+.two-sat{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px}
+.sat{border:1px solid var(--line); border-radius:10px; padding:14px 16px; display:flex; flex-direction:column; gap:8px; align-items:flex-start}
+.sat.in{border-color:var(--accent); background:var(--accent-soft)}
+.sat p{color:var(--soft); font-size:14px}
+details.code{border:1px solid var(--line); border-radius:9px; background:var(--sunk)}
+details.code summary{cursor:pointer; padding:9px 14px; font-size:13.5px; font-weight:500; display:flex; gap:10px; flex-wrap:wrap; align-items:baseline}
+details.code pre{margin:0; padding:12px 14px; overflow-x:auto; border-top:1px solid var(--line); font:12.5px/1.55 var(--mono); color:var(--ink)}
+.facts{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px}
+.facts > div{border:1px solid var(--line); border-radius:10px; padding:12px 14px; display:flex; flex-direction:column; gap:4px}
+.facts .q{font-size:12px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--soft)}
+.callout{border-left:3px solid var(--r3); background:var(--sunk); border-radius:0 9px 9px 0; padding:12px 16px; display:flex; flex-direction:column; gap:8px; max-width:900px}
+td.hl{background:color-mix(in srgb, var(--r2) 30%, transparent); font-weight:500}
+tr.rej td{color:var(--r4)}
+.btn.primary{background:var(--accent); color:#fff; border-color:var(--accent); text-decoration:none; display:inline-block}
+a.chip{text-decoration:none}
+
 @media (max-width:900px){
+  .two-sat,.facts{grid-template-columns:1fr}
   .tl{grid-template-columns:1fr}
   .split{grid-template-columns:1fr}
   .answers{grid-template-columns:1fr}

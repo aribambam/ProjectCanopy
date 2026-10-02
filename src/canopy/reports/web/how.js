@@ -1,0 +1,281 @@
+/* "How it's built": the real pipeline, re-run live on one field.
+ * Every number on this page comes from /api/plots/{name}/pipeline, which calls
+ * the production functions directly. Code excerpts are read from those same
+ * functions on the server, so they always match what runs. */
+
+const HOW_FIELDS = [
+  ["mada_0086", "worked example: borderline"],
+  ["mada_0117", "worked example: clear approve"],
+  ["mada_0072", "worked example: clear flag"],
+  ["mada_0225", "riskiest field"],
+];
+
+const how = {data:null, track:0};
+
+function codeBlock(c, label = "Show the code that does this"){
+  return `<details class="code"><summary>${label} <span class="mono sub">${esc(c.where)}</span></summary><pre><code>${esc(c.code)}</code></pre></details>`;
+}
+
+async function renderHow(name){
+  $app.innerHTML = `<p class="loading">Running the pipeline on ${esc(name)}…</p>`;
+  const d = await getJSON(`/api/plots/${encodeURIComponent(name)}/pipeline`);
+  how.data = d; how.track = 0;
+  const K = d.constants, M = d.model, W = d.worked;
+
+  $app.innerHTML = `
+    <div class="intro">
+      <span class="kicker">How it's built</span>
+      <h1>The pipeline, run live on field <span class="mono">${esc(name)}</span></h1>
+      <p>Every chart and number below is produced by the project's own code, re-run on this field when you open the page. Open "Show the code" under any step to see the exact function that did it.</p>
+      <div class="filters" role="group" aria-label="Choose a field">
+        <span class="sub">Try another field:</span>
+        ${HOW_FIELDS.map(([p, lbl]) => `<a class="chip" href="#/how/${p}" ${p === name ? 'aria-pressed="true"' : ""}>${p} · ${lbl}</a>`).join("")}
+        <a class="chip" href="#/field/${name}">Open this field's case file →</a>
+      </div>
+    </div>
+
+    <section class="card">
+      <span class="kicker">Before the steps</span>
+      <h2>Two satellites, two different jobs</h2>
+      <div class="two-sat">
+        <div class="sat in"><b>Sentinel-1 · radar</b><span class="pill approve">the model's only input</span>
+          <p>Sends its own microwave signal and measures what bounces back, so it works through cloud and at night. Flooded paddy shows up as a dark dip. Every measurement and every good/bad season label in the model comes from this.</p></div>
+        <div class="sat out"><b>Sentinel-2 · camera</b><span class="pill review">not used by the model</span>
+          <p>Takes ordinary colour photos, so it is blind whenever there is cloud. It does not measure backscatter. The dashboard uses it only so a person can check by eye what the radar saw (case file, step 3).</p></div>
+      </div>
+      <p class="note">Combining the two inside the model (for example adding a greenness index from Sentinel-2 on clear days) was in the early plan but was never built. It is future work.</p>
+    </section>
+
+    <section class="card step"><span class="n">1</span><div class="body">
+      <h2>Read the radar, one viewing angle at a time</h2>
+      <p class="lede">The satellite passes over going north (ascending) and going south (descending). Each pass sees the field from a different angle, so the readings sit at different levels. Each angle is processed separately, start to finish, so the levels are never mixed.</p>
+      <div class="filters" role="group" aria-label="Viewing angle" id="track-chips"></div>
+      <div class="chart-wrap" id="how-raw"></div>
+      ${codeBlock(d.code.smooth, "Show the smoothing code")}
+    </div></section>
+
+    <section class="card step"><span class="n">2</span><div class="body">
+      <h2>Find the planting floods</h2>
+      <p class="lede">Every low point in the smoothed line is a candidate. It only counts as a planting flood if it is <b>darker than ${K.dip_threshold_db} dB</b> (flooded paddy is radar-dark) <b>and</b> at least <b>${K.dip_min_drop_db} dB below the peak before it</b> (a sharp drop, not a wobble). Hover over a marker to see why it passed or failed.</p>
+      <div class="chart-wrap" id="how-dips"></div>
+      <div id="dip-summary" class="sub"></div>
+      ${codeBlock(d.code.dip)}
+    </div></section>
+
+    <section class="card step"><span class="n">3</span><div class="body">
+      <h2>Turn each flood into a season</h2>
+      <p class="lede">From each planting flood, the highest point before the next flood is the <b>peak</b>. <b>Harvest</b> is the first reading after the peak that falls back below halfway between flood and peak. A season must last ${K.min_season_days}–${K.max_season_days} days, or it is rejected.</p>
+      <div class="chart-wrap" id="how-seasons"></div>
+      <div id="season-table"></div>
+      ${codeBlock(d.code.season)}
+    </div></section>
+
+    <section class="card step"><span class="n">4</span><div class="body">
+      <h2>Merge the two viewing angles</h2>
+      <p class="lede">Seasons found from both angles within 30 days of each other are the same planting, so they are merged into one. A season both angles agree on is marked high confidence.</p>
+      <div class="tbl-wrap" id="events"></div>
+    </div></section>
+
+    <section class="card step"><span class="n">5</span><div class="body">
+      <h2>Turn seasons into measurements</h2>
+      <p class="lede">The merged seasons become the numbers the model reads. Here is the arithmetic for this field.</p>
+      <div id="worked"></div>
+      ${codeBlock(d.code.features)}
+    </div></section>
+
+    <section class="card step"><span class="n">6</span><div class="body">
+      <h2>Label past seasons, without peeking</h2>
+      <p class="lede">For training, each past regional season gets a label (normal or bad) and a set of measurements. The measurements are recomputed using <b>only readings from before that season started</b>. The code checks this for every row and stops with an error if a single reading leaks through. A field needs at least ${K.min_prior_complete_seasons} finished seasons before a cut-off to get a training row.</p>
+      <div class="chart-wrap" id="how-windows"></div>
+      <div class="tbl-wrap" id="window-table"></div>
+      ${codeBlock(d.code.firewall, "Show the time cut-off code")}
+      ${codeBlock(d.code.leak, "Show the leak check")}
+    </div></section>
+
+    <section class="card step"><span class="n">7</span><div class="body">
+      <h2>Train on every field, test on later seasons</h2>
+      <p class="lede">The rows from all 300 fields are pooled. The model learns from seasons up to October 2024 and is tested once on the two 2025 seasons it never saw.</p>
+      <div class="chart-wrap" id="how-pool"></div>
+      <div class="facts" id="model-facts"></div>
+      <div class="callout" id="obs-years"></div>
+    </div></section>
+
+    <section class="card step"><span class="n">8</span><div class="body">
+      <h2>Score the field today</h2>
+      <p class="lede">For today's scores the model is refit on all ${M.served_rows} labelled rows (train and test together), and each field's measurements are computed from its full record up to ${esc(W.last_obs)}. The score, the breakdown of what moved it, and the written report are in this field's case file.</p>
+      <p><a class="btn primary" href="#/field/${name}">Open the case file for ${esc(name)} →</a></p>
+    </div></section>`;
+
+  drawTrackChips();
+  drawHowCharts();
+  drawEvents();
+  drawWorked();
+  drawWindows();
+  drawPool();
+}
+
+function drawTrackChips(){
+  const d = how.data;
+  document.getElementById("track-chips").innerHTML = d.tracks.map((t, i) =>
+    `<button class="chip" data-t="${i}" aria-pressed="${i === how.track}">${t.track.startsWith("ASC") ? "Ascending" : "Descending"} pass · ${t.dates.length} readings</button>`).join("");
+  document.querySelectorAll("#track-chips .chip").forEach(b => b.addEventListener("click", () => {
+    how.track = +b.dataset.t; drawTrackChips(); drawHowCharts();
+  }));
+}
+
+/* shared time axis for the per-track charts */
+function timeChart(t, {W = 1000, H = 300, extra = () => "", showRaw = true, showSmooth = true, label}){
+  const pad = {l:76, r:16, t:14, b:40};
+  const t0 = new Date("2021-01-01").getTime(), t1 = new Date("2026-07-01").getTime();
+  const x = dt => pad.l + (new Date(dt).getTime() - t0) / (t1 - t0) * (W - pad.l - pad.r);
+  const vals = showRaw ? t.raw.concat(t.smoothed) : t.smoothed;  // scale to what's drawn
+  const lo = Math.min(Math.floor(Math.min(...vals)) - 1, how.data.constants.dip_threshold_db - 2), hi = Math.ceil(Math.max(...vals)) + 1;
+  const y = v => pad.t + (hi - v) / (hi - lo) * (H - pad.b - pad.t);
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">`;
+  for (let v = Math.ceil(lo); v <= hi; v += 2) s += `<line class="grid" x1="${pad.l}" x2="${W-pad.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${pad.l-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  for (let yr = 2021; yr <= 2026; yr++){ const xx = x(`${yr}-01-01`); s += `<line class="axis" x1="${xx}" x2="${xx}" y1="${pad.t}" y2="${H-pad.b}" stroke-dasharray="2 4"/><text x="${xx+4}" y="${H-pad.b+16}">${yr}</text>`; }
+  s += `<text x="14" y="${(H-pad.b+pad.t)/2}" transform="rotate(-90 14 ${(H-pad.b+pad.t)/2})" text-anchor="middle">radar signal (dB)</text>`;
+  s += extra({x, y, pad, W, H});
+  if (showRaw) t.raw.forEach((v, i) => s += `<circle cx="${x(t.dates[i]).toFixed(1)}" cy="${y(v).toFixed(1)}" r="2.2" fill="var(--faint)"><title>${t.dates[i]}: ${v} dB (raw reading)</title></circle>`);
+  if (showSmooth) s += `<polyline fill="none" stroke="var(--ink)" stroke-width="1.6" points="${t.smoothed.map((v, i) => `${x(t.dates[i]).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>`;
+  return {svg: s, x, y, pad, W, H};
+}
+
+function drawHowCharts(){
+  const t = how.data.tracks[how.track], K = how.data.constants;
+  // 1 raw + smoothed
+  let c = timeChart(t, {label:"Raw readings and smoothed line"});
+  document.getElementById("how-raw").innerHTML = c.svg + `</svg>
+    <p class="note">Grey dots: raw readings. Black line: each reading replaced by the middle value of itself and its two neighbours (a "rolling median"), which removes single-reading spikes without shifting dates.</p>`;
+
+  // 2 dips
+  c = timeChart(t, {showRaw:false, label:"Candidate low points and accepted planting floods", extra: ({x, y, pad, W}) =>
+    `<line x1="${pad.l}" x2="${W-pad.r}" y1="${y(K.dip_threshold_db)}" y2="${y(K.dip_threshold_db)}" stroke="var(--accent)" stroke-dasharray="6 4" stroke-width="1.5"/>
+     <text x="${W-pad.r-4}" y="${y(K.dip_threshold_db)-6}" text-anchor="end" style="fill:var(--accent);paint-order:stroke;stroke:var(--surface);stroke-width:4px">${K.dip_threshold_db} dB: flooded paddy threshold</text>`});
+  let marks = "";
+  t.minima.forEach(m => {
+    const why = m.is_dip ? `Planting flood: ${m.value} dB${m.drop != null ? `, ${m.drop} dB below the previous peak` : ""}`
+      : `Not a planting flood: ${!m.dark ? `only ${m.value} dB (not darker than ${K.dip_threshold_db})` : ""}${!m.dark && !m.sharp ? " and " : ""}${!m.sharp ? `drop of only ${m.drop} dB (needs ${K.dip_min_drop_db})` : ""}`;
+    marks += m.is_dip
+      ? `<circle cx="${c.x(m.date)}" cy="${c.y(m.value)}" r="7" fill="none" stroke="var(--accent)" stroke-width="2.5"><title>${m.date}: ${why}</title></circle>`
+      : `<g stroke="var(--r4)" stroke-width="2"><title>${m.date}: ${why}</title><line x1="${c.x(m.date)-5}" y1="${c.y(m.value)-5}" x2="${c.x(m.date)+5}" y2="${c.y(m.value)+5}"/><line x1="${c.x(m.date)-5}" y1="${c.y(m.value)+5}" x2="${c.x(m.date)+5}" y2="${c.y(m.value)-5}"/></g>`;
+  });
+  document.getElementById("how-dips").innerHTML = c.svg + marks + `</svg>`;
+  const nd = t.minima.filter(m => m.is_dip).length, nnot = t.minima.length - nd;
+  const notDark = t.minima.filter(m => !m.is_dip && !m.dark).length, notSharp = t.minima.filter(m => !m.is_dip && m.dark && !m.sharp).length;
+  document.getElementById("dip-summary").innerHTML =
+    `<span style="color:var(--accent)">◯</span> ${nd} planting floods found · <span style="color:var(--r4)">✕</span> ${nnot} low points rejected (${notDark} not dark enough, ${notSharp} not a sharp enough drop).`;
+
+  // 3 seasons
+  c = timeChart(t, {showRaw:false, label:"Seasons built from each planting flood", extra: ({x, pad, H}) =>
+    t.seasons.map(s => s.harvest
+      ? `<rect x="${x(s.transplant)}" y="${pad.t}" width="${x(s.harvest)-x(s.transplant)}" height="${H-pad.b-pad.t}" fill="var(--accent-soft)"><title>${s.transplant} → ${s.harvest}: ${s.length_days} days</title></rect>`
+      : `<rect x="${x(s.transplant)}" y="${pad.t}" width="${x("2026-07-01")-x(s.transplant)}" height="${H-pad.b-pad.t}" fill="var(--accent-soft)" opacity=".5"><title>${s.transplant}: still in progress</title></rect>`).join("")});
+  const val = d => { const i = t.dates.indexOf(d); return i >= 0 ? t.smoothed[i] : null; };
+  marks = "";
+  t.seasons.forEach(s => {
+    [["transplant", "flood"], ["peak", "peak"], ["harvest", "harvest"]].forEach(([k, lbl]) => {
+      if (!s[k]) return; const v = val(s[k]); if (v == null) return;
+      const fill = k === "peak" ? "var(--accent)" : "var(--surface)";
+      marks += `<circle cx="${c.x(s[k])}" cy="${c.y(v)}" r="5" fill="${fill}" stroke="var(--accent)" stroke-width="2"><title>${lbl}: ${s[k]} (${v} dB)</title></circle>`;
+    });
+  });
+  t.rejections.forEach(r => { if (r.date && val(r.date) != null) marks += `<g stroke="var(--r4)" stroke-width="2"><title>Rejected season near ${r.date}: ${esc(r.reason)}</title><line x1="${c.x(r.date)-5}" y1="${c.y(val(r.date))-5}" x2="${c.x(r.date)+5}" y2="${c.y(val(r.date))+5}"/><line x1="${c.x(r.date)-5}" y1="${c.y(val(r.date))+5}" x2="${c.x(r.date)+5}" y2="${c.y(val(r.date))-5}"/></g>`; });
+  document.getElementById("how-seasons").innerHTML = c.svg + marks + `</svg>
+    <p class="note">Hollow circle: flood and harvest. Filled circle: peak. Shaded span: one season. ✕: a flood that could not be turned into a valid season.</p>`;
+  document.getElementById("season-table").innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Planted</th><th>Peak</th><th>Harvest</th><th>Length</th><th>Rise flood→peak</th><th>Status</th></tr></thead><tbody>
+    ${t.seasons.map(s => `<tr><td class="mono">${s.transplant}</td><td class="mono">${s.peak}</td><td class="mono">${s.harvest || "–"}</td><td class="num">${s.length_days != null ? s.length_days + " days" : "–"}</td><td class="num">${s.amplitude} dB</td><td>${s.status === "complete" ? "complete" : "still in progress"}</td></tr>`).join("")}
+    ${t.rejections.map(r => `<tr class="rej"><td class="mono">${r.date || "–"}</td><td colspan="4">${esc(r.reason)}</td><td>rejected</td></tr>`).join("")}
+    </tbody></table></div>`;
+}
+
+function drawEvents(){
+  const d = how.data;
+  document.getElementById("events").innerHTML = `<table><thead><tr><th>Season</th><th>Planted</th><th>Seen by</th><th>Confidence</th><th>Length</th><th>Rise</th><th>Growth speed</th></tr></thead><tbody>
+    ${d.events.map((e, i) => `<tr><td class="num">${i+1}</td><td class="mono">${e.transplant}</td><td>${(e.tracks || []).map(t => t.startsWith("ASC") ? "ascending" : "descending").join(" + ") || "–"}</td>
+      <td>${e.confidence}</td><td class="num">${e.length_days != null ? e.length_days + " d" : "in progress"}</td><td class="num">${e.amplitude} dB</td><td class="num">${e.growth_rate != null ? e.growth_rate + " dB/day" : "–"}</td></tr>`).join("")}
+    </tbody></table>`;
+}
+
+function drawWorked(){
+  const W = how.data.worked, F = W.features;
+  const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+  const list = (a, dp) => a.length <= 8 ? a.map(v => (+v).toFixed(dp)).join(", ") : a.slice(0, 6).map(v => (+v).toFixed(dp)).join(", ") + `, … (${a.length} values)`;
+  const rows = [
+    ["Seasons per year", `${W.n_events} seasons ÷ ${W.observed_years.toFixed(2)} years of readings (${W.first_obs} to ${W.last_obs})`, F.cycles_per_year, 2],
+    ["Typical season length", `average of [${list(W.lengths, 0)}] days`, F.season_length_mean_days, 1],
+    ["Season length variation", `spread (standard deviation) of those lengths`, F.season_length_std_days, 1],
+    ["Typical peak growth", `average rise from flood to peak: [${list(W.amplitudes, 2)}] dB`, F.peak_amplitude_mean_db, 2],
+    ["Peak growth variation", `spread of those rises`, F.peak_amplitude_std_db, 2],
+    ["Growth speed", `each season's rise ÷ days from flood to peak, averaged: [${list(W.growth_rates, 3)}] dB/day`, F.growth_rate_mean_db_per_day, 3],
+    ["Seasons on record", `count of merged seasons`, F.n_canonical_events, 0],
+    ["Length of satellite record", `${W.last_obs} − ${W.first_obs}, in years`, F.observed_years, 2],
+    ["Unexpected floods", `dips below −25 dB that are not a planting flood and are not followed by crop growth (a 4 dB rise within 40 days), merged across angles`, F.flood_anomaly_count, 0],
+  ];
+  document.getElementById("worked").innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Measurement</th><th>How it's calculated for this field</th><th>Result</th></tr></thead><tbody>
+    ${rows.map(([n, how, v, dp]) => `<tr><td>${n}</td><td class="sub">${how}</td><td class="num">${(+v).toFixed(dp)}</td></tr>`).join("")}
+    </tbody></table></div>
+    <p class="note">Two more go into the model: overall regularity (1 ÷ (1 + the average relative spread of season length, rise and growth speed), so 1 means perfectly regular) and days off the irrigation schedule (compares this field's planting dates with all 300 fields'). Three coverage numbers are also computed here but are never scored; they decide whether a field is held back: readings per year ${F.obs_per_year.toFixed(1)}, longest gap ${F.longest_gap_days} days, share of low-confidence seasons ${(F.frac_low_confidence_seasons*100).toFixed(0)}%.</p>`;
+}
+
+function drawWindows(){
+  const d = how.data;
+  const W = 1000, rowH = 26, pad = {l:110, r:16, t:22};
+  const H = pad.t + d.windows.length * rowH + 30;
+  const t0 = new Date("2021-01-01").getTime(), t1 = new Date("2026-07-01").getTime();
+  const x = dt => pad.l + (new Date(dt).getTime() - t0) / (t1 - t0) * (W - pad.l - pad.r);
+  const first = d.worked.first_obs;
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="For each past season: the readings the model was allowed to use, and the season it had to predict">`;
+  for (let yr = 2021; yr <= 2026; yr++){ const xx = x(`${yr}-01-01`); s += `<line class="axis" x1="${xx}" x2="${xx}" y1="${pad.t-6}" y2="${H-24}" stroke-dasharray="2 4"/><text x="${xx+4}" y="${H-8}">${yr}</text>`; }
+  d.windows.forEach((w, i) => {
+    const yy = pad.t + i * rowH;
+    const col = w.split === "excluded" ? "var(--muted)" : w.label ? "var(--bad)" : "var(--good)";
+    s += `<text x="${pad.l-10}" y="${yy+15}" text-anchor="end" style="fill:var(--ink)" class="mono">${w.window_id}</text>`;
+    s += `<rect x="${x(first)}" y="${yy+6}" width="${x(w.start)-x(first)}" height="10" rx="2" fill="var(--line)"><title>Readings the model may use for this row: ${first} up to ${w.start}</title></rect>`;
+    s += `<line x1="${x(w.start)}" x2="${x(w.start)}" y1="${yy+2}" y2="${yy+20}" stroke="var(--ink)" stroke-width="1.5"/>`;
+    s += `<rect x="${x(w.start)}" y="${yy+3}" width="${Math.max(4, x(w.end)-x(w.start))}" height="16" rx="3" fill="${col}"><title>${w.start} to ${w.end}: ${w.label ? "bad season (" + w.reasons.join(", ") + ")" : "normal season"}${w.in_training_table ? "" : " · no training row (fewer than 2 finished seasons before it)"}</title></rect>`;
+    s += `<text x="${x(w.end)+8}" y="${yy+15}">${w.split === "test" ? "test" : w.split === "excluded" ? "left out" : w.in_training_table ? "train" : "too early"}</text>`;
+  });
+  s += `</svg><p class="note">Grey bar: readings the model was allowed to see. Black tick: the cut-off. Coloured block: the season it had to predict (green normal, orange bad, grey left out of training because of sparse satellite coverage that season).</p>`;
+  document.getElementById("how-windows").innerHTML = s;
+
+  const feats = ["cycles_per_year", "peak_amplitude_mean_db", "growth_rate_mean_db_per_day", "observed_years"];
+  document.getElementById("window-table").innerHTML = `<table><thead><tr><th>Cut-off</th><th>Outcome</th>${feats.map(f => `<th>${esc(fname(f))}</th>`).join("")}</tr></thead><tbody>
+    ${d.windows.filter(w => w.features).map(w => `<tr><td class="mono">${w.start}</td><td>${w.label ? `<span style="color:var(--bad)">bad</span>` : "normal"}</td>${feats.map(f => `<td class="num ${f === "observed_years" ? "hl" : ""}">${(+w.features[f]).toFixed(f === "growth_rate_mean_db_per_day" ? 3 : 2)}</td>`).join("")}</tr>`).join("")}
+    </tbody></table>
+    <p class="note">The same field's measurements, recomputed at each cut-off from earlier readings only. Watch the last column.</p>`;
+}
+
+function drawPool(){
+  const d = how.data, M = d.model, P = d.pool_windows;
+  const W = 1000, H = 250, pad = {l:56, r:16, t:20, b:56};
+  const bw = (W - pad.l - pad.r) / P.length;
+  const max = Math.max(...P.map(p => p.distress_rate)) * 1.15;
+  const y = v => pad.t + (1 - v / max) * (H - pad.t - pad.b);
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Share of bad seasons in each regional season, with train/test split">`;
+  [0, .1, .2, .3].filter(v => v <= max).forEach(v => s += `<line class="grid" x1="${pad.l}" x2="${W-pad.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${pad.l-8}" y="${y(v)+4}" text-anchor="end">${Math.round(v*100)}%</text>`);
+  P.forEach((p, i) => {
+    const xx = pad.l + i * bw + bw * .18, w = bw * .64;
+    const fill = p.split === "test" ? "var(--ink)" : p.split === "excluded" ? "var(--muted)" : "var(--accent)";
+    s += `<rect x="${xx}" y="${y(p.distress_rate)}" width="${w}" height="${H-pad.b-y(p.distress_rate)}" rx="3" fill="${fill}"><title>${p.window_id}: ${p.rows} rows, ${(p.distress_rate*100).toFixed(1)}% bad · record length ${p.observed_years.toFixed(2)} years for every field</title></rect>`;
+    s += `<text x="${xx+w/2}" y="${y(p.distress_rate)-6}" text-anchor="middle" style="fill:var(--ink)">${(p.distress_rate*100).toFixed(0)}%</text>`;
+    s += `<text x="${xx+w/2}" y="${H-pad.b+16}" text-anchor="middle" class="mono">${p.window_id}</text>`;
+    s += `<text x="${xx+w/2}" y="${H-pad.b+32}" text-anchor="middle">${p.split === "test" ? "test" : p.split === "excluded" ? "left out" : "train"} · ${p.rows}</text>`;
+  });
+  s += `</svg><p class="note">Share of field-seasons that went badly, per regional season, across all fields. Teal: training. Black: the 2025 test seasons. Grey: left out. Bottom number: rows.</p>`;
+  document.getElementById("how-pool").innerHTML = s;
+
+  const hp = M.holdout_hyperparams;
+  document.getElementById("model-facts").innerHTML = `
+    <div><span class="q">Model</span><b>Gradient-boosted trees (XGBoost)</b><span class="sub">${Math.round(hp.mean_best_iteration)} trees, each up to ${hp.max_depth} questions deep, learning rate ${hp.learning_rate}. Chosen by 5-fold cross-validation on training seasons, grouped by field so no field appears on both sides.</span></div>
+    <div><span class="q">Inputs</span><b>${M.feature_columns.length} measurements</b><span class="sub">The three coverage numbers (${M.dropped_obs_quality.join(", ")}) are left out on purpose; they decide holding back instead.</span></div>
+    <div><span class="q">Balancing</span><b>Bad seasons weighted ×${M.scale_pos_weight}</b><span class="sub">Only ${(M.train_prevalence*100).toFixed(1)}% of training rows are bad, so each counts ${M.scale_pos_weight} times. That makes the model's starting point about 50%, and is why raw scores run high.</span></div>
+    <div><span class="q">Result on 2025 test seasons</span><b>AUC ${M.holdout_auc.toFixed(3)} · PR-AUC ${M.holdout_pr_auc.toFixed(3)}</b><span class="sub">${M.test_n} test rows, ${(M.test_prevalence*100).toFixed(1)}% bad. Tested once.</span></div>`;
+
+  const ob = P.map(p => `${p.window_id}: <b>${p.observed_years.toFixed(2)}</b>`).join(" · ");
+  const sameForAll = P.every(p => (p.observed_years_spread || 0) < 1e-6);
+  document.getElementById("obs-years").innerHTML = `
+    <b>What this view uncovered: "length of satellite record" is really a clock</b>
+    <p>At every cut-off, all fields have ${sameForAll ? "exactly the same" : "nearly the same"} record length: ${ob} years. So within a season it cannot tell one farm from another. What it does tell the model is <i>which season</i> a row comes from, and so that season's overall share of bad outcomes (the bars above). Today every field reads ${how.data.worked.observed_years.toFixed(2)} years, beyond anything seen in training, which is why it shifts every score by the same amount in the case files.</p>
+    <p class="sub">This is a lead for the agronomic agreement check, not yet a tested conclusion. The natural test is to retrain without it and compare before and after.</p>`;
+}

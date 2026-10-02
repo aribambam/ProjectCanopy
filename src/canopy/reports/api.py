@@ -253,6 +253,15 @@ def case_file(name: str):
     return out
 
 
+@app.get("/api/plots/{name}/pipeline")
+def pipeline(name: str):
+    from canopy.reports.pipeline_view import pipeline_for
+
+    if not re.fullmatch(r"mada_\d{4}", name) or not (Path("data/timeseries") / f"{name}.parquet").exists():
+        raise HTTPException(404, f"plot {name} not found")
+    return pipeline_for(name)
+
+
 @app.get("/api/plots/{name}/imagery")
 def imagery(name: str):
     from canopy.data.timelapse import build_timelapse  # lazy: keeps ee optional

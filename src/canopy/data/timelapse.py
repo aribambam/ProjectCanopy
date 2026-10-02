@@ -30,20 +30,32 @@ VIEW_HALF_SIDE_M = 375          # 750 m view so the 250 m box has context
 CLEAR_MIN = 0.6                 # below this, the month counts as "no clear view"
 THUMB_PX = 320
 FETCH_DEADLINE_S = 240
-# SCL classes treated as a clear view of the ground: vegetation, bare soil,
-# water, unclassified. Everything else (cloud, shadow, cirrus, saturated,
-# no-data) counts as obscured.
+# A pixel is a clear view of the ground only if both agree:
+# - SCL class is vegetation, bare soil, water or unclassified (not cloud,
+#   shadow, cirrus, saturated or no-data);
+# - s2cloudless cloud probability is under CLOUD_PROB_MAX.
+# SCL alone passed a visibly hazy 2021-07-20 frame as 95% clear (s2cloudless
+# box mean 61% vs <12% on clear frames), hence the second test. A blue-band
+# haze test was tried and dropped: it also rejects bright bare sand, which
+# hid exactly the land-use change (mada_0086) these frames exist to show.
 CLEAR_SCL = [4, 5, 6, 7]
+CLOUD_PROB_MAX = 40
 
 
 def _scan(plot_box, view_box):
     """One server round-trip: id, date and clear fraction for every S2 image."""
-    col = ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED").filterBounds(plot_box).filterDate(START, END)
+    sr = ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED").filterBounds(plot_box).filterDate(START, END)
+    probs = ee.ImageCollection("COPERNICUS/S2_CLOUD_PROBABILITY").filterBounds(plot_box).filterDate(START, END)
+    # Inner join: scenes without an s2cloudless layer can't be screened, so drop them.
+    col = ee.ImageCollection(ee.Join.saveFirst("s2c").apply(
+        sr, probs, ee.Filter.equals(leftField="system:index", rightField="system:index")))
 
     def tag(img):
-        scl = img.select("SCL")
-        clear = scl.remap(CLEAR_SCL, [1] * len(CLEAR_SCL), 0)
-        frac = clear.reduceRegion(ee.Reducer.mean(), plot_box, 20).get("remapped")
+        img = ee.Image(img)
+        scl_ok = img.select("SCL").remap(CLEAR_SCL, [1] * len(CLEAR_SCL), 0)
+        prob_ok = ee.Image(img.get("s2c")).select("probability").lt(CLOUD_PROB_MAX)
+        clear = scl_ok.And(prob_ok).rename("clear")
+        frac = clear.reduceRegion(ee.Reducer.mean(), plot_box, 20).get("clear")
         return img.set({"clear": frac})
 
     tagged = col.map(tag)

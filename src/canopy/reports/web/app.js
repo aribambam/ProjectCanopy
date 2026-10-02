@@ -68,13 +68,17 @@ async function route(){
   clearMaps();
   const h = location.hash || "#/";
   const m = h.match(/^#\/field\/(.+)$/);
+  const hw = h.match(/^#\/how\/(.+)$/);
   document.querySelectorAll(".tabs a").forEach(a => a.removeAttribute("aria-current"));
   try {
     if (!state.portfolio){
       state.portfolio = await getJSON("/api/portfolio");
       if (state.approval == null) state.approval = state.portfolio.default_approval_rate ?? 0.97;
     }
-    if (m){
+    if (hw){
+      document.querySelector('[data-view="how"]').setAttribute("aria-current", "page");
+      await renderHow(decodeURIComponent(hw[1]));
+    } else if (m){
       const tab = document.getElementById("tab-field");
       tab.hidden = false; tab.href = h; tab.textContent = "Field " + decodeURIComponent(m[1]);
       tab.setAttribute("aria-current", "page");
