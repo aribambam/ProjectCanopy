@@ -34,19 +34,29 @@ def _date_chunks(start: str, end: str, chunk_days: int = DATE_CHUNK_DAYS):
         cur = nxt
 
 
-def _reduce_batch(fc: ee.FeatureCollection, start: str, end: str) -> list:
+def _reduce_batch(fc: ee.FeatureCollection, start: str, end: str, pixel_mask: ee.Image = None,
+                  bounds: ee.Geometry = None) -> list:
     """One batch of plots, one date window, both orbit passes: returns a
-    flat list of {plot, date, VV, VH, orbit_pass, relative_orbit} dicts."""
+    flat list of {plot, date, VV, VH, orbit_pass, relative_orbit} dicts.
+
+    pixel_mask: optional 0/1 image; only pixels where it is 1 enter the plot
+    mean (e.g. canopy.data.masks.cropland_mask). None
+    keeps the original whole-box behaviour exactly."""
     col = (
         ee.ImageCollection("COPERNICUS/S1_GRD")
-        .filterBounds(fc.geometry())
+        # Irregular plot shapes can't be unioned without an error margin;
+        # callers passing custom geometries give a simple bounding box instead.
+        .filterBounds(bounds if bounds is not None else fc.geometry())
         .filterDate(start, end)
         .filter(ee.Filter.eq("instrumentMode", "IW"))
         .filter(ee.Filter.listContains("transmitterReceiverPolarisation", "VH"))
     )
 
     def reduce_image(img):
-        reduced = img.select(["VV", "VH"]).reduceRegions(
+        bands = img.select(["VV", "VH"])
+        if pixel_mask is not None:
+            bands = bands.updateMask(pixel_mask)
+        reduced = bands.reduceRegions(
             collection=fc, reducer=ee.Reducer.mean(), scale=10
         )
         return reduced.map(
@@ -72,6 +82,8 @@ def extract_plots_bulk(
     batch_size: int = PLOT_BATCH_SIZE,
     date_chunk_days: int = DATE_CHUNK_DAYS,
     log=print,
+    pixel_mask: ee.Image = None,
+    geometries: dict = None,
 ) -> list:
     """Extracts + caches every plot in plots_df (columns: name, lat, lon)
     not already present in out_dir. Returns the list of plot names written
@@ -88,15 +100,24 @@ def extract_plots_bulk(
         batch = todo.iloc[batch_start : batch_start + batch_size]
         log(f"batch {batch_start}-{batch_start + len(batch) - 1} ({len(batch)} plots)...")
 
+        # geometries: optional {plot name: ee.Geometry} to average over instead
+        # of the default 250 m square (e.g. canopy.data.masks.road_free_geometries).
         feats = [
-            ee.Feature(s1.plot_geometry(row.lon, row.lat), {"plot": row["name"]})
+            ee.Feature(
+                geometries[row["name"]] if geometries else s1.plot_geometry(row.lon, row.lat),
+                {"plot": row["name"]},
+            )
             for _, row in batch.iterrows()
         ]
         fc = ee.FeatureCollection(feats)
+        bounds = None
+        if geometries:
+            bounds = ee.Geometry.Rectangle([batch["lon"].min() - 0.01, batch["lat"].min() - 0.01,
+                                            batch["lon"].max() + 0.01, batch["lat"].max() + 0.01])
 
         rows_by_plot = {name: [] for name in batch["name"]}
         for chunk_start, chunk_end in _date_chunks(start, end, date_chunk_days):
-            props_list = _reduce_batch(fc, chunk_start, chunk_end)
+            props_list = _reduce_batch(fc, chunk_start, chunk_end, pixel_mask=pixel_mask, bounds=bounds)
             for p in props_list:
                 rows_by_plot[p["plot"]].append(p)
             log(f"  {chunk_start}..{chunk_end}: +{len(props_list)} rows")
