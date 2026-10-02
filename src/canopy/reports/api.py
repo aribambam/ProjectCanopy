@@ -1,14 +1,20 @@
 """Task 9d: minimal FastAPI backend for the Layer 3 demo dashboard.
 
-No GEE calls at serve time — every endpoint reads only local artifacts
-already produced by notebooks/run_layer9.py (data/scores/*, cached VH
-figures under data/figures/mada/). If those artifacts don't exist yet,
-run that script first.
+No GEE calls at serve time for anything that scores, explains or routes —
+those endpoints read only local artifacts already produced by
+notebooks/run_layer9.py (data/scores/*, cached VH figures under
+data/figures/mada/). If those artifacts don't exist yet, run that script
+first. The one exception is the optional Sentinel-2 time-lapse
+(/api/plots/{name}/imagery), a manual-check aid that fetches from Earth
+Engine on first request and caches under data/imagery/.
 """
 
 import json
 from pathlib import Path
 
+import re
+
+import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
@@ -84,6 +90,198 @@ def plot_detail(name: str):
         "image_url": image_url,
         "worked_example": _clean(row["worked_example"]),
     }
+
+
+# ---------------------------------------------------------------------------
+# Portfolio + case-file endpoints (dashboard v2). Still read-only, still local
+# artifacts only. Withheld (manual_review) plots never receive a score, a rank,
+# or SHAP values from these endpoints -- shap_full.csv holds rows for them,
+# so the filtering below is load-bearing, not cosmetic.
+# ---------------------------------------------------------------------------
+
+PLOTS_REGISTRY = Path("config/plots_mada.csv")
+FEATURES_DIR = Path("data/features/mada")
+TIMESERIES_DIR = Path("data/timeseries")
+LABELS_PATH = Path("data/labels/season_labels.csv")
+ECONOMICS_SUMMARY = Path("data/economics/summary.json")
+MODEL_META = Path("data/models/xgboost_11feat.meta.json")
+
+# Window excluded from training by Mastermind ruling (sparse single-satellite
+# coverage contaminated the label mechanism) -- shown, but marked as such.
+EXCLUDED_WINDOWS = {"2022-10-04"}
+
+
+def _logit(p):
+    return float(np.log(p / (1 - p)))
+
+
+def _portfolio_frame():
+    scores, _narratives, _shap = _load_data()
+    registry = pd.read_csv(PLOTS_REGISTRY, comment="#")[["name", "lat", "lon", "note"]]
+    # Sampling recorded each box's ESA WorldCover (2021) cropland share in the
+    # note; surfaced as the land check.
+    registry["cropland_pct"] = registry["note"].map(
+        lambda n: float(m.group(1)) if (m := re.search(r"cropland ([\d.]+)%", str(n))) else None
+    )
+    registry = registry.drop(columns="note")
+    df = scores.merge(registry, left_on="plot", right_on="name", how="left").drop(columns="name")
+    auto = df["route"] == "auto"
+    # Rank 1 = highest risk among scored plots. Rank, not the raw score, is the
+    # primary display: raw scores are uncalibrated (class-weighted training).
+    df.loc[auto, "risk_rank"] = df.loc[auto, "p_distress"].rank(ascending=False, method="first")
+    return df
+
+
+@app.get("/api/portfolio")
+def portfolio():
+    df = _portfolio_frame()
+    n_scored = int((df["route"] == "auto").sum())
+    default_rate = None
+    if ECONOMICS_SUMMARY.exists():
+        econ = json.loads(ECONOMICS_SUMMARY.read_text())
+        default_rate = econ["production_portfolio"]["rate_matched_policy"]["approval_rate"]
+    plots = []
+    for _, row in df.iterrows():
+        scored = row["route"] == "auto"
+        plots.append({
+            "plot": row["plot"],
+            "lat": _clean(row["lat"]),
+            "lon": _clean(row["lon"]),
+            "route": row["route"],
+            "route_reasons": None if scored else row["route_reasons"],
+            "p_distress": round(float(row["p_distress"]), 4) if scored else None,
+            "risk_level": row["risk_level"] if scored else None,
+            "risk_rank": int(row["risk_rank"]) if scored else None,
+            "top_driver": row["driver_1_feature"] if scored else None,
+            "top_driver_shap": round(float(row["driver_1_shap"]), 4) if scored else None,
+            "worked_example": _clean(row["worked_example"]),
+        })
+    return {
+        "n_plots": len(df),
+        "n_scored": n_scored,
+        "n_review": len(df) - n_scored,
+        "default_approval_rate": default_rate,
+        "plots": plots,
+    }
+
+
+@app.get("/api/plots/{name}/case")
+def case_file(name: str):
+    df = _portfolio_frame()
+    match = df[df["plot"] == name]
+    if match.empty:
+        raise HTTPException(404, f"plot {name} not found")
+    row = match.iloc[0]
+    scored = row["route"] == "auto"
+    _scores, narratives, _shap = _load_data()
+    shap_all = pd.read_csv(SCORES_DIR / "shap_full.csv").set_index("plot")
+    excluded = []
+    excluded_path = SCORES_DIR / "excluded_drivers.json"
+    if excluded_path.exists():
+        excluded = json.loads(excluded_path.read_text())["excluded_features"]
+
+    feats = json.loads((FEATURES_DIR / f"{name}.json").read_text())
+    all_feats = pd.DataFrame(
+        [json.loads(p.read_text()) for p in sorted(FEATURES_DIR.glob("*.json"))]
+    ).set_index("plot")
+    scored_ids = df.loc[df["route"] == "auto", "plot"]
+    feature_columns = json.loads(MODEL_META.read_text())["feature_columns"]
+
+    measurements = []
+    for f in feature_columns:
+        pool = all_feats.loc[scored_ids, f].astype(float)
+        value = float(feats[f])
+        measurements.append({
+            "feature": f,
+            "value": value,
+            "pool_min": float(pool.min()),
+            "pool_max": float(pool.max()),
+            "pool_median": float(pool.median()),
+            "percentile": float((pool < value).mean() * 100),
+            "constant_in_batch": f in excluded,
+        })
+
+    ts = pd.read_parquet(TIMESERIES_DIR / f"{name}.parquet")
+    radar = [
+        {"date": d.strftime("%Y-%m-%d"), "vh": round(float(vh), 3), "orbit": f"{op}_{ro}"}
+        for d, vh, op, ro in zip(ts["date"], ts["VH"], ts["orbit_pass"], ts["relative_orbit"])
+    ]
+
+    labels = pd.read_csv(LABELS_PATH)
+    labels = labels[labels["plot"] == name]
+    history = [
+        {
+            "window_start": r.window_start,
+            "window_end": r.window_end,
+            "distress": bool(r.label),
+            "reasons": [] if r.criteria_flags == "none" else r.criteria_flags.split(","),
+            "excluded_from_training": r.window_id in EXCLUDED_WINDOWS,
+        }
+        for r in labels.itertuples()
+    ]
+
+    out = {
+        "plot": name,
+        "lat": _clean(row["lat"]),
+        "lon": _clean(row["lon"]),
+        "route": row["route"],
+        "route_reasons": row["route_reasons"],
+        "cropland_pct": _clean(row["cropland_pct"]),
+        "longest_gap_days": feats.get("longest_gap_days"),
+        "n_canonical_events": feats.get("n_canonical_events"),
+        "events": feats.get("events", []),
+        "radar": radar,
+        "history": history,
+        "measurements": measurements,
+        "narrative_text": narratives[name]["text"],
+        "n_scored": int(len(scored_ids)),
+        "worked_example": _clean(row["worked_example"]),
+    }
+    if scored:
+        shap_row = shap_all.loc[name, feature_columns].astype(float)
+        p = float(row["p_distress"])
+        # TreeExplainer attributions are additive in log-odds:
+        # logit(p) = base + sum(shap). Base is recovered rather than stored.
+        base = _logit(p) - float(shap_row.sum())
+        out.update({
+            "p_distress": round(p, 4),
+            "risk_level": row["risk_level"],
+            "risk_rank": int(row["risk_rank"]),
+            "shap_base_logodds": base,
+            "shap": [{"feature": f, "logodds": float(shap_row[f])} for f in feature_columns],
+        })
+    return out
+
+
+@app.get("/api/plots/{name}/imagery")
+def imagery(name: str):
+    from canopy.data.timelapse import build_timelapse  # lazy: keeps ee optional
+
+    df = _portfolio_frame()
+    match = df[df["plot"] == name]
+    if match.empty:
+        raise HTTPException(404, f"plot {name} not found")
+    row = match.iloc[0]
+    try:
+        manifest = build_timelapse(name, float(row["lon"]), float(row["lat"]), log=lambda *_: None)
+    except Exception as exc:  # network / auth / quota
+        raise HTTPException(502, f"Couldn't fetch imagery from Earth Engine: {exc}")
+    for f in manifest["frames"]:
+        f["url"] = f"/imagery/{name}/{f['file']}" if f["file"] else None
+    return manifest
+
+
+@app.get("/imagery/{name}/{file}")
+def imagery_file(name: str, file: str):
+    from fastapi.responses import FileResponse
+    from canopy.data.timelapse import IMAGERY_DIR
+
+    if not re.fullmatch(r"mada_\d{4}", name) or not re.fullmatch(r"\d{4}-\d{2}\.png", file):
+        raise HTTPException(404)
+    path = IMAGERY_DIR / name / file
+    if not path.exists():
+        raise HTTPException(404)
+    return FileResponse(path, media_type="image/png")
 
 
 if FIGURES_MADA_DIR.exists():
