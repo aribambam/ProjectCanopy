@@ -46,6 +46,13 @@ async function renderHow(name){
       <p class="note">Combining the two inside the model (for example adding a greenness index from Sentinel-2 on clear days) was in the early plan but was never built. It is future work.</p>
     </section>
 
+    <section class="card step"><span class="n">0</span><div class="body">
+      <h2>What the satellite actually delivers</h2>
+      <p class="lede">Sentinel-1 sends back a picture made of 10 m pixels, each holding one number: how much radar signal bounced back (dB). It has no idea where fields are. The red square is the 250 m box <i>we</i> chose; averaging the pixels inside it gives one dot on the curve below.</p>
+      <div id="s1view"><button class="btn primary" id="s1-load" type="button">Show the real radar images for ${esc(name)}</button>
+        <p class="note">Fetched from Google Earth Engine the first time (about a minute), then saved on this computer.</p></div>
+    </div></section>
+
     <section class="card step"><span class="n">1</span><div class="body">
       <h2>Read the radar, one viewing angle at a time</h2>
       <p class="lede">The satellite passes over going north (ascending) and going south (descending). Each pass sees the field from a different angle, so the readings sit at different levels. Each angle is processed separately, start to finish, so the levels are never mixed.</p>
@@ -106,6 +113,7 @@ async function renderHow(name){
       <p><a class="btn primary" href="#/field/${name}">Open the case file for ${esc(name)} →</a></p>
     </div></section>`;
 
+  document.getElementById("s1-load").addEventListener("click", () => loadS1View(name));
   drawTrackChips();
   drawHowCharts();
   drawEvents();
@@ -278,4 +286,28 @@ function drawPool(){
     <b>What this view uncovered: "length of satellite record" is really a clock</b>
     <p>At every cut-off, all fields have ${sameForAll ? "exactly the same" : "nearly the same"} record length: ${ob} years. So within a season it cannot tell one farm from another. What it does tell the model is <i>which season</i> a row comes from, and so that season's overall share of bad outcomes (the bars above). Today every field reads ${how.data.worked.observed_years.toFixed(2)} years, beyond anything seen in training, which is why it shifts every score by the same amount in the case files.</p>
     <p class="sub">This is a lead for the agronomic agreement check, not yet a tested conclusion. The natural test is to retrain without it and compare before and after.</p>`;
+}
+
+async function loadS1View(name){
+  const el = document.getElementById("s1view");
+  el.innerHTML = `<p class="loading">Fetching radar images for ${esc(name)} from Earth Engine…</p>`;
+  let v;
+  try { v = await getJSON(`/api/plots/${encodeURIComponent(name)}/s1view`); }
+  catch (e){ el.innerHTML = `<p class="error">Couldn't load the radar view: ${esc(e.message)}</p><p class="note">This needs an internet connection and a working Earth Engine login.</p>`; return; }
+  const [lo, hi] = v.vis_db;
+  const shade = x => { if (x == null) return "var(--sunk)"; const g = Math.round(Math.max(0, Math.min(1, (x - lo) / (hi - lo))) * 255); return `rgb(${g},${g},${g})`; };
+  const LBL = {flood:"Darkest pass in 2024 (flooded)", peak:"Brightest pass in 2024 (peak growth)"};
+  const kinds = ["flood", "peak"];
+  el.innerHTML = `
+    <div class="s1-row">${kinds.map(k => { const f = v.frames[k]; return `
+      <figure class="s1-fig"><img src="${f.png}" alt="Sentinel-1 radar image of the area around ${esc(name)} on ${f.date}" width="420" height="420">
+      <figcaption><b>${LBL[k]}</b> · <span class="mono">${f.date}</span> · ${v.view_m / 1000} km window</figcaption></figure>`; }).join("")}</div>
+    <div class="s1-scale"></div><p class="note mono">${lo} dB (dark: little signal back, e.g. still water) → ${hi} dB (bright: e.g. dense crop, roads, buildings)</p>
+    <h3>Every 10 m pixel inside the box</h3>
+    <p class="note">Hover a cell for its value. Neighbouring pixels differ by several dB even on one date: radar "speckle", plus bunds, ditches and anything that isn't crop.</p>
+    <div class="s1-row">${kinds.map(k => { const f = v.frames[k], n = f.pixels[0].length; return `
+      <div class="s1-fig"><div class="s1-grid" style="grid-template-columns:repeat(${n},1fr)" role="img" aria-label="${f.n_pixels} pixel values inside the box on ${f.date}">
+        ${f.pixels.flat().map(x => `<i style="background:${shade(x)}" title="${x == null ? "no data" : x.toFixed(1) + " dB"}"></i>`).join("")}</div>
+      <p class="s1-mean">average of ${f.n_pixels} pixels = <span class="mono">${f.mean_db.toFixed(1)} dB</span></p></div>`; }).join("")}</div>
+    <p class="note">These two averages are the same numbers the pipeline stored for those dates (checked when the view is built). One average per pass, 2021–2026, makes the curve in step 1.</p>`;
 }

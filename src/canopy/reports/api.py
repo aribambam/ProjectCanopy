@@ -262,6 +262,21 @@ def pipeline(name: str):
     return pipeline_for(name)
 
 
+@app.get("/api/plots/{name}/s1view")
+def s1view(name: str):
+    from canopy.data.s1_view import build_s1_view  # lazy: keeps ee optional
+
+    df = _portfolio_frame()
+    match = df[df["plot"] == name]
+    if match.empty:
+        raise HTTPException(404, f"plot {name} not found")
+    row = match.iloc[0]
+    try:
+        return build_s1_view(name, float(row["lon"]), float(row["lat"]))
+    except Exception as exc:  # network / auth / quota / mismatch
+        raise HTTPException(502, f"Couldn't build the radar view: {exc}")
+
+
 @app.get("/api/plots/{name}/imagery")
 def imagery(name: str):
     from canopy.data.timelapse import build_timelapse  # lazy: keeps ee optional
