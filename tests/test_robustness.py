@@ -17,7 +17,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from canopy.evaluation.robustness import (REFERENCE_WINDOWS, WindowAlignmentError, _align_windows,
-                                          jitter)
+                                          _rename_windows, jitter)
 
 
 def _w(day):
@@ -57,3 +57,17 @@ def test_jitter_is_reproducible_and_leaves_input_untouched():
     assert np.array_equal(a["p"]["VH"], b["p"]["VH"])
     assert (ts["p"]["VH"] == 0).all()
     assert abs(a["p"]["VH"].std() - 0.15) < 0.02
+
+
+def test_shared_table_is_renamed_once():
+    """Regression: with no grey zone the train and test tables are one object;
+    renaming it twice turned shifted ids into NaN and emptied the test set."""
+    t = pd.DataFrame({"window_id": ["2025-05-06", "2024-10-17"]})
+    _rename_windows([t, t], {"2025-05-06": "2025-04-03", "2024-10-17": "2024-10-17"})
+    assert list(t["window_id"]) == ["2025-04-03", "2024-10-17"]
+
+
+def test_unmapped_window_id_fails_loudly():
+    t = pd.DataFrame({"window_id": ["2025-05-06"]})
+    with pytest.raises(WindowAlignmentError):
+        _rename_windows([t], {"2025-04-03": "2025-04-03"})

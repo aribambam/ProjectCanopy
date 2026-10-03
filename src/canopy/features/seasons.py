@@ -108,8 +108,13 @@ def transplant_dip_indices(values: np.ndarray, minima: list[int], maxima: list[i
     return dips
 
 
-def detect_track_seasons(track_df: pd.DataFrame, track_name: str) -> tuple[list[Season], list[Rejection]]:
-    """track_df: one (plot, orbit_pass, relative_orbit) series, sorted by date."""
+def detect_track_seasons(track_df: pd.DataFrame, track_name: str,
+                         max_season_days: int = MAX_SEASON_DAYS) -> tuple[list[Season], list[Rejection]]:
+    """track_df: one (plot, orbit_pass, relative_orbit) series, sorted by date.
+
+    max_season_days: upper sanity bound on flood-to-harvest length. Default
+    keeps the original 200 days; see canopy.evaluation.robustness.LabelRule
+    for the evidence on raising it."""
     dates = track_df["date"].to_numpy()
     raw = track_df["VH"].to_numpy()
     smoothed = smooth(track_df["VH"])
@@ -172,9 +177,9 @@ def detect_track_seasons(track_df: pd.DataFrame, track_name: str) -> tuple[list[
         length_days = (harvest_date - transplant_date).days
         n_obs = harvest - dip + 1
 
-        if not (MIN_SEASON_DAYS <= length_days <= MAX_SEASON_DAYS):
+        if not (MIN_SEASON_DAYS <= length_days <= max_season_days):
             rejections.append(
-                Rejection(track_name, f"length_days={length_days} outside [{MIN_SEASON_DAYS},{MAX_SEASON_DAYS}]", transplant_date)
+                Rejection(track_name, f"length_days={length_days} outside [{MIN_SEASON_DAYS},{max_season_days}]", transplant_date)
             )
             continue
 
@@ -209,13 +214,14 @@ def assign_confidence(seasons: list[Season]) -> None:
             s.confidence = "medium"
 
 
-def detect_plot_seasons(timeseries_df: pd.DataFrame) -> tuple[list[Season], list[Rejection]]:
+def detect_plot_seasons(timeseries_df: pd.DataFrame,
+                        max_season_days: int = MAX_SEASON_DAYS) -> tuple[list[Season], list[Rejection]]:
     """timeseries_df: full per-plot frame (date, VV, VH, orbit_pass, relative_orbit)."""
     all_seasons, all_rejections = [], []
     for (orbit_pass, relative_orbit), track_df in timeseries_df.groupby(["orbit_pass", "relative_orbit"]):
         track_name = f"{orbit_pass}_{relative_orbit}"
         track_df = track_df.sort_values("date").reset_index(drop=True)
-        seasons, rejections = detect_track_seasons(track_df, track_name)
+        seasons, rejections = detect_track_seasons(track_df, track_name, max_season_days)
         all_seasons.extend(seasons)
         all_rejections.extend(rejections)
     assign_confidence(all_seasons)

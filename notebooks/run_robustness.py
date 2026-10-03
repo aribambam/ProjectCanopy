@@ -30,36 +30,50 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from canopy.evaluation.robustness import run_one, summarise
+from canopy.evaluation.robustness import GreyZone, LabelRule, Variant, run_variant, summarise
 
 OUT_DIR = Path("data/evaluation")
 METRICS_PATH = Path("data/models/metrics.json")
 SELF_CHECK_TOL = 1e-6
 
 
+def parse_variant(spec: str) -> Variant:
+    name, rest = spec.split("=", 1)
+    parts = rest.split(",")
+    opts = dict(p.split("=", 1) if "=" in p else (p, True) for p in parts[1:])
+    rule = LabelRule(max_season_days=int(opts.get("maxdays", 200)),
+                     unharvested_not_missed=bool(opts.get("unharvested")))
+    return Variant(name=name, feature_ts=parts[0], label_ts=opts.get("labels"),
+                   grey=GreyZone() if opts.get("grey") else None, rule=rule)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tag", required=True)
-    ap.add_argument("--variant", action="append", required=True, help="name=timeseries_dir")
+    ap.add_argument("--variant", action="append", required=True,
+                    help="name=features_dir[,labels=labels_dir][,grey][,maxdays=N][,unharvested] -- labels_dir "
+                         "fixes the answer key; grey = training-time label grey zone; maxdays = season "
+                         "length cap; unharvested = flooded-but-overlong windows are dropped, not 'missed'")
     ap.add_argument("--runs", type=int, default=20)
     ap.add_argument("--sigma", type=float, default=0.15)
     ap.add_argument("--workers", type=int, default=6)
     args = ap.parse_args()
-    variants = dict(v.split("=", 1) for v in args.variant)
+    variants = [parse_variant(v) for v in args.variant]
 
     jobs = []
-    for name, ts_dir in variants.items():
-        jobs.append((name, ts_dir, 0.0, 0))
-        jobs += [(name, ts_dir, args.sigma, seed) for seed in range(1, args.runs + 1)]
+    for v in variants:
+        jobs.append((v, 0.0, 0))
+        jobs += [(v, args.sigma, seed) for seed in range(1, args.runs + 1)]
 
     rows = []
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
-        for i, result in enumerate(pool.map(run_one, *zip(*jobs)), 1):
+        for i, result in enumerate(pool.map(run_variant, *zip(*jobs)), 1):
             rows += result
             print(f"  {i}/{len(jobs)} runs done", flush=True)
     df = pd.DataFrame(rows)
 
-    own = [n for n, d in variants.items() if Path(d).resolve() == Path("data/timeseries").resolve()]
+    own = [v.name for v in variants if v.grey is None and v.rule == LabelRule() and v.label_ts in (None, v.feature_ts)
+           and Path(v.feature_ts).resolve() == Path("data/timeseries").resolve()]
     if own and METRICS_PATH.exists():
         rec = json.loads(METRICS_PATH.read_text())["ablation_2_exclude_obs_quality"]["test_metrics"]
         det = df[(df.variant == own[0]) & (df.sigma_db == 0) & (df.fold == "2025")].iloc[0]

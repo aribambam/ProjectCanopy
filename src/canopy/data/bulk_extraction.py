@@ -16,6 +16,7 @@ per date-chunk), so an interrupted run only re-does incomplete batches.
 from pathlib import Path
 
 import ee
+import numpy as np
 import pandas as pd
 
 from canopy.data import sentinel1 as s1
@@ -35,13 +36,18 @@ def _date_chunks(start: str, end: str, chunk_days: int = DATE_CHUNK_DAYS):
 
 
 def _reduce_batch(fc: ee.FeatureCollection, start: str, end: str, pixel_mask: ee.Image = None,
-                  bounds: ee.Geometry = None) -> list:
+                  bounds: ee.Geometry = None, linear_power: bool = False) -> list:
     """One batch of plots, one date window, both orbit passes: returns a
     flat list of {plot, date, VV, VH, orbit_pass, relative_orbit} dicts.
 
     pixel_mask: optional 0/1 image; only pixels where it is 1 enter the plot
     mean (e.g. canopy.data.masks.cropland_mask). None
-    keeps the original whole-box behaviour exactly."""
+    keeps the original whole-box behaviour exactly.
+
+    linear_power: average backscatter in linear power units and convert the
+    mean back to dB, instead of averaging dB values. The archive is in dB;
+    a mean of logs is pulled down by dark speckle pixels, which matters most
+    for small shapes. False keeps the original (mean of dB) exactly."""
     col = (
         ee.ImageCollection("COPERNICUS/S1_GRD")
         # Irregular plot shapes can't be unioned without an error margin;
@@ -54,6 +60,8 @@ def _reduce_batch(fc: ee.FeatureCollection, start: str, end: str, pixel_mask: ee
 
     def reduce_image(img):
         bands = img.select(["VV", "VH"])
+        if linear_power:
+            bands = ee.Image(10).pow(bands.divide(10))
         if pixel_mask is not None:
             bands = bands.updateMask(pixel_mask)
         reduced = bands.reduceRegions(
@@ -84,6 +92,7 @@ def extract_plots_bulk(
     log=print,
     pixel_mask: ee.Image = None,
     geometries: dict = None,
+    linear_power: bool = False,
 ) -> list:
     """Extracts + caches every plot in plots_df (columns: name, lat, lon)
     not already present in out_dir. Returns the list of plot names written
@@ -117,7 +126,8 @@ def extract_plots_bulk(
 
         rows_by_plot = {name: [] for name in batch["name"]}
         for chunk_start, chunk_end in _date_chunks(start, end, date_chunk_days):
-            props_list = _reduce_batch(fc, chunk_start, chunk_end, pixel_mask=pixel_mask, bounds=bounds)
+            props_list = _reduce_batch(fc, chunk_start, chunk_end, pixel_mask=pixel_mask, bounds=bounds,
+                                       linear_power=linear_power)
             for p in props_list:
                 rows_by_plot[p["plot"]].append(p)
             log(f"  {chunk_start}..{chunk_end}: +{len(props_list)} rows")
@@ -130,6 +140,10 @@ def extract_plots_bulk(
                 df = pd.DataFrame(rows)[["date", "VV", "VH", "orbit_pass", "relative_orbit"]]
                 df["date"] = pd.to_datetime(df["date"])
                 df = df.dropna(subset=["VH"])
+                if linear_power:
+                    df = df[(df["VH"] > 0) & (df["VV"] > 0)]
+                    df["VH"] = 10 * np.log10(df["VH"].astype(float))
+                    df["VV"] = 10 * np.log10(df["VV"].astype(float))
                 df = df[df["VH"] >= VH_PHYSICAL_FLOOR_DB]
                 df = df.sort_values(["orbit_pass", "relative_orbit", "date"]).reset_index(drop=True)
             save_plot_timeseries(df, name, out_dir=out_dir)
