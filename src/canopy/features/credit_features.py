@@ -195,6 +195,8 @@ def compute_plot_features(
     else:
         longest_gap_days = 0
 
+    recency = recency_features(events, timeseries_df)
+
     per_year_counts = {}
     for e in events:
         y = int(e["transplant_date"].year)
@@ -214,9 +216,63 @@ def compute_plot_features(
         "longest_gap_days": longest_gap_days,
         "n_canonical_events": len(events),
         "observed_years": observed_years,
+        **recency,
         "per_year_counts": per_year_counts,
         "events": events,
     }
+
+
+RECENCY_FEATURES = (
+    "recent_shortfall_db",
+    "recent2_shortfall_db",
+    "amplitude_trend_db_per_season",
+    "days_since_last_transplant",
+    "last_season_length_days",
+    "last_growth_rate_db_per_day",
+)
+MIN_EARLIER_FOR_REFERENCE = 2
+TREND_WINDOW = 4
+
+
+def recency_features(events: list, timeseries_df: pd.DataFrame) -> dict:
+    """How the most recent FINISHED seasons went, relative to the plot's own
+    earlier ones (added 2026-10-04, experimental).
+
+    The other features average a plot's whole history, but bad seasons
+    cluster: after a bad season the next is bad ~20% of the time vs ~3%
+    after a normal one. Only complete seasons are used, so the meaning is the
+    same at a training cutoff (where truncate_for_cutoff keeps finished
+    seasons only) and when scoring today (where the newest season may still
+    be in progress). NaN where there is too little history; XGBoost handles
+    missing values natively.
+
+    recent_shortfall_db     median peak of earlier seasons minus last season's peak
+    recent2_shortfall_db    same, for the mean of the last two seasons
+    amplitude_trend_db_per_season  slope of peak over the last TREND_WINDOW seasons
+    days_since_last_transplant     from the last finished season's planting to the
+                                   end of the observed record (long = skipped season)
+    last_season_length_days / last_growth_rate_db_per_day   of the last finished season
+    """
+    nan = float("nan")
+    done = sorted((e for e in events if e["status"] == "complete"), key=lambda e: e["transplant_date"])
+    out = {k: nan for k in RECENCY_FEATURES}
+    if not done:
+        return out
+    last = done[-1]
+    amps = [e["peak_amplitude_db"] for e in done]
+    if len(done) - 1 >= MIN_EARLIER_FOR_REFERENCE:
+        out["recent_shortfall_db"] = float(np.median(amps[:-1]) - amps[-1])
+    if len(done) - 2 >= MIN_EARLIER_FOR_REFERENCE:
+        out["recent2_shortfall_db"] = float(np.median(amps[:-2]) - np.mean(amps[-2:]))
+    tail = amps[-TREND_WINDOW:]
+    if len(tail) >= 3:
+        out["amplitude_trend_db_per_season"] = float(np.polyfit(np.arange(len(tail)), tail, 1)[0])
+    if len(timeseries_df):
+        out["days_since_last_transplant"] = float((timeseries_df["date"].max() - last["transplant_date"]).days)
+    out["last_season_length_days"] = float(last["length_days"]) if last["length_days"] is not None else nan
+    out["last_growth_rate_db_per_day"] = (float(last["growth_rate_db_per_day"])
+                                          if last["growth_rate_db_per_day"] is not None else nan)
+    return out
 
 
 def compute_calendar_synchrony(plot_events_by_name: dict, pool_plot_names: list, all_plot_names: list = None) -> dict:
@@ -274,6 +330,7 @@ _CSV_FEATURE_KEYS = (
     "longest_gap_days",
     "n_canonical_events",
     "observed_years",
+    *RECENCY_FEATURES,
 )
 
 

@@ -52,7 +52,13 @@ Three things to be precise about:
      the field *was* flooded for planting but the season ran past the
      250-day length cap, the season is left unlabelled, not called missed.)
   3. **Flood damage** — an unscheduled flooding signal in mid-season.
-- **The model's honest accuracy** (robustness harness, 2026-10-04, 584 plots,
+- **Headline metric (from 2026-10-04): within-season AUC.** A lender ranks one
+  season's applicants against each other, never across seasons, so AUC is
+  computed inside each test season and averaged. Pre-season model: 0.654
+  (2024 seasons) and 0.723 (2025 seasons), 20 jittered runs. Pooled AUC
+  (below) is still reported; it also rewards ranking a whole high-prevalence
+  season above a low one, which no plot measurement can know.
+- **The model's honest accuracy, pooled** (robustness harness, 2026-10-04, 584 plots,
   10 measurements, fixed XGBoost settings: 20 runs with small radar jitter, two
   rolling test periods): AUC-ROC mean 0.643 (2.5–97.5% range 0.57–0.70) on
   the 2024 seasons and 0.674 (0.60–0.78) on the 2025 seasons; PR-AUC about

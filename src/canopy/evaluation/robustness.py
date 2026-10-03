@@ -44,6 +44,7 @@ from canopy.labels.windows import (REFERENCE_WINDOW_IDS, WINDOW_MATCH_DAYS, Wind
                                    detect_regional_windows, reference_mapping)
 from canopy.models.dataset import AGRONOMIC_FEATURES, EXCLUDED_WINDOW, X_y
 from canopy.models.metrics import compute_metrics
+from sklearn.metrics import roc_auc_score
 from canopy.models.train import FIXED_XGB, fit_fixed_xgb, select_logreg, select_xgb
 
 # Fixed logistic setting: modal grouped-CV choice across 20 jittered runs on
@@ -56,7 +57,10 @@ def _fixed_logreg(X, y, groups):
     from sklearn.linear_model import LogisticRegression
     from sklearn.pipeline import Pipeline
     from sklearn.preprocessing import StandardScaler
-    m = Pipeline([("scale", StandardScaler()),
+    from sklearn.impute import SimpleImputer
+    # Median-fill missing values (recency features are NaN with little
+    # history); a no-op for the standard features, which are never missing.
+    m = Pipeline([("impute", SimpleImputer(strategy="median")), ("scale", StandardScaler()),
                   ("clf", LogisticRegression(C=FIXED_LOGREG_C, class_weight="balanced", max_iter=2000, random_state=42))])
     m.fit(X, y)
     return m, {"C": FIXED_LOGREG_C}, []
@@ -200,10 +204,22 @@ def evaluate_folds(training: pd.DataFrame, features=AGRONOMIC_FEATURES, test_tra
         X_tr, y_tr = X_y(train, features)
         X_te, y_te = X_y(test, features)
         fitted, best, _ = SELECTORS[model](X_tr, y_tr, train["plot"].to_numpy())
-        m = compute_metrics(y_te, fitted.predict_proba(X_te)[:, 1])
+        prob = fitted.predict_proba(X_te)[:, 1]
+        m = compute_metrics(y_te, prob)
+        # Within-season ranking: a lender ranks one season's applicants against
+        # each other, never across seasons. Pooled AUC also rewards ranking a
+        # whole high-prevalence season above a low one (2025: 2.2% vs 7.7% bad),
+        # which no plot feature can know. Reported alongside, not instead.
+        within = {}
+        for w in f.test:
+            msk = (test["window_id"] == w).to_numpy()
+            yw = y_te[msk]
+            within[w] = roc_auc_score(yw, prob[msk]) if 0 < yw.sum() < len(yw) else np.nan
         out.append({
             "fold": f.name, "train_n": len(train), "train_pos": int(y_tr.sum()),
             "test_n": m["n"], "test_pos": m["n_positive"], "auc": m["auc_roc"], "pr_auc": m["pr_auc"],
+            "auc_within": float(np.nanmean(list(within.values()))),
+            **{f"auc_{w}": v for w, v in within.items()},
             "prevalence": m["prevalence"], "model": model,
             "max_depth": best.get("max_depth"), "learning_rate": best.get("learning_rate"),
             "n_trees": round(best["mean_best_iteration"], 1) if "mean_best_iteration" in best else None,
@@ -263,6 +279,7 @@ class Variant:
     rule: LabelRule = LabelRule()
     model: str = PRODUCTION_MODEL
     drop_features: tuple = ()   # removed from AGRONOMIC_FEATURES for this variant
+    add_features: tuple = ()    # extra training-table columns to use (e.g. RECENCY_FEATURES)
 
 
 def run_variant(v: Variant, sigma_db: float, seed: int) -> list:
@@ -296,7 +313,7 @@ def run_variant(v: Variant, sigma_db: float, seed: int) -> list:
     mapping, shifts = _align_windows(windows)
     _rename_windows([standard, train_tab], mapping)
 
-    feats = [f for f in AGRONOMIC_FEATURES if f not in v.drop_features]
+    feats = [f for f in AGRONOMIC_FEATURES if f not in v.drop_features] + list(v.add_features)
     rows = evaluate_folds(train_tab, feats, test_training=standard, model=v.model)
     for r in rows:
         r.update({"variant": v.name, "sigma_db": sigma_db, "seed": seed, "labels_n": len(labels),
@@ -316,7 +333,7 @@ def summarise(df: pd.DataFrame) -> pd.DataFrame:
         row = {"variant": variant, "fold": fold, "runs": len(jit),
                "auc_unjittered": det["auc"].iloc[0] if len(det) else None,
                "pr_auc_unjittered": det["pr_auc"].iloc[0] if len(det) else None}
-        for metric in ("auc", "pr_auc"):
+        for metric in ("auc", "pr_auc", "auc_within"):
             v = jit[metric].dropna()
             row[f"{metric}_mean"] = v.mean() if len(v) else None
             row[f"{metric}_lo"] = v.quantile(0.025) if len(v) else None

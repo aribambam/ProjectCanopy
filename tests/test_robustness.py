@@ -85,3 +85,17 @@ def test_duplicate_passes_are_merged_once_per_date_and_track():
     assert len(out) == 3
     asc = out[(out.orbit_pass == "ASCENDING") & (out.date == "2024-01-01")]
     assert asc.VH.iloc[0] == -21.0 and asc.VV.iloc[0] == -11.0
+
+
+def test_early_season_features_cannot_see_past_checkpoint():
+    """A flood that happens AFTER the checkpoint must not change any feature."""
+    from canopy.evaluation.nowcast import early_season_features
+    dates = pd.date_range("2025-01-01", periods=30, freq="12D")
+    base = pd.DataFrame({"date": dates, "VH": -16.0, "VV": -9.0, "orbit_pass": "ASCENDING", "relative_orbit": 70})
+    start, cp = pd.Timestamp("2025-04-01"), pd.Timestamp("2025-06-01")
+    later_flood = base.copy()
+    later_flood.loc[later_flood.date > cp + pd.Timedelta(days=10), "VH"] = -26.0
+    a, b = early_season_features(base, start, cp), early_season_features(later_flood, start, cp)
+    for k in ("flood_seen", "min_vh_db", "rise_since_min_db", "last_vh_db"):
+        assert a[k] == b[k], k
+    assert a["_max_date"] < cp

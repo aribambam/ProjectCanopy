@@ -1802,3 +1802,43 @@ Harness (20 runs): AUC 0.643 (0.57–0.70) fold 2024, 0.674 (0.60–0.78) fold 2
 from the same spread. Economics (single run): decline 0.9% → avoid 11.5% (was 1.9% / 17%); the
 economics layer is a single-run estimate and should be read with the same caution. Task 8 null
 check passes again (ρ = 0: ΔAUC −0.009). Pre-change outputs: `data/_archive/2026-10-04_pre_fixed10/`.
+
+---
+
+## Within-season AUC, recent-history features, in-season early warning (2026-10-04)
+
+**Metric.** The harness now also reports *within-season* AUC (AUC inside each test season, averaged).
+A lender ranks one season's applicants against each other; pooled AUC additionally rewards ranking a
+whole high-prevalence season above a low one (fold 2025: 2.2% vs 7.7% bad), which no plot feature can
+know. Adopted as the headline metric; pooled AUC still reported everywhere. Adopted after noticing the
+issue, for a reason independent of results — disclose.
+
+Within-season AUC, 20 jittered runs (fold 2024 / 2025): production XGBoost 0.654 / 0.723; logistic
+(fixed C) 0.658 / 0.745; XGBoost + recent-history features 0.653 / 0.715; logistic + recent history
+0.673 / 0.735. Logistic regression's apparent 2025 instability was a pooled-metric artefact (its
+season-level offsets), not within-season ranking (SD 0.04). Headline model stays XGBoost (decision
+2026-10-04); logistic is tested alongside.
+
+**Recent-history features** (`credit_features.recency_features`, experimental, not in
+AGRONOMIC_FEATURES): last finished season's shortfall vs own earlier seasons, the same for the last
+two, peak trend over the last four, days since the last finished season's planting, last season's
+length and growth rate. Motivation: after a bad season the next is bad 19.8% of the time vs 3.0%.
+No net gain for XGBoost; small gain for logistic.
+
+**In-season early-warning score** (`evaluation/nowcast.py`, experimental): same labels, scored at a
+checkpoint D days after the regional window opens, using history at the checkpoint plus this season's
+radar so far (flood seen, darkest reading, delay, rise since the flood, rise rate, latest reading).
+Firewall asserted (series truncated before smoothing; unit test). Within-season AUC, 12 jittered runs,
+fold 2024 / 2025:
+
+| D | XGBoost, all bad | logistic, all bad | logistic, weak-crop only | XGBoost, weak-crop only |
+|---|---|---|---|---|
+| 60 | 0.66 / 0.75 | 0.64 / 0.77 | 0.57 / 0.52 | 0.53 / 0.56 |
+| 90 | 0.77 / 0.87 | 0.78 / 0.86 | 0.75 / 0.74 | 0.68 / 0.63 |
+| 120 | 0.80 / 0.90 | 0.77 / 0.90 | 0.78 / 0.88 | 0.68 / 0.74 |
+
+Reading: no early skill before ~60 days; from ~90 days a strong monitoring signal. Part of it is
+observation rather than prediction — by 90–120 days a missed season is visible as "no flood yet" —
+so the weak-crop-only column is the honest early-warning metric. A different claim from the
+pre-season credit score: a mid-season monitoring score (the portfolio-monitoring use raised in the
+expert interviews), before harvest and repayment.
