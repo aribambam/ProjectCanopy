@@ -33,7 +33,10 @@ A plot-season is labeled **distress = 1** if any of the following hold, else 0:
   threshold relative to the plot's own historical median — initial choice: < 60% of
   plot median, sensitivity-tested at 50/60/70%.
 - **Missed-season criterion:** no transplanting signature detected in a season where
-  the MADA irrigation calendar scheduled one.
+  the MADA irrigation calendar scheduled one. *Revised 2026-10-03:* a window where a
+  planting flood IS detected but the season runs past the length cap (now 250 days,
+  previously 200) is excluded rather than labelled missed — those seasons were shown
+  to be planted (see execution-notes, "Label-rule revision").
 - **Flood-damage criterion:** an unscheduled flooded-ground radar signature (sustained
   backscatter collapse) during the growth phase, followed by failure to reach normal
   peak amplitude.

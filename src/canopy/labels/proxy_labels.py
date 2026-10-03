@@ -7,6 +7,9 @@ definition this implements. Distress = 1 if ANY of:
 1. amplitude_shortfall — season's peak amplitude < reference - margin_db.
 2. missed_season — no transplant in a window where the plot is
    historically active (planted in >=2 prior recognized windows).
+   Since 2026-10-03, a window where the radar shows a planting flood but
+   the season ran past the length cap is NOT a missed season (the field was
+   flooded); it is left unlabelled. See flooded_but_overlong.
 3. flood_damage — a flood anomaly inside the season's growth phase, AND
    the season already fails criterion 1 (this is a refinement flag, never
    independent of amplitude_shortfall).
@@ -25,6 +28,7 @@ import pandas as pd
 
 from canopy.features.canonical import DEFAULT_TOLERANCE_DAYS, cluster_canonical_events
 from canopy.features.credit_features import canonical_event_summary, detect_flood_anomalies
+from canopy.features.seasons import MAX_SEASON_DAYS, detect_track_seasons
 
 AMPLITUDE_MARGIN_DB_DEFAULT = 3.0
 MIN_OWN_SEASONS_FOR_OWN_REFERENCE = 3
@@ -187,13 +191,31 @@ def label_plot_window(
     )
 
 
+def flooded_but_overlong(ts: pd.DataFrame, start, end, max_season_days: int = MAX_SEASON_DAYS) -> bool:
+    """True if any track has a planting flood in [start, end] whose season was
+    rejected only for running past the length cap -- a field that was
+    flooded, which "missed season" (didn't plant) would misdescribe."""
+    for (op, ro), tdf in ts.groupby(["orbit_pass", "relative_orbit"]):
+        _, rej = detect_track_seasons(tdf.sort_values("date").reset_index(drop=True), f"{op}_{ro}", max_season_days)
+        for r in rej:
+            if (r.transplant_date is not None and start <= r.transplant_date <= end
+                    and r.reason.startswith("length_days=")
+                    and int(r.reason.split("=")[1].split()[0]) > max_season_days):
+                return True
+    return False
+
+
 def build_season_labels(
     plots_df: pd.DataFrame,
     seasons_by_plot: dict,
     ts_by_plot: dict,
     windows: list,
     margin_db: float = AMPLITUDE_MARGIN_DB_DEFAULT,
+    max_season_days: int = MAX_SEASON_DAYS,
+    exclude_flooded_overlong: bool = True,
 ) -> pd.DataFrame:
+    """max_season_days must match the cap the seasons were detected with.
+    exclude_flooded_overlong=False reproduces the pre-2026-10-03 labels."""
     events_by_plot = build_events_by_plot(plots_df, seasons_by_plot)
     flood_dates_by_plot = {
         name: plot_flood_anomaly_dates(ts_by_plot[name], seasons_by_plot[name])
@@ -205,7 +227,11 @@ def build_season_labels(
         prior_windows = windows[:w_idx]
         for name in plots_df["name"]:
             row = label_plot_window(name, window, prior_windows, events_by_plot, flood_dates_by_plot, margin_db)
-            if row is not None:
-                rows.append(row)
+            if row is None:
+                continue
+            if (exclude_flooded_overlong and row.criteria_flags == "missed_season"
+                    and flooded_but_overlong(ts_by_plot[name], window.start, window.end, max_season_days)):
+                continue
+            rows.append(row)
 
     return pd.DataFrame([r.__dict__ for r in rows])

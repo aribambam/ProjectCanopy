@@ -130,7 +130,7 @@ function renderPortfolio(){
         </div>
         <div id="hist"></div>
         <div class="policy-out" id="policy-out"></div>
-        <p class="note">On the 2025 test seasons, declining the riskiest 3% of applications avoided 31% of all bad seasons. The default here (97%) applies that same share to today's fields. Ringgit amounts from that analysis are placeholder assumptions and are not shown.</p>
+        <p class="note">${P.holdout_policy ? `On the 2025 test seasons, declining the riskiest ${Math.round(P.holdout_policy.declined_share * 1000) / 10}% of applications avoided ${Math.round(P.holdout_policy.distress_avoided * 100)}% of all bad seasons. The default here (${Math.round((P.default_approval_rate ?? 0.97) * 1000) / 10}%) applies that same share to today's fields. ` : ""}Ringgit amounts from that analysis are placeholder assumptions and are not shown.</p>
       </section>
     </div>
     <section class="card">
@@ -155,7 +155,7 @@ function renderPortfolio(){
     </section>`;
 
   const slider = document.getElementById("approval");
-  slider.value = Math.round(state.approval * 100);
+  slider.value = Math.round(state.approval * 100);  // slider steps are whole percents
   slider.addEventListener("input", () => { state.approval = slider.value / 100; savePref(); updatePolicy(); });
   document.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => { state.filter = b.dataset.f; renderRows(); }));
   document.querySelectorAll("th button").forEach(b => b.addEventListener("click", () => {

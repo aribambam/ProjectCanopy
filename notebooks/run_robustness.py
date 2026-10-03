@@ -30,7 +30,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from canopy.evaluation.robustness import GreyZone, LabelRule, Variant, run_variant, summarise
+from canopy.evaluation.robustness import ORIGINAL_RULE, GreyZone, LabelRule, Variant, run_variant, summarise
 
 OUT_DIR = Path("data/evaluation")
 METRICS_PATH = Path("data/models/metrics.json")
@@ -41,8 +41,11 @@ def parse_variant(spec: str) -> Variant:
     name, rest = spec.split("=", 1)
     parts = rest.split(",")
     opts = dict(p.split("=", 1) if "=" in p else (p, True) for p in parts[1:])
-    rule = LabelRule(max_season_days=int(opts.get("maxdays", 200)),
-                     unharvested_not_missed=bool(opts.get("unharvested")))
+    if opts.get("original"):
+        rule = ORIGINAL_RULE
+    else:
+        rule = LabelRule(max_season_days=int(opts.get("maxdays", LabelRule().max_season_days)),
+                         exclude_flooded_overlong=not opts.get("keepoverlong"))
     return Variant(name=name, feature_ts=parts[0], label_ts=opts.get("labels"),
                    grey=GreyZone() if opts.get("grey") else None, rule=rule)
 
@@ -51,9 +54,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tag", required=True)
     ap.add_argument("--variant", action="append", required=True,
-                    help="name=features_dir[,labels=labels_dir][,grey][,maxdays=N][,unharvested] -- labels_dir "
-                         "fixes the answer key; grey = training-time label grey zone; maxdays = season "
-                         "length cap; unharvested = flooded-but-overlong windows are dropped, not 'missed'")
+                    help="name=features_dir[,labels=labels_dir][,grey][,original][,maxdays=N][,keepoverlong] -- "
+                         "labels_dir fixes the answer key; grey = training-time label grey zone; original = "
+                         "pre-2026-10-03 label rule (200-day cap, overlong flooded windows called missed); "
+                         "maxdays / keepoverlong tweak the production rule")
     ap.add_argument("--runs", type=int, default=20)
     ap.add_argument("--sigma", type=float, default=0.15)
     ap.add_argument("--workers", type=int, default=6)

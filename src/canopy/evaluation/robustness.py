@@ -36,19 +36,18 @@ import pandas as pd
 from canopy.data.plots import load_mada_candidates
 from canopy.features.canonical import cluster_canonical_events
 from canopy.features.credit_features import canonical_event_summary
-from canopy.features.seasons import (DIP_MIN_DROP_DB, DIP_VH_THRESHOLD_DB, detect_plot_seasons,
-                                     detect_track_seasons, local_extrema, smooth)
+from canopy.features.seasons import (DIP_MIN_DROP_DB, DIP_VH_THRESHOLD_DB, MAX_SEASON_DAYS,
+                                     ORIGINAL_MAX_SEASON_DAYS, detect_plot_seasons, local_extrema, smooth)
 from canopy.labels.proxy_labels import AMPLITUDE_MARGIN_DB_DEFAULT, build_season_labels
 from canopy.labels.training import build_training_table
-from canopy.labels.windows import detect_regional_windows
+from canopy.labels.windows import (REFERENCE_WINDOW_IDS, WINDOW_MATCH_DAYS, WindowAlignmentError,
+                                   detect_regional_windows, reference_mapping)
 from canopy.models.dataset import AGRONOMIC_FEATURES, EXCLUDED_WINDOW, X_y
 from canopy.models.metrics import compute_metrics
 from canopy.models.train import select_xgb
 
 ARCHIVE_START = pd.Timestamp("2021-01-01")
-REFERENCE_WINDOWS = ["2021-03-19", "2021-10-06", "2022-04-07", "2022-10-04", "2023-03-21",
-                     "2023-10-11", "2024-03-27", "2024-10-17", "2025-04-03", "2025-10-15"]
-WINDOW_MATCH_DAYS = 45
+REFERENCE_WINDOWS = REFERENCE_WINDOW_IDS
 
 
 @dataclass(frozen=True)
@@ -62,10 +61,6 @@ FOLDS = (
     Fold("2024", "2023-10-11", ("2024-03-27", "2024-10-17")),
     Fold("2025", "2024-10-17", ("2025-04-03", "2025-10-15")),
 )
-
-
-class WindowAlignmentError(Exception):
-    pass
 
 
 def load_series(ts_dir, plots=None):
@@ -90,19 +85,7 @@ def jitter(ts_by_plot: dict, sigma_db: float, seed: int) -> dict:
 
 def _align_windows(windows):
     """Rename each detected window to its nearest reference slot."""
-    ref = pd.to_datetime(REFERENCE_WINDOWS)
-    mapping, shifts = {}, {}
-    for w in windows:
-        d = np.abs((ref - w.start).days)
-        k = int(np.argmin(d))
-        if d[k] > WINDOW_MATCH_DAYS:
-            raise WindowAlignmentError(f"window {w.window_id} is {d[k]} days from any reference slot")
-        mapping[w.window_id] = REFERENCE_WINDOWS[k]
-        if w.window_id != REFERENCE_WINDOWS[k]:
-            shifts[REFERENCE_WINDOWS[k]] = int((w.start - ref[k]).days)
-    if len(set(mapping.values())) != len(mapping):
-        raise WindowAlignmentError(f"two detected windows map to one slot: {mapping}")
-    return mapping, shifts
+    return reference_mapping(windows)
 
 
 def _rename_windows(tables, mapping):
@@ -120,7 +103,7 @@ def _rename_windows(tables, mapping):
 
 def build_tables(plots, ts_by_plot, margin_db: float = AMPLITUDE_MARGIN_DB_DEFAULT):
     """Seasons -> windows -> labels -> training table, as run_layer6 does."""
-    seasons_by_plot = {n: detect_plot_seasons(ts_by_plot[n])[0] for n in plots["name"]}
+    seasons_by_plot = {n: detect_plot_seasons(ts_by_plot[n])[0] for n in plots["name"]}  # production cap
     pooled = [(n, canonical_event_summary(c)) for n in plots["name"]
               for c in cluster_canonical_events(seasons_by_plot[n], tolerance_days=30)]
     windows, _ = detect_regional_windows(pooled, ARCHIVE_START)
@@ -219,31 +202,19 @@ def run_one(variant: str, ts_dir: str, sigma_db: float, seed: int) -> list:
 
 @dataclass(frozen=True)
 class LabelRule:
-    """How seasons and labels are defined (defaults = the original pipeline).
+    """How seasons and labels are defined. Defaults = the production
+    pipeline; ORIGINAL_RULE reproduces the pre-2026-10-03 one.
 
-    max_season_days: season-length sanity cap. Evidence (2026-10-03): 121 of
-        281 "missed season" labels came from a flood dip whose season measured
-        201-250 days and was rejected; at 12-day revisits, 192 vs 204 days is
-        one pass. Those seasons are GREENER than normal ones in Sentinel-2
-        (median NDVI 0.82 vs 0.61), i.e. planted -- not missed.
-    unharvested_not_missed: a window where the radar shows a planting flood
-        but the season ran past the cap is not a "missed season" (the field
-        was flooded); mark it uncertain and drop it instead of labelling it bad.
+    max_season_days: season-length sanity cap (see features.seasons).
+    exclude_flooded_overlong: windows where the radar shows a planting flood
+        but the season ran past the cap are left unlabelled instead of being
+        called "missed season" (see labels.proxy_labels.flooded_but_overlong).
     """
-    max_season_days: int = 200
-    unharvested_not_missed: bool = False
+    max_season_days: int = MAX_SEASON_DAYS
+    exclude_flooded_overlong: bool = True
 
 
-def _flooded_but_rejected(ts: pd.DataFrame, start, end, max_season_days: int) -> bool:
-    """True if any track has a planting flood in [start, end] whose season was
-    rejected for running past the length cap."""
-    for (op, ro), tdf in ts.groupby(["orbit_pass", "relative_orbit"]):
-        _, rej = detect_track_seasons(tdf.sort_values("date").reset_index(drop=True), f"{op}_{ro}", max_season_days)
-        for r in rej:
-            if r.transplant_date is not None and start <= r.transplant_date <= end and r.reason.startswith("length_days="):
-                if int(r.reason.split("=")[1].split()[0]) > max_season_days:
-                    return True
-    return False
+ORIGINAL_RULE = LabelRule(ORIGINAL_MAX_SEASON_DAYS, False)
 
 
 @dataclass(frozen=True)
@@ -283,15 +254,8 @@ def run_variant(v: Variant, sigma_db: float, seed: int) -> list:
     pooled = [(n, canonical_event_summary(c)) for n in plots["name"]
               for c in cluster_canonical_events(lab_seasons[n], tolerance_days=30)]
     windows, _ = detect_regional_windows(pooled, ARCHIVE_START)
-    labels = build_season_labels(plots, lab_seasons, lab_ts, windows)
-    n_unharvested = 0
-    if v.rule.unharvested_not_missed:
-        drop = pd.Series([
-            r.criteria_flags == "missed_season" and _flooded_but_rejected(
-                lab_ts[r.plot], pd.Timestamp(r.window_start), pd.Timestamp(r.window_end), cap)
-            for r in labels.itertuples()], index=labels.index)
-        n_unharvested = int(drop.sum())
-        labels = labels[~drop].reset_index(drop=True)
+    labels = build_season_labels(plots, lab_seasons, lab_ts, windows, max_season_days=cap,
+                                 exclude_flooded_overlong=v.rule.exclude_flooded_overlong)
     feat_seasons = lab_seasons if feat_ts is lab_ts else {n: detect_plot_seasons(feat_ts[n], cap)[0] for n in plots["name"]}
 
     standard = build_training_table(plots, feat_seasons, feat_ts, labels, windows, log=lambda *_: None)
@@ -309,7 +273,7 @@ def run_variant(v: Variant, sigma_db: float, seed: int) -> list:
     for r in rows:
         r.update({"variant": v.name, "sigma_db": sigma_db, "seed": seed, "labels_n": len(labels),
                   "labels_prevalence": float(labels["label"].mean()), "labels_grey": n_grey,
-                  "labels_unharvested_dropped": n_unharvested, "max_season_days": cap,
+                  "max_season_days": cap, "exclude_flooded_overlong": v.rule.exclude_flooded_overlong,
                   "window_shifts": ";".join(f"{k}:{d:+d}d" for k, d in sorted(shifts.items()))})
     return rows
 

@@ -23,7 +23,7 @@ from canopy.features.plotting import plot_plot_seasons
 from canopy.features.seasons import detect_plot_seasons
 from canopy.labels.proxy_labels import AMPLITUDE_MARGIN_DB_DEFAULT, build_season_labels
 from canopy.labels.training import MIN_PRIOR_COMPLETE_SEASONS, build_training_table
-from canopy.labels.windows import detect_regional_windows
+from canopy.labels.windows import align_windows, detect_regional_windows
 
 TIMESERIES_DIR = Path("data/timeseries")
 LABELS_DIR = Path("data/labels")
@@ -63,6 +63,11 @@ def main():
 
     pooled = pooled_canonical_events(plots, seasons_by_plot)
     windows, dropped_window = detect_regional_windows(pooled, ARCHIVE_START)
+    # Name windows by their reference slot, not their exact detected start:
+    # a start that moves by a revisit must not silently change the test set.
+    windows, window_shifts = align_windows(windows)
+    if window_shifts:
+        print(f"window starts shifted vs reference slots (days): {window_shifts}")
     print(f"\n{len(windows)} labelable regional windows (trailing window dropped: "
           f"{dropped_window.window_id if dropped_window else 'none'}):")
     for w in windows:

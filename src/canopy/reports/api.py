@@ -136,10 +136,13 @@ def _portfolio_frame():
 def portfolio():
     df = _portfolio_frame()
     n_scored = int((df["route"] == "auto").sum())
-    default_rate = None
+    default_rate, holdout_policy = None, None
     if ECONOMICS_SUMMARY.exists():
         econ = json.loads(ECONOMICS_SUMMARY.read_text())
         default_rate = econ["production_portfolio"]["rate_matched_policy"]["approval_rate"]
+        c = econ["central_scenario"]
+        holdout_policy = {"declined_share": 1 - c["optimal_approval_rate"],
+                          "distress_avoided": c["distress_avoided_frac"]}
     plots = []
     for _, row in df.iterrows():
         scored = row["route"] == "auto"
@@ -161,6 +164,7 @@ def portfolio():
         "n_scored": n_scored,
         "n_review": len(df) - n_scored,
         "default_approval_rate": default_rate,
+        "holdout_policy": holdout_policy,
         "plots": plots,
     }
 

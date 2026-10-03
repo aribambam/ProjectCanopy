@@ -20,7 +20,14 @@ from canopy.features.canonical import DEFAULT_TOLERANCE_DAYS
 DIP_VH_THRESHOLD_DB = -21.0
 DIP_MIN_DROP_DB = 4.0
 MIN_SEASON_DAYS = 70
-MAX_SEASON_DAYS = 200
+# Season-length sanity cap (flood to harvest). Raised from 200 to 250 days on
+# 2026-10-03: at 12-day revisits a 192-day season passed and a 204-day one was
+# rejected, and 121 of 281 "missed season" labels came from seasons measured
+# at 201-250 days that Sentinel-2 shows were planted and green (median NDVI
+# 0.82 vs 0.61 for normal seasons). ORIGINAL_MAX_SEASON_DAYS reproduces the
+# earlier pipeline. Evidence: FYP folder before/after note, section 4.
+MAX_SEASON_DAYS = 250
+ORIGINAL_MAX_SEASON_DAYS = 200
 MIN_OBS_FOR_CONFIDENCE = 5
 # Was a separate hardcoded 20-day window; aligned to the canonical-event
 # clustering tolerance (Task 5 pre-task, 2026-07-03) so a pair of tracks

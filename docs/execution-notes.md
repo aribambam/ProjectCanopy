@@ -1677,3 +1677,48 @@ labels + temporal-holdout models + mobile sensitivity envelope), Layer 3
 (faithful reports + routing + dashboard). Remaining work is writing, the
 deferred seasons.py maintenance fix, and the user's external threads
 (title adjustment, Agrobank aggregate ask).
+
+---
+
+## Label-rule revision (2026-10-03)
+
+**Why.** A robustness harness (`canopy.evaluation.robustness`, `notebooks/run_robustness.py`)
+showed single-run test metrics are unstable: 0.15 dB of jitter on the radar moved the 2025 test
+AUC across roughly 0.56–0.73. Tracing the instability led to the labels:
+
+- 281 of 357 bad-season labels (79%) were `missed_season`. In 197 of those windows the radar
+  shows a planting flood, but the season was rejected for exceeding the 200-day length cap —
+  rejected lengths median 216 d, 121 of 207 between 201 and 250 d (accepted: mean 157, max 199).
+  At 12-day revisits a 192-day season passed and a 204-day one failed, so a one-pass shift
+  flipped a label. This is the same mechanism traced for window 2022-10-04 in Task 6b; it turns
+  out to operate in every window, not only that one.
+- Independent check with Sentinel-2 (90th-percentile NDVI per window over the box): normal
+  seasons median 0.61; "missed" seasons rejected at 201–250 d median 0.82 (planted); rejected at
+  > 300 d median 0.65 (ambiguous). Under the old rule, bad labels were on average *greener* than
+  normal ones (P(bad less green than normal) = 0.445).
+
+**Change.** `MAX_SEASON_DAYS` 200 → 250 (`ORIGINAL_MAX_SEASON_DAYS` keeps the old value), and
+`build_season_labels(exclude_flooded_overlong=True)`: a window with a detected planting flood whose
+season still exceeds the cap is left unlabelled rather than called missed. Detected windows are
+now aligned to reference slots in `run_layer6.py` (`labels.windows.align_windows`) — under the new
+rule window 2024-03-27 starts 12 days earlier and would otherwise have been silently renamed.
+
+**Label quality** (5 jitter seeds): flip rate 2.36% → 1.43%; NDVI agreement 0.445 → 0.553;
+labels 2,877 → 2,859; bad share 12.4% → 6.2% (177 bad: 85 missed season, 81 amplitude shortfall, 11 shortfall + flood damage; was 281 / 70 / 6).
+
+**Results** (harness, 20 jittered runs; each rule on its own labels):
+
+| | Fold 2024 AUC (2.5–97.5%) | Fold 2025 AUC | PR-AUC ÷ base rate |
+|---|---|---|---|
+| Original rule | 0.580 (0.53–0.61) | 0.647 (0.56–0.73) | 1.7× / 4.0× |
+| Revised rule (production) | 0.644 (0.56–0.73) | 0.712 (0.64–0.82) | 4.8× / 5.7× |
+
+Production re-run (single, un-jittered, fold 2025 as in Task 7): XGBoost AUC 0.725 / PR-AUC 0.348
+(was 0.707 / 0.369); logistic regression 0.712 (was 0.603); MLP 0.417 (was 0.524). Economics,
+central scenario: declining the riskiest 4.2% avoids 38% of distress events (was 3% / 31%).
+Pre-change outputs archived in `data/_archive/2026-10-03_pre_labelrule/`.
+
+**Disclosure.** The rule was found by inspecting labels (failure analysis + Sentinel-2), not by
+searching for a higher AUC; AUCs were seen afterwards, and the 2025 seasons have been examined many
+times since Task 7 — they are no longer an untouched holdout. Report the harness ranges, not single
+runs.

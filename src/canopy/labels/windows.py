@@ -12,7 +12,7 @@ segmentation instead cuts wherever the pooled timeline actually goes quiet,
 which is exactly what a "window" boundary should mean here.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 import pandas as pd
@@ -99,3 +99,41 @@ def _is_leading_boundary_artifact(start: pd.Timestamp, end: pd.Timestamp, archiv
     explicit exclusion of the trailing (unresolved) window."""
     span_days = (end - start).days
     return span_days <= LEADING_ARTIFACT_MAX_SPAN_DAYS and (start - archive_start).days <= LEADING_ARTIFACT_MAX_SPAN_DAYS
+
+
+# Window ids are their detected start dates, so small changes in the data
+# (jitter, a new label rule, cleaner pixels) can move a start by a revisit or
+# two and silently change the id -- which once emptied the hard-coded test
+# set. Production and the robustness harness both align detected windows to
+# these reference slots by nearest start date.
+REFERENCE_WINDOW_IDS = ["2021-03-19", "2021-10-06", "2022-04-07", "2022-10-04", "2023-03-21",
+                        "2023-10-11", "2024-03-27", "2024-10-17", "2025-04-03", "2025-10-15"]
+WINDOW_MATCH_DAYS = 45
+
+
+class WindowAlignmentError(Exception):
+    pass
+
+
+def reference_mapping(windows, reference=REFERENCE_WINDOW_IDS, tol_days=WINDOW_MATCH_DAYS):
+    """{detected id: reference id} and {reference id: shift in days}; fails
+    loudly on a window far from every slot or two windows in one slot."""
+    ref = pd.to_datetime(reference)
+    mapping, shifts = {}, {}
+    for w in windows:
+        d = np.abs((ref - w.start).days)
+        k = int(np.argmin(d))
+        if d[k] > tol_days:
+            raise WindowAlignmentError(f"window {w.window_id} is {d[k]} days from any reference slot")
+        mapping[w.window_id] = reference[k]
+        if w.window_id != reference[k]:
+            shifts[reference[k]] = int((w.start - ref[k]).days)
+    if len(set(mapping.values())) != len(mapping):
+        raise WindowAlignmentError(f"two detected windows map to one slot: {mapping}")
+    return mapping, shifts
+
+
+def align_windows(windows):
+    """Windows renamed to their reference slot ids (start/end unchanged)."""
+    mapping, shifts = reference_mapping(windows)
+    return [replace(w, window_id=mapping[w.window_id]) for w in windows], shifts
