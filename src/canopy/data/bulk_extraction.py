@@ -26,6 +26,24 @@ PLOT_BATCH_SIZE = 50
 DATE_CHUNK_DAYS = 90
 
 
+def merge_duplicate_passes(df: pd.DataFrame) -> pd.DataFrame:
+    """One reading per (date, orbit_pass, relative_orbit).
+
+    Where two Sentinel-1 slices of the same pass overlap a plot, the archive
+    returns the pass twice (seen 2026-10-03: 5 of 284 newly extracted plots,
+    up to 159 duplicated dates). Duplicates would double-count dates in the
+    smoothing and dip search, so they are averaged into one reading. The
+    original 300 plots never had them: their two-step extraction ended in
+    extend_plots_backward, which de-duplicates.
+    """
+    keys = ["date", "orbit_pass", "relative_orbit"]
+    if not df.duplicated(keys).any():
+        return df.sort_values(["orbit_pass", "relative_orbit", "date"]).reset_index(drop=True)
+    merged = df.groupby(keys, as_index=False)[["VV", "VH"]].mean()
+    return merged[["date", "VV", "VH", "orbit_pass", "relative_orbit"]].sort_values(
+        ["orbit_pass", "relative_orbit", "date"]).reset_index(drop=True)
+
+
 def _date_chunks(start: str, end: str, chunk_days: int = DATE_CHUNK_DAYS):
     start_ts, end_ts = pd.Timestamp(start), pd.Timestamp(end)
     cur = start_ts
@@ -145,7 +163,7 @@ def extract_plots_bulk(
                     df["VH"] = 10 * np.log10(df["VH"].astype(float))
                     df["VV"] = 10 * np.log10(df["VV"].astype(float))
                 df = df[df["VH"] >= VH_PHYSICAL_FLOOR_DB]
-                df = df.sort_values(["orbit_pass", "relative_orbit", "date"]).reset_index(drop=True)
+                df = merge_duplicate_passes(df)
             save_plot_timeseries(df, name, out_dir=out_dir)
             written.append(name)
         log(f"batch {batch_start}-{batch_start + len(batch) - 1}: wrote {len(batch)} plot files")

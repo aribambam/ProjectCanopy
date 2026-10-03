@@ -71,3 +71,17 @@ def test_unmapped_window_id_fails_loudly():
     t = pd.DataFrame({"window_id": ["2025-05-06"]})
     with pytest.raises(WindowAlignmentError):
         _rename_windows([t], {"2025-04-03": "2025-04-03"})
+
+
+def test_duplicate_passes_are_merged_once_per_date_and_track():
+    from canopy.data.bulk_extraction import merge_duplicate_passes
+    df = pd.DataFrame({
+        "date": pd.to_datetime(["2024-01-01", "2024-01-01", "2024-01-13", "2024-01-01"]),
+        "VV": [-10.0, -12.0, -11.0, -9.0], "VH": [-20.0, -22.0, -21.0, -19.0],
+        "orbit_pass": ["ASCENDING", "ASCENDING", "ASCENDING", "DESCENDING"],
+        "relative_orbit": [70, 70, 70, 164],
+    })
+    out = merge_duplicate_passes(df)
+    assert len(out) == 3
+    asc = out[(out.orbit_pass == "ASCENDING") & (out.date == "2024-01-01")]
+    assert asc.VH.iloc[0] == -21.0 and asc.VV.iloc[0] == -11.0
