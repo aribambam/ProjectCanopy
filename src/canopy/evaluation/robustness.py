@@ -44,7 +44,39 @@ from canopy.labels.windows import (REFERENCE_WINDOW_IDS, WINDOW_MATCH_DAYS, Wind
                                    detect_regional_windows, reference_mapping)
 from canopy.models.dataset import AGRONOMIC_FEATURES, EXCLUDED_WINDOW, X_y
 from canopy.models.metrics import compute_metrics
-from canopy.models.train import select_xgb
+from canopy.models.train import select_logreg, select_xgb
+
+# Fixed settings: the modal grouped-CV choice across 20 jittered harness runs
+# on TRAINING windows only (2026-10-04; test results never consulted).
+# Re-selecting per run flipped logistic regression's C across all four grid
+# values, which by itself doubled its run-to-run spread.
+FIXED_XGB = {"max_depth": 3, "learning_rate": 0.1, "n_estimators": 18}
+FIXED_LOGREG_C = 0.1
+
+
+def _fixed_xgb(X, y, groups):
+    from xgboost import XGBClassifier
+    spw = (y == 0).sum() / max((y == 1).sum(), 1)
+    m = XGBClassifier(**FIXED_XGB, scale_pos_weight=spw, random_state=42, n_jobs=1)
+    m.fit(X, y)
+    return m, {"max_depth": FIXED_XGB["max_depth"], "learning_rate": FIXED_XGB["learning_rate"],
+               "mean_best_iteration": FIXED_XGB["n_estimators"]}, []
+
+
+def _fixed_logreg(X, y, groups):
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import StandardScaler
+    m = Pipeline([("scale", StandardScaler()),
+                  ("clf", LogisticRegression(C=FIXED_LOGREG_C, class_weight="balanced", max_iter=2000, random_state=42))])
+    m.fit(X, y)
+    return m, {"C": FIXED_LOGREG_C}, []
+
+
+# Model families the harness can compare. xgb / logreg are the Task 7
+# grouped-CV selection routines (same folds, same PR-AUC criterion);
+# *_fixed skip re-selection and use the settings above.
+SELECTORS = {"xgb": select_xgb, "logreg": select_logreg, "xgb_fixed": _fixed_xgb, "logreg_fixed": _fixed_logreg}
 
 ARCHIVE_START = pd.Timestamp("2021-01-01")
 REFERENCE_WINDOWS = REFERENCE_WINDOW_IDS
@@ -160,7 +192,8 @@ def uncertain_labels(labels: pd.DataFrame, ts_by_plot: dict, g: GreyZone,
     return amp_grey | miss_grey
 
 
-def evaluate_folds(training: pd.DataFrame, features=AGRONOMIC_FEATURES, test_training: pd.DataFrame = None) -> list:
+def evaluate_folds(training: pd.DataFrame, features=AGRONOMIC_FEATURES, test_training: pd.DataFrame = None,
+                   model: str = "xgb") -> list:
     """Current Task 7 protocol, per rolling fold: grouped-CV XGBoost
     selection on the fold's training windows only, one test evaluation.
 
@@ -176,13 +209,15 @@ def evaluate_folds(training: pd.DataFrame, features=AGRONOMIC_FEATURES, test_tra
         test = test_src[test_src["window_id"].isin(f.test)].reset_index(drop=True)
         X_tr, y_tr = X_y(train, features)
         X_te, y_te = X_y(test, features)
-        model, best, _ = select_xgb(X_tr, y_tr, train["plot"].to_numpy())
-        m = compute_metrics(y_te, model.predict_proba(X_te)[:, 1])
+        fitted, best, _ = SELECTORS[model](X_tr, y_tr, train["plot"].to_numpy())
+        m = compute_metrics(y_te, fitted.predict_proba(X_te)[:, 1])
         out.append({
             "fold": f.name, "train_n": len(train), "train_pos": int(y_tr.sum()),
             "test_n": m["n"], "test_pos": m["n_positive"], "auc": m["auc_roc"], "pr_auc": m["pr_auc"],
-            "prevalence": m["prevalence"], "max_depth": best["max_depth"],
-            "learning_rate": best["learning_rate"], "n_trees": round(best["mean_best_iteration"], 1),
+            "prevalence": m["prevalence"], "model": model,
+            "max_depth": best.get("max_depth"), "learning_rate": best.get("learning_rate"),
+            "n_trees": round(best["mean_best_iteration"], 1) if "mean_best_iteration" in best else None,
+            "C": best.get("C"),
         })
     return out
 
@@ -236,6 +271,8 @@ class Variant:
     label_ts: str = None
     grey: GreyZone = None
     rule: LabelRule = LabelRule()
+    model: str = "xgb"
+    drop_features: tuple = ()   # removed from AGRONOMIC_FEATURES for this variant
 
 
 def run_variant(v: Variant, sigma_db: float, seed: int) -> list:
@@ -269,7 +306,8 @@ def run_variant(v: Variant, sigma_db: float, seed: int) -> list:
     mapping, shifts = _align_windows(windows)
     _rename_windows([standard, train_tab], mapping)
 
-    rows = evaluate_folds(train_tab, test_training=standard)
+    feats = [f for f in AGRONOMIC_FEATURES if f not in v.drop_features]
+    rows = evaluate_folds(train_tab, feats, test_training=standard, model=v.model)
     for r in rows:
         r.update({"variant": v.name, "sigma_db": sigma_db, "seed": seed, "labels_n": len(labels),
                   "labels_prevalence": float(labels["label"].mean()), "labels_grey": n_grey,
