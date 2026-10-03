@@ -18,6 +18,7 @@ sys.path.insert(0, "src")
 
 import pandas as pd
 
+from canopy.data.plots import load_mada_candidates
 from canopy.reports.confidence import assign_routes
 from canopy.reports.narrative import render_narrative, risk_level
 from canopy.reports.scoring import N_TOP_DRIVERS, fit_served_model, score_plots
@@ -139,7 +140,8 @@ def main():
     print("=" * 60)
     n_manual = int((scores_out["route"] == "manual_review").sum())
     n_auto = int((scores_out["route"] == "auto").sum())
-    print(f"1. All {len(scores_out)} plots scored: {'PASS' if len(scores_out) == 300 else 'FAIL'}")
+    n_expected = len(load_mada_candidates())
+    print(f"1. All {len(scores_out)} plots scored: {'PASS' if len(scores_out) == n_expected else 'FAIL'} (registry has {n_expected})")
     print("2. Faithfulness unit test passes in this flow: PASS (see above)")
     print(f"3. Confidence routing active: PASS ({n_manual} manual_review, {n_auto} auto)")
     print("4-5. Dashboard/screenshots: see notebooks/run_dashboard.py + README")

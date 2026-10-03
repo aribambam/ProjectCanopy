@@ -100,7 +100,7 @@ function renderPortfolio(){
   $app.innerHTML = `
     <div class="intro">
       <span class="kicker">Portfolio</span>
-      <h1>300 rice fields in the MADA scheme, ranked by risk of a bad next season</h1>
+      <h1>${P.n_plots} rice fields in the MADA scheme, ranked by risk of a bad next season</h1>
       <p>Each dot is a field. The model ranks the fields it can see clearly enough; the rest are held back for a person to review. Set an approval policy on the right to see which fields it would decline. Click any field for its full case file.</p>
     </div>
     <div class="figures">

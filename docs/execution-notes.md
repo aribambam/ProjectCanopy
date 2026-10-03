@@ -1722,3 +1722,42 @@ Pre-change outputs archived in `data/_archive/2026-10-03_pre_labelrule/`.
 searching for a higher AUC; AUCs were seen afterwards, and the 2025 seasons have been examined many
 times since Task 7 — they are no longer an untouched holdout. Report the harness ranges, not single
 runs.
+
+---
+
+## Plot pool expanded to 584 (2026-10-04)
+
+**Why.** Under the revised labels each test period held only ~33 bad seasons, so test AUC moved by
+±0.1 with the choice of test fields. Task 5 sampled 300 of the 584 grid points that pass the
+WorldCover cropland filter; `notebooks/sample_extra_plots.py` recomputed the grid (2,128 points,
+584 qualifying, all 300 existing plots reproduced) and the other 284 were added as
+mada_0301..mada_0584 (`config/plots_mada.csv` now 584 rows; existing names unchanged).
+
+**Checks before adopting.** The new plots match the old on location, cropland share, VH level and
+variability, and seasons detected. Scored separately, the new plots looked harder (AUC ~0.54–0.61
+vs ~0.67–0.71 on the original 300), but random 300/284 splits of the same 584 plots produce gaps
+from about −0.17 to +0.17 (fold 2024: gap 0.00 un-jittered; fold 2025: +0.17, at the edge,
+p ≈ 0.05). Read as chance: with ~30 bad seasons per half, AUC swings that much with field choice.
+The 300-plot estimates were most likely a favourable draw.
+
+**Bug found and fixed.** Where two Sentinel-1 slices overlap a plot the archive returns a pass
+twice; `extract_plots_bulk` did not de-duplicate (`extend_plots_backward` did, which is why the
+original 300 never had duplicates). Now `merge_duplicate_passes` averages them. Affected 5 new
+plots and 6–8 plots in the masked/outline/linear experiment extractions; those comparisons were
+re-run on de-duplicated data with unchanged conclusions.
+
+**Results.** Harness (20 jittered runs): AUC 0.635 (0.57–0.68) fold 2024, 0.673 (0.60–0.77)
+fold 2025, on ~59 / 45 bad test seasons (300 plots: 0.644 / 0.712 on ~34 / 32). Single
+un-jittered run, fold 2025: XGBoost 0.683 / PR-AUC 0.196; logistic regression 0.706 (now above
+XGBoost); MLP 0.421. Routing holds back 58 of 584 (~10%). Economics central scenario: declining the
+riskiest 1.9% avoids 17% of distress events (300 plots: 4.2% / 38%) — the earlier figure was
+optimistic. Labels: 5,580 rows, 5.4% bad (137 missed season, 135 amplitude shortfall, 27
+shortfall + flood damage).
+
+**Task 8 null check now fails its threshold.** At ρ = 0 (pure-noise mobile features) mean ΔAUC is
+−0.028 against the |Δ| < 0.02 criterion (5 seeds, sd 0.035). The criterion guards against fake
+gains; this change is a small loss (noise features slightly hurt), within run-to-run noise. Left
+as NEEDS ATTENTION with the threshold unchanged; the lift curve itself is intact (ρ = 0.2: +0.236,
+ρ = 0.3: +0.312).
+
+Pre-change outputs archived in `data/_archive/2026-10-03_pre_584/`.

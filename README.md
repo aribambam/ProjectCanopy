@@ -34,7 +34,7 @@ per plot with a per-year breakdown. See `docs/execution-plan.md` and
 `docs/execution-notes.md` for the detection algorithm, feature definitions,
 and the Mastermind review history behind current thresholds.
 
-## Running the Task 5 scale-up (~300 plots)
+## Running the Task 5 scale-up (584 plots)
 
 ```
 .venv/bin/python notebooks/sample_mada_plots.py     # regenerate config/plots_mada.csv (rarely needed, fixed seed)
@@ -42,7 +42,7 @@ and the Mastermind review history behind current thresholds.
 .venv/bin/python notebooks/run_layer5.py            # season detection + features over the pool
 ```
 
-`plots_mada.csv` holds ~300 auto-sampled, *unverified* candidate plots
+`plots_mada.csv` holds 584 auto-sampled, *unverified* candidate plots (300 from Task 5, plus the other 284 qualifying grid points added 2026-10-03)
 (role `paddy_candidate`) across the Kedah rice bowl — kept separate from
 the 7 hand-picked/verified plots in `plots.csv`. `run_bulk_extraction.py`
 uses `reduceRegions` batched server-side (not a per-plot `getInfo` loop);
@@ -60,7 +60,7 @@ sampling methodology and distribution report.
 .venv/bin/python notebooks/run_layer6.py
 ```
 
-Builds regional season windows from the 300-plot pool's pooled transplant
+Builds regional season windows from the plot pool's pooled transplant
 dates, labels every (plot, window) per
 `docs/proxy-label-methodology.md`/`docs/execution-plan.md` Task 6, and
 writes `data/labels/season_labels.csv` (every labeled row) and
@@ -112,13 +112,13 @@ conditional-simulation disclosure this task is built around.
 ## Running the Task 9 reports + dashboard (Layer 3, thin demo)
 
 ```
-.venv/bin/python notebooks/run_layer9.py     # score all 300 plots, route, generate narratives, run faithfulness test
+.venv/bin/python notebooks/run_layer9.py     # score all 584 plots, route, generate narratives, run faithfulness test
 .venv/bin/python notebooks/run_dashboard.py   # serve the dashboard at http://127.0.0.1:8000/
 ```
 
 Deliberately the thinnest layer — legible to a loan officer, not a
 product. `run_layer9.py` refits the Task 7 headline (11-feature) XGBoost
-on all labeled data (`data/models/xgboost_11feat.joblib`), scores all 300
+on all labeled data (`data/models/xgboost_11feat.joblib`), scores all 584
 mada plots as-of-today, applies the confidence-routing layer (worst-decile
 observation gap OR <3 observed cycles → `manual_review`, no displayed
 score), renders a fully deterministic narrative per plot (no LLM — an

@@ -6,6 +6,9 @@ checks every existing plot is among the qualifying points (so the filter
 reproduces), and writes the remainder to config/plots_mada_extra.csv with
 names continuing from mada_0301. Existing names are never changed.
 
+History: run on 2026-10-03, its 284 plots were then merged into
+config/plots_mada.csv (now 584 plots), so a re-run finds nothing to add.
+
 Run:  .venv/bin/python notebooks/sample_extra_plots.py
 """
 
@@ -41,6 +44,9 @@ def main():
         raise SystemExit(f"only {found} of {len(existing)} existing plots are among the qualifying points; "
                          "the filter no longer reproduces Task 5 -- not writing extras")
     extra = sorted([(lon, lat, f) for lon, lat, f in qualifying if not is_existing(lon, lat)], key=lambda t: (t[1], t[0]))
+    if not extra:
+        print(f"all {found} existing plots reproduced; every qualifying candidate is already in the pool")
+        return
     start = len(existing) + 1
     rows = [{"name": f"mada_{i:04d}", "lat": lat, "lon": lon, "role": "paddy_candidate",
              "note": f"auto-sampled (expansion 2026-10-03); WorldCover cropland {f:.1%}"}

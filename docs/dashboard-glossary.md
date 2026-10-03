@@ -52,13 +52,13 @@ Three things to be precise about:
      the field *was* flooded for planting but the season ran past the
      250-day length cap, the season is left unlabelled, not called missed.)
   3. **Flood damage** — an unscheduled flooding signal in mid-season.
-- **The model's honest accuracy** (robustness harness, 2026-10-03: 20 runs
-  with small radar jitter, two rolling test periods): AUC-ROC mean 0.644
-  (2.5–97.5% range 0.56–0.73) on the 2024 seasons and 0.712 (0.64–0.82) on
-  the 2025 seasons; PR-AUC about 4.8× and 5.7× the base rate. A single run
-  (e.g. the recorded 0.725 for 2025) is one draw from that spread, so quote
-  the ranges. Useful discrimination for 11 features from free public radar;
-  nowhere near a claim of certainty about any individual farm.
+- **The model's honest accuracy** (robustness harness, 2026-10-04, 584 plots:
+  20 runs with small radar jitter, two rolling test periods): AUC-ROC mean
+  0.635 (2.5–97.5% range 0.57–0.68) on the 2024 seasons and 0.673
+  (0.60–0.77) on the 2025 seasons; PR-AUC about 3.6× and 4.5× the base rate.
+  A single run (e.g. the recorded 0.683 for 2025) is one draw from that
+  spread, so quote the ranges. Useful discrimination for 11 features from
+  free public radar; nowhere near a claim of certainty about any individual farm.
 
 ## 3. `risk_level` — Low / Moderate / Elevated
 
@@ -239,7 +239,7 @@ A **PD-style model for a proxy of default**. The full mapping:
 | Default event (90+ DPD) | Satellite-observed distress (proxy label) | **The one substitution everything rests on** |
 | PD | `p_distress` | Same mathematical object, different target |
 | Application data / bureau file | 11 radar features from the plot's own history | Complete |
-| Out-of-time validation | Two rolling temporal folds under a robustness harness (AUC ~0.64–0.71, with ranges) | Complete; 2025 seasons no longer untouched |
+| Out-of-time validation | Two rolling temporal folds under a robustness harness, 584 plots (AUC ~0.64–0.67, with ranges) | Complete; 2025 seasons no longer untouched |
 | Adverse-action reasons | SHAP drivers + deterministic narrative | Complete, machine-tested |
 | Refer-to-underwriter rules | Confidence routing (manual_review) | Complete (demo thresholds) |
 | Scorecard scaling (300–850) | Not built | Trivial rescaling; add if a partner wants it |

@@ -101,7 +101,7 @@ async function renderHow(name){
 
     <section class="card step"><span class="n">7</span><div class="body">
       <h2>Train on every field, test on later seasons</h2>
-      <p class="lede">The rows from all 300 fields are pooled. The model learns from seasons up to October 2024 and is tested once on the two 2025 seasons it never saw.</p>
+      <p class="lede">The rows from all ${state.portfolio ? state.portfolio.n_plots : ""} fields are pooled. The model learns from seasons up to October 2024 and is tested once on the two 2025 seasons it never saw.</p>
       <div class="chart-wrap" id="how-pool"></div>
       <div class="facts" id="model-facts"></div>
       <div class="callout" id="obs-years"></div>
