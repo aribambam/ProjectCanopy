@@ -75,6 +75,24 @@ def select_mlp(X, y, groups, hidden_grid=((16,), (32, 16)), alpha_grid=(1e-3, 1e
     return final, best, results
 
 
+# Fixed XGBoost settings for the headline / served / mobile-study models
+# (2026-10-04): the modal grouped-CV choice across 20 jittered robustness runs
+# on TRAINING windows only. Re-selecting every run added variance without
+# adding accuracy (see docs/execution-notes.md, "Model comparison").
+FIXED_XGB = {"max_depth": 3, "learning_rate": 0.1, "n_estimators": 18}
+
+
+def fit_fixed_xgb(X, y, groups=None):
+    """XGBoost with FIXED_XGB; same signature/returns as select_xgb (the
+    'best' dict uses select_xgb's keys so downstream readers are unchanged)."""
+    scale_pos_weight = (y == 0).sum() / max((y == 1).sum(), 1)
+    model = XGBClassifier(**FIXED_XGB, scale_pos_weight=scale_pos_weight, random_state=RANDOM_SEED, n_jobs=-1)
+    model.fit(X, y)
+    best = {"max_depth": FIXED_XGB["max_depth"], "learning_rate": FIXED_XGB["learning_rate"],
+            "mean_best_iteration": float(FIXED_XGB["n_estimators"]), "fixed": True}
+    return model, best, []
+
+
 def select_xgb(X, y, groups, depth_grid=(3, 4, 5), lr_grid=(0.05, 0.1), n_splits=N_CV_FOLDS):
     """Modest grid, early stopping against each grouped fold's held-out
     portion. Final n_estimators = mean best_iteration across folds at the

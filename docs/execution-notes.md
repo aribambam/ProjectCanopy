@@ -1786,3 +1786,19 @@ results stay erratic with or without observed_years (hypothesis that the out-of-
 caused it: rejected; cause not established). PR-AUC is essentially tied. Reading: no clear winner;
 XGBoost is steadier across periods and stays the headline model; a fully readable linear model comes
 within a few points of it. Dropping observed_years costs neither model anything.
+
+---
+
+## Headline model: 10 measurements, fixed XGBoost settings (2026-10-04)
+
+`observed_years` removed from `AGRONOMIC_FEATURES` (new `TIME_PROXY_FEATURES`), and the headline,
+served and Task 8 models use `models.train.fit_fixed_xgb` (depth 3, learning rate 0.1, 18 trees —
+the modal grouped-CV choice across 20 harness runs on training windows only). `metrics.json` keeps
+the `ablation_2_exclude_obs_quality` key for the headline model; its `xgb_best` now carries
+`"fixed": true`. The harness default model is the same (`PRODUCTION_MODEL = "xgb_fixed"`).
+
+Harness (20 runs): AUC 0.643 (0.57–0.70) fold 2024, 0.674 (0.60–0.78) fold 2025 (was 0.635 /
+0.673). Single un-jittered run, fold 2025: 0.666 / PR-AUC 0.180 (was 0.683 / 0.196) — one draw
+from the same spread. Economics (single run): decline 0.9% → avoid 11.5% (was 1.9% / 17%); the
+economics layer is a single-run estimate and should be read with the same caution. Task 8 null
+check passes again (ρ = 0: ΔAUC −0.009). Pre-change outputs: `data/_archive/2026-10-04_pre_fixed10/`.

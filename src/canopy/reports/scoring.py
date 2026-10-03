@@ -20,7 +20,7 @@ import pandas as pd
 import shap
 
 from canopy.models.dataset import AGRONOMIC_FEATURES, load_full_table, primary_dataset
-from canopy.models.train import select_xgb
+from canopy.models.train import fit_fixed_xgb
 
 MODELS_DIR = Path("data/models")
 SCORES_DIR = Path("data/scores")
@@ -44,17 +44,16 @@ DRIVER_VARIANCE_FLOOR = 1e-9
 
 
 def fit_served_model(log=print):
-    """Refits the 11-feature XGBoost on the full primary (train+test)
-    labeled dataset, grouped-by-plot CV for hyperparameters (same
-    methodology as Task 7's select_xgb), and persists it."""
+    """Refits the headline XGBoost (AGRONOMIC_FEATURES, fixed settings) on
+    the full primary (train+test) labeled dataset and persists it."""
     full = load_full_table()
     primary = primary_dataset(full)
     X = primary[AGRONOMIC_FEATURES].to_numpy(dtype=float)
     y = primary["label"].to_numpy(dtype=int)
     groups = primary["plot"].to_numpy()
 
-    model, best, cv_results = select_xgb(X, y, groups)
-    log(f"  served model (11-feature XGBoost, refit on all {len(primary)} labeled rows): {best}")
+    model, best, cv_results = fit_fixed_xgb(X, y, groups)
+    log(f"  served model ({len(AGRONOMIC_FEATURES)}-feature XGBoost, refit on all {len(primary)} labeled rows): {best}")
 
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
     joblib.dump(model, SERVED_MODEL_PATH)

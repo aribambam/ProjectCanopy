@@ -30,7 +30,7 @@ import pandas as pd
 from canopy.mobile.generator import FEATURE_SIGN, MOBILE_FEATURE_COLUMNS, generate_mobile_features
 from canopy.models.dataset import AGRONOMIC_FEATURES, X_y, load_full_table, primary_dataset, temporal_split
 from canopy.models.metrics import compute_metrics
-from canopy.models.train import select_xgb
+from canopy.models.train import fit_fixed_xgb
 
 warnings.filterwarnings("ignore", category=UserWarning, module="sklearn")
 
@@ -57,7 +57,7 @@ DISCLOSURE = (
 def fit_and_score(train_df, test_df, feature_cols):
     X_train, y_train = X_y(train_df, feature_cols)
     groups_train = train_df["plot"].to_numpy()
-    model, best, _ = select_xgb(X_train, y_train, groups_train)
+    model, best, _ = fit_fixed_xgb(X_train, y_train, groups_train)
     X_test, y_test = X_y(test_df, feature_cols)
     prob = model.predict_proba(X_test)[:, 1]
     metrics = compute_metrics(y_test, prob)

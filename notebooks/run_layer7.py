@@ -34,6 +34,7 @@ from xgboost import XGBClassifier
 from canopy.models.dataset import (
     ALL_FEATURE_COLUMNS,
     EXCLUDED_WINDOW,
+    AGRONOMIC_FEATURES,
     OBS_QUALITY_FEATURES,
     X_y,
     assign_spatial_blocks,
@@ -42,7 +43,7 @@ from canopy.models.dataset import (
     temporal_split,
 )
 from canopy.models.metrics import compute_metrics
-from canopy.models.train import select_logreg, select_mlp, select_xgb, spatial_holdout_cv
+from canopy.models.train import fit_fixed_xgb, select_logreg, select_mlp, select_xgb, spatial_holdout_cv
 
 warnings.filterwarnings("ignore", category=UserWarning, module="sklearn")
 
@@ -76,14 +77,14 @@ def build_mlp(best):
     ])
 
 
-def fit_all_models(train_df, feature_cols=ALL_FEATURE_COLUMNS, log=print):
+def fit_all_models(train_df, feature_cols=ALL_FEATURE_COLUMNS, log=print, xgb_fixed=False):
     """Grouped-by-plot CV hyperparameter selection + final fit, TRAIN ONLY."""
     X_train, y_train = X_y(train_df, feature_cols)
     groups_train = train_df["plot"].to_numpy()
 
     logreg_model, logreg_best, logreg_cv = select_logreg(X_train, y_train, groups_train)
     log(f"  LogReg best: {logreg_best}")
-    xgb_model, xgb_best, xgb_cv = select_xgb(X_train, y_train, groups_train)
+    xgb_model, xgb_best, xgb_cv = (fit_fixed_xgb if xgb_fixed else select_xgb)(X_train, y_train, groups_train)
     log(f"  XGBoost best: {xgb_best}")
     mlp_model, mlp_best, mlp_cv = select_mlp(X_train, y_train, groups_train)
     log(f"  MLP best: {mlp_best}")
@@ -185,9 +186,11 @@ def main():
           f"PR-AUC={ablation1_metrics['pr_auc'] - baseline_xgb['pr_auc']:+.3f}")
 
     print("\n  Ablation 2: +/- observation-quality feature family")
-    reduced_features = [c for c in ALL_FEATURE_COLUMNS if c not in OBS_QUALITY_FEATURES]
-    print(f"    features without obs-quality family: {reduced_features}")
-    ablation2_fitted = fit_all_models(train, feature_cols=reduced_features, log=lambda s: print("   ", s))
+    # The HEADLINE model (key name kept for downstream readers): the agronomic
+    # features (no obs-quality family, no observed_years) with fixed XGBoost settings.
+    reduced_features = AGRONOMIC_FEATURES
+    print(f"    headline features (no obs-quality family, no time proxy): {reduced_features}")
+    ablation2_fitted = fit_all_models(train, feature_cols=reduced_features, log=lambda s: print("   ", s), xgb_fixed=True)
     X_test_reduced, _ = X_y(test, reduced_features)
     prob2 = ablation2_fitted["xgboost"]["model"].predict_proba(X_test_reduced)[:, 1]
     ablation2_metrics = compute_metrics(y_test, prob2)

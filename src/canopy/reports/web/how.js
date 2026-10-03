@@ -275,17 +275,17 @@ function drawPool(){
 
   const hp = M.holdout_hyperparams;
   document.getElementById("model-facts").innerHTML = `
-    <div><span class="q">Model</span><b>Gradient-boosted trees (XGBoost)</b><span class="sub">${Math.round(hp.mean_best_iteration)} trees, each up to ${hp.max_depth} questions deep, learning rate ${hp.learning_rate}. Chosen by 5-fold cross-validation on training seasons, grouped by field so no field appears on both sides.</span></div>
-    <div><span class="q">Inputs</span><b>${M.feature_columns.length} measurements</b><span class="sub">The three coverage numbers (${M.dropped_obs_quality.join(", ")}) are left out on purpose; they decide holding back instead.</span></div>
+    <div><span class="q">Model</span><b>Gradient-boosted trees (XGBoost)</b><span class="sub">${Math.round(hp.mean_best_iteration)} trees, each up to ${hp.max_depth} questions deep, learning rate ${hp.learning_rate}. ${hp.fixed ? "Fixed settings: the choice grouped cross-validation made most often across 20 robustness runs, on training seasons only." : "Chosen by 5-fold cross-validation on training seasons, grouped by field so no field appears on both sides."}</span></div>
+    <div><span class="q">Inputs</span><b>${M.feature_columns.length} measurements</b><span class="sub">The three coverage numbers (${M.dropped_obs_quality.join(", ")}) are left out on purpose; they decide holding back instead. Length of satellite record is left out too (see below).</span></div>
     <div><span class="q">Balancing</span><b>Bad seasons weighted ×${M.scale_pos_weight}</b><span class="sub">Only ${(M.train_prevalence*100).toFixed(1)}% of training rows are bad, so each counts ${M.scale_pos_weight} times. That makes the model's starting point about 50%, and is why raw scores run high.</span></div>
     <div><span class="q">Result on 2025 test seasons</span><b>AUC ${M.holdout_auc.toFixed(3)} · PR-AUC ${M.holdout_pr_auc.toFixed(3)}</b><span class="sub">${M.test_n} test rows, ${(M.test_prevalence*100).toFixed(1)}% bad. Tested once.</span></div>`;
 
   const ob = P.map(p => `${p.window_id}: <b>${p.observed_years.toFixed(2)}</b>`).join(" · ");
   const sameForAll = P.every(p => (p.observed_years_spread || 0) < 1e-6);
   document.getElementById("obs-years").innerHTML = `
-    <b>What this view uncovered: "length of satellite record" is really a clock</b>
-    <p>At every cut-off, all fields have ${sameForAll ? "exactly the same" : "nearly the same"} record length: ${ob} years. So within a season it cannot tell one farm from another. What it does tell the model is <i>which season</i> a row comes from, and so that season's overall share of bad outcomes (the bars above). Today every field reads ${how.data.worked.observed_years.toFixed(2)} years, beyond anything seen in training, which is why it shifts every score by the same amount in the case files.</p>
-    <p class="sub">This is a lead for the agronomic agreement check, not yet a tested conclusion. The natural test is to retrain without it and compare before and after.</p>`;
+    <b>Removed from the model: "length of satellite record", which was really a clock</b>
+    <p>At every cut-off, all fields have ${sameForAll ? "exactly the same" : "nearly the same"} record length: ${ob} years. So within a season it cannot tell one farm from another; it only tells the model <i>which season</i> a row comes from, and so that season's overall share of bad outcomes (the bars above). Today every field would read ${how.data.worked.observed_years.toFixed(2)} years, beyond anything seen in training.</p>
+    <p class="sub">Taken out of the model on 4 October 2026, after testing with the robustness harness: removing it cost neither XGBoost nor logistic regression any accuracy. It is still computed (step 5), just no longer scored.</p>`;
 }
 
 async function loadS1View(name){

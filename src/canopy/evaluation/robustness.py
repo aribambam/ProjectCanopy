@@ -44,23 +44,12 @@ from canopy.labels.windows import (REFERENCE_WINDOW_IDS, WINDOW_MATCH_DAYS, Wind
                                    detect_regional_windows, reference_mapping)
 from canopy.models.dataset import AGRONOMIC_FEATURES, EXCLUDED_WINDOW, X_y
 from canopy.models.metrics import compute_metrics
-from canopy.models.train import select_logreg, select_xgb
+from canopy.models.train import FIXED_XGB, fit_fixed_xgb, select_logreg, select_xgb
 
-# Fixed settings: the modal grouped-CV choice across 20 jittered harness runs
-# on TRAINING windows only (2026-10-04; test results never consulted).
-# Re-selecting per run flipped logistic regression's C across all four grid
-# values, which by itself doubled its run-to-run spread.
-FIXED_XGB = {"max_depth": 3, "learning_rate": 0.1, "n_estimators": 18}
+# Fixed logistic setting: modal grouped-CV choice across 20 jittered runs on
+# training windows only (2026-10-04). XGBoost's fixed settings live in
+# models.train.FIXED_XGB (production uses them).
 FIXED_LOGREG_C = 0.1
-
-
-def _fixed_xgb(X, y, groups):
-    from xgboost import XGBClassifier
-    spw = (y == 0).sum() / max((y == 1).sum(), 1)
-    m = XGBClassifier(**FIXED_XGB, scale_pos_weight=spw, random_state=42, n_jobs=1)
-    m.fit(X, y)
-    return m, {"max_depth": FIXED_XGB["max_depth"], "learning_rate": FIXED_XGB["learning_rate"],
-               "mean_best_iteration": FIXED_XGB["n_estimators"]}, []
 
 
 def _fixed_logreg(X, y, groups):
@@ -76,7 +65,8 @@ def _fixed_logreg(X, y, groups):
 # Model families the harness can compare. xgb / logreg are the Task 7
 # grouped-CV selection routines (same folds, same PR-AUC criterion);
 # *_fixed skip re-selection and use the settings above.
-SELECTORS = {"xgb": select_xgb, "logreg": select_logreg, "xgb_fixed": _fixed_xgb, "logreg_fixed": _fixed_logreg}
+SELECTORS = {"xgb": select_xgb, "logreg": select_logreg, "xgb_fixed": fit_fixed_xgb, "logreg_fixed": _fixed_logreg}
+PRODUCTION_MODEL = "xgb_fixed"
 
 ARCHIVE_START = pd.Timestamp("2021-01-01")
 REFERENCE_WINDOWS = REFERENCE_WINDOW_IDS
@@ -193,7 +183,7 @@ def uncertain_labels(labels: pd.DataFrame, ts_by_plot: dict, g: GreyZone,
 
 
 def evaluate_folds(training: pd.DataFrame, features=AGRONOMIC_FEATURES, test_training: pd.DataFrame = None,
-                   model: str = "xgb") -> list:
+                   model: str = PRODUCTION_MODEL) -> list:
     """Current Task 7 protocol, per rolling fold: grouped-CV XGBoost
     selection on the fold's training windows only, one test evaluation.
 
@@ -271,7 +261,7 @@ class Variant:
     label_ts: str = None
     grey: GreyZone = None
     rule: LabelRule = LabelRule()
-    model: str = "xgb"
+    model: str = PRODUCTION_MODEL
     drop_features: tuple = ()   # removed from AGRONOMIC_FEATURES for this variant
 
 

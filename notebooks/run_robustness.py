@@ -30,7 +30,8 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from canopy.evaluation.robustness import ORIGINAL_RULE, GreyZone, LabelRule, Variant, run_variant, summarise
+from canopy.evaluation.robustness import (ORIGINAL_RULE, PRODUCTION_MODEL, GreyZone, LabelRule, Variant,
+                                          run_variant, summarise)
 
 OUT_DIR = Path("data/evaluation")
 METRICS_PATH = Path("data/models/metrics.json")
@@ -47,7 +48,7 @@ def parse_variant(spec: str) -> Variant:
         rule = LabelRule(max_season_days=int(opts.get("maxdays", LabelRule().max_season_days)),
                          exclude_flooded_overlong=not opts.get("keepoverlong"))
     return Variant(name=name, feature_ts=parts[0], label_ts=opts.get("labels"),
-                   grey=GreyZone() if opts.get("grey") else None, rule=rule, model=opts.get("model", "xgb"),
+                   grey=GreyZone() if opts.get("grey") else None, rule=rule, model=opts.get("model", PRODUCTION_MODEL),
                    drop_features=tuple(opts["drop"].split("+")) if opts.get("drop") else ())
 
 
@@ -77,7 +78,7 @@ def main():
             print(f"  {i}/{len(jobs)} runs done", flush=True)
     df = pd.DataFrame(rows)
 
-    own = [v.name for v in variants if v.grey is None and v.rule == LabelRule() and v.model == "xgb" and not v.drop_features
+    own = [v.name for v in variants if v.grey is None and v.rule == LabelRule() and v.model == PRODUCTION_MODEL and not v.drop_features
            and v.label_ts in (None, v.feature_ts)
            and Path(v.feature_ts).resolve() == Path("data/timeseries").resolve()]
     if own and METRICS_PATH.exists():

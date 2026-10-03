@@ -48,7 +48,15 @@ ALL_FEATURE_COLUMNS = [
     "calendar_synchrony_days",
 ]
 
-AGRONOMIC_FEATURES = [c for c in ALL_FEATURE_COLUMNS if c not in OBS_QUALITY_FEATURES]
+# observed_years is the length of the radar record before a cutoff. At each
+# training cutoff it is identical for every plot, so it encodes WHICH SEASON a
+# row comes from (and that season's base rate), not anything about the farm;
+# today it sits beyond the training range for every plot. Removed from the
+# model 2026-10-04 (harness: no accuracy cost for XGBoost or logistic).
+TIME_PROXY_FEATURES = ["observed_years"]
+
+AGRONOMIC_FEATURES = [c for c in ALL_FEATURE_COLUMNS
+                      if c not in OBS_QUALITY_FEATURES and c not in TIME_PROXY_FEATURES]
 
 LAT_MIN, LAT_MAX = 5.95, 6.45
 LON_MIN, LON_MAX = 100.18, 100.52

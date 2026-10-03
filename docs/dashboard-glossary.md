@@ -52,11 +52,12 @@ Three things to be precise about:
      the field *was* flooded for planting but the season ran past the
      250-day length cap, the season is left unlabelled, not called missed.)
   3. **Flood damage** — an unscheduled flooding signal in mid-season.
-- **The model's honest accuracy** (robustness harness, 2026-10-04, 584 plots:
-  20 runs with small radar jitter, two rolling test periods): AUC-ROC mean
-  0.635 (2.5–97.5% range 0.57–0.68) on the 2024 seasons and 0.673
-  (0.60–0.77) on the 2025 seasons; PR-AUC about 3.6× and 4.5× the base rate.
-  A single run (e.g. the recorded 0.683 for 2025) is one draw from that
+- **The model's honest accuracy** (robustness harness, 2026-10-04, 584 plots,
+  10 measurements, fixed XGBoost settings: 20 runs with small radar jitter, two
+  rolling test periods): AUC-ROC mean 0.643 (2.5–97.5% range 0.57–0.70) on
+  the 2024 seasons and 0.674 (0.60–0.78) on the 2025 seasons; PR-AUC about
+  3.8× and 4.9× the base rate.
+  A single run (e.g. the recorded 0.666 for 2025) is one draw from that
   spread, so quote the ranges. Useful discrimination for 11 features from
   free public radar; nowhere near a claim of certainty about any individual farm.
 
@@ -120,7 +121,7 @@ by what they mean to a lender:
   earns half the income and signals water, capital, or tenure problems.
 - **`n_canonical_events`** — total cropping cycles observed across the whole
   history (a volume-of-track-record measure; also feeds routing).
-- **`observed_years`** — length of the observation history in years.
+- **`observed_years`** — length of the observation history in years. *Removed from the model 2026-10-04: identical for every plot at each cutoff, so it encoded the season, not the farm.*
 
 **Crop vigor**
 - **`peak_amplitude_mean_db`** — typical radar signal at peak growth. Radar
