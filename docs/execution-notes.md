@@ -1714,7 +1714,10 @@ labels 2,877 → 2,859; bad share 12.4% → 6.2% (177 bad: 85 missed season, 81 
 | Revised rule (production) | 0.644 (0.56–0.73) | 0.712 (0.64–0.82) | 4.8× / 5.7× |
 
 Production re-run (single, un-jittered, fold 2025 as in Task 7): XGBoost AUC 0.725 / PR-AUC 0.348
-(was 0.707 / 0.369); logistic regression 0.712 (was 0.603); MLP 0.417 (was 0.524). Economics,
+(was 0.707 / 0.369); logistic regression 0.712 (was 0.603); MLP 0.417 (was 0.524). *Correction
+(2026-10-04): run_layer7's logistic/MLP figures use all 14 features, including the excluded
+observation-quality family, so they are not comparable with the 11-feature XGBoost headline. See
+"Model comparison" below for the like-for-like result.* Economics,
 central scenario: declining the riskiest 4.2% avoids 38% of distress events (was 3% / 31%).
 Pre-change outputs archived in `data/_archive/2026-10-03_pre_labelrule/`.
 
@@ -1748,8 +1751,8 @@ re-run on de-duplicated data with unchanged conclusions.
 
 **Results.** Harness (20 jittered runs): AUC 0.635 (0.57–0.68) fold 2024, 0.673 (0.60–0.77)
 fold 2025, on ~59 / 45 bad test seasons (300 plots: 0.644 / 0.712 on ~34 / 32). Single
-un-jittered run, fold 2025: XGBoost 0.683 / PR-AUC 0.196; logistic regression 0.706 (now above
-XGBoost); MLP 0.421. Routing holds back 58 of 584 (~10%). Economics central scenario: declining the
+un-jittered run, fold 2025: XGBoost 0.683 / PR-AUC 0.196; logistic regression 0.706 and MLP 0.421
+(both 14-feature, not comparable — see "Model comparison"). Routing holds back 58 of 584 (~10%). Economics central scenario: declining the
 riskiest 1.9% avoids 17% of distress events (300 plots: 4.2% / 38%) — the earlier figure was
 optimistic. Labels: 5,580 rows, 5.4% bad (137 missed season, 135 amplitude shortfall, 27
 shortfall + flood damage).
@@ -1761,3 +1764,25 @@ as NEEDS ATTENTION with the threshold unchanged; the lift curve itself is intact
 ρ = 0.3: +0.312).
 
 Pre-change outputs archived in `data/_archive/2026-10-03_pre_584/`.
+
+---
+
+## Model comparison: logistic regression vs XGBoost (2026-10-04)
+
+Harness, 584 plots, 11 agronomic features for both, 20 jittered runs, AUC mean (run-to-run SD):
+
+| Model | Fold 2024 | Fold 2025 |
+|---|---|---|
+| XGBoost, grouped-CV settings (production) | 0.635 (0.038) | 0.673 (0.047) |
+| XGBoost, fixed settings, without observed_years | 0.643 (0.040) | 0.674 (0.052) |
+| Logistic, grouped-CV C | 0.646 (0.062) | 0.642 (0.082) |
+| Logistic, fixed C = 0.1 | 0.668 (0.027) | 0.641 (0.079) |
+| Logistic, fixed C = 0.1, without observed_years | 0.667 (0.027) | 0.634 (0.081) |
+
+Fixed settings = the modal grouped-CV choice across the 20 runs on training windows only. Re-selecting
+logistic regression's C each run flipped it across the whole grid and doubled its spread. Logistic
+(fixed) beats XGBoost on fold 2024 in 15–17/20 runs and loses on fold 2025 in 14–17/20; its 2025
+results stay erratic with or without observed_years (hypothesis that the out-of-range "clock" feature
+caused it: rejected; cause not established). PR-AUC is essentially tied. Reading: no clear winner;
+XGBoost is steadier across periods and stays the headline model; a fully readable linear model comes
+within a few points of it. Dropping observed_years costs neither model anything.
