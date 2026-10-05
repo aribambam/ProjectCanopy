@@ -1842,3 +1842,22 @@ observation rather than prediction — by 90–120 days a missed season is visib
 so the weak-crop-only column is the honest early-warning metric. A different claim from the
 pre-season credit score: a mid-season monitoring score (the portfolio-monitoring use raised in the
 expert interviews), before harvest and repayment.
+
+---
+
+## Lending outcomes under the harness (2026-10-05)
+
+Pre-set policies (chosen before results): decline the riskiest 5 / 10 / 20% of applicants within each
+season. 20 jittered runs, production XGBoost, mean (2.5–97.5%), fold 2024 / 2025:
+
+| Policy | Bad seasons caught | Profit change vs approve-all (demo assumptions) |
+|---|---|---|
+| Decline 5% | 0.23 (0.17–0.30) / 0.25 (0.16–0.42) | +7% (+3 to +11) / +4% (+1 to +8); positive in 20/20 runs both folds |
+| Decline 10% | 0.31 / 0.35 | +4% / +1% |
+| Decline 20% | 0.41 / 0.44 | −6% / −9% |
+
+Logistic (fixed C) is within noise of these. Reading: a reliable but modest tail signal — the riskiest 5%
+holds about a quarter of bad seasons (~5× random), and the policy pays under the placeholder economics;
+beyond ~10% the model is not sharp enough to justify the good loans declined. Supersedes the single-run,
+post-hoc-optimised economics figures (38% → 17% → 11.5% as the data changed) as the thesis claim.
+Economics constants now live in `canopy.models.economics` (shared by `run_economics.py` and the harness).

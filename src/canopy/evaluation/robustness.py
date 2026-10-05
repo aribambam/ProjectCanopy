@@ -43,6 +43,7 @@ from canopy.labels.training import build_training_table
 from canopy.labels.windows import (REFERENCE_WINDOW_IDS, WINDOW_MATCH_DAYS, WindowAlignmentError,
                                    detect_regional_windows, reference_mapping)
 from canopy.models.dataset import AGRONOMIC_FEATURES, EXCLUDED_WINDOW, X_y
+from canopy.models.economics import decline_top_within_season, portfolio_profit
 from canopy.models.metrics import compute_metrics
 from sklearn.metrics import roc_auc_score
 from canopy.models.train import FIXED_XGB, fit_fixed_xgb, select_logreg, select_xgb
@@ -186,6 +187,24 @@ def uncertain_labels(labels: pd.DataFrame, ts_by_plot: dict, g: GreyZone,
     return amp_grey | miss_grey
 
 
+DECLINE_SHARES = (0.05, 0.10, 0.20)
+
+
+def _policy_outcomes(y, prob, windows) -> dict:
+    """Pre-set lending policies, decided before seeing any result: decline
+    the riskiest 5 / 10 / 20% of applicants within each season. Reports the
+    share of bad seasons caught (assumption-free) and the profit change vs
+    approving everyone under the demo economics (placeholders)."""
+    out = {}
+    base = portfolio_profit(y, np.ones(len(y), dtype=bool))
+    for share in DECLINE_SHARES:
+        appr = decline_top_within_season(prob, windows, share)
+        tag = int(round(share * 100))
+        out[f"caught_{tag}"] = float(y[~appr].sum() / y.sum()) if y.sum() else np.nan
+        out[f"profit_lift_{tag}"] = (portfolio_profit(y, appr) - base) / abs(base) if base else np.nan
+    return out
+
+
 def evaluate_folds(training: pd.DataFrame, features=AGRONOMIC_FEATURES, test_training: pd.DataFrame = None,
                    model: str = PRODUCTION_MODEL) -> list:
     """Current Task 7 protocol, per rolling fold: grouped-CV XGBoost
@@ -219,6 +238,7 @@ def evaluate_folds(training: pd.DataFrame, features=AGRONOMIC_FEATURES, test_tra
             "fold": f.name, "train_n": len(train), "train_pos": int(y_tr.sum()),
             "test_n": m["n"], "test_pos": m["n_positive"], "auc": m["auc_roc"], "pr_auc": m["pr_auc"],
             "auc_within": float(np.nanmean(list(within.values()))),
+            **_policy_outcomes(y_te, prob, test["window_id"].to_numpy()),
             **{f"auc_{w}": v for w, v in within.items()},
             "prevalence": m["prevalence"], "model": model,
             "max_depth": best.get("max_depth"), "learning_rate": best.get("learning_rate"),
@@ -333,7 +353,8 @@ def summarise(df: pd.DataFrame) -> pd.DataFrame:
         row = {"variant": variant, "fold": fold, "runs": len(jit),
                "auc_unjittered": det["auc"].iloc[0] if len(det) else None,
                "pr_auc_unjittered": det["pr_auc"].iloc[0] if len(det) else None}
-        for metric in ("auc", "pr_auc", "auc_within"):
+        for metric in ("auc", "pr_auc", "auc_within",
+                       *[f"{k}_{int(round(s * 100))}" for s in DECLINE_SHARES for k in ("caught", "profit_lift")]):
             v = jit[metric].dropna()
             row[f"{metric}_mean"] = v.mean() if len(v) else None
             row[f"{metric}_lo"] = v.quantile(0.025) if len(v) else None

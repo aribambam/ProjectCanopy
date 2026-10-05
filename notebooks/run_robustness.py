@@ -49,7 +49,8 @@ def parse_variant(spec: str) -> Variant:
                          exclude_flooded_overlong=not opts.get("keepoverlong"))
     return Variant(name=name, feature_ts=parts[0], label_ts=opts.get("labels"),
                    grey=GreyZone() if opts.get("grey") else None, rule=rule, model=opts.get("model", PRODUCTION_MODEL),
-                   drop_features=tuple(opts["drop"].split("+")) if opts.get("drop") else ())
+                   drop_features=tuple(opts["drop"].split("+")) if opts.get("drop") else (),
+                   add_features=tuple(opts["add"].split("+")) if opts.get("add") else ())
 
 
 def main():
@@ -59,7 +60,7 @@ def main():
                     help="name=features_dir[,labels=labels_dir][,grey][,original][,maxdays=N][,keepoverlong] -- "
                          "labels_dir fixes the answer key; grey = training-time label grey zone; original = "
                          "pre-2026-10-03 label rule (200-day cap, overlong flooded windows called missed); "
-                         "maxdays / keepoverlong tweak the production rule; model=xgb|logreg|xgb_fixed|logreg_fixed picks the model; drop=f1+f2 removes features")
+                         "maxdays / keepoverlong tweak the production rule; model=xgb|logreg|xgb_fixed|logreg_fixed picks the model; drop=f1+f2 removes features; add=f1+f2 adds training-table columns")
     ap.add_argument("--runs", type=int, default=20)
     ap.add_argument("--sigma", type=float, default=0.15)
     ap.add_argument("--workers", type=int, default=6)
@@ -78,7 +79,7 @@ def main():
             print(f"  {i}/{len(jobs)} runs done", flush=True)
     df = pd.DataFrame(rows)
 
-    own = [v.name for v in variants if v.grey is None and v.rule == LabelRule() and v.model == PRODUCTION_MODEL and not v.drop_features
+    own = [v.name for v in variants if v.grey is None and v.rule == LabelRule() and v.model == PRODUCTION_MODEL and not v.drop_features and not v.add_features
            and v.label_ts in (None, v.feature_ts)
            and Path(v.feature_ts).resolve() == Path("data/timeseries").resolve()]
     if own and METRICS_PATH.exists():

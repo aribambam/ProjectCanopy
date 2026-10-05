@@ -56,11 +56,7 @@ from canopy.models.train import RANDOM_SEED
 # Demo loan assumptions (override in one place; cite loan-officer interview
 # when real values exist). Sensitivity grid spans plausible ranges.
 # ---------------------------------------------------------------------------
-PRINCIPAL_RM = 3000.0          # seasonal input loan per plot (placeholder)
-MARGIN = 0.06                  # lender net margin per season if no distress
-LGD_DISTRESS = 0.40            # fraction of principal lost when distress hits
-MARGIN_GRID = (0.04, 0.06, 0.08)
-LGD_GRID = (0.20, 0.40, 0.60)
+from canopy.models.economics import LGD_DISTRESS, LGD_GRID, MARGIN, MARGIN_GRID, PRINCIPAL_RM  # noqa: E402
 
 METRICS_PATH = Path("data/models/metrics.json")
 SCORES_PATH = Path("data/scores/scores.csv")
