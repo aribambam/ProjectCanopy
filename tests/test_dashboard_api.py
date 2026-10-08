@@ -67,3 +67,15 @@ def test_risk_ranks_order_scores():
 def test_land_check_carries_cropland_share():
     case = client.get(f"/api/plots/{SCORED[0]['plot']}/case").json()
     assert case["cropland_pct"] is not None and case["cropland_pct"] >= 95
+
+
+def test_monitoring_withholds_scores_for_held_back_fields():
+    if not Path("data/scores/monitoring.csv").exists():
+        pytest.skip("monitoring scores not built (run notebooks/run_monitoring.py)")
+    d = client.get("/api/monitoring").json()
+    held = [p for p in d["plots"] if p["route"] != "auto"]
+    assert held, "expected held-back fields"
+    for p in held:
+        assert p["score"] is None and p["rank"] is None and p["status"] == "Held back"
+    ranks = sorted(p["rank"] for p in d["plots"] if p["route"] == "auto")
+    assert ranks == list(range(1, len(ranks) + 1))

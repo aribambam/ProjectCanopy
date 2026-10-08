@@ -266,6 +266,24 @@ def pipeline(name: str):
     return pipeline_for(name)
 
 
+@app.get("/api/monitoring")
+def monitoring():
+    """Mid-season monitoring score for the season under way (run_monitoring.py)."""
+    path, meta_path = SCORES_DIR / "monitoring.csv", SCORES_DIR / "monitoring_meta.json"
+    if not path.exists():
+        raise HTTPException(503, "Monitoring scores not found -- run `notebooks/run_monitoring.py` first.")
+    mon = pd.read_csv(path)
+    reg = pd.read_csv(PLOTS_REGISTRY, comment="#")[["name", "lat", "lon"]].rename(columns={"name": "plot"})
+    mon = mon.merge(reg, on="plot", how="left")
+    rows = []
+    for _, r in mon.iterrows():
+        rows.append({k: _clean(r[k]) for k in ("plot", "lat", "lon", "route", "status", "days_to_flood",
+                                                "rise_since_min_db", "flood_seen", "min_vh_db")}
+                    | {"score": None if pd.isna(r["score"]) else round(float(r["score"]), 4),
+                       "rank": None if pd.isna(r["rank"]) else int(r["rank"])})
+    return {"meta": json.loads(meta_path.read_text()) if meta_path.exists() else {}, "plots": rows}
+
+
 @app.get("/api/plots/{name}/s1view")
 def s1view(name: str):
     from canopy.data.s1_view import build_s1_view  # lazy: keeps ee optional

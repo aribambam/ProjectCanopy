@@ -75,7 +75,10 @@ async function route(){
       state.portfolio = await getJSON("/api/portfolio");
       if (state.approval == null) state.approval = state.portfolio.default_approval_rate ?? 0.97;
     }
-    if (hw){
+    if (h === "#/season"){
+      document.querySelector('[data-view="season"]').setAttribute("aria-current", "page");
+      await renderSeason();
+    } else if (hw){
       document.querySelector('[data-view="how"]').setAttribute("aria-current", "page");
       await renderHow(decodeURIComponent(hw[1]));
     } else if (m){
@@ -292,7 +295,7 @@ function landCheck(c){
       <span class="sub">${rice ? "The flood, grow, harvest pattern that only flooded paddy produces. Houses, roads and orchards never show it." : "Too few flood, grow, harvest cycles to be confident this box is active paddy. Fields like this are never scored."}</span></div></div>
     <div class="check"><span class="ck warn"></span><div>
       <b>Parcel boundary: not available</b>
-      <span class="sub">The box is a 250 m square around a sampled point, not the farmer's actual field. It may take in part of a neighbour's field, a road or a house, and nothing links it to a specific farmer. MADA parcel data would fix this; a request letter has been drafted, but no data has been obtained.</span></div></div>
+      <span class="sub">The box is a 250 m square around a sampled point, not the farmer's actual field. It may take in part of a neighbour's field, a road or a house, and nothing links it to a specific farmer. Official parcel boundaries aren't available, so the project tests its own field outlines instead.</span></div></div>
   </div>`;
 }
 
@@ -397,6 +400,7 @@ async function renderCase(name){
       ${decisionPill(d)}
     </div>
     ${answers}
+    ${await seasonBanner(name)}
     <section class="card step"><span class="n">1</span><div class="body">
       <h2>Where the field is</h2>
       <p class="lede">The square marks the 250 m box the radar readings are averaged over.</p>
