@@ -260,7 +260,7 @@ def extend_plots_backward(
             log(f"  {chunk_start}..{chunk_end}: +{len(props_list)} rows")
 
         for name in batch["name"]:
-            new_df = _clean_chunk_df(rows_by_plot[name])
+            new_df = merge_duplicate_passes(_clean_chunk_df(rows_by_plot[name]))
             combined = pd.concat([new_df, existing_by_plot[name]], ignore_index=True)
             combined = combined.drop_duplicates(subset=["date", "orbit_pass", "relative_orbit"])
             combined = combined.sort_values(["orbit_pass", "relative_orbit", "date"]).reset_index(drop=True)

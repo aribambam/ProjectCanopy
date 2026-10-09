@@ -21,9 +21,9 @@ import numpy as np
 import pandas as pd
 
 from canopy.data.plots import load_mada_candidates
-from canopy.features.credit_features import build_feature_table
 from canopy.features.plotting import plot_plot_seasons
 from canopy.features.seasons import detect_plot_seasons
+from canopy.labels.training import serving_features
 
 TIMESERIES_DIR = Path("data/timeseries")
 FIGURES_DIR = Path("data/figures/mada")
@@ -61,9 +61,10 @@ def main():
 
     seasons_by_plot = {name: seasons for name, (seasons, _, _) in plot_seasons.items()}
     all_names = extracted_plots["name"].tolist()
-    csv_df, per_plot_json = build_feature_table(
-        extracted_plots, seasons_by_plot, ts_by_plot, calendar_pool_names=all_names
-    )
+    # Same definition as the training rows (complete seasons only, as of the
+    # day after the last reading) -- see canopy.labels.training.serving_features.
+    csv_df, per_plot_json, cutoff = serving_features(extracted_plots, seasons_by_plot, ts_by_plot)
+    print(f"features as of {cutoff.date()} (complete seasons only)")
 
     FEATURES_DIR.mkdir(parents=True, exist_ok=True)
     PER_PLOT_JSON_DIR.mkdir(parents=True, exist_ok=True)
@@ -131,9 +132,17 @@ def main():
                   f"[{ts.VH.min():.1f},{ts.VH.max():.1f}], n_obs={len(ts)}")
             plot_plot_seasons(name, ts, seasons_by_plot[name], FIGURES_DIR / f"seasons_{name}.png")
 
-    numeric = csv_df.select_dtypes(include=[np.number])
+    # Checked on the served model's features. The experimental recency
+    # features (not served) are legitimately NaN for the few fields with
+    # fewer complete seasons than they need; reported, not failed.
+    from canopy.models.dataset import AGRONOMIC_FEATURES
+    numeric = csv_df[AGRONOMIC_FEATURES]
     ok4 = not numeric.isin([np.inf, -np.inf]).any().any() and not numeric.isna().any().any()
-    print(f"4. No NaN/inf in scaled features CSV: {'PASS' if ok4 else 'FAIL'}")
+    print(f"4. No NaN/inf in the served features: {'PASS' if ok4 else 'FAIL'}")
+    other = csv_df.drop(columns=AGRONOMIC_FEATURES).select_dtypes(include=[np.number])
+    gaps = {c: int(n) for c, n in other.isna().sum().items() if n}
+    if gaps:
+        print(f"   (other columns with gaps, not served: {gaps})")
 
     print("5. Runtime and resumability: PASS (see docs/execution-notes.md, 5b — 1.7 min for 300 plots, verified resumable)")
 

@@ -75,6 +75,10 @@ PRODUCTION_MODEL = "xgb_fixed"
 
 ARCHIVE_START = pd.Timestamp("2021-01-01")
 REFERENCE_WINDOWS = REFERENCE_WINDOW_IDS
+# Slots for the seasons before 2021, used only when a variant's series are
+# extended backward (archive_start < 2021). Filled from the un-jittered
+# detection on the extended series; see docs/execution-notes.md.
+EXTENDED_REFERENCE_WINDOW_IDS = []
 
 
 @dataclass(frozen=True)
@@ -298,13 +302,28 @@ class Variant:
     grey: GreyZone = None
     rule: LabelRule = LabelRule()
     model: str = PRODUCTION_MODEL
+    archive_start: str = str(ARCHIVE_START.date())   # first day of the radar series used
     drop_features: tuple = ()   # removed from AGRONOMIC_FEATURES for this variant
     add_features: tuple = ()    # extra training-table columns to use (e.g. RECENCY_FEATURES)
 
 
-def run_variant(v: Variant, sigma_db: float, seed: int) -> list:
-    """Like run_one, for a Variant. Features and labels get independent
-    jitter streams from the same seed."""
+@dataclass
+class VariantTables:
+    plots: pd.DataFrame
+    feat_ts: dict
+    feat_seasons: dict
+    labels: pd.DataFrame
+    standard: pd.DataFrame     # training table under the standard labels (test rows come from here)
+    train_tab: pd.DataFrame    # training table actually trained on (differs only with a grey zone)
+    features: list
+    shifts: dict
+    n_grey: int
+
+
+def variant_tables(v: Variant, sigma_db: float, seed: int) -> VariantTables:
+    """One pipeline pass for a Variant up to the window-aligned training
+    tables. Features and labels get independent jitter streams from the
+    same seed."""
     plots, feat_ts = load_series(v.feature_ts)
     feat_ts = jitter(feat_ts, sigma_db, seed)
     if v.label_ts is None or v.label_ts == v.feature_ts:
@@ -317,7 +336,7 @@ def run_variant(v: Variant, sigma_db: float, seed: int) -> list:
     lab_seasons = {n: detect_plot_seasons(lab_ts[n], cap)[0] for n in plots["name"]}
     pooled = [(n, canonical_event_summary(c)) for n in plots["name"]
               for c in cluster_canonical_events(lab_seasons[n], tolerance_days=30)]
-    windows, _ = detect_regional_windows(pooled, ARCHIVE_START)
+    windows, _ = detect_regional_windows(pooled, pd.Timestamp(v.archive_start))
     labels = build_season_labels(plots, lab_seasons, lab_ts, windows, max_season_days=cap,
                                  exclude_flooded_overlong=v.rule.exclude_flooded_overlong)
     feat_seasons = lab_seasons if feat_ts is lab_ts else {n: detect_plot_seasons(feat_ts[n], cap)[0] for n in plots["name"]}
@@ -330,16 +349,21 @@ def run_variant(v: Variant, sigma_db: float, seed: int) -> list:
         train_tab = build_training_table(plots, feat_seasons, feat_ts, labels[~grey], windows, log=lambda *_: None)
     else:
         train_tab = standard
-    mapping, shifts = _align_windows(windows)
+    mapping, shifts = reference_mapping(windows, reference=EXTENDED_REFERENCE_WINDOW_IDS + REFERENCE_WINDOW_IDS)
     _rename_windows([standard, train_tab], mapping)
-
     feats = [f for f in AGRONOMIC_FEATURES if f not in v.drop_features] + list(v.add_features)
-    rows = evaluate_folds(train_tab, feats, test_training=standard, model=v.model)
+    return VariantTables(plots, feat_ts, feat_seasons, labels, standard, train_tab, feats, shifts, n_grey)
+
+
+def run_variant(v: Variant, sigma_db: float, seed: int) -> list:
+    """Like run_one, for a Variant."""
+    t = variant_tables(v, sigma_db, seed)
+    rows = evaluate_folds(t.train_tab, t.features, test_training=t.standard, model=v.model)
     for r in rows:
-        r.update({"variant": v.name, "sigma_db": sigma_db, "seed": seed, "labels_n": len(labels),
-                  "labels_prevalence": float(labels["label"].mean()), "labels_grey": n_grey,
-                  "max_season_days": cap, "exclude_flooded_overlong": v.rule.exclude_flooded_overlong,
-                  "window_shifts": ";".join(f"{k}:{d:+d}d" for k, d in sorted(shifts.items()))})
+        r.update({"variant": v.name, "sigma_db": sigma_db, "seed": seed, "labels_n": len(t.labels),
+                  "labels_prevalence": float(t.labels["label"].mean()), "labels_grey": t.n_grey,
+                  "max_season_days": v.rule.max_season_days, "exclude_flooded_overlong": v.rule.exclude_flooded_overlong,
+                  "window_shifts": ";".join(f"{k}:{d:+d}d" for k, d in sorted(t.shifts.items()))})
     return rows
 
 

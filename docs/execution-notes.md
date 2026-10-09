@@ -1861,3 +1861,25 @@ holds about a quarter of bad seasons (~5× random), and the policy pays under th
 beyond ~10% the model is not sharp enough to justify the good loans declined. Supersedes the single-run,
 post-hoc-optimised economics figures (38% → 17% → 11.5% as the data changed) as the thesis claim.
 Economics constants now live in `canopy.models.economics` (shared by `run_economics.py` and the harness).
+
+---
+
+## Bug fix: served features counted the season still under way (2026-10-09)
+
+Found while building the rank-stability self-check. Every training row is built by
+`compute_trailing_features` at a cutoff: complete seasons only. The served features
+(`run_layer5.py` → `agricultural_features_mada.csv` → `scores.csv`) were built from all detected
+seasons, including the one in progress (563 of 584 fields had one at the archive end, 2026-06-28). So
+the model was trained on one definition of its inputs and scored on another (in credit terms: a
+scorecard variable defined differently at development and at application). 578 of 584 fields had at
+least one feature differ.
+
+Effect on the served scores (526 auto-routed fields): Spearman 0.34 between old and corrected scores; 7
+of the 26 fields in the old top 5% remain. **Evaluation figures are unaffected**: the harness, Task 7
+and the mid-season monitoring score all use trailing features already.
+
+Fix: `canopy.labels.training.serving_features` (trailing features at the day after the last reading,
+leakage-asserted); `run_layer5.py` uses it. Regression test `tests/test_serving_features.py`. Task 5
+check 4 now tests the served features for NaN/inf; the experimental recency columns are NaN for a few
+fields with too few complete seasons (reported, not served). Re-ran layer 5, layer 9, monitoring
+(unchanged: 32 / 105 / 369 / 20 / 58) and economics. Old outputs in `data/_archive/2026-10-09_pre_servefix`.

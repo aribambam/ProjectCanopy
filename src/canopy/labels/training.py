@@ -53,6 +53,21 @@ def compute_trailing_features(plots_df: pd.DataFrame, seasons_by_plot: dict, ts_
     return csv_df, per_plot_json, max_date_used
 
 
+def serving_features(plots_df: pd.DataFrame, seasons_by_plot: dict, ts_by_plot: dict):
+    """Features for scoring TODAY, defined exactly as every training row is:
+    trailing features at a cutoff (the day after the archive's last reading),
+    counting complete seasons only. The season still under way is left out,
+    as it is for every training cutoff -- scoring it would feed the model a
+    half-grown crop it never saw in training (fixed 2026-10-09; before that
+    the served features counted in-progress seasons). Returns (csv_df,
+    per_plot_json, cutoff)."""
+    archive_end = max(ts["date"].max() for ts in ts_by_plot.values())
+    cutoff = archive_end + pd.Timedelta(days=1)
+    csv_df, per_plot_json, max_used = compute_trailing_features(plots_df, seasons_by_plot, ts_by_plot, cutoff)
+    assert_no_leakage(max_used, cutoff, context="serving features")
+    return csv_df, per_plot_json, cutoff
+
+
 def assert_no_leakage(max_date_used: pd.Timestamp, cutoff: pd.Timestamp, context: str = ""):
     """Required, run on every build: a single violation fails it loudly,
     not a warning. See docs/execution-plan.md Task 6, "temporal firewall"."""
