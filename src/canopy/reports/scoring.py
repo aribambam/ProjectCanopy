@@ -20,7 +20,7 @@ import pandas as pd
 import shap
 
 from canopy.models.dataset import AGRONOMIC_FEATURES, load_full_table, primary_dataset
-from canopy.models.train import fit_fixed_xgb
+from canopy.models.train import fit_bagged_xgb
 
 MODELS_DIR = Path("data/models")
 SCORES_DIR = Path("data/scores")
@@ -44,7 +44,8 @@ DRIVER_VARIANCE_FLOOR = 1e-9
 
 
 def fit_served_model(log=print):
-    """Refits the headline XGBoost (AGRONOMIC_FEATURES, fixed settings) on
+    """Refits the headline model (AGRONOMIC_FEATURES; fixed-settings XGBoost,
+    bagged over 25 field resamples since 2026-10-09) on
     the full primary (train+test) labeled dataset and persists it."""
     full = load_full_table()
     primary = primary_dataset(full)
@@ -52,7 +53,7 @@ def fit_served_model(log=print):
     y = primary["label"].to_numpy(dtype=int)
     groups = primary["plot"].to_numpy()
 
-    model, best, cv_results = fit_fixed_xgb(X, y, groups)
+    model, best, cv_results = fit_bagged_xgb(X, y, groups)
     log(f"  served model ({len(AGRONOMIC_FEATURES)}-feature XGBoost, refit on all {len(primary)} labeled rows): {best}")
 
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
@@ -84,8 +85,10 @@ def score_plots(features_df: pd.DataFrame, model, feature_columns=AGRONOMIC_FEAT
     X = features_df[feature_columns].to_numpy(dtype=float)
     p_distress = model.predict_proba(X)[:, 1]
 
-    explainer = shap.TreeExplainer(model)
-    shap_values = explainer(X).values
+    # A bagged model (canopy.models.train.BaggedModel) is explained as the
+    # average of its members' SHAP values (log-odds scale, like a single model).
+    members = getattr(model, "models", [model])
+    shap_values = np.mean([shap.TreeExplainer(m)(X).values for m in members], axis=0)
 
     # A feature with ~zero variance across THIS scored batch can't explain
     # why any one plot differs from another today, no matter what SHAP

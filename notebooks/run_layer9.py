@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, "src")
 
+import numpy as np
 import pandas as pd
 
 from canopy.data.plots import load_mada_candidates
@@ -62,8 +63,7 @@ def main():
     from canopy.models.dataset import AGRONOMIC_FEATURES
 
     X = features_df[AGRONOMIC_FEATURES].to_numpy(dtype=float)
-    explainer = shap.TreeExplainer(model)
-    full_shap = explainer(X).values
+    full_shap = np.mean([shap.TreeExplainer(m)(X).values for m in getattr(model, "models", [model])], axis=0)
     shap_full_df = pd.DataFrame(full_shap, columns=AGRONOMIC_FEATURES)
     shap_full_df.insert(0, "plot", features_df["plot"].to_numpy())
     shap_full_df.to_csv(SCORES_DIR / "shap_full.csv", index=False)

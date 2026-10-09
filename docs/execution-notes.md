@@ -2043,3 +2043,36 @@ Decline-5% caught 0.23 / 0.26, profit +6.5% / +4.2%. Adopted on the label eviden
 harm and a small gain within noise. Disclosure: the 2025 test seasons have been examined many times.
 Re-ran layers 6, 7, 9, monitoring (counts unchanged), economics; previous outputs in
 `data/_archive/2026-10-09_pre_floodrule`. Glossary and label methodology updated.
+
+---
+
+## Bagged production model (2026-10-09)
+
+Production is now `fit_bagged_xgb`: the fixed-settings XGBoost (depth 3, lr 0.1, 18 trees) fitted on 25
+resamples of the training fields (all of a field's seasons together, with replacement, seed 42) and averaged
+on the log-odds scale (`BaggedModel`), so the members' mean SHAP values stay exactly additive (checked:
+implied base log-odds identical for all 526 scored fields). `PRODUCTION_MODEL = "xgb_bagged"`; layers 7, 9,
+monitoring and economics use it; SHAP is averaged over members. Credit analogy: averaging scorecards built
+on different development samples.
+
+Harness (20 paired runs, current labels), bagged vs single model: within-season AUC 0.656 / 0.744 vs
+0.657 / 0.736 (paired +0.000 / +0.008, better in 9 / 12 of 20); pooled AUC 0.653 / 0.694 vs 0.648 / 0.684;
+decline-5% caught 0.23 / 0.25 vs 0.23 / 0.27, profit +5.7% / +3.8% vs +5.8% / +4.1% (bagged positive in
+20 / 18 of 20 runs; within noise). Rank stability (self-check PASS):
+
+| | single, jitter | bagged, jitter | single, bootstrap | bagged, bootstrap |
+|---|---|---|---|---|
+| Top-5% overlap between runs | 0.32 | 0.39 | 0.24 | 0.33 |
+| Spearman mean (min) | 0.32 (−0.15) | 0.45 (0.01) | 0.49 (0.18) | 0.63 (0.30) |
+| Fields ever in the top 5% | 167 | 128 | 183 | 137 |
+| #1 reason matches (all fields) | 0.33 | 0.46 | 0.46 | 0.52 |
+
+Adopted: no accuracy cost, steadier list and reasons. Previous outputs in `data/_archive/2026-10-09_pre_bagged`.
+Still a band rather than a precise order (a declined field's #1 reason survives a re-run ~26–39% of the time).
+
+## Summary of 2026-10-09 production state
+
+9 features; labels = amplitude shortfall + missed season (flood-damage seasons and flooded-but-overlong
+windows unlabelled); bagged fixed-settings XGBoost; served features = training definition. Within-season AUC
+0.656 / 0.744 (2024 / 2025, 20 jittered runs); decline-5% catches ~23–25% of bad seasons. Tested and not
+adopted today: archive extension to 2017, four alternative field shapes, peer-comparison features.

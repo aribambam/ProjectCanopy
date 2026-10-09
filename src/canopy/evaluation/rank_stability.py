@@ -45,7 +45,7 @@ from scipy.stats import spearmanr
 from canopy.evaluation.robustness import FOLDS, Variant, variant_tables
 from canopy.labels.training import assert_no_leakage, compute_trailing_features
 from canopy.models.dataset import EXCLUDED_WINDOW, X_y
-from canopy.models.train import fit_fixed_xgb
+from canopy.evaluation.robustness import PRODUCTION_MODEL, SELECTORS
 from canopy.reports.scoring import N_TOP_DRIVERS, score_plots
 
 DECLINE_SHARE = 0.05
@@ -53,9 +53,9 @@ CORE_SHARE = 0.80
 SCORES_PATH = Path("data/scores/scores.csv")
 
 
-def _fit(train: pd.DataFrame, features):
+def _fit(train: pd.DataFrame, features, model: str = None):
     X, y = X_y(train, features)
-    return fit_fixed_xgb(X, y, train["plot"].to_numpy())[0]
+    return SELECTORS[model or PRODUCTION_MODEL](X, y, train["plot"].to_numpy())[0]
 
 
 def _bootstrap_fields(train: pd.DataFrame, seed: int) -> pd.DataFrame:
@@ -66,7 +66,8 @@ def _bootstrap_fields(train: pd.DataFrame, seed: int) -> pd.DataFrame:
     return pd.concat([by_field[p] for p in pick], ignore_index=True)
 
 
-def one_run(source: str, seed: int, feature_ts: str = "data/timeseries", drop_features: tuple = ()) -> dict:
+def one_run(source: str, seed: int, feature_ts: str = "data/timeseries", drop_features: tuple = (),
+            model: str = None) -> dict:
     """source: 'none' (un-disturbed), 'jitter' or 'bootstrap'. Returns today's
     scores + reasons for auto-routed fields, and (jitter/none) test-season scores."""
     sigma = 0.15 if source == "jitter" else 0.0
@@ -74,7 +75,7 @@ def one_run(source: str, seed: int, feature_ts: str = "data/timeseries", drop_fe
     train_all = t.train_tab[t.train_tab["window_id"] != EXCLUDED_WINDOW].reset_index(drop=True)
     if source == "bootstrap":
         train_all = _bootstrap_fields(train_all, seed)
-    model = _fit(train_all, t.features)
+    fitted = _fit(train_all, t.features, model)
 
     archive_end = max(ts["date"].max() for ts in t.feat_ts.values())
     cutoff = archive_end + pd.Timedelta(days=1)
@@ -83,7 +84,7 @@ def one_run(source: str, seed: int, feature_ts: str = "data/timeseries", drop_fe
     routes = pd.read_csv(SCORES_PATH).set_index("plot")["route"]
     today = today[today["plot"].map(routes).eq("auto")].reset_index(drop=True)
     with contextlib.redirect_stdout(io.StringIO()):
-        scored, _ = score_plots(today, model, t.features)
+        scored, _ = score_plots(today, fitted, t.features)
     scored = scored.set_index("plot")
 
     tests = []
@@ -91,7 +92,7 @@ def one_run(source: str, seed: int, feature_ts: str = "data/timeseries", drop_fe
         for f in FOLDS:
             tr = train_all[train_all["window_id"] <= f.train_through].reset_index(drop=True)
             te = t.standard[t.standard["window_id"].isin(f.test)].reset_index(drop=True)
-            m = _fit(tr, t.features)
+            m = _fit(tr, t.features, model)
             X_te, y_te = X_y(te, t.features)
             tests.append(te[["plot", "window_id"]].assign(fold=f.name, label=y_te,
                                                           prob=m.predict_proba(X_te)[:, 1]))

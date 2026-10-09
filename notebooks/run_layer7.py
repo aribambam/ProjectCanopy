@@ -43,7 +43,7 @@ from canopy.models.dataset import (
     temporal_split,
 )
 from canopy.models.metrics import compute_metrics
-from canopy.models.train import fit_fixed_xgb, select_logreg, select_mlp, select_xgb, spatial_holdout_cv
+from canopy.models.train import fit_bagged_xgb, fit_fixed_xgb, select_logreg, select_mlp, select_xgb, spatial_holdout_cv
 
 warnings.filterwarnings("ignore", category=UserWarning, module="sklearn")
 
@@ -84,7 +84,8 @@ def fit_all_models(train_df, feature_cols=ALL_FEATURE_COLUMNS, log=print, xgb_fi
 
     logreg_model, logreg_best, logreg_cv = select_logreg(X_train, y_train, groups_train)
     log(f"  LogReg best: {logreg_best}")
-    xgb_model, xgb_best, xgb_cv = (fit_fixed_xgb if xgb_fixed else select_xgb)(X_train, y_train, groups_train)
+    # xgb_fixed: the production model (fixed settings, bagged over field resamples since 2026-10-09)
+    xgb_model, xgb_best, xgb_cv = (fit_bagged_xgb if xgb_fixed else select_xgb)(X_train, y_train, groups_train)
     log(f"  XGBoost best: {xgb_best}")
     mlp_model, mlp_best, mlp_cv = select_mlp(X_train, y_train, groups_train)
     log(f"  MLP best: {mlp_best}")
@@ -208,8 +209,10 @@ def main():
     print("STAGE 5: explainability")
     print("=" * 60)
     xgb_model = fitted["xgboost"]["model"]
-    explainer = shap.TreeExplainer(xgb_model)
-    shap_values = explainer(X_test)
+    members = getattr(xgb_model, "models", [xgb_model])   # bagged model: average the members' SHAP
+    shap_values = shap.TreeExplainer(members[0])(X_test)
+    if len(members) > 1:
+        shap_values.values = np.mean([shap.TreeExplainer(m)(X_test).values for m in members], axis=0)
 
     fig = plt.figure(figsize=(9, 6))
     shap.summary_plot(shap_values, X_test, feature_names=ALL_FEATURE_COLUMNS, show=False, plot_type="bar")

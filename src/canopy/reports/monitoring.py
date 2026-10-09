@@ -36,7 +36,7 @@ from canopy.labels.proxy_labels import build_season_labels
 from canopy.labels.training import assert_no_leakage, compute_trailing_features
 from canopy.labels.windows import align_windows, detect_regional_windows
 from canopy.models.dataset import AGRONOMIC_FEATURES, EXCLUDED_WINDOW, X_y
-from canopy.models.train import FIXED_XGB, fit_fixed_xgb
+from canopy.models.train import FIXED_XGB, N_BAGS, fit_bagged_xgb
 
 TIMESERIES_DIR = Path("data/timeseries")
 SCORES_PATH = Path("data/scores/scores.csv")
@@ -65,7 +65,8 @@ def run(log=print) -> pd.DataFrame:
     labels = build_season_labels(plots, seasons, ts, windows)
     train = nowcast_table(plots, ts, days, labels, windows)
     train = train[train["window_id"] != EXCLUDED_WINDOW].reset_index(drop=True)
-    model, best, _ = fit_fixed_xgb(*X_y(train, MONITORING_FEATURES))
+    X_tr, y_tr = X_y(train, MONITORING_FEATURES)
+    model, best, _ = fit_bagged_xgb(X_tr, y_tr, train["plot"].to_numpy())
     log(f"trained on {len(train)} past field-seasons ({int(train.label.sum())} bad) at day {days}")
 
     # 2. score the current season with readings up to the archive end only
@@ -106,7 +107,7 @@ def run(log=print) -> pd.DataFrame:
     META_PATH.write_text(json.dumps({
         "season_start": str(current.start.date()), "archive_end": str(archive_end.date()), "days": days,
         "trained_on_rows": len(train), "trained_on_bad": int(train.label.sum()),
-        "model": {"family": "xgboost", **FIXED_XGB}, "features": MONITORING_FEATURES,
+        "model": {"family": "xgboost", **FIXED_XGB, "bags": N_BAGS}, "features": MONITORING_FEATURES,
         "bands": [{"top_share": c, "label": l} for c, l in BANDS],
         "tested_accuracy_note": "Within-season AUC in testing: ~0.77 / 0.87 at 90 days, ~0.80 / 0.90 at "
                                 "120 days (2024 / 2025 seasons); ~0.75 on weak crops only. Experimental.",

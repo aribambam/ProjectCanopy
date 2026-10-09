@@ -86,12 +86,16 @@ def reproduce_holdout_predictions():
     print(f"Refitting 11-feature XGBoost final model (recorded CV winner: "
           f"depth={best['max_depth']}, lr={best['learning_rate']}, "
           f"n_estimators={n_estimators}, seed {RANDOM_SEED})...")
-    model = XGBClassifier(
-        max_depth=best["max_depth"], learning_rate=best["learning_rate"],
-        n_estimators=n_estimators, scale_pos_weight=scale_pos_weight,
-        random_state=RANDOM_SEED, n_jobs=-1,
-    )
-    model.fit(X_train, y_train)
+    if best.get("bags"):   # production model since 2026-10-09: bagged fixed-settings XGBoost
+        from canopy.models.train import fit_bagged_xgb
+        model = fit_bagged_xgb(X_train, y_train, train["plot"].to_numpy(), n_bags=best["bags"])[0]
+    else:
+        model = XGBClassifier(
+            max_depth=best["max_depth"], learning_rate=best["learning_rate"],
+            n_estimators=n_estimators, scale_pos_weight=scale_pos_weight,
+            random_state=RANDOM_SEED, n_jobs=-1,
+        )
+        model.fit(X_train, y_train)
     prob = model.predict_proba(X_test)[:, 1]
 
     from sklearn.metrics import average_precision_score, roc_auc_score

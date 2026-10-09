@@ -46,7 +46,7 @@ from canopy.models.dataset import AGRONOMIC_FEATURES, EXCLUDED_WINDOW, X_y
 from canopy.models.economics import decline_top_within_season, portfolio_profit
 from canopy.models.metrics import compute_metrics
 from sklearn.metrics import roc_auc_score
-from canopy.models.train import FIXED_XGB, fit_fixed_xgb, select_logreg, select_xgb
+from canopy.models.train import FIXED_XGB, fit_bagged_xgb, fit_fixed_xgb, select_logreg, select_xgb
 
 # Fixed logistic setting: modal grouped-CV choice across 20 jittered runs on
 # training windows only (2026-10-04). XGBoost's fixed settings live in
@@ -70,8 +70,9 @@ def _fixed_logreg(X, y, groups):
 # Model families the harness can compare. xgb / logreg are the Task 7
 # grouped-CV selection routines (same folds, same PR-AUC criterion);
 # *_fixed skip re-selection and use the settings above.
-SELECTORS = {"xgb": select_xgb, "logreg": select_logreg, "xgb_fixed": fit_fixed_xgb, "logreg_fixed": _fixed_logreg}
-PRODUCTION_MODEL = "xgb_fixed"
+SELECTORS = {"xgb": select_xgb, "logreg": select_logreg, "xgb_fixed": fit_fixed_xgb, "logreg_fixed": _fixed_logreg,
+             "xgb_bagged": fit_bagged_xgb}
+PRODUCTION_MODEL = "xgb_bagged"   # since 2026-10-09 (was "xgb_fixed")
 
 ARCHIVE_START = pd.Timestamp("2021-01-01")
 REFERENCE_WINDOWS = REFERENCE_WINDOW_IDS

@@ -93,6 +93,43 @@ def fit_fixed_xgb(X, y, groups=None):
     return model, best, []
 
 
+N_BAGS = 25
+
+
+class BaggedModel:
+    """Average of several fitted models, taken on the log-odds scale, with
+    predict_proba like a single model. Log-odds averaging keeps SHAP exactly
+    additive: the mean of the members' SHAP values sums to logit(p) minus the
+    mean base value, which the dashboard's reason chart relies on."""
+
+    def __init__(self, models):
+        self.models = models
+
+    def predict_proba(self, X):
+        margin = np.mean([m.predict(X, output_margin=True) for m in self.models], axis=0)
+        p = 1.0 / (1.0 + np.exp(-margin))
+        return np.column_stack([1.0 - p, p])
+
+
+def fit_bagged_xgb(X, y, groups=None, n_bags: int = N_BAGS):
+    """FIXED_XGB fitted on N_BAGS resamples of the training FIELDS (all of a
+    field's seasons together, drawn with replacement) and averaged. Credit
+    analogy: averaging scorecards built on different development samples,
+    so no single sample's quirks set the decline list (2026-10-09 test)."""
+    rng = np.random.default_rng(RANDOM_SEED)
+    groups = np.asarray(groups) if groups is not None else np.arange(len(y))
+    fields = np.unique(groups)
+    idx_by_field = {f: np.where(groups == f)[0] for f in fields}
+    models = []
+    for _ in range(n_bags):
+        pick = rng.choice(fields, size=len(fields), replace=True)
+        idx = np.concatenate([idx_by_field[f] for f in pick])
+        models.append(fit_fixed_xgb(X[idx], y[idx])[0])
+    best = {"max_depth": FIXED_XGB["max_depth"], "learning_rate": FIXED_XGB["learning_rate"],
+            "mean_best_iteration": float(FIXED_XGB["n_estimators"]), "fixed": True, "bags": n_bags}
+    return BaggedModel(models), best, []
+
+
 def select_xgb(X, y, groups, depth_grid=(3, 4, 5), lr_grid=(0.05, 0.1), n_splits=N_CV_FOLDS):
     """Modest grid, early stopping against each grouped fold's held-out
     portion. Final n_estimators = mean best_iteration across folds at the
