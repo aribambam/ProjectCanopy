@@ -83,24 +83,43 @@ def find_matched_event(events: list, window) -> dict:
     return matches[0] if matches else None
 
 
-def amplitude_reference(this_event: dict, own_events: list, window, margin_db: float):
+def _label_track(event: dict):
+    """The viewing geometry an event's amplitude is judged on: the ascending
+    track when it saw the season (consistent ~26-31 passes a year throughout
+    the archive), else whichever track did."""
+    tracks = sorted(event.get("peak_by_track", {}))
+    asc = [t for t in tracks if t.startswith("ASCENDING")]
+    return asc[0] if asc else (tracks[0] if tracks else None)
+
+
+def amplitude_reference(this_event: dict, own_events: list, window, margin_db: float, same_track: bool = False):
     """Reference peak_amplitude_db for the amplitude-shortfall criterion.
     Plot's own OTHER complete seasons if it has >=3; else the pool median
-    of other plots' complete seasons within this same window."""
-    own_others = [
-        e["peak_amplitude_db"]
-        for e in own_events
-        if e is not this_event and e["status"] == "complete"
-    ]
-    if len(own_others) >= MIN_OWN_SEASONS_FOR_OWN_REFERENCE:
-        return float(np.median(own_others)), "own_history", len(own_others)
+    of other plots' complete seasons within this same window.
 
-    pool_vals = [
-        e["peak_amplitude_db"] for _, e in window.plot_events if e["status"] == "complete"
-    ]
+    same_track (option, NOT the default): the event's peak and every reference
+    peak are read from ONE viewing geometry (_label_track). Tested 2026-10-09:
+    physically more consistent, but agreement with Sentinel-2 greenness fell
+    (0.572 -> 0.531), so production keeps the track-averaged peak. Returns
+    (reference, source, n, own peak)."""
+    if same_track:
+        track = _label_track(this_event)
+        if track is None:
+            return None, "no_track", 0, None
+        own_peak = this_event["peak_by_track"][track]
+        get = lambda e: e.get("peak_by_track", {}).get(track)
+    else:
+        own_peak = this_event["peak_amplitude_db"]
+        get = lambda e: e["peak_amplitude_db"]
+    own_others = [get(e) for e in own_events
+                  if e is not this_event and e["status"] == "complete" and get(e) is not None]
+    if len(own_others) >= MIN_OWN_SEASONS_FOR_OWN_REFERENCE:
+        return float(np.median(own_others)), "own_history", len(own_others), own_peak
+
+    pool_vals = [get(e) for _, e in window.plot_events if e["status"] == "complete" and get(e) is not None]
     if not pool_vals:
-        return None, "pool_window", 0
-    return float(np.median(pool_vals)), "pool_window", len(pool_vals)
+        return None, "pool_window", 0, own_peak
+    return float(np.median(pool_vals)), "pool_window", len(pool_vals), own_peak
 
 
 @dataclass
@@ -125,6 +144,7 @@ def label_plot_window(
     events_by_plot: dict,
     flood_dates_by_plot: dict,
     margin_db: float = AMPLITUDE_MARGIN_DB_DEFAULT,
+    same_track: bool = False,
 ) -> LabelRow:
     """Returns None if this (plot, window) is excluded entirely (in-progress
     match, or no season and not historically active)."""
@@ -141,8 +161,8 @@ def label_plot_window(
     )
 
     if this_event is not None:
-        ref_db, ref_source, _ = amplitude_reference(this_event, events, window, margin_db)
-        amp_fired = ref_db is not None and this_event["peak_amplitude_db"] < ref_db - margin_db
+        ref_db, ref_source, _, own_peak = amplitude_reference(this_event, events, window, margin_db, same_track)
+        amp_fired = ref_db is not None and own_peak < ref_db - margin_db
         flood_dates = flood_dates_by_plot[plot_name]
         this_harvest = event_harvest_date(this_event)
         flood_fired = amp_fired and this_harvest is not None and any(
@@ -162,7 +182,7 @@ def label_plot_window(
             criteria_flags=",".join(flags) if flags else "none",
             n_prior_seasons=n_prior_seasons,
             confidence_context=this_event["confidence"],
-            peak_amplitude_db=this_event["peak_amplitude_db"],
+            peak_amplitude_db=own_peak,
             reference_db=ref_db,
             reference_source=ref_source,
         )
@@ -191,16 +211,24 @@ def label_plot_window(
     )
 
 
-def flooded_but_overlong(ts: pd.DataFrame, start, end, max_season_days: int = MAX_SEASON_DAYS) -> bool:
+def flooded_but_overlong(ts: pd.DataFrame, start, end, max_season_days: int = MAX_SEASON_DAYS,
+                         include_no_harvest: bool = True) -> bool:
     """True if any track has a planting flood in [start, end] whose season was
-    rejected only for running past the length cap -- a field that was
-    flooded, which "missed season" (didn't plant) would misdescribe."""
+    rejected only for running past the length cap, or for having no harvest
+    drop before the next dip -- a field that was flooded and planted, which
+    "missed season" (didn't plant) would misdescribe."""
     for (op, ro), tdf in ts.groupby(["orbit_pass", "relative_orbit"]):
         _, rej = detect_track_seasons(tdf.sort_values("date").reset_index(drop=True), f"{op}_{ro}", max_season_days)
         for r in rej:
-            if (r.transplant_date is not None and start <= r.transplant_date <= end
-                    and r.reason.startswith("length_days=")
-                    and int(r.reason.split("=")[1].split()[0]) > max_season_days):
+            if r.transplant_date is None or not (start <= r.transplant_date <= end):
+                continue
+            if r.reason.startswith("length_days=") and int(r.reason.split("=")[1].split()[0]) > max_season_days:
+                return True
+            # Since 2026-10-09: a planting flood followed by crop growth whose
+            # harvest drop was not seen before the next dip is also a planted
+            # field, not a missed season. Audit: these 35 labels were greener on
+            # Sentinel-2 than normal seasons (median NDVI 0.88 vs 0.85).
+            if include_no_harvest and r.reason.startswith("no harvest observed"):
                 return True
     return False
 
@@ -214,6 +242,8 @@ def build_season_labels(
     max_season_days: int = MAX_SEASON_DAYS,
     exclude_flooded_overlong: bool = True,
     exclude_flooded_shortfall: bool = True,
+    same_track_amplitude: bool = False,
+    exclude_flooded_no_harvest: bool = True,
 ) -> pd.DataFrame:
     """max_season_days must match the cap the seasons were detected with.
     exclude_flooded_overlong=False reproduces the pre-2026-10-03 labels.
@@ -222,7 +252,9 @@ def build_season_labels(
     of bad. Sentinel-2 audit 2026-10-09: these 27 labels were GREENER than
     normal seasons (agreement 0.37, 95% CI 0.26-0.48) -- standing water under
     a healthy crop lowers the radar peak, so the shortfall is a measurement
-    artefact rather than a weak crop."""
+    artefact rather than a weak crop.
+    same_track_amplitude: option, off by default; see amplitude_reference.
+    exclude_flooded_no_harvest (default since 2026-10-09): see flooded_but_overlong."""
     events_by_plot = build_events_by_plot(plots_df, seasons_by_plot)
     flood_dates_by_plot = {
         name: plot_flood_anomaly_dates(ts_by_plot[name], seasons_by_plot[name])
@@ -233,11 +265,13 @@ def build_season_labels(
     for w_idx, window in enumerate(windows):
         prior_windows = windows[:w_idx]
         for name in plots_df["name"]:
-            row = label_plot_window(name, window, prior_windows, events_by_plot, flood_dates_by_plot, margin_db)
+            row = label_plot_window(name, window, prior_windows, events_by_plot, flood_dates_by_plot, margin_db,
+                                    same_track=same_track_amplitude)
             if row is None:
                 continue
             if (exclude_flooded_overlong and row.criteria_flags == "missed_season"
-                    and flooded_but_overlong(ts_by_plot[name], window.start, window.end, max_season_days)):
+                    and flooded_but_overlong(ts_by_plot[name], window.start, window.end, max_season_days,
+                                             include_no_harvest=exclude_flooded_no_harvest)):
                 continue
             if exclude_flooded_shortfall and row.criteria_flags == "amplitude_shortfall,flood_damage":
                 continue

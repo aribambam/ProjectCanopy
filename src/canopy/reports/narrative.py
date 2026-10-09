@@ -20,6 +20,12 @@ output ships as-is: it is the deliverable, not a fallback.
 import os
 
 RISK_BINS = [(0.15, "Low"), (0.35, "Moderate"), (1.01, "Elevated")]  # demo thresholds, not tuned
+# Since 2026-10-09 production bands are RANK-based (share of scored fields at or
+# above this one's risk): the model's raw score is not a calibrated probability
+# (bad seasons are up-weighted in training), so absolute cut-offs put 65% of
+# fields in "Elevated" and none in "Low" (audit). Same 10% / 20% split as the
+# mid-season view; a display choice, not tuned.
+RANK_BANDS = [(0.10, "Elevated"), (0.30, "Moderate"), (1.01, "Low")]
 
 FEATURE_DESCRIPTIONS = {
     "cycles_per_year": "cropping frequency (cycles per year)",
@@ -42,7 +48,13 @@ NEUTRAL_PHRASE = "is roughly neutral"
 BM_TODO = "TODO(user): Bahasa Malaysia translation."
 
 
-def risk_level(p_distress: float) -> str:
+def risk_level(p_distress: float, risk_share: float = None) -> str:
+    """risk_share: this field's rank share among scored fields (0 = riskiest).
+    When given (production), bands are rank-based; else the legacy absolute bins."""
+    if risk_share is not None:
+        for cut, label in RANK_BANDS:
+            if risk_share <= cut:
+                return label
     for threshold, label in RISK_BINS:
         if p_distress < threshold:
             return label
@@ -93,7 +105,7 @@ def render_narrative(scored_row: dict) -> dict:
         }
 
     p_pct = round(scored_row["p_distress"] * 100, 1)
-    level = risk_level(scored_row["p_distress"])
+    level = risk_level(scored_row["p_distress"], scored_row.get("risk_share"))
     drivers_rendered, driver_lines = [], []
     for d in scored_row["drivers"]:
         phrase = driver_phrase(d["feature"], d["shap_value"])

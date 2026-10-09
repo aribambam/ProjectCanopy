@@ -95,6 +95,10 @@ def canonical_event_summary(cluster):
         "status": "complete" if complete else "in_progress",
         "length_days": _safe_mean([s.length_days for s in complete]) if complete else None,
         "peak_amplitude_db": _safe_mean([s.peak_amplitude_db for s in cluster]),
+        # per viewing geometry, so labels can compare like with like (the two
+        # tracks read ~2 dB apart in some years; audit 2026-10-09)
+        "peak_by_track": {t: _safe_mean([s.peak_amplitude_db for s in cluster if s.track == t])
+                          for t in sorted(set(s.track for s in cluster))},
         "growth_rate_db_per_day": _safe_mean(growth_rates) if growth_rates else None,
         "n_obs": int(sum(s.n_obs for s in cluster)),
         "confidence": max((s.confidence for s in cluster), key=lambda c: _CONFIDENCE_RANK[c]),
@@ -127,6 +131,13 @@ def detect_flood_anomalies(track_df: pd.DataFrame, season_transplant_dates) -> l
             continue
         d = pd.Timestamp(dates.iloc[i])
         if any(abs((d - std).days) <= SEASON_DIP_MATCH_TOLERANCE_DAYS for std in season_transplant_dates):
+            continue
+        # Undecidable yet: the track's record ends before the rise window does,
+        # so "no crop growth after it" can't be judged. Counting it turned the
+        # current season's own planting flood into an "anomaly" at every cutoff
+        # (51% of fields at the serving date vs <2% at training cutoffs;
+        # audit 2026-10-09).
+        if d + pd.Timedelta(days=FLOOD_ANOMALY_RISE_WINDOW_DAYS) > pd.Timestamp(dates.iloc[-1]):
             continue
         window = (dates > d) & (dates <= d + pd.Timedelta(days=FLOOD_ANOMALY_RISE_WINDOW_DAYS))
         future = smoothed[window.to_numpy()]

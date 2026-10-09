@@ -21,7 +21,25 @@ def test_serving_features_drop_in_progress_season(monkeypatch):
         return pd.DataFrame({"plot": ["p"]}), {}
 
     monkeypatch.setattr(training, "build_feature_table", fake_build)
-    _, _, cutoff = training.serving_features(pd.DataFrame({"name": ["p"]}), {"p": [done, running]}, {"p": ts})
+    # seasons are re-detected from the readings before the cutoff (as-of detection)
+    monkeypatch.setattr(training, "detect_plot_seasons", lambda ts_df, cap=None: ([done, running], []))
+    _, _, cutoff = training.serving_features(pd.DataFrame({"name": ["p"]}), {"p": []}, {"p": ts})
     assert cutoff == ts["date"].max() + pd.Timedelta(days=1)
     assert seen["seasons"]["p"] == [done]
     assert len(seen["ts"]["p"]) == len(ts)
+
+
+def test_trailing_features_redetect_on_truncated_series(monkeypatch):
+    """Seasons at a cutoff are detected from readings before the cutoff only."""
+    ts = pd.DataFrame({"date": pd.date_range("2025-01-01", "2026-06-28", freq="12D"), "VH": -18.0})
+    cutoff = T("2025-09-01")
+    seen = {}
+
+    def fake_detect(ts_df, cap=None):
+        seen["max_date"] = ts_df["date"].max()
+        return [], []
+
+    monkeypatch.setattr(training, "detect_plot_seasons", fake_detect)
+    monkeypatch.setattr(training, "build_feature_table", lambda *a, **k: (pd.DataFrame({"plot": ["p"]}), {}))
+    training.compute_trailing_features(pd.DataFrame({"name": ["p"]}), {"p": []}, {"p": ts}, cutoff)
+    assert seen["max_date"] < cutoff

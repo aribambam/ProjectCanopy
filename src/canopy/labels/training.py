@@ -12,6 +12,7 @@ already-approved Task 4 feature definitions.
 import pandas as pd
 
 from canopy.features.credit_features import build_feature_table
+from canopy.features.seasons import MAX_SEASON_DAYS, detect_plot_seasons
 
 MIN_PRIOR_COMPLETE_SEASONS = 2
 
@@ -32,13 +33,26 @@ def truncate_for_cutoff(ts_df: pd.DataFrame, seasons: list, cutoff: pd.Timestamp
     return ts_trunc, seasons_trunc
 
 
-def compute_trailing_features(plots_df: pd.DataFrame, seasons_by_plot: dict, ts_by_plot: dict, cutoff: pd.Timestamp):
+def compute_trailing_features(plots_df: pd.DataFrame, seasons_by_plot: dict, ts_by_plot: dict, cutoff: pd.Timestamp,
+                              max_season_days: int = MAX_SEASON_DAYS, redetect: bool = True):
     """Task 4 features re-scoped to `cutoff`. Returns (csv_df, per_plot_json,
-    max_date_used) — max_date_used feeds the leakage assertion."""
+    max_date_used) — max_date_used feeds the leakage assertion.
+
+    redetect (default since 2026-10-09): seasons are detected afresh on the
+    readings before the cutoff, instead of detecting on the full record and
+    truncating. Detection looks ahead (a peak or harvest is found from later
+    readings), so full-record seasons gave ~7% of training rows segmentation
+    that was not knowable at their cutoff (audit). seasons_by_plot is then
+    unused."""
     ts_trunc_by_plot, seasons_trunc_by_plot = {}, {}
     max_date_used = pd.Timestamp.min
     for name in plots_df["name"]:
-        ts_t, seasons_t = truncate_for_cutoff(ts_by_plot[name], seasons_by_plot[name], cutoff)
+        if redetect:
+            ts_cut = ts_by_plot[name][ts_by_plot[name]["date"] < cutoff].reset_index(drop=True)
+            fresh = detect_plot_seasons(ts_cut, max_season_days)[0] if len(ts_cut) else []
+            ts_t, seasons_t = truncate_for_cutoff(ts_cut, fresh, cutoff)
+        else:
+            ts_t, seasons_t = truncate_for_cutoff(ts_by_plot[name], seasons_by_plot[name], cutoff)
         ts_trunc_by_plot[name] = ts_t
         seasons_trunc_by_plot[name] = seasons_t
         if len(ts_t):
@@ -80,7 +94,8 @@ def assert_no_leakage(max_date_used: pd.Timestamp, cutoff: pd.Timestamp, context
         )
 
 
-def build_training_table(plots_df: pd.DataFrame, seasons_by_plot: dict, ts_by_plot: dict, labels_df: pd.DataFrame, windows: list, log=print) -> pd.DataFrame:
+def build_training_table(plots_df: pd.DataFrame, seasons_by_plot: dict, ts_by_plot: dict, labels_df: pd.DataFrame, windows: list, log=print,
+                         max_season_days: int = MAX_SEASON_DAYS) -> pd.DataFrame:
     """One row per (plot, window) label that satisfies the temporal
     firewall (>= MIN_PRIOR_COMPLETE_SEASONS complete seasons strictly
     before the window starts) — trailing features + label."""
@@ -91,7 +106,8 @@ def build_training_table(plots_df: pd.DataFrame, seasons_by_plot: dict, ts_by_pl
     for window_id, group in eligible.groupby("window_id"):
         window = windows_by_id[window_id]
         cutoff = window.start
-        feat_csv, _, max_date_used = compute_trailing_features(plots_df, seasons_by_plot, ts_by_plot, cutoff)
+        feat_csv, _, max_date_used = compute_trailing_features(plots_df, seasons_by_plot, ts_by_plot, cutoff,
+                                                               max_season_days=max_season_days)
         assert_no_leakage(max_date_used, cutoff, context=f"window {window_id}")
         log(f"  window {window_id} (cutoff {cutoff.date()}): trailing features built, "
             f"max observation used {max_date_used.date() if not pd.isna(max_date_used) else 'n/a'} — OK")

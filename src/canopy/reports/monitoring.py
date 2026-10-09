@@ -14,7 +14,7 @@ How it is produced:
    DAYS checkpoint (history at the checkpoint + this season's radar so far),
    with the production model family and settings (fixed XGBoost).
 3. Each plot in the current season is scored from readings up to the end of
-   the archive. Plots the credit score holds back (thin satellite record)
+   the archive. Plots the credit score holds back (routing v2: no recent planting or too little history)
    are held back here too.
 
 Display bands are a presentation choice (documented, not tuned): no planting

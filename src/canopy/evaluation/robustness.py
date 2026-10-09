@@ -211,13 +211,80 @@ def _policy_outcomes(y, prob, windows) -> dict:
     return out
 
 
+# Populations reported side by side (audit 2026-10-09): "served" is what the
+# product actually ranks; "all" keeps the original protocol for comparison.
+# A field that missed its last two seasons is routed to a person (probably
+# not farmed as paddy); ranking it is trivial and inflated every metric.
+POPULATIONS = ("all", "served")
+BOOTSTRAP_RESAMPLES = 1000
+
+
+def _population_masks(test: pd.DataFrame) -> dict:
+    """"served" = what production would score at that cutoff (routing v2,
+    canopy.reports.confidence): every test row already has >= 2 complete
+    seasons and all fields share the same coverage, so the one routing rule
+    that bites is "last two seasons both missed" (not farmed as paddy)."""
+    served = ~test["last2_missed"].astype(bool).to_numpy() if "last2_missed" in test else np.ones(len(test), bool)
+    return {"all": np.ones(len(test), dtype=bool), "served": served}
+
+
+def _window_aucs(y, prob, windows, flags=None, kind=None):
+    """{window: (auc, n_bad)}; with kind, bad seasons of that type vs normal."""
+    out = {}
+    for w in pd.unique(windows):
+        m = windows == w
+        if kind is not None:
+            m = m & ((flags == kind) | (flags == "none"))
+        yw = y[m]
+        out[w] = (roc_auc_score(yw, prob[m]) if 0 < yw.sum() < len(yw) else np.nan, int(yw.sum()))
+    return out
+
+
+def _within(aucs: dict, weighted: bool) -> float:
+    v = [(a, n) for a, n in aucs.values() if not np.isnan(a)]
+    if not v:
+        return np.nan
+    return float(np.average([a for a, _ in v], weights=[n for _, n in v]) if weighted else np.mean([a for a, _ in v]))
+
+
+def _bootstrap(y, prob, windows, plots, n: int, seed: int = 0) -> dict:
+    """Field-cluster bootstrap (resample fields, all their test rows together)
+    of the bad-weighted within-season AUC and the decline-5% catch: sampling
+    uncertainty, which the jitter range does not include."""
+    rng = np.random.default_rng(seed)
+    fields = np.unique(plots)
+    idx_by = {f: np.where(plots == f)[0] for f in fields}
+    aucs, caught = [], []
+    for _ in range(n):
+        idx = np.concatenate([idx_by[f] for f in rng.choice(fields, len(fields), replace=True)])
+        yb, pb, wb = y[idx], prob[idx], windows[idx]
+        aucs.append(_within(_window_aucs(yb, pb, wb), weighted=True))
+        appr = decline_top_within_season(pb, wb, 0.05)
+        caught.append(yb[~appr].sum() / yb.sum() if yb.sum() else np.nan)
+    q = lambda a: (float(np.nanquantile(a, 0.025)), float(np.nanquantile(a, 0.975)))
+    (al, ah), (cl, ch) = q(aucs), q(caught)
+    return {"boot_auc_within_w_lo": al, "boot_auc_within_w_hi": ah, "boot_caught_5_lo": cl, "boot_caught_5_hi": ch}
+
+
 def evaluate_folds(training: pd.DataFrame, features=AGRONOMIC_FEATURES, test_training: pd.DataFrame = None,
-                   model: str = PRODUCTION_MODEL) -> list:
-    """Current Task 7 protocol, per rolling fold: grouped-CV XGBoost
-    selection on the fold's training windows only, one test evaluation.
+                   model: str = PRODUCTION_MODEL, bootstrap: int = 0) -> list:
+    """Per rolling fold: fit on the fold's training windows, one evaluation on
+    its test windows.
 
     test_training: optional separate table to draw TEST rows from (the
     standard labels), so a training-time label rule can't make the test easier.
+    bootstrap: field-cluster bootstrap resamples for sampling CIs (0 = none;
+    the harness uses it on the un-jittered run).
+
+    Reported per population (POPULATIONS; suffix _served / _active, none for
+    all): within-season AUC averaged equally over test windows (auc_within)
+    and weighted by each window's bad seasons (auc_within_w -- every bad
+    season counts once, so an 11-bad window can't carry half the figure),
+    AUC by bad-season type against normal seasons (auc_missed, auc_shortfall),
+    and the pre-set decline policies. A fold whose test windows are not all
+    present is marked valid=False with NaN metrics instead of silently
+    scoring the windows that remain (a jittered run can merge the last two
+    planting waves; audit 2026-10-09).
     """
     primary = training[training["window_id"] != EXCLUDED_WINDOW]
     test_src = test_training if test_training is not None else training
@@ -226,31 +293,39 @@ def evaluate_folds(training: pd.DataFrame, features=AGRONOMIC_FEATURES, test_tra
     for f in FOLDS:
         train = primary[primary["window_id"] <= f.train_through].reset_index(drop=True)
         test = test_src[test_src["window_id"].isin(f.test)].reset_index(drop=True)
+        missing = [w for w in f.test if w not in set(test["window_id"])]
+        if missing:
+            out.append({"fold": f.name, "valid": False, "missing_windows": ";".join(missing), "model": model})
+            continue
         X_tr, y_tr = X_y(train, features)
         X_te, y_te = X_y(test, features)
         fitted, best, _ = SELECTORS[model](X_tr, y_tr, train["plot"].to_numpy())
         prob = fitted.predict_proba(X_te)[:, 1]
         m = compute_metrics(y_te, prob)
-        # Within-season ranking: a lender ranks one season's applicants against
-        # each other, never across seasons. Pooled AUC also rewards ranking a
-        # whole high-prevalence season above a low one (2025: 2.2% vs 7.7% bad),
-        # which no plot feature can know. Reported alongside, not instead.
-        within = {}
-        for w in f.test:
-            msk = (test["window_id"] == w).to_numpy()
-            yw = y_te[msk]
-            within[w] = roc_auc_score(yw, prob[msk]) if 0 < yw.sum() < len(yw) else np.nan
-        out.append({
-            "fold": f.name, "train_n": len(train), "train_pos": int(y_tr.sum()),
-            "test_n": m["n"], "test_pos": m["n_positive"], "auc": m["auc_roc"], "pr_auc": m["pr_auc"],
-            "auc_within": float(np.nanmean(list(within.values()))),
-            **_policy_outcomes(y_te, prob, test["window_id"].to_numpy()),
-            **{f"auc_{w}": v for w, v in within.items()},
-            "prevalence": m["prevalence"], "model": model,
-            "max_depth": best.get("max_depth"), "learning_rate": best.get("learning_rate"),
-            "n_trees": round(best["mean_best_iteration"], 1) if "mean_best_iteration" in best else None,
-            "C": best.get("C"),
-        })
+        windows = test["window_id"].to_numpy()
+        flags = test["criteria_flags"].to_numpy()
+        row = {"fold": f.name, "valid": True, "train_n": len(train), "train_pos": int(y_tr.sum()),
+               "test_n": m["n"], "test_pos": m["n_positive"], "auc": m["auc_roc"], "pr_auc": m["pr_auc"],
+               "prevalence": m["prevalence"], "model": model,
+               "max_depth": best.get("max_depth"), "learning_rate": best.get("learning_rate"),
+               "n_trees": round(best["mean_best_iteration"], 1) if "mean_best_iteration" in best else None,
+               "C": best.get("C")}
+        for pop, mask in _population_masks(test).items():
+            sfx = "" if pop == "all" else f"_{pop}"
+            y, p, w, fl = y_te[mask], prob[mask], windows[mask], flags[mask]
+            aucs = _window_aucs(y, p, w)
+            row.update({
+                f"test_n{sfx}": int(mask.sum()), f"test_pos{sfx}": int(y.sum()),
+                f"auc_within{sfx}": _within(aucs, weighted=False),
+                f"auc_within_w{sfx}": _within(aucs, weighted=True),
+                f"auc_missed{sfx}": _within(_window_aucs(y, p, w, fl, "missed_season"), weighted=True),
+                f"auc_shortfall{sfx}": _within(_window_aucs(y, p, w, fl, "amplitude_shortfall"), weighted=True),
+                **{f"{k}{sfx}": v for k, v in _policy_outcomes(y, p, w).items()},
+                **({f"auc_{wid}": a for wid, (a, _) in aucs.items()} if pop == "all" else {}),
+            })
+            if bootstrap and pop in ("all", "served"):
+                row.update({f"{k}{sfx}": v for k, v in _bootstrap(y, p, w, test["plot"].to_numpy()[mask], bootstrap).items()})
+        out.append(row)
     return out
 
 
@@ -280,10 +355,12 @@ class LabelRule:
     max_season_days: int = MAX_SEASON_DAYS
     exclude_flooded_overlong: bool = True
     exclude_flooded_shortfall: bool = True
+    same_track_amplitude: bool = False
+    exclude_flooded_no_harvest: bool = True
 
 
-ORIGINAL_RULE = LabelRule(ORIGINAL_MAX_SEASON_DAYS, False, False)
-PRE_AUDIT_RULE = LabelRule(exclude_flooded_shortfall=False)   # 2026-10-03 .. 2026-10-09
+ORIGINAL_RULE = LabelRule(ORIGINAL_MAX_SEASON_DAYS, False, False, False, False)
+PRE_AUDIT_RULE = LabelRule(exclude_flooded_no_harvest=False)   # 2026-10-03 .. 2026-10-09 (before audit)
 
 
 @dataclass(frozen=True)
@@ -326,6 +403,25 @@ class VariantTables:
     n_grey: int
 
 
+def add_label_history(table: pd.DataFrame, labels: pd.DataFrame) -> None:
+    """Adds, per training row, what was knowable about the field's own past
+    outcomes at the row's cutoff (labels of windows that ENDED before this
+    window started): prior_missed (count of missed seasons) and last2_missed
+    (the two most recent such labels were both missed seasons -- the field
+    has probably stopped growing paddy). In place."""
+    lab = labels.assign(we=pd.to_datetime(labels["window_end"]),
+                        missed=(labels["criteria_flags"] == "missed_season").astype(int)).sort_values("we")
+    by_plot = {p: g for p, g in lab.groupby("plot")}
+    pm, l2 = [], []
+    for p, ws in zip(table["plot"], pd.to_datetime(table["window_start"])):
+        g = by_plot.get(p)
+        prior = g[g["we"] < ws] if g is not None else lab.iloc[:0]
+        pm.append(int(prior["missed"].sum()))
+        l2.append(bool(len(prior) >= 2 and prior["missed"].iloc[-2:].all()))
+    table["prior_missed"] = pm
+    table["last2_missed"] = l2
+
+
 def variant_tables(v: Variant, sigma_db: float, seed: int) -> VariantTables:
     """One pipeline pass for a Variant up to the window-aligned training
     tables. Features and labels get independent jitter streams from the
@@ -345,17 +441,22 @@ def variant_tables(v: Variant, sigma_db: float, seed: int) -> VariantTables:
     windows, _ = detect_regional_windows(pooled, pd.Timestamp(v.archive_start))
     labels = build_season_labels(plots, lab_seasons, lab_ts, windows, max_season_days=cap,
                                  exclude_flooded_overlong=v.rule.exclude_flooded_overlong,
-                                 exclude_flooded_shortfall=v.rule.exclude_flooded_shortfall)
+                                 exclude_flooded_shortfall=v.rule.exclude_flooded_shortfall,
+                                 same_track_amplitude=v.rule.same_track_amplitude,
+                                 exclude_flooded_no_harvest=v.rule.exclude_flooded_no_harvest)
     feat_seasons = lab_seasons if feat_ts is lab_ts else {n: detect_plot_seasons(feat_ts[n], cap)[0] for n in plots["name"]}
 
-    standard = build_training_table(plots, feat_seasons, feat_ts, labels, windows, log=lambda *_: None)
+    standard = build_training_table(plots, feat_seasons, feat_ts, labels, windows, log=lambda *_: None, max_season_days=cap)
     n_grey = 0
     if v.grey is not None:
         grey = uncertain_labels(labels, lab_ts, v.grey)
         n_grey = int(grey.sum())
-        train_tab = build_training_table(plots, feat_seasons, feat_ts, labels[~grey], windows, log=lambda *_: None)
+        train_tab = build_training_table(plots, feat_seasons, feat_ts, labels[~grey], windows, log=lambda *_: None,
+                                         max_season_days=cap)
     else:
         train_tab = standard
+    for tab in {id(x): x for x in (standard, train_tab)}.values():
+        add_label_history(tab, labels)
     mapping, shifts = reference_mapping(windows, reference=EXTENDED_REFERENCE_WINDOW_IDS + REFERENCE_WINDOW_IDS)
     _rename_windows([standard, train_tab], mapping)
     feats = [f for f in AGRONOMIC_FEATURES if f not in v.drop_features] + list(v.add_features)
@@ -366,7 +467,8 @@ def run_variant(v: Variant, sigma_db: float, seed: int) -> list:
     """Like run_one, for a Variant."""
     t = variant_tables(v, sigma_db, seed)
     test_tab = t.standard if v.test_variant is None else variant_tables(v.test_variant, sigma_db, seed).standard
-    rows = evaluate_folds(t.train_tab, t.features, test_training=test_tab, model=v.model)
+    rows = evaluate_folds(t.train_tab, t.features, test_training=test_tab, model=v.model,
+                          bootstrap=BOOTSTRAP_RESAMPLES if sigma_db == 0 else 0)
     for r in rows:
         r.update({"variant": v.name, "sigma_db": sigma_db, "seed": seed, "labels_n": len(t.labels),
                   "labels_prevalence": float(t.labels["label"].mean()), "labels_grey": t.n_grey,
@@ -380,17 +482,30 @@ def summarise(df: pd.DataFrame) -> pd.DataFrame:
     across jittered runs."""
     rows = []
     for (variant, fold), g in df.groupby(["variant", "fold"]):
+        if "valid" in g:
+            invalid = int((~g["valid"].fillna(True).astype(bool)).sum())
+            g = g[g["valid"].fillna(True).astype(bool)]
+        else:
+            invalid = 0
         det = g[g["sigma_db"] == 0]
         jit = g[g["sigma_db"] > 0]
-        row = {"variant": variant, "fold": fold, "runs": len(jit),
+        row = {"variant": variant, "fold": fold, "runs": len(jit), "invalid_runs": invalid,
                "auc_unjittered": det["auc"].iloc[0] if len(det) else None,
                "pr_auc_unjittered": det["pr_auc"].iloc[0] if len(det) else None}
-        for metric in ("auc", "pr_auc", "auc_within",
-                       *[f"{k}_{int(round(s * 100))}" for s in DECLINE_SHARES for k in ("caught", "profit_lift")]):
+        base_metrics = ("auc_within", "auc_within_w", "auc_missed", "auc_shortfall",
+                        *[f"{k}_{int(round(s * 100))}" for s in DECLINE_SHARES for k in ("caught", "profit_lift")])
+        metrics = ("auc", "pr_auc", *base_metrics,
+                   *[f"{m}_{p}" for p in POPULATIONS[1:] for m in base_metrics])
+        for metric in metrics:
+            if metric not in jit:
+                continue
             v = jit[metric].dropna()
             row[f"{metric}_mean"] = v.mean() if len(v) else None
             row[f"{metric}_lo"] = v.quantile(0.025) if len(v) else None
             row[f"{metric}_hi"] = v.quantile(0.975) if len(v) else None
         row["test_pos_mean"] = jit["test_pos"].mean() if len(jit) else None
+        for c in [c for c in det.columns if c.startswith("boot_") or c.startswith("test_pos_")]:
+            row[f"det_{c}" if c.startswith("boot_") else f"{c}_mean"] = (det[c].iloc[0] if c.startswith("boot_") and len(det)
+                                                                         else jit[c].mean() if len(jit) else None)
         rows.append(row)
     return pd.DataFrame(rows)

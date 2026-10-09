@@ -109,7 +109,7 @@ function renderPortfolio(){
     <div class="figures">
       <div class="fig"><span class="v">${P.n_plots}</span><span class="l">Fields assessed</span></div>
       <div class="fig"><span class="v">${P.n_scored}</span><span class="l">Scored automatically</span></div>
-      <div class="fig"><span class="v">${P.n_review}</span><span class="l">Held back: satellite record too thin</span></div>
+      <div class="fig"><span class="v">${P.n_review}</span><span class="l">Held back for a person</span></div>
       <div class="fig warn"><span class="v" id="fig-declined">–</span><span class="l">Declined under current policy</span></div>
     </div>
     <div class="split">
@@ -133,7 +133,7 @@ function renderPortfolio(){
         </div>
         <div id="hist"></div>
         <div class="policy-out" id="policy-out"></div>
-        <p class="note">${P.holdout_policy ? `On the 2025 test seasons, declining the riskiest ${Math.round(P.holdout_policy.declined_share * 1000) / 10}% of applications avoided ${Math.round(P.holdout_policy.distress_avoided * 100)}% of all bad seasons. The default here (${Math.round((P.default_approval_rate ?? 0.97) * 1000) / 10}%) applies that same share to today's fields. ` : ""}Ringgit amounts from that analysis are placeholder assumptions and are not shown.</p>
+        <p class="note">${P.holdout_policy ? `Tested on past seasons (${P.holdout_policy.runs} runs each): declining the riskiest ${Math.round(P.holdout_policy.declined_share * 100)}% of scored fields within a season caught about ${Object.values(P.holdout_policy.caught).map(v => Math.round(v * 100) + "%").join(" and ")} of bad seasons (2024 and 2025), against ${Math.round(P.holdout_policy.declined_share * 100)}% by chance. Under the placeholder loan economics that was ${Object.values(P.holdout_policy.profit_lift).every(v => v > 0) ? "profitable" : "not reliably profitable"}. ` : ""}A risk band, not a precise ordering: individual ranks move between re-runs.</p>
       </section>
     </div>
     <section class="card">
@@ -218,7 +218,7 @@ function renderRows(){
   document.getElementById("rows").innerHTML = rows.map(p => {
     const reason = p.route === "auto"
       ? `${esc(fname(p.top_driver))} <span class="${p.top_driver_shap > 0 ? "dir-up" : "dir-down"}">${p.top_driver_shap > 0 ? "↑ raises risk" : "↓ lowers risk"}</span>`
-      : `<span class="sub">Satellite record too thin to score</span>`;
+      : `<span class="sub">Held back for a person</span>`;
     const sw = p.route === "auto" ? `<span class="swatch" style="background:${rankColour(p.risk_rank, P.n_scored)}"></span> ` : "";
     return `<tr tabindex="0" data-plot="${p.plot}">
       <td class="num">${p.risk_rank != null ? sw + p.risk_rank + " <span class='sub'>of " + P.n_scored + "</span>" : "–"}</td>
@@ -382,8 +382,8 @@ async function renderCase(name){
     </div>` : `
     <div class="answers">
       <div class="answer"><span class="q">What is the score?</span><span class="a">No score</span>
-        <span class="d">The system declines to score fields it can't see clearly enough.</span></div>
-      <div class="answer"><span class="q">Why?</span><span class="a">Satellite record too thin</span>
+        <span class="d">The system does not score fields with too little history, or fields showing no planting in their last two seasons.</span></div>
+      <div class="answer"><span class="q">Why?</span><span class="a">Held back for a person</span>
         <span class="d">${esc(c.route_reasons)}.</span></div>
       <div class="answer"><span class="q">What happens next?</span><span class="a">A person reviews it</span>
         <span class="d">No risk figure is produced for this field anywhere, by design.</span></div>

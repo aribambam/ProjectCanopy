@@ -132,17 +132,26 @@ def _portfolio_frame():
     return df
 
 
+HEADLINE_SUMMARY = Path("data/evaluation/robustness_headline_summary.csv")
+HEADLINE_VARIANT = "production"
+HEADLINE_DECLINE_SHARE = 0.05
+
+
 @app.get("/api/portfolio")
 def portfolio():
     df = _portfolio_frame()
     n_scored = int((df["route"] == "auto").sum())
-    default_rate, holdout_policy = None, None
-    if ECONOMICS_SUMMARY.exists():
-        econ = json.loads(ECONOMICS_SUMMARY.read_text())
-        default_rate = econ["production_portfolio"]["rate_matched_policy"]["approval_rate"]
-        c = econ["central_scenario"]
-        holdout_policy = {"declined_share": 1 - c["optimal_approval_rate"],
-                          "distress_avoided": c["distress_avoided_frac"]}
+    # Default = the pre-set "decline the riskiest 5%" policy, with its tested
+    # outcome from the robustness harness on the fields production scores
+    # (since 2026-10-09; previously a single-run, test-set-optimised share).
+    default_rate, holdout_policy = 1 - HEADLINE_DECLINE_SHARE, None
+    if HEADLINE_SUMMARY.exists():
+        h = pd.read_csv(HEADLINE_SUMMARY)
+        h = h[h["variant"] == HEADLINE_VARIANT].set_index("fold")
+        holdout_policy = {"declined_share": HEADLINE_DECLINE_SHARE,
+                          "caught": {f: float(h.at[f, "caught_5_served_mean"]) for f in h.index},
+                          "profit_lift": {f: float(h.at[f, "profit_lift_5_served_mean"]) for f in h.index},
+                          "runs": int(h["runs"].min())}
     plots = []
     for _, row in df.iterrows():
         scored = row["route"] == "auto"

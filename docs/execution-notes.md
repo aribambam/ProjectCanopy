@@ -2076,3 +2076,70 @@ Still a band rather than a precise order (a declined field's #1 reason survives 
 windows unlabelled); bagged fixed-settings XGBoost; served features = training definition. Within-season AUC
 0.656 / 0.744 (2024 / 2025, 20 jittered runs); decline-5% catches ~23–25% of bad seasons. Tested and not
 adopted today: archive extension to 2017, four alternative field shapes, peer-comparison features.
+
+---
+
+## Model audit and fixes (2026-10-09, evening)
+
+Full audit: `../Model Audit (2026-10-09).md` (6 auditors, adversarial verification, completeness critic;
+44 verified findings). Headline findings were re-run independently and reproduced exactly. Fixes below;
+everything re-measured with the corrected harness. Earlier figures in this file from 2026-10-04 onward
+(0.654/0.723, 0.656/0.744, "catches 23–25%") are superseded.
+
+**Harness (evaluation/robustness.py):**
+- Reports two populations: `all` (old protocol) and `served` (what production scores; routing v2).
+- `auc_within_w`: within-season AUC weighted by each window's bad seasons (the equal-weight mean let the
+  11-bad 2025-04 window carry half the 2025 figure). Also AUC by bad-season type vs normal
+  (`auc_missed`, `auc_shortfall`).
+- Field-cluster bootstrap 95% CI on the un-jittered run (sampling uncertainty, larger than jitter).
+- A fold missing a test window is marked invalid instead of silently scoring the remaining window
+  (2 of 20 jittered runs merged the last two planting waves and dropped 2025-10-15).
+- `add_label_history`: `prior_missed`, `last2_missed` per row, as knowable at the cutoff.
+
+**Labels:** missed-season windows where a planting flood was followed by crop growth but the harvest drop
+was not seen before the next dip are no longer "missed" (`exclude_flooded_no_harvest`; the 35 labels were
+greener than normal on Sentinel-2, NDVI 0.88 vs 0.85; missed-label agreement 0.67 → 0.77). Same-track
+amplitude labels tested and NOT adopted (Sentinel-2 agreement 0.572 → 0.531); kept as an option.
+Labels now 5,518 rows, 237 bad (102 missed, 135 shortfall).
+
+**Features:** seasons are re-detected on the readings before each cutoff (as-of detection; previously
+full-record detection then truncation, ~7% of rows had look-ahead segmentation). Flood anomalies whose
+40-day rise window runs past the end of the record are not counted (the current season's own planting
+flood was counted at the serving date for 51% of fields).
+
+**Routing v2** (reports/confidence.py): the old rule ("worst 10% by longest gap", ties by fewest cycles)
+held back the riskiest fields, not thinly observed ones — every field has the same coverage (31 ASC + 22–23
+DESC passes in the last year). Now held back only for: no planting in the last two seasons (8 fields),
+< 2 completed seasons (2), or < 20 ascending passes in 12 months (0). 574 scored, 10 held back.
+
+**Risk bands:** rank-based (top 10% Elevated, next 20% Moderate, rest Low) instead of absolute cut-offs
+on an uncalibrated score (which put 65% of fields in Elevated). Dashboard default policy = the pre-set
+decline-5%, with its harness outcome (was a single-run, test-optimised share).
+
+**Honest headline — production (bagged XGBoost, 9 features), served fields, 20 runs** (2025: 18 valid):
+
+| | 2024 | 2025 |
+|---|---|---|
+| Within-season AUC, bad-weighted (jitter range) | 0.588 (0.53–0.67) | 0.628 (0.56–0.69) |
+| Sampling 95% CI (field bootstrap, un-jittered) | 0.49–0.68 | 0.51–0.72 |
+| AUC on missed seasons / on weak harvests | 0.70 / 0.45 | 0.73 / 0.51 |
+| Decline-5% catches (bootstrap CI) | 14% (7–28%) | 19% (8–36%) |
+| Profit change at decline-5% (placeholder economics) | −1.5% | −0.6% |
+
+Reading: the model detects fields that will not plant (AUC ~0.70–0.73), not weak harvests (chance).
+Overall discrimination on the served book is weak and its sampling interval touches 0.5 in 2024.
+
+**Model comparison (same harness, served population, bad-weighted within-season AUC, 2024 / 2025):**
+bagged XGBoost 0.588 / 0.628; logistic regression 0.595 / 0.708 (better in 11/20, 18/18 runs);
+logistic + `prior_missed` 0.588 / 0.743 (8/20, 18/18); XGBoost + `prior_missed` 0.590 / 0.639;
+"past missed seasons" rule alone 0.557 / 0.621. Production model unchanged pending the student's decision
+(XGBoost was her earlier call).
+
+**Sub-groups (IR 3.6; `notebooks/run_fairness.py`, production, served, un-jittered):** no demographics, so
+quadrants and box type. South-west declined at 2.25× its bad rate with 0 of its ~8 bad seasons caught;
+north-west ranked below chance (AUC 0.45, ~13 bad seasons); mixed-field boxes declined at 1.6× their bad
+rate vs 0.8× for single-field boxes. Small counts; reported, not fixed.
+
+Re-ran layers 5, 6, 7, 9, monitoring, economics; outputs before these fixes in
+`data/_archive/2026-10-09_pre_auditfix`. Not yet updated: glossary headline numbers, README, master brief,
+supervisor page (pending the model decision).

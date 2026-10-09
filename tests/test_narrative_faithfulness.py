@@ -55,7 +55,7 @@ AUTO_CASES = [
 
 MANUAL_REVIEW_CASE = {
     "plot": "mada_test_manual", "route": "manual_review", "p_distress": 0.999,
-    "route_reasons": "longest observation gap (30 days) ranks in the worst 10% of scored plots by rank",
+    "route_reasons": "only 1 completed season(s) on record (minimum 2 for a scored assessment)",
     "drivers": [{"feature": "cycles_per_year", "shap_value": 5.0}],
 }
 

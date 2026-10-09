@@ -35,6 +35,24 @@ WORKED_EXAMPLES = {
 }
 
 
+def routing_inputs(features_df):
+    """Columns routing v2 needs: ascending passes in the 12 months before the
+    last reading, and whether the field's two most recent resolved seasons
+    were both missed (from data/labels/season_labels.csv)."""
+    out = features_df[["plot", "n_canonical_events"]].copy()
+    asc = {}
+    for name in out["plot"]:
+        ts = pd.read_parquet(Path("data/timeseries") / f"{name}.parquet")
+        recent = ts[ts["date"] > ts["date"].max() - pd.Timedelta(days=365)]
+        asc[name] = int((recent["orbit_pass"] == "ASCENDING").sum())
+    labels = pd.read_csv("data/labels/season_labels.csv").sort_values("window_end")
+    last2 = labels.groupby("plot")["criteria_flags"].apply(
+        lambda f: len(f) >= 2 and (f.iloc[-2:] == "missed_season").all())
+    out["asc_readings_12m"] = out["plot"].map(asc)
+    out["last2_missed"] = out["plot"].map(last2).fillna(False).astype(bool)
+    return out
+
+
 def main():
     SCORES_DIR.mkdir(parents=True, exist_ok=True)
     features_df = pd.read_csv(FEATURES_PATH)
@@ -73,10 +91,13 @@ def main():
     print("\n" + "=" * 60)
     print("9b: confidence routing")
     print("=" * 60)
-    routes = assign_routes(features_df)
+    routes = assign_routes(routing_inputs(features_df))
     print(routes["route"].value_counts().to_string())
 
     merged = scored.merge(routes, on="plot")
+    auto = merged["route"] == "auto"
+    merged["risk_share"] = None
+    merged.loc[auto, "risk_share"] = merged.loc[auto, "p_distress"].rank(ascending=False, method="first") / auto.sum()
 
     # === 9c: deterministic narratives ===
     print("\n" + "=" * 60)
@@ -91,7 +112,7 @@ def main():
         ]
         scored_row = {
             "plot": row["plot"], "route": row["route"], "route_reasons": row["route_reasons"],
-            "p_distress": row["p_distress"], "drivers": drivers,
+            "p_distress": row["p_distress"], "drivers": drivers, "risk_share": row["risk_share"],
         }
         narrative = render_narrative(scored_row)
         narratives[row["plot"]] = narrative

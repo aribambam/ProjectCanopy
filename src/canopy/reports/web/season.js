@@ -7,7 +7,7 @@ const SEASON_STATUS = {
   "No planting flood yet": {color:"--ink", order:1, help:"The radar hasn't seen this field flood for planting this season."},
   "Watch":                 {color:"--r3", order:2, help:"The next 20% by risk."},
   "On track":              {color:"--accent", order:3, help:"The remaining 70%."},
-  "Held back":             {color:"--faint", order:4, help:"Satellite record too thin to score (same as the credit score)."},
+  "Held back":             {color:"--faint", order:4, help:"Held back for a person (same as the credit score): no planting seen in the last two seasons, or too little history."},
 };
 const season = {data:null, filter:"all"};
 
