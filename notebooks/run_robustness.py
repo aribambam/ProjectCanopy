@@ -49,6 +49,7 @@ def parse_variant(spec: str) -> Variant:
                          exclude_flooded_overlong=not opts.get("keepoverlong"))
     return Variant(name=name, feature_ts=parts[0], label_ts=opts.get("labels"),
                    grey=GreyZone() if opts.get("grey") else None, rule=rule, model=opts.get("model", PRODUCTION_MODEL),
+                   archive_start=opts.get("archive", Variant.archive_start),
                    drop_features=tuple(opts["drop"].split("+")) if opts.get("drop") else (),
                    add_features=tuple(opts["add"].split("+")) if opts.get("add") else ())
 
@@ -60,7 +61,7 @@ def main():
                     help="name=features_dir[,labels=labels_dir][,grey][,original][,maxdays=N][,keepoverlong] -- "
                          "labels_dir fixes the answer key; grey = training-time label grey zone; original = "
                          "pre-2026-10-03 label rule (200-day cap, overlong flooded windows called missed); "
-                         "maxdays / keepoverlong tweak the production rule; model=xgb|logreg|xgb_fixed|logreg_fixed picks the model; drop=f1+f2 removes features; add=f1+f2 adds training-table columns")
+                         "maxdays / keepoverlong tweak the production rule; model=xgb|logreg|xgb_fixed|logreg_fixed picks the model; drop=f1+f2 removes features; archive=YYYY-MM-DD first day of the series (extended archives); add=f1+f2 adds training-table columns")
     ap.add_argument("--runs", type=int, default=20)
     ap.add_argument("--sigma", type=float, default=0.15)
     ap.add_argument("--workers", type=int, default=6)

@@ -78,7 +78,8 @@ REFERENCE_WINDOWS = REFERENCE_WINDOW_IDS
 # Slots for the seasons before 2021, used only when a variant's series are
 # extended backward (archive_start < 2021). Filled from the un-jittered
 # detection on the extended series; see docs/execution-notes.md.
-EXTENDED_REFERENCE_WINDOW_IDS = []
+EXTENDED_REFERENCE_WINDOW_IDS = ["2017-02-20", "2017-09-15", "2018-03-23", "2018-09-19", "2019-03-06",
+                                 "2019-10-02", "2020-04-17", "2020-10-02"]   # detected 2026-10-09
 
 
 @dataclass(frozen=True)
@@ -305,6 +306,8 @@ class Variant:
     archive_start: str = str(ARCHIVE_START.date())   # first day of the radar series used
     drop_features: tuple = ()   # removed from AGRONOMIC_FEATURES for this variant
     add_features: tuple = ()    # extra training-table columns to use (e.g. RECENCY_FEATURES)
+    test_variant: "Variant" = None   # draw TEST rows from this variant's standard table (same jitter
+                                     # seed) -- e.g. train on an extended archive, grade on today's key
 
 
 @dataclass
@@ -358,7 +361,8 @@ def variant_tables(v: Variant, sigma_db: float, seed: int) -> VariantTables:
 def run_variant(v: Variant, sigma_db: float, seed: int) -> list:
     """Like run_one, for a Variant."""
     t = variant_tables(v, sigma_db, seed)
-    rows = evaluate_folds(t.train_tab, t.features, test_training=t.standard, model=v.model)
+    test_tab = t.standard if v.test_variant is None else variant_tables(v.test_variant, sigma_db, seed).standard
+    rows = evaluate_folds(t.train_tab, t.features, test_training=test_tab, model=v.model)
     for r in rows:
         r.update({"variant": v.name, "sigma_db": sigma_db, "seed": seed, "labels_n": len(t.labels),
                   "labels_prevalence": float(t.labels["label"].mean()), "labels_grey": t.n_grey,

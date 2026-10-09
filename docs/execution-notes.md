@@ -1883,3 +1883,48 @@ leakage-asserted); `run_layer5.py` uses it. Regression test `tests/test_serving_
 check 4 now tests the served features for NaN/inf; the experimental recency columns are NaN for a few
 fields with too few complete seasons (reported, not served). Re-ran layer 5, layer 9, monitoring
 (unchanged: 32 / 105 / 369 / 20 / 58) and economics. Old outputs in `data/_archive/2026-10-09_pre_servefix`.
+
+---
+
+## Rank and explanation stability test (IR 3.6), and a second clock feature removed (2026-10-09)
+
+`canopy.evaluation.rank_stability` / `notebooks/run_rank_stability.py`. Criteria fixed before the first
+run: overlap of the riskiest-5% list between re-runs (random lists share ~5%), fields in the list in ≥80%
+of runs ("core"), Spearman of all scores between runs, and whether each field's #1 reason survives.
+Two disturbances, 20 runs each: 0.15 dB radar jitter (whole pipeline rebuilt) and bootstrap of training
+fields (development-sample variation). Self-check: the un-disturbed run reproduces `scores.csv` (after the
+serving fix above).
+
+Today's decline list (26 of 526 fields), production at the time (10 features):
+
+| | jitter | bootstrap |
+|---|---|---|
+| Top-5% overlap between runs | 0.19 (0.04–0.40) | 0.19 (0.04–0.39) |
+| Core fields (≥80% of runs) | 2 | 1 |
+| Spearman between runs, mean (min) | 0.31 (−0.17) | 0.40 (0.05) |
+| #1 reason matches, all fields / declined | 0.26 / 0.18 | 0.37 / 0.35 |
+
+Past test seasons (within-season top 5%, jitter): overlap 0.37–0.56 between runs.
+
+Diagnosis: `n_canonical_events` is a running count of seasons seen: field average 2.0 → 7.6 across the
+training windows (Spearman +0.90 with window order; no other feature above +0.54) and 9.4 today, beyond
+every training row. In one jitter run it was the #1 reason for 525/526 fields. Same failure class as
+`observed_years` (removed 2026-10-04), so it is moved to `TIME_PROXY_FEATURES` on the same principle.
+Today's scores are also bunched: ranks 10–52 lie within 0.544–0.565, so the 5% cut falls on a plateau.
+
+Harness (20 runs, paired seeds), without `n_canonical_events`: within-season AUC 0.652 / 0.723 vs
+0.654 / 0.723 (paired difference −0.002 / −0.001); decline-5% catch and profit unchanged. Stability:
+
+| | production (10) | without event count (9) |
+|---|---|---|
+| Overlap between runs, jitter / bootstrap | 0.19 / 0.19 | 0.30 / 0.23 |
+| Overlap with the un-disturbed list, jitter | 0.13 | 0.29 |
+| Spearman mean, jitter / bootstrap | 0.31 / 0.40 | 0.35 / 0.50 |
+| #1 reason matches (declined fields), jitter | 0.18 | 0.32 |
+
+Adopted (9 features). Re-ran layers 7 and 9, monitoring (counts unchanged) and economics; outputs before the
+change in `data/_archive/2026-10-09_pre_noevents`. The count is still computed and still used for routing.
+Dashboard step 7 explains both removed clocks. **Reading:** better, but individual ranks remain fragile —
+the list is a band, not a precise ordering. Remaining sources: weak overall signal (scores bunched near
+the cut) and threshold flips in season detection. Candidate remedies for later: average several models
+(bagging), report the list with a stability marker, and the longer archive below.

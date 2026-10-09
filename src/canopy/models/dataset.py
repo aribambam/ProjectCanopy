@@ -53,7 +53,11 @@ ALL_FEATURE_COLUMNS = [
 # row comes from (and that season's base rate), not anything about the farm;
 # today it sits beyond the training range for every plot. Removed from the
 # model 2026-10-04 (harness: no accuracy cost for XGBoost or logistic).
-TIME_PROXY_FEATURES = ["observed_years"]
+# n_canonical_events (added 2026-10-09) is a running count of seasons seen,
+# so it rises ~1 per season (Spearman +0.90 with season order) and today sits
+# beyond every training row; it made today's decline list churn between
+# re-runs. Harness: no accuracy cost; rank stability improved.
+TIME_PROXY_FEATURES = ["observed_years", "n_canonical_events"]
 
 AGRONOMIC_FEATURES = [c for c in ALL_FEATURE_COLUMNS
                       if c not in OBS_QUALITY_FEATURES and c not in TIME_PROXY_FEATURES]

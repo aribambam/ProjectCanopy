@@ -135,10 +135,11 @@ def pipeline_for(plot: str) -> dict:
             "n_prior_seasons": int(r.n_prior_seasons),
             "in_training_table": not row.empty,
             "split": split,
-            "features": None if row.empty else {c: float(row.iloc[0][c]) for c in feature_cols},
+            "features": None if row.empty else {c: float(row.iloc[0][c]) for c in feature_cols + D.TIME_PROXY_FEATURES},
         })
     pool = (tt.groupby("window_id")
               .agg(rows=("label", "size"), distress_rate=("label", "mean"), observed_years=("observed_years", "mean"),
+                   n_events=("n_canonical_events", "mean"),
                    observed_years_spread=("observed_years", "std"))
               .reset_index())
     pool["split"] = pool["window_id"].map(
@@ -175,6 +176,7 @@ def pipeline_for(plot: str) -> dict:
             "served_rows": served["n_training_rows"], "served_hyperparams": served["best_hyperparams"],
             "feature_columns": feature_cols,
             "dropped_obs_quality": list(D.OBS_QUALITY_FEATURES),
+            "dropped_time_proxy": list(D.TIME_PROXY_FEATURES),
         },
         "code": {
             "smooth": _excerpt(S.smooth),

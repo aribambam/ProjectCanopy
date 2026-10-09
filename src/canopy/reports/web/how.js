@@ -216,8 +216,8 @@ function drawWorked(){
     ["Typical peak growth", `average rise from flood to peak: [${list(W.amplitudes, 2)}] dB`, F.peak_amplitude_mean_db, 2],
     ["Peak growth variation", `spread of those rises`, F.peak_amplitude_std_db, 2],
     ["Growth speed", `each season's rise ÷ days from flood to peak, averaged: [${list(W.growth_rates, 3)}] dB/day`, F.growth_rate_mean_db_per_day, 3],
-    ["Seasons on record", `count of merged seasons`, F.n_canonical_events, 0],
-    ["Length of satellite record", `${W.last_obs} − ${W.first_obs}, in years`, F.observed_years, 2],
+    ["Seasons on record", `count of merged seasons <i>(not scored: a clock, see step 7)</i>`, F.n_canonical_events, 0],
+    ["Length of satellite record", `${W.last_obs} − ${W.first_obs}, in years <i>(not scored: a clock, see step 7)</i>`, F.observed_years, 2],
     ["Unexpected floods", `dips below −25 dB that are not a planting flood and are not followed by crop growth (a 4 dB rise within 40 days), merged across angles`, F.flood_anomaly_count, 0],
   ];
   document.getElementById("worked").innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Measurement</th><th>How it's calculated for this field</th><th>Result</th></tr></thead><tbody>
@@ -247,11 +247,12 @@ function drawWindows(){
   s += `</svg><p class="note">Grey bar: readings the model was allowed to see. Black tick: the cut-off. Coloured block: the season it had to predict (green normal, orange bad, grey left out of training because of sparse satellite coverage that season).</p>`;
   document.getElementById("how-windows").innerHTML = s;
 
-  const feats = ["cycles_per_year", "peak_amplitude_mean_db", "growth_rate_mean_db_per_day", "observed_years"];
+  const feats = ["cycles_per_year", "peak_amplitude_mean_db", "growth_rate_mean_db_per_day", "n_canonical_events", "observed_years"];
+  const clock = f => f === "observed_years" || f === "n_canonical_events";
   document.getElementById("window-table").innerHTML = `<table><thead><tr><th>Cut-off</th><th>Outcome</th>${feats.map(f => `<th>${esc(fname(f))}</th>`).join("")}</tr></thead><tbody>
-    ${d.windows.filter(w => w.features).map(w => `<tr><td class="mono">${w.start}</td><td>${w.label ? `<span style="color:var(--bad)">bad</span>` : "normal"}</td>${feats.map(f => `<td class="num ${f === "observed_years" ? "hl" : ""}">${(+w.features[f]).toFixed(f === "growth_rate_mean_db_per_day" ? 3 : 2)}</td>`).join("")}</tr>`).join("")}
+    ${d.windows.filter(w => w.features).map(w => `<tr><td class="mono">${w.start}</td><td>${w.label ? `<span style="color:var(--bad)">bad</span>` : "normal"}</td>${feats.map(f => `<td class="num ${clock(f) ? "hl" : ""}">${(+w.features[f]).toFixed(f === "growth_rate_mean_db_per_day" ? 3 : f === "n_canonical_events" ? 0 : 2)}</td>`).join("")}</tr>`).join("")}
     </tbody></table>
-    <p class="note">The same field's measurements, recomputed at each cut-off from earlier readings only. Watch the last column.</p>`;
+    <p class="note">The same field's measurements, recomputed at each cut-off from earlier readings only. Watch the last two columns: they climb with the calendar, whatever the farm does.</p>`;
 }
 
 function drawPool(){
@@ -276,16 +277,17 @@ function drawPool(){
   const hp = M.holdout_hyperparams;
   document.getElementById("model-facts").innerHTML = `
     <div><span class="q">Model</span><b>Gradient-boosted trees (XGBoost)</b><span class="sub">${Math.round(hp.mean_best_iteration)} trees, each up to ${hp.max_depth} questions deep, learning rate ${hp.learning_rate}. ${hp.fixed ? "Fixed settings: the choice grouped cross-validation made most often across 20 robustness runs, on training seasons only." : "Chosen by 5-fold cross-validation on training seasons, grouped by field so no field appears on both sides."}</span></div>
-    <div><span class="q">Inputs</span><b>${M.feature_columns.length} measurements</b><span class="sub">The three coverage numbers (${M.dropped_obs_quality.join(", ")}) are left out on purpose; they decide holding back instead. Length of satellite record is left out too (see below).</span></div>
+    <div><span class="q">Inputs</span><b>${M.feature_columns.length} measurements</b><span class="sub">The three coverage numbers (${M.dropped_obs_quality.join(", ")}) are left out on purpose; they decide holding back instead. Two clock-like counts are left out too (see below).</span></div>
     <div><span class="q">Balancing</span><b>Bad seasons weighted ×${M.scale_pos_weight}</b><span class="sub">Only ${(M.train_prevalence*100).toFixed(1)}% of training rows are bad, so each counts ${M.scale_pos_weight} times. That makes the model's starting point about 50%, and is why raw scores run high.</span></div>
     <div><span class="q">Result on 2025 test seasons</span><b>AUC ${M.holdout_auc.toFixed(3)} · PR-AUC ${M.holdout_pr_auc.toFixed(3)}</b><span class="sub">${M.test_n} test rows, ${(M.test_prevalence*100).toFixed(1)}% bad. Tested once.</span></div>`;
 
   const ob = P.map(p => `${p.window_id}: <b>${p.observed_years.toFixed(2)}</b>`).join(" · ");
   const sameForAll = P.every(p => (p.observed_years_spread || 0) < 1e-6);
   document.getElementById("obs-years").innerHTML = `
-    <b>Removed from the model: "length of satellite record", which was really a clock</b>
+    <b>Removed from the model: two measurements that were really clocks</b>
     <p>At every cut-off, all fields have ${sameForAll ? "exactly the same" : "nearly the same"} record length: ${ob} years. So within a season it cannot tell one farm from another; it only tells the model <i>which season</i> a row comes from, and so that season's overall share of bad outcomes (the bars above). Today every field would read ${how.data.worked.observed_years.toFixed(2)} years, beyond anything seen in training.</p>
-    <p class="sub">Taken out of the model on 4 October 2026, after testing with the robustness harness: removing it cost neither XGBoost nor logistic regression any accuracy. It is still computed (step 5), just no longer scored.</p>`;
+    <p class="sub">"Length of satellite record" was taken out on 4 October 2026: removing it cost neither XGBoost nor logistic regression any accuracy.</p>
+    <p>"Seasons on record" has the same problem more quietly: it rises by about one per season (field average ${P.map(p => (+p.n_events).toFixed(1)).join(" → ")} across these seasons) and today is beyond the training range for almost every field. It made today's decline list reshuffle between re-runs, and was taken out on 9 October 2026, again at no measurable accuracy cost. Both are still computed (step 5) and still used to decide holding back, just no longer scored.</p>`;
 }
 
 async function loadS1View(name){
