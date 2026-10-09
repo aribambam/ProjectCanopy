@@ -1957,3 +1957,44 @@ Labels also shift because the amplitude reference is the median of the field's o
 whole record. **Reading:** older vintages behave differently and teach the model a relationship that does
 not hold now — the credit-scoring case of old vintages from a different regime, which developers
 down-weight or drop. Cause of the 2018–2020 reversal not established. Decision: keep the 2021 archive.
+
+---
+
+## Field-boundary bake-off: five in-house shapes, square kept (2026-10-09)
+
+`notebooks/boundary_bakeoff.py`. Five shapes, judged by criteria fixed beforehand (fixed-label harness:
+within-season AUC and the decline-5% policy; plus within-shape pixel homogeneity, reported with pixel
+count). Same span as production (2021-01-01 to 2026-06-28), roads re-fetched for all 584 fields.
+
+- **square250**: production 250 m square.
+- **ftw**: Fields of The World global predictions (Source Cooperative, `Malaysia.parquet`, CC-BY-4.0);
+  polygon containing the point for 452/584 fields (median 3.7 ha), square otherwise.
+- **radar_large**: SNIC segment on monthly VH at 160 m seed spacing, roads cut out (576/584; 8 fall back
+  to the road-masked square), median 3.3 ha.
+- **square_x_radar**: radar_large clipped to the 250 m square, median 2.1 ha.
+- **square150**: 150 m square.
+
+**Harness correction found here:** a variant whose labels come from its own series (the production run)
+shares one jitter draw between features and labels; a fixed-label variant draws label jitter separately.
+The two are not graded identically (2025 test bads 45 vs 50 on average). The fair control is the square
+run through the fixed-label path (`data/bakeoff/square250` → symlink to `data/timeseries`). The control
+scores ~0.01–0.02 below the own-label run, so the earlier fixed-label comparisons (2026-10-03: mask,
+outlines) slightly favoured the baseline; their conclusions (no gain) still hold at that margin.
+
+20 jittered runs, fold 2024 / 2025, all on the same answer key:
+
+| Shape | Within-season AUC | Paired diff vs square (better in n/20) | Caught at 5% | Profit at 5% | Pixel SD (dB) | Pixels |
+|---|---|---|---|---|---|---|
+| square250 (fixed-label control) | 0.641 / 0.705 | — | 0.21 / 0.21 | +5.4% / +3.2% | 2.66 | 625 |
+| square_x_radar | 0.621 / 0.701 | −0.020 / −0.004 (7, 9) | 0.17 / 0.19 | +3.1% / +2.2% | 2.31 | 211 |
+| ftw | 0.613 / 0.660 | −0.028 / −0.045 (5, 3) | 0.20 / 0.19 | +4.5% / +2.3% | 2.55 | 607 |
+| square150 | 0.599 / 0.688 | −0.041 / −0.017 (2, 6) | 0.17 / 0.17 | +2.4% / +1.1% | 2.48 | 225 |
+| radar_large | 0.579 / 0.698 | −0.062 / −0.007 (1, 6) | 0.19 / 0.18 | +3.9% / +1.9% | 2.36 | 338 |
+
+**Reading:** the radar-drawn shapes are measurably more uniform (pixel SD 2.3 vs 2.7 dB), so they do
+isolate a field better, but none ranks bad seasons better than the square, and the decline policy does
+best with the square. Consistent with the earlier explanation: fewer pixels make each reading noisier,
+while a fixed contamination largely cancels in features that compare a field with its own history; the
+neighbourhood average may also carry shared risk (same water block). Square ∩ radar is within noise of
+the square and would be the choice if field-level reporting were ever required. **Decision: keep the
+250 m square.** Boundaries stay a documented limitation (no parcel data; MADA not pursued).
