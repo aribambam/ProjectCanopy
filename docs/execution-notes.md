@@ -1998,3 +1998,17 @@ while a fixed contamination largely cancels in features that compare a field wit
 neighbourhood average may also carry shared risk (same water block). Square ∩ radar is within noise of
 the square and would be the choice if field-level reporting were ever required. **Decision: keep the
 250 m square.** Boundaries stay a documented limitation (no parcel data; MADA not pursued).
+
+---
+
+## Peer comparison features: tested, not adopted (2026-10-09)
+
+`canopy.features.credit_features.compute_peer_features` (constants set a priori: neighbours within 3 km,
+same planting wave ±45 days, ≥3 peers, "behind" = >2 dB below the peer median). Three trailing,
+firewall-respecting columns: `peer_amplitude_gap_db`, `peer_growth_gap_db_per_day`, `peer_behind_share`
+(NaN for 2% of rows). Univariate within-window AUC weaker than the plain amplitude mean (e.g. 2025-04:
+0.35 vs 0.17). Harness, 9 production features + the 3 peer columns, 20 paired runs: within-season AUC
+0.653 / 0.718 vs 0.652 / 0.723, paired difference +0.001 / −0.004 (better in 11 / 6 of 20); decline-5%
+unchanged. Not adopted; the columns stay computed (experimental, not served), like the recency features.
+Possible reason (not tested): within-season AUC already compares fields inside one season, so a shock
+shared by a whole block is largely neutralised by the evaluation itself.

@@ -316,6 +316,72 @@ def compute_calendar_synchrony(plot_events_by_name: dict, pool_plot_names: list,
     return deviations_by_plot
 
 
+# Peer comparison (2026-10-09, experimental). A dry season or a late water
+# release hits every field in a block at once, so a field's absolute peak
+# mixes "this farm" with "this season here". Comparing each past season with
+# neighbouring fields that planted in the same wave keeps only the farm part
+# (credit analogy: performance relative to the borrower's peer group).
+# Constants chosen a priori, not tuned: 3 km ~ a few irrigation blocks on the
+# ~1 km sampling grid; 45 days ~ one planting wave; >=3 peers for a median;
+# 2 dB below peers counts as clearly behind.
+PEER_RADIUS_KM = 3.0
+PEER_WAVE_DAYS = 45
+PEER_MIN_NEIGHBOURS = 3
+PEER_BEHIND_DB = 2.0
+PEER_FEATURES = ("peer_amplitude_gap_db", "peer_growth_gap_db_per_day", "peer_behind_share")
+
+
+def _neighbours(plots_df: pd.DataFrame, radius_km: float) -> dict:
+    lat = np.radians(plots_df["lat"].to_numpy(float))
+    lon = np.radians(plots_df["lon"].to_numpy(float))
+    dlat, dlon = lat[:, None] - lat[None, :], lon[:, None] - lon[None, :]
+    a = np.sin(dlat / 2) ** 2 + np.cos(lat[:, None]) * np.cos(lat[None, :]) * np.sin(dlon / 2) ** 2
+    dist = 2 * 6371.0 * np.arcsin(np.sqrt(a))
+    names = plots_df["name"].tolist()
+    return {names[i]: [names[j] for j in np.where((dist[i] <= radius_km) & (dist[i] > 0))[0]] for i in range(len(names))}
+
+
+def compute_peer_features(plots_df: pd.DataFrame, events_by_plot: dict) -> dict:
+    """{plot: {PEER_FEATURES}} from the events passed in (already truncated
+    to the cutoff by the caller, so no future season can enter). NaN where a
+    field has no past season with enough same-wave neighbours."""
+    nan = {k: np.nan for k in PEER_FEATURES}
+    if not {"lat", "lon"} <= set(plots_df.columns):
+        return {n: dict(nan) for n in plots_df["name"]}
+    nbrs = _neighbours(plots_df, PEER_RADIUS_KM)
+    arr = {}
+    for n, evs in events_by_plot.items():
+        evs = [e for e in evs if e["status"] == "complete"]
+        arr[n] = (np.array([e["transplant_date"].toordinal() for e in evs], dtype=float),
+                  np.array([e["peak_amplitude_db"] for e in evs], dtype=float),
+                  np.array([np.nan if e["growth_rate_db_per_day"] is None else e["growth_rate_db_per_day"]
+                            for e in evs], dtype=float))
+    out = {}
+    for n in plots_df["name"]:
+        d0, a0, g0 = arr.get(n, (np.array([]),) * 3)
+        amp_gaps, gr_gaps = [], []
+        for d, a, g in zip(d0, a0, g0):
+            pa, pg = [], []
+            for q in nbrs[n]:
+                dq, aq, gq = arr.get(q, (np.array([]),) * 3)
+                if not len(dq):
+                    continue
+                k = int(np.argmin(np.abs(dq - d)))
+                if abs(dq[k] - d) <= PEER_WAVE_DAYS:
+                    pa.append(aq[k]); pg.append(gq[k])
+            if len(pa) >= PEER_MIN_NEIGHBOURS:
+                amp_gaps.append(a - np.median(pa))
+                pg = [x for x in pg if not np.isnan(x)]
+                if not np.isnan(g) and len(pg) >= PEER_MIN_NEIGHBOURS:
+                    gr_gaps.append(g - np.median(pg))
+        out[n] = {
+            "peer_amplitude_gap_db": float(np.mean(amp_gaps)) if amp_gaps else np.nan,
+            "peer_growth_gap_db_per_day": float(np.mean(gr_gaps)) if gr_gaps else np.nan,
+            "peer_behind_share": float(np.mean(np.array(amp_gaps) < -PEER_BEHIND_DB)) if amp_gaps else np.nan,
+        }
+    return out
+
+
 _CSV_FEATURE_KEYS = (
     "cycles_per_year",
     "season_length_mean_days",
@@ -354,6 +420,7 @@ def build_feature_table(plots_df: pd.DataFrame, seasons_by_plot: dict, ts_by_plo
     all_names = plots_df["name"].tolist()
     pool_names = calendar_pool_names if calendar_pool_names is not None else all_names
     synchrony = compute_calendar_synchrony(events_by_plot, pool_names, all_names)
+    peers = compute_peer_features(plots_df, events_by_plot)
 
     csv_rows = []
     per_plot_json = {}
@@ -363,6 +430,7 @@ def build_feature_table(plots_df: pd.DataFrame, seasons_by_plot: dict, ts_by_plo
         rec = {"plot": name, "role": row["role"]}
         rec.update({k: feats[k] for k in _CSV_FEATURE_KEYS})
         rec["calendar_synchrony_days"] = synchrony[name]
+        rec.update(peers[name])
         csv_rows.append(rec)
         per_plot_json[name] = {
             **rec,
