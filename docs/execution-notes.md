@@ -1928,3 +1928,32 @@ Dashboard step 7 explains both removed clocks. **Reading:** better, but individu
 the list is a band, not a precise ordering. Remaining sources: weak overall signal (scores bunched near
 the cut) and threshold flips in season detection. Candidate remedies for later: average several models
 (bagging), report the list with a stability marker, and the longer archive below.
+
+---
+
+## Archive extension to 2017: tested, not adopted (2026-10-09)
+
+Coverage check (Earth Engine, all 584 fields): ascending track (orbit 70) from 2017-02-20 at 26–31
+dates/year, descending (orbit 164) from 2015 (sparse until 2016); every field covered. **Sentinel-1B never
+imaged the area** (platform A only until C/D in 2025–26), so there is no two-satellite density bonus.
+Extended copy in `data/timeseries_2017` (production series untouched; `notebooks/extend_archive.py`;
+extension path now averages duplicate passes like the bulk path). Eight more regional windows detected
+(2017-02-20 … 2020-10-02, added as `EXTENDED_REFERENCE_WINDOW_IDS`); full training table 8,525 rows /
+466 bad vs 3,895 / 249.
+
+Harness (`notebooks/run_extension_check.py`, 9 features, 20 runs, within-season AUC, 2024 / 2025):
+
+| Variant | Within-season AUC | Paired diff vs production | Decline-5% profit |
+|---|---|---|---|
+| Production (2021 archive) | 0.652 / 0.723 | — | +6.8% / +3.4% |
+| Longer history, today's labels | 0.629 / 0.688 | −0.023 / −0.035 (better in 5/20, 6/20) | +5.4% / +2.6% |
+| Full extension, graded on today's labels | 0.475 / 0.643 | −0.176 / −0.079 (0/20, 1/20) | +1.6% / +1.1% |
+| Full extension, own labels | 0.535 / 0.687 | −0.117 / −0.035 | +7.8% / +7.0% |
+
+Diagnosis (per-window univariate AUC, full-extension table): from 2021 on, weaker past peaks/growth go with
+bad seasons (AUC 0.19–0.49); in several 2018–2020 windows the direction reverses (peak amplitude 0.63–0.71,
+growth 0.59–0.74). No radar level shift explains it (same orbits throughout; yearly medians within ~1 dB).
+Labels also shift because the amplitude reference is the median of the field's other seasons over the
+whole record. **Reading:** older vintages behave differently and teach the model a relationship that does
+not hold now — the credit-scoring case of old vintages from a different regime, which developers
+down-weight or drop. Cause of the 2018–2020 reversal not established. Decision: keep the 2021 archive.
