@@ -39,7 +39,11 @@ A plot-season is labeled **distress = 1** if any of the following hold, else 0:
   to be planted (see execution-notes, "Label-rule revision").
 - **Flood-damage criterion:** an unscheduled flooded-ground radar signature (sustained
   backscatter collapse) during the growth phase, followed by failure to reach normal
-  peak amplitude.
+  peak amplitude. *Revised 2026-10-09:* such seasons are now left unlabelled. A
+  Sentinel-2 audit found them greener than normal seasons (agreement 0.37, 95% CI
+  0.26-0.48, 27 labels): standing water under a healthy crop lowers the radar peak, so
+  the "shortfall" is a measurement artefact. Bad labels are now amplitude shortfall
+  and missed season only (see execution-notes, "Label audit").
 
 Thresholds are hyperparameters of the label, not the model — report label prevalence
 under each setting and show result robustness across them.

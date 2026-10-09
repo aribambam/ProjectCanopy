@@ -213,9 +213,16 @@ def build_season_labels(
     margin_db: float = AMPLITUDE_MARGIN_DB_DEFAULT,
     max_season_days: int = MAX_SEASON_DAYS,
     exclude_flooded_overlong: bool = True,
+    exclude_flooded_shortfall: bool = True,
 ) -> pd.DataFrame:
     """max_season_days must match the cap the seasons were detected with.
-    exclude_flooded_overlong=False reproduces the pre-2026-10-03 labels."""
+    exclude_flooded_overlong=False reproduces the pre-2026-10-03 labels.
+    exclude_flooded_shortfall (production default since 2026-10-09): a season flagged amplitude_shortfall AND
+    flood_damage (a deep radar dip during growth) is left unlabelled instead
+    of bad. Sentinel-2 audit 2026-10-09: these 27 labels were GREENER than
+    normal seasons (agreement 0.37, 95% CI 0.26-0.48) -- standing water under
+    a healthy crop lowers the radar peak, so the shortfall is a measurement
+    artefact rather than a weak crop."""
     events_by_plot = build_events_by_plot(plots_df, seasons_by_plot)
     flood_dates_by_plot = {
         name: plot_flood_anomaly_dates(ts_by_plot[name], seasons_by_plot[name])
@@ -231,6 +238,8 @@ def build_season_labels(
                 continue
             if (exclude_flooded_overlong and row.criteria_flags == "missed_season"
                     and flooded_but_overlong(ts_by_plot[name], window.start, window.end, max_season_days)):
+                continue
+            if exclude_flooded_shortfall and row.criteria_flags == "amplitude_shortfall,flood_damage":
                 continue
             rows.append(row)
 

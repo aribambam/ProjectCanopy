@@ -278,9 +278,11 @@ class LabelRule:
     """
     max_season_days: int = MAX_SEASON_DAYS
     exclude_flooded_overlong: bool = True
+    exclude_flooded_shortfall: bool = True
 
 
-ORIGINAL_RULE = LabelRule(ORIGINAL_MAX_SEASON_DAYS, False)
+ORIGINAL_RULE = LabelRule(ORIGINAL_MAX_SEASON_DAYS, False, False)
+PRE_AUDIT_RULE = LabelRule(exclude_flooded_shortfall=False)   # 2026-10-03 .. 2026-10-09
 
 
 @dataclass(frozen=True)
@@ -341,7 +343,8 @@ def variant_tables(v: Variant, sigma_db: float, seed: int) -> VariantTables:
               for c in cluster_canonical_events(lab_seasons[n], tolerance_days=30)]
     windows, _ = detect_regional_windows(pooled, pd.Timestamp(v.archive_start))
     labels = build_season_labels(plots, lab_seasons, lab_ts, windows, max_season_days=cap,
-                                 exclude_flooded_overlong=v.rule.exclude_flooded_overlong)
+                                 exclude_flooded_overlong=v.rule.exclude_flooded_overlong,
+                                 exclude_flooded_shortfall=v.rule.exclude_flooded_shortfall)
     feat_seasons = lab_seasons if feat_ts is lab_ts else {n: detect_plot_seasons(feat_ts[n], cap)[0] for n in plots["name"]}
 
     standard = build_training_table(plots, feat_seasons, feat_ts, labels, windows, log=lambda *_: None)

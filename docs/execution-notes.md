@@ -2012,3 +2012,34 @@ firewall-respecting columns: `peer_amplitude_gap_db`, `peer_growth_gap_db_per_da
 unchanged. Not adopted; the columns stay computed (experimental, not served), like the recency features.
 Possible reason (not tested): within-season AUC already compares fields inside one season, so a shock
 shared by a whole block is largely neutralised by the evaluation itself.
+
+---
+
+## Label audit with Sentinel-2; flooded-shortfall seasons no longer labelled bad (2026-10-09)
+
+`notebooks/label_audit.py`, definition fixed before results: per labelled field-season, Sentinel-2 NDVI over
+window start … window end + 90 days, clear views only (SCL + s2cloudless < 40, as the time-lapse), per-pixel
+90th percentile, box median. All 5,580 field-seasons had ≥2 clear views. Agreement = P(bad label less green
+than a normal one in the same window); 0.5 = none. Bootstrap 95% CI over labels.
+
+| Labels | n | Median NDVI | Agreement (95% CI) |
+|---|---|---|---|
+| Missed season | 137 | 0.79 | 0.67 (0.62–0.72) |
+| Amplitude shortfall only | 135 | 0.84 | 0.57 (0.52–0.62) |
+| Shortfall + flood damage | 27 | 0.84 | **0.37 (0.26–0.48)** |
+| All bad | 299 | 0.83 | 0.60 |
+| Normal | 5,281 | 0.85 | — |
+
+Reading: missed-season and weak-crop labels agree with the independent sensor (moderately); the
+flood-damage labels point the wrong way — those fields were greener. Interpretation (not proven): a deep
+radar dip during growth is standing water under a healthy crop, which lowers the VH peak, so the
+"shortfall" is a measurement artefact — the same failure class as the overlong-season rule.
+
+Rule `exclude_flooded_shortfall` (now the production default; `PRE_AUDIT_RULE` reproduces the previous
+labels): such seasons are left unlabelled. Labels 5,580 → 5,553; bad 299 → 272 (prevalence 5.4% → 4.9%).
+Harness, 20 paired runs: trained on the new labels and graded on the OLD answer key, within-season AUC
+0.659 / 0.727 vs 0.652 / 0.723 (+0.007 / +0.005, better in 12 / 12 of 20); on its own labels 0.657 / 0.736.
+Decline-5% caught 0.23 / 0.26, profit +6.5% / +4.2%. Adopted on the label evidence; the harness shows no
+harm and a small gain within noise. Disclosure: the 2025 test seasons have been examined many times.
+Re-ran layers 6, 7, 9, monitoring (counts unchanged), economics; previous outputs in
+`data/_archive/2026-10-09_pre_floodrule`. Glossary and label methodology updated.

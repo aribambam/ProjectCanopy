@@ -43,7 +43,7 @@ Three things to be precise about:
   record and predicts the *upcoming* season — which is exactly the lender's
   question, because a seasonal loan is repaid from the upcoming harvest.
 - **"Distress" is a satellite-observed proxy, not a repayment record.**
-  A season counts as distressed if the radar shows one of three things
+  A season counts as distressed if the radar shows one of two things
   (full definition in `docs/proxy-label-methodology.md`):
   1. **Amplitude shortfall** — the crop grew, but its peak radar signal fell
      far below the plot's own historical norm (weak harvest);
@@ -51,7 +51,9 @@ Three things to be precise about:
      own history say it should have. (Since 2026-10-03: if the radar shows
      the field *was* flooded for planting but the season ran past the
      250-day length cap, the season is left unlabelled, not called missed.)
-  3. **Flood damage** — an unscheduled flooding signal in mid-season.
+  (Until 2026-10-09 a third, **flood damage**, also counted. A Sentinel-2
+  check showed those fields were greener than normal ones: water under a
+  healthy crop fooled the radar. Such seasons are now left unlabelled.)
 - **Headline metric (from 2026-10-04): within-season AUC.** A lender ranks one
   season's applicants against each other, never across seasons, so AUC is
   computed inside each test season and averaged. Pre-season model: 0.654
