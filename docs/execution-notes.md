@@ -2143,3 +2143,80 @@ rate vs 0.8× for single-field boxes. Small counts; reported, not fixed.
 Re-ran layers 5, 6, 7, 9, monitoring, economics; outputs before these fixes in
 `data/_archive/2026-10-09_pre_auditfix`. Not yet updated: glossary headline numbers, README, master brief,
 supervisor page (pending the model decision).
+
+## 2026-10-11 — Plot-level planting detection test (boundary pathway C)
+
+`notebooks/plot_level_planting.py` (design and criteria in its header, fixed before results). 1,530 individual
+Fields of The World fields (confidence ≥ 50) inside 554 of the 584 production boxes, about 400 in each size band.
+Radar is averaged over each field's own outline, and the unchanged season detector gives a planted /
+not-planted call per labelled box-season. Each call is checked against the same field's Sentinel-2 greenness
+(p90 NDVI, window start to window end + 90 d). 14,415 field-seasons, all with ≥ 2 clear views (median 18).
+
+| Size band | Fields | "Not planted" rate, field / box | Agreement with S2, field call (95% CI) | Agreement, box call |
+|---|---|---|---|---|
+| < 0.2 ha (median 0.05) | 421 | 15.1% / 1.7% | 0.68 (0.65–0.72) | 0.70 |
+| 0.2–0.5 ha | 402 | 7.5% / 2.0% | 0.68 (0.64–0.72) | 0.67 |
+| 0.5–1 ha | 346 | 5.0% / 2.0% | 0.59 (0.54–0.64) | 0.62 |
+| 1–3 ha | 360 | 4.2% / 1.9% | 0.63 (0.57–0.68) | 0.72 |
+| All | 1,529 | 8.3% / 1.9% | 0.67 (0.64–0.69) | 0.68 |
+
+Disagreements (median p90 NDVI; both-planted 0.85, both-not-planted 0.75):
+- Field says not planted, box says planted: 1,038 field-seasons, NDVI 0.81. Share below the both-planted
+  10th percentile: 28% / 21% / 16% / 6% by band, against about 10% for planted fields, so most of these calls are false alarms.
+- Field says planted, box says missed: 119 field-seasons, NDVI 0.82. They look planted, so the field call corrects the box.
+
+Reading: run on a single field, the detector ranks no better than the box call (0.67 vs 0.68). It also raises
+about 4× as many "not planted" flags, and Sentinel-2 says most of the extra ones were planted. So pathway C as
+built fails its criterion. It would need a stricter plot-level rule before use. The one direction that looks
+useful is clearing a farmer whose box was called missed. Limitation: p90 NDVI over 5+ months is a blunt check;
+fields both calls agree were not planted still reach a median of 0.75 (weeds or fallow green-up).
+
+## 2026-10-11 — Plot-level planting detection, second attempt (pathway C v2)
+
+`notebooks/plot_level_planting_v2.py` (rule menu, Sentinel-2 check, split and pass criterion fixed in its header
+before results). The v1 false alarms were mostly detector harvest failures (e.g. mada_0004__10: plain −28 to −31.5 dB
+flood, season rejected as "length_days=516"), so v2 asks only "deep dip, then regrowth?". The 120 candidate rules were
+chosen on half the boxes and scored once on the other half (775 fields, 7,227 field-seasons). The check is Sentinel-2
+standing water at planting (Xiao et al. 2005: LSWI + 0.05 ≥ EVI), 14,253 of 14,415 field-seasons with ≥ 3 clear views.
+
+Chosen rule: VH ≤ −22 dB, then +3 dB regrowth within 120 d, 3-reading median, either orbit.
+
+| Size band | "Not planted" rate, rule / box / v1 | Balanced accuracy vs S2 water, rule / box (diff 95% CI) | Pass | NDVI agreement, rule / box |
+|---|---|---|---|---|
+| < 0.2 ha | 11.1% / 1.2% / 13.9% | 0.66 / 0.52 (+0.02 to +0.24) | yes | 0.72 / 0.57 |
+| 0.2–0.5 ha | 4.2% / 1.6% | 0.58 / 0.58 (−0.02 to +0.04) | no | 0.74 / 0.72 |
+| 0.5–1 ha | 1.9% / 1.5% | 0.56 / 0.56 (−0.01 to 0.00) | no | 0.66 / 0.65 |
+| 1–3 ha | 2.0% / 1.5% | 0.56 / 0.56 (−0.05 to +0.05) | no | 0.65 / 0.72 |
+| All | 5.1% / 1.5% / 7.4% | 0.61 / 0.55 (+0.01 to +0.13) | yes | 0.72 / 0.66 |
+
+Reading: on fields ≥ 0.2 ha the new rule removes most v1 false alarms (not-planted rate near the box's) and matches
+the box, without beating it. On < 0.2 ha it beats the box but still flags 11%. Strong caveat: the water check calls
+98% of field-seasons flooded, including 86% of those both v1 calls said were not planted, so every verdict rests on
+about 150 "dry" test cases, and 89% of the rule's "not planted" flags have S2 water. Pass on the pre-set criterion,
+but a weak one. No further rule tuning on these data.
+
+## 2026-10-11 — "Check a plot" dashboard tab (boundary decision A + C + D)
+
+Decision (the student, 11 Oct): A, the block score, stays the model output. C, a plot-level planting
+history, is shown for plots ≥ 0.2 ha. D lets the officer draw or pick the plot on the dashboard.
+Full write-up in the student's notes ("Boundary Problem Report").
+
+- `canopy/features/planting.py`: the v2 rule (VH ≤ −22 dB, then +3 dB within 120 d; 3-reading median;
+  either orbit; window start − 30 d to window end). On the 14,253 field-seasons of the v2 test it
+  reproduces the notebook's chosen-rule column exactly (0 mismatches). It adds per-season statuses
+  `planted` / `not_planted` / `pending` (record ends before regrowth could show) / `no_data` (< 3 readings).
+- `canopy/data/drawn_plot.py`: one Sentinel-1 series for a drawn outline (same averaging as the boxes,
+  4 parallel 180-day chunks, cached in `data/drawn/` by outline hash). Re-pulling test field mada_0002__2
+  matched the bulk extraction exactly (230 readings, max VH difference 7e-15 dB). FTW outlines are
+  cut to the MADA extent once (`data/boundaries/ftw_mada.parquet`) and served by viewport.
+- API: `GET /api/ftw` (outlines in view, only when zoomed in), `POST /api/drawn-plot`. Outlines are
+  refused if not a polygon, outside 0.01–50 ha, or outside the MADA extent. Below 0.2 ha there is no
+  radar pull and no plot history. The block score is given only for the scored box containing the
+  plot's centre; otherwise the nearest box is named with its distance and no score. Held-back blocks
+  get no score.
+- Front end: `web/plot.js`, a new "Check a plot" tab. Checked in headless Chrome (desktop, 400 px,
+  dark mode): no script errors, no horizontal scroll. Example plot: planted 10 of 10, block mada_0002
+  Low, rank 227 of 574.
+- Tests: `tests/test_planting.py` (9, synthetic radar), `tests/test_check_plot.py` (7, Earth Engine
+  stubbed). Suite: 60 passed.
+- Glossary section 8b added. Not shown yet: plot-level Sentinel-2 greenness (pathway B as a visual).

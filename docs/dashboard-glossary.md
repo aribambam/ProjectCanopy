@@ -219,6 +219,38 @@ Hand-picked plots demonstrating the three decision archetypes:
   the case where SHAP earns its keep, because "42%" alone doesn't tell an
   officer *what to go check*.
 
+## 8b. "Check a plot" (added 2026-10-11)
+
+The other views score **250 m blocks**: each box holds a median of 7 farm
+fields (Fields of The World outlines), so a block score describes a
+neighbourhood, not one farmer. This tab is how an officer gets to the
+farmer's own plot.
+
+- **Outline**: the officer draws the plot (click each corner) or zooms in and
+  clicks a **Fields of The World** outline (open, AI-predicted field
+  boundaries, CC-BY-4.0; not surveyed parcels).
+- **This plot: planted X of Y seasons**: from the plot's *own* radar, pulled
+  from Earth Engine on demand (about 10 s the first time, then cached in
+  `data/drawn/`). "Planted" = the radar dropped to −22 dB or lower around the
+  planting window (the pre-planting flood), then climbed back at least 3 dB
+  within 120 days (the crop growing). Rule in `canopy.features.planting`,
+  chosen on half of 1,530 test fields and scored once on the other half
+  against Sentinel-2 standing water (`notebooks/plot_level_planting_v2.py`).
+  On plots ≥ 0.2 ha it agrees with Sentinel-2 about as well as the block's own
+  reading; it is a planting signal only (no crop strength) and has never been
+  checked against repayment.
+- **Too small to read**: plots under 0.2 ha. Their radar is too noisy (the
+  rule raised many false "not planted" flags there), so no plot history is
+  shown.
+- **Too early to say**: the record ends before regrowth could show.
+- **Its block**: the score of the scored 250 m box the plot's centre sits in,
+  shown separately and never relabelled as the plot's score. If the plot is
+  outside every scored box, no block score is given (the nearest box is named
+  with its distance only). Held-back blocks show no score, as everywhere else.
+
+Credit analogy: the block score is a postcode score; the planting history is
+the individual's own record of *whether* they paid each month, not *how much*.
+
 ---
 
 ## 9. How this relates to actual credit scoring

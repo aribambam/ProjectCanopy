@@ -339,6 +339,120 @@ def imagery_file(name: str, file: str):
     return FileResponse(path, media_type="image/png")
 
 
+# ---------------------------------------------------------------------------
+# "Check a plot" (boundary pathway D, 2026-10-11). The officer draws or picks
+# a plot outline; the plot's own planting history comes from its own radar
+# (canopy.features.planting, fields >= 0.2 ha only), and the block score comes
+# from the scored 250 m box the plot sits in, if any. The block score is never
+# re-labelled as the plot's score.
+# ---------------------------------------------------------------------------
+
+MAX_DRAWN_HA = 50.0
+MIN_DRAWN_HA = 0.01
+EXTENT_PAD_DEG = 0.05
+MAX_FTW_VIEW_DEG = 0.04
+BOX_HALF_M = 125
+
+
+def _mada_extent():
+    reg = pd.read_csv(PLOTS_REGISTRY, comment="#")
+    return (reg["lon"].min() - EXTENT_PAD_DEG, reg["lat"].min() - EXTENT_PAD_DEG,
+            reg["lon"].max() + EXTENT_PAD_DEG, reg["lat"].max() + EXTENT_PAD_DEG)
+
+
+def _label_windows():
+    lab = pd.read_csv(LABELS_PATH)
+    w = lab.groupby("window_id")[["window_start", "window_end"]].first().sort_index()
+    return [(i, r.window_start, r.window_end) for i, r in w.iterrows()]
+
+
+def _box_square(lat, lon):
+    import shapely
+
+    dlat = BOX_HALF_M / 111_320
+    dlon = BOX_HALF_M / (111_320 * np.cos(np.radians(lat)))
+    return shapely.box(lon - dlon, lat - dlat, lon + dlon, lat + dlat)
+
+
+def _block_for(geom):
+    """The scored box containing the plot's centre, else the nearest box (as
+    context only, flagged as not this plot's block)."""
+    from canopy.data.drawn_plot import area_ha
+
+    df = _portfolio_frame()
+    c = geom.centroid
+    k = np.cos(np.radians(c.y))
+    dist = np.hypot((df["lon"] - c.x) * 111_320 * k, (df["lat"] - c.y) * 111_320)
+    row = df.loc[dist.idxmin()]
+    square = _box_square(row["lat"], row["lon"])
+    inside = bool(square.contains(c))
+    scored = row["route"] == "auto"
+    return {
+        "plot": row["plot"], "inside": inside, "distance_m": round(float(dist.min())),
+        "overlap_share": round(area_ha(geom.intersection(square)) / area_ha(geom), 3) if inside else 0.0,
+        "lat": float(row["lat"]), "lon": float(row["lon"]),
+        "route": row["route"], "route_reasons": None if scored else row["route_reasons"],
+        "risk_level": row["risk_level"] if scored else None,
+        "risk_rank": int(row["risk_rank"]) if scored else None,
+        "n_scored": int((df["route"] == "auto").sum()),
+    }
+
+
+@app.get("/api/ftw")
+def ftw(w: float, s: float, e: float, n: float):
+    from canopy.data.drawn_plot import ftw_outlines
+
+    if e - w > MAX_FTW_VIEW_DEG or n - s > MAX_FTW_VIEW_DEG:
+        return {"too_wide": True, "features": []}
+    return {"too_wide": False, "features": ftw_outlines((w, s, e, n), _mada_extent())}
+
+
+@app.post("/api/drawn-plot")
+def drawn_plot(body: dict):
+    from canopy.data.drawn_plot import area_ha, parse_outline, radar_series
+    from canopy.features import planting
+
+    try:
+        geom = parse_outline(body)
+    except Exception as exc:
+        raise HTTPException(422, f"Couldn't read the outline: {exc}")
+    ha = area_ha(geom)
+    if ha < MIN_DRAWN_HA or ha > MAX_DRAWN_HA:
+        raise HTTPException(422, f"The outline covers {ha:.2f} ha; draw a single plot between {MIN_DRAWN_HA} and {MAX_DRAWN_HA:.0f} ha.")
+    x0, y0, x1, y1 = _mada_extent()
+    c = geom.centroid
+    if not (x0 <= c.x <= x1 and y0 <= c.y <= y1):
+        raise HTTPException(422, "That outline is outside the MADA area this prototype covers.")
+
+    windows = _label_windows()
+    block = _block_for(geom)
+    box_ts = pd.read_parquet(TIMESERIES_DIR / f"{block['plot']}.parquet")
+    archive_end = (box_ts["date"].max() + pd.Timedelta(days=1)).date().isoformat()
+    box_hist = planting.planting_history(box_ts, windows)
+    block.update(history=box_hist, summary=planting.summarise(box_hist))
+
+    out = {"area_ha": round(ha, 3), "centroid": [c.y, c.x], "min_plot_ha": planting.MIN_PLOT_HA,
+           "too_small": ha < planting.MIN_PLOT_HA, "archive_start": "2021-01-01", "archive_end": archive_end,
+           "rule": {"dip_db": planting.PLANT_DIP_DB, "rise_db": planting.PLANT_RISE_DB,
+                    "regrow_days": planting.REGROW_DAYS},
+           "block": block, "history": None, "summary": None, "series": None, "from_cache": None}
+    if out["too_small"]:
+        return out
+    try:
+        ts, cached = radar_series(geom, archive_end)
+    except Exception as exc:  # network / auth / quota
+        raise HTTPException(502, f"Couldn't fetch radar from Earth Engine: {exc}")
+    if ts.empty:
+        raise HTTPException(502, "Earth Engine returned no radar readings for this outline.")
+    hist = planting.planting_history(ts, windows)
+    out.update(history=hist, summary=planting.summarise(hist), from_cache=cached,
+               series=[{"date": d.date().isoformat(), "vh": round(float(v), 2), "orbit": f"{o}_{r}"}
+                       for d, v, o, r in zip(ts["date"], ts["VH"], ts["orbit_pass"], ts["relative_orbit"])],
+               box_series=[{"date": d.date().isoformat(), "vh": round(float(v), 2), "orbit": f"{o}_{r}"}
+                           for d, v, o, r in zip(box_ts["date"], box_ts["VH"], box_ts["orbit_pass"], box_ts["relative_orbit"])])
+    return out
+
+
 if FIGURES_MADA_DIR.exists():
     app.mount("/figures", StaticFiles(directory=str(FIGURES_MADA_DIR)), name="figures")
 # Catch-all static mount MUST be last: it matches "/" and everything under

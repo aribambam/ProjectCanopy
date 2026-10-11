@@ -219,3 +219,34 @@ a.chip{text-decoration:none}
   .map{height:340px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important; animation:none!important}}
+
+/* ---------- check a plot ---------- */
+.draw-split{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.draw-map{height:540px}
+.draw-map.drawing{cursor:crosshair}
+.draw-map.drawing .leaflet-interactive{cursor:crosshair}
+.draw-tools{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px}
+.btn[aria-pressed="true"]{background:var(--accent-soft); color:var(--accent); border-color:var(--accent)}
+.btn:disabled{opacity:.45; cursor:default}
+.btn:disabled:hover{background:var(--surface)}
+.btn.ghost{background:transparent}
+.draw-tools + .note{margin-top:8px}
+.draw-answers{grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:12px}
+.draw-h3{margin-top:18px}
+.steps-mini{margin:10px 0; padding-left:20px; display:flex; flex-direction:column; gap:8px; color:var(--soft); font-size:14px}
+.steps-mini b{color:var(--ink)}
+.hist{display:grid; grid-template-columns:76px minmax(0,1fr); gap:10px; align-items:center; margin-top:8px}
+.hist-l{font-size:12.5px; color:var(--soft)}
+.hist-row{display:grid; gap:4px}
+.hist-c{height:22px; border-radius:4px; display:block}
+.hist-ticks span{font:11px/1.25 var(--mono); color:var(--faint); text-align:center}
+.sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
+#d-chart{margin-top:16px}
+details.draw-how{margin-top:16px; border:1px solid var(--line); border-radius:9px; background:var(--sunk); padding:0 14px}
+details.draw-how summary{cursor:pointer; padding:10px 0; font-size:13.5px; font-weight:500}
+details.draw-how p{font-size:13.5px; color:var(--soft); padding-bottom:10px}
+@media (max-width:900px){
+  .draw-split{grid-template-columns:minmax(0,1fr)}
+  .draw-map{height:420px}
+  .draw-answers{grid-template-columns:minmax(0,1fr)}
+}

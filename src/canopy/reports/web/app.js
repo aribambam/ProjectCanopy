@@ -63,7 +63,7 @@ function rankColour(rank, n){
 
 /* ---------- router ---------- */
 let maps = [];
-function clearMaps(){ maps.forEach(m => m.remove()); maps = []; }
+function clearMaps(){ maps.forEach(m => m.remove()); maps = []; if (typeof draw !== "undefined") draw = null; }
 async function route(){
   clearMaps();
   const h = location.hash || "#/";
@@ -75,7 +75,10 @@ async function route(){
       state.portfolio = await getJSON("/api/portfolio");
       if (state.approval == null) state.approval = state.portfolio.default_approval_rate ?? 0.97;
     }
-    if (h === "#/season"){
+    if (h === "#/plot"){
+      document.querySelector('[data-view="plot"]').setAttribute("aria-current", "page");
+      await renderCheckPlot();
+    } else if (h === "#/season"){
       document.querySelector('[data-view="season"]').setAttribute("aria-current", "page");
       await renderSeason();
     } else if (hw){
