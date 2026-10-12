@@ -3,12 +3,20 @@
  * the production functions directly. Code excerpts are read from those same
  * functions on the server, so they always match what runs. */
 
-const HOW_FIELDS = [
-  ["mada_0086", "worked example: borderline"],
-  ["mada_0117", "worked example: clear approve"],
-  ["mada_0072", "worked example: clear flag"],
-  ["mada_0225", "riskiest field"],
-];
+/* Example fields, labelled from the live scores so the labels follow the
+ * served model (fixed labels went stale when routing and the model changed). */
+const HOW_EXAMPLES = ["mada_0117", "mada_0086", "mada_0072"];
+function howFields(P){
+  const by = Object.fromEntries(P.plots.map(p => [p.plot, p]));
+  const lbl = p => p.route === "auto" ? `rank ${p.risk_rank} of ${P.n_scored}` : "held back";
+  const out = HOW_EXAMPLES.filter(n => by[n]).map(n => [n, `worked example · ${lbl(by[n])}`]);
+  const scored = P.plots.filter(p => p.route === "auto").sort((a, b) => a.risk_rank - b.risk_rank);
+  if (scored.length){
+    out.push([scored[0].plot, "riskiest field today"]);
+    out.push([scored[scored.length - 1].plot, "lowest-risk field today"]);
+  }
+  return out;
+}
 
 const how = {data:null, track:0};
 
@@ -19,6 +27,7 @@ function codeBlock(c, label = "Show the code that does this"){
 async function renderHow(name){
   $app.innerHTML = `<p class="loading">Running the pipeline on ${esc(name)}…</p>`;
   const d = await getJSON(`/api/plots/${encodeURIComponent(name)}/pipeline`);
+  if (!state.portfolio) state.portfolio = await getJSON("/api/portfolio");
   how.data = d; how.track = 0;
   const K = d.constants, M = d.model, W = d.worked;
 
@@ -29,7 +38,7 @@ async function renderHow(name){
       <p>Every chart and number below is produced by the project's own code, re-run on this field when you open the page. Open "Show the code" under any step to see the exact function that did it.</p>
       <div class="filters" role="group" aria-label="Choose a field">
         <span class="sub">Try another field:</span>
-        ${HOW_FIELDS.map(([p, lbl]) => `<a class="chip" href="#/how/${p}" ${p === name ? 'aria-pressed="true"' : ""}>${p} · ${lbl}</a>`).join("")}
+        ${howFields(state.portfolio).map(([p, lbl]) => `<a class="chip" href="#/how/${p}" ${p === name ? 'aria-pressed="true"' : ""}>${p} · ${lbl}</a>`).join("")}
         <a class="chip" href="#/field/${name}">Open this field's case file →</a>
       </div>
     </div>
@@ -101,7 +110,7 @@ async function renderHow(name){
 
     <section class="card step"><span class="n">7</span><div class="body">
       <h2>Train on every field, test on later seasons</h2>
-      <p class="lede">The rows from all ${state.portfolio ? state.portfolio.n_plots : ""} fields are pooled. The model learns from seasons up to October 2024 and is tested once on the two 2025 seasons it never saw.</p>
+      <p class="lede">The rows from all ${state.portfolio ? state.portfolio.n_plots : ""} fields are pooled, together with ${M.served ? (M.served.n_boxes - M.served.n_production_boxes).toLocaleString() : "4,756"} extra boxes used only for training. Every test is on later seasons the model never saw: trained up to October 2023 and tested on 2024, then up to October 2024 and tested on 2025. The final check scored boxes no model had seen at all.</p>
       <div class="chart-wrap" id="how-pool"></div>
       <div class="facts" id="model-facts"></div>
       <div class="callout" id="obs-years"></div>
@@ -109,7 +118,7 @@ async function renderHow(name){
 
     <section class="card step"><span class="n">8</span><div class="body">
       <h2>Score the field today</h2>
-      <p class="lede">For today's scores the model is refit on all ${M.served_rows} labelled rows (train and test together), and each field's measurements are computed from its full record up to ${esc(W.last_obs)}. The score, the breakdown of what moved it, and the written report are in this field's case file.</p>
+      <p class="lede">For today's scores the model is refit on all ${Number(M.served_rows).toLocaleString()} labelled seasons (train and test together, ${M.served ? M.served.n_boxes.toLocaleString() : ""} boxes), and each field's radar curve and measurements are taken from its record up to ${esc(W.last_obs)}. The score, the breakdown of what moved it, and the written report are in this field's case file.</p>
       <p><a class="btn primary" href="#/field/${name}">Open the case file for ${esc(name)} →</a></p>
     </div></section>`;
 
@@ -274,12 +283,15 @@ function drawPool(){
   s += `</svg><p class="note">Share of field-seasons that went badly, per regional season, across all fields. Teal: training. Black: the 2025 test seasons. Grey: left out. Bottom number: rows.</p>`;
   document.getElementById("how-pool").innerHTML = s;
 
-  const hp = M.holdout_hyperparams;
+  const sv = M.served || {}, ho = M.holdout || {};
+  const yr = (v, f) => ho[v] && ho[v][f] ? ho[v][f] : null;
+  const res = f => { const c = yr("cnn_seq_feat", f), l = yr("lr_hist_584", f), la = yr("lr_hist_all", f);
+    return c ? `${f}: <b>${c.auc.toFixed(2)}</b> (runs ${c.lo.toFixed(2)}–${c.hi.toFixed(2)}) vs logistic regression ${l.auc.toFixed(2)} (584 boxes) / ${la.auc.toFixed(2)} (larger data)` : ""; };
   document.getElementById("model-facts").innerHTML = `
-    <div><span class="q">Model</span><b>Gradient-boosted trees (XGBoost)</b><span class="sub">${Math.round(hp.mean_best_iteration)} trees, each up to ${hp.max_depth} questions deep, learning rate ${hp.learning_rate}. ${hp.fixed ? "Fixed settings: the choice grouped cross-validation made most often across 20 robustness runs, on training seasons only." + (hp.bags ? ` The score is the average of ${hp.bags} such models, each trained on a different random draw of the training fields, so no single draw sets the decline list.` : "") : "Chosen by 5-fold cross-validation on training seasons, grouped by field so no field appears on both sides."}</span></div>
-    <div><span class="q">Inputs</span><b>${M.feature_columns.length} measurements</b><span class="sub">The three coverage numbers (${M.dropped_obs_quality.join(", ")}) are left out on purpose; they decide holding back instead. Two clock-like counts are left out too (see below).</span></div>
-    <div><span class="q">Balancing</span><b>Bad seasons weighted ×${M.scale_pos_weight}</b><span class="sub">Only ${(M.train_prevalence*100).toFixed(1)}% of training rows are bad, so each counts ${M.scale_pos_weight} times. That makes the model's starting point about 50%, and is why raw scores run high.</span></div>
-    <div><span class="q">Result on 2025 test seasons</span><b>AUC ${M.holdout_auc.toFixed(3)} · PR-AUC ${M.holdout_pr_auc.toFixed(3)}</b><span class="sub">${M.test_n} test rows, ${(M.test_prevalence*100).toFixed(1)}% bad. Tested once.</span></div>`;
+    <div><span class="q">Model</span><b>Neural network reading the radar curve (1D CNN)</b><span class="sub">It reads the field's last ${Math.round((sv.seq_days || 730) / 365)} years of radar, both viewing angles, in ${sv.step_days || 12}-day steps, and learns its own patterns from it. It first learns what normal curves look like from all ${sv.n_boxes ? sv.n_boxes.toLocaleString() : ""} boxes without any labels (filling in hidden stretches), then learns from the labelled seasons. The score is the average of ${sv.ensemble || 5} such networks.</span></div>
+    <div><span class="q">Inputs</span><b>Radar curve + ${M.feature_columns.length} measurements + earlier unplanted seasons</b><span class="sub">The three coverage numbers (${M.dropped_obs_quality.join(", ")}) are left out on purpose; they decide holding back instead. Two clock-like counts are left out too (see below).</span></div>
+    <div><span class="q">Balancing</span><b>Bad seasons weighted up</b><span class="sub">Only ${sv.n_bad && sv.n_training_rows ? (sv.n_bad / sv.n_training_rows * 100).toFixed(1) : "–"}% of training seasons are bad, so each counts more in training. That is why raw scores run high and fields are compared by rank.</span></div>
+    <div><span class="q">Fresh hold-out (within-season AUC)</span><b>${ho.cnn_seq_feat ? "Best in both years" : "–"}</b><span class="sub">${res("2024")}<br>${res("2025")}<br>Scored on ${["2024","2025"].filter(f => yr("cnn_seq_feat", f)).map(f => `${yr("cnn_seq_feat", f).rows.toLocaleString()} (${f})`).join(" and ")} field-seasons on boxes no model had seen. The gain over logistic regression is statistically clear in 2025; in 2024 it cannot be told apart from logistic regression trained on the same larger data.</span></div>`;
 
   const ob = P.map(p => `${p.window_id}: <b>${p.observed_years.toFixed(2)}</b>`).join(" · ");
   const sameForAll = P.every(p => (p.observed_years_spread || 0) < 1e-6);

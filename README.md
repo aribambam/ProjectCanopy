@@ -10,9 +10,9 @@ mobile-wallet data made urban consumers legible — using free satellite archive
 
 | Layer | What it does | Status |
 |-------|--------------|--------|
-| 1 — Agricultural data pipeline | Sentinel-1 SAR + Sentinel-2 NDVI + weather → per-plot seasonal features via Google Earth Engine | in progress |
-| 2 — Labels & scoring models | Proxy-label generation (satellite-observed distress), LogReg / XGBoost / FFNN comparison, SHAP explainability | not started |
-| 3 — Reporting | LLM narrative credit assessments + lender dashboard (thin demo) | not started |
+| 1 — Agricultural data pipeline | Sentinel-1 SAR (Sentinel-2 for label checks) → per-plot seasonal features via Google Earth Engine | done |
+| 2 — Labels & scoring models | Proxy-label generation (satellite-observed distress); production model since 2026-10-12 is a 1D CNN on the raw 2-year radar curve + 9 measurements + past missed seasons, with occlusion explanations | done |
+| 3 — Reporting | Deterministic narratives (no LLM in the path) + lender dashboard | done (demo) |
 
 Target region for the technical work: **Kedah rice bowl (MADA irrigation scheme)**.
 Kelantan and Johor are discussed as extensions, not implemented.
@@ -109,6 +109,22 @@ WOULD be worth if it existed at that strength. Outputs:
 `docs/execution-notes.md` (Task 8) for the full results and the
 conditional-simulation disclosure this task is built around.
 
+## Model selection after Task 7 (2026-10-11/12)
+
+```
+.venv/bin/python notebooks/model_bakeoff.py      # 6 learners x 2 feature sets on the 584 boxes
+.venv/bin/python notebooks/sample_dense_plots.py  # 4,756 training-only boxes (333 m grid)
+.venv/bin/python notebooks/extract_dense.py       # their radar series
+.venv/bin/python notebooks/deep_bakeoff.py        # CNN vs logistic regression, pre-set adoption rule
+.venv/bin/python notebooks/deep_holdout.py --lead-days 90   # fresh cross-fitted hold-out (69 tiles)
+```
+
+Every script fixes its settings and decision rule in its header before any
+result. The adopted model is the CNN (`src/canopy/models/sequence.py`,
+`cnn_seq_feat`): fresh hold-out within-season AUC 0.72 / 0.75 (2024 / 2025)
+against about 0.67–0.70 for logistic regression; better in both years,
+beyond sampling doubt in 2025 only. Full tables in `docs/execution-notes.md`.
+
 ## Running the Task 9 reports + dashboard (Layer 3, thin demo)
 
 ```
@@ -117,11 +133,14 @@ conditional-simulation disclosure this task is built around.
 ```
 
 Deliberately the thinnest layer — legible to a loan officer, not a
-product. `run_layer9.py` refits the Task 7 headline (11-feature) XGBoost
-on all labeled data (`data/models/xgboost_11feat.joblib`), scores all 584
-mada plots as-of-today, applies the confidence-routing layer (worst-decile
-observation gap OR <3 observed cycles → `manual_review`, no displayed
-score), renders a fully deterministic narrative per plot (no LLM — an
+product. `run_layer9.py` loads the served CNN (`data/models/cnn_served.pt`;
+`--refit` retrains it, ~15 min, on 30,511 labelled seasons from 5,312 boxes,
+curves ending 90 days before each window), scores all 584 mada plots
+as-of-today, writes per-plot occlusion explanations
+(`data/scores/contributions.csv`), applies the confidence-routing layer
+(routing v2: no planting in the last two seasons, < 2 completed seasons, or
+< 20 ascending passes in 12 months → `manual_review`, no displayed score),
+renders a fully deterministic narrative per plot (no LLM — an
 optional wording-only polish pass exists strictly behind an
 `ANTHROPIC_API_KEY` check), and runs the faithfulness unit test
 (`tests/test_narrative_faithfulness.py`) as part of the same command —
@@ -166,7 +185,9 @@ src/canopy/
   data/       # Earth Engine extraction (Sentinel-1, Sentinel-2, weather)
   features/   # per-plot, per-season feature engineering
   labels/     # proxy-label (distress) generation
-  models/     # scoring models, evaluation, SHAP
+  models/     # candidate learners, the CNN (sequence.py)
+  evaluation/ # robustness harness, dense boxes, rank stability
+  reports/    # scoring, routing, narratives, dashboard
 docs/         # methodology (feeds thesis chapters)
 notebooks/    # exploration and figures
 data/         # local artifacts — gitignored, never commit raw imagery

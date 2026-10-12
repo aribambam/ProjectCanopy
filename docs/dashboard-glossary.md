@@ -34,8 +34,12 @@ forward-looking number.
 ## 2. The core number: `p_distress`
 
 **Estimated probability that the plot's *next* cropping season ends in
-agricultural distress**, produced by an XGBoost model trained on 2021–2025
-history (Task 7).
+agricultural distress**, produced since 2026-10-12 by a 1D convolutional
+neural network (CNN) that reads the field's last two years of radar
+directly, plus its 9 summary measurements and its count of past missed
+seasons (`prior_missed`). It is trained on every labelled season of the 584
+production boxes and 4,756 training-only boxes (30,511 seasons, 1,535 bad).
+Before 2026-10-12 the score came from bagged XGBoost on the 9 measurements.
 
 Three things to be precise about:
 
@@ -54,30 +58,39 @@ Three things to be precise about:
   (Until 2026-10-09 a third, **flood damage**, also counted. A Sentinel-2
   check showed those fields were greener than normal ones: water under a
   healthy crop fooled the radar. Such seasons are now left unlabelled.)
-- **Headline metric (from 2026-10-04): within-season AUC.** A lender ranks one
-  season's applicants against each other, never across seasons, so AUC is
-  computed inside each test season and averaged. Pre-season model: 0.654
-  (2024 seasons) and 0.723 (2025 seasons), 20 jittered runs. Pooled AUC
-  (below) is still reported; it also rewards ranking a whole high-prevalence
-  season above a low one, which no plot measurement can know.
-- **The model's honest accuracy, pooled** (robustness harness, 2026-10-04, 584 plots,
-  10 measurements, fixed XGBoost settings: 20 runs with small radar jitter, two
-  rolling test periods): AUC-ROC mean 0.643 (2.5–97.5% range 0.57–0.70) on
-  the 2024 seasons and 0.674 (0.60–0.78) on the 2025 seasons; PR-AUC about
-  3.8× and 4.9× the base rate.
-  A single run (e.g. the recorded 0.666 for 2025) is one draw from that
-  spread, so quote the ranges. Useful discrimination for 11 features from
-  free public radar; nowhere near a claim of certainty about any individual farm.
+- **Headline metric: within-season AUC, weighted by bad seasons, on the
+  fields the dashboard actually scores.** A lender ranks one season's
+  applicants against each other, never across seasons, so AUC is computed
+  inside each test season; each season counts in proportion to its bad
+  seasons.
+- **The model's tested accuracy** (fresh hold-out, 2026-10-11/12): 4,756
+  boxes the model never trained on, grouped into 69 tiles of ~5 km and scored
+  by cross-fitting. Served model (curves ending 90 days before each window):
+  **0.72 (2024) / 0.75 (2025)** un-jittered; jittered runs 0.715–0.723 /
+  0.729–0.762. Logistic regression with the history flag scores about
+  0.67–0.70 on the same fields. The CNN is better in both years; the gap is
+  beyond sampling doubt in 2025 but not in 2024 against logistic regression
+  trained on the larger data (95% interval −0.002 to +0.050).
+- **What it predicts well**: seasons the field does not plant (missed-season
+  AUC about 0.79 / 0.89). Weak harvests are much harder (about 0.54 / 0.61).
+- **Superseded numbers**: 0.707, 0.654/0.723, 0.656/0.744 and the audit's
+  0.59/0.63 (bagged XGBoost) describe earlier models or protocols. Do not
+  quote them as the current model.
 
 ## 3. `risk_level` — Low / Moderate / Elevated
 
-A display bucketing of `p_distress`, nothing more:
+A display bucketing by **rank among today's scored fields**, nothing more:
 
-| Level | p_distress | Recommendation shown |
+| Level | Share of scored fields | Recommendation shown |
 |---|---|---|
-| **Low** | < 15% | eligible for standard terms |
-| **Moderate** | 15–35% | standard terms with enhanced monitoring |
-| **Elevated** | ≥ 35% | enhanced due diligence before extending terms |
+| **Elevated** | riskiest 10% | enhanced due diligence before extending terms |
+| **Moderate** | next 20% | standard terms with enhanced monitoring |
+| **Low** | remaining 70% | eligible for standard terms |
+
+Why rank, not probability (since 2026-10-09): bad seasons are up-weighted in
+training, so `p_distress` is a ranking score, not a calibrated probability.
+Absolute cut-offs (the old 15% / 35%) put 65% of fields in "Elevated". Read
+`p_distress` as "higher = riskier", not as a literal chance.
 
 These cut-points are **demo defaults, not tuned constants** (declared as such
 in `src/canopy/reports/narrative.py`). In a real deployment they would be set
@@ -89,24 +102,24 @@ a model. Be upfront about this in the viva — it is the correct answer.
 The dashboard's most important design idea: **the system knows when not to
 answer.**
 
-- **`auto`** — the plot's observation history is good enough to trust a
-  score; `p_distress` is shown.
+- **`auto`** — the evidence is good enough to score; `p_distress` is shown.
 - **`manual_review`** — the score is **withheld entirely** (not shown
   greyed-out; not stored in `scores.csv`; structurally absent) and the plot
-  is routed to a human. 30 of the 300 demo plots take this path.
+  is routed to a human. Today 10 of 584 fields take this path; 574 are scored.
 
-A plot is routed to manual review for either of two reasons (shown verbatim
-as `route_reasons`):
+Routing v2 (since 2026-10-09) holds a field back only for a reason about the
+evidence, shown verbatim as `route_reasons`:
 
-1. **Longest observation gap in the worst ~10% of the scored pool** —
-   ranked cut, not a fixed day-count, because "poor coverage" is relative to
-   the population being scored. (Implementation note: the gap distribution
-   in this pool is nearly bimodal — most plots cluster at 24 or 30 days
-   because they all share the same 2023–24 satellite-coverage trough — so a
-   naive value-based percentile would flag 47% of plots. The rank-based cut
-   flags an actual ~10%. See `src/canopy/reports/confidence.py`.)
-2. **Fewer than 3 observed cropping cycles on record** — too little history
-   to score against.
+1. **No planting flood in either of the last two seasons** (8 fields today) —
+   the field may no longer be farmed as paddy, so a person should look first.
+2. **Fewer than 2 completed seasons on record** (2 fields) — the same minimum
+   a training row needs.
+3. **Fewer than 20 ascending satellite passes in the last 12 months** (0
+   fields; every field has 31).
+
+The original rule ("worst 10% by longest observation gap") was dropped: every
+field has the same coverage, so in practice it held back the fields that plant
+least, which are the riskiest ones, not the thinly observed ones.
 
 **Why routing exists** (the Task 7 story, worth telling): during modeling, a
 model given observation-quality features let one of them (`obs_per_year`)
@@ -116,20 +129,32 @@ plot," not "how the farm performs." The ruling: observation-quality features
 because a satellite happened to look at their field less often; instead, thin
 evidence sends the case to a human.
 
-## 5. The 11 features the model scores with
+## 5. What the model reads
 
-These are the model's entire view of a farm. Each is computed from the plot's
-own radar time series (physics in `docs/sentinel1-feature-set.md`). Grouped
-by what they mean to a lender:
+Three inputs:
+
+1. **The radar curve itself**: the last two years of Sentinel-1 VH readings,
+   both orbits, on a 12-day grid (61 steps). This is new with the CNN: it
+   reads the shape of every season directly, rather than only the summaries
+   below. Credit analogy: reading the full monthly statement history instead
+   of a few ratios computed from it.
+2. **9 summary measurements** of the field's past seasons (listed below).
+3. **`prior_missed`** — how many past seasons the field failed to plant
+   (only seasons finished before the cutoff). Credit analogy: number of
+   previous delinquencies on file.
+
+The 9 measurements, each computed from the plot's own radar time series
+(physics in `docs/sentinel1-feature-set.md`), grouped by what they mean to a
+lender:
 
 **Productivity / activity**
 - **`cycles_per_year`** — how many cropping cycles per year (MADA target: 2).
-  The single strongest predictor. Credit meaning: land utilisation and
+  Credit meaning: land utilisation and
   income frequency; a plot cropping once a year in a double-cropping scheme
   earns half the income and signals water, capital, or tenure problems.
-- **`n_canonical_events`** — total cropping cycles observed across the whole
-  history (a volume-of-track-record measure; also feeds routing).
-- **`observed_years`** — length of the observation history in years. *Removed from the model 2026-10-04: identical for every plot at each cutoff, so it encoded the season, not the farm.*
+- *Removed as "clocks"* (they encoded the season, not the farm):
+  `observed_years` (2026-10-04) and `n_canonical_events` (2026-10-09; still
+  used by routing).
 
 **Crop vigor**
 - **`peak_amplitude_mean_db`** — typical radar signal at peak growth. Radar
@@ -162,34 +187,42 @@ predictability as about level)
 `obs_per_year`, `frac_low_confidence_seasons`, `longest_gap_days`. They
 describe how well the *satellite* saw the plot, not how the *farm* performs.
 
-## 6. "Key drivers", SHAP, and "impact magnitude"
+## 6. "Key drivers" and the "what if typical" chart
 
-Each scored plot shows its **top 3 drivers** — the features that pushed
-*this particular plot's* score most, with direction:
+Each scored plot shows its **top drivers** — the inputs that moved *this
+particular plot's* score most, with direction:
 
-- "…**is a contributing risk factor**" — pushed the probability **up**;
-- "…**supports a lower risk assessment**" — pushed it **down**;
-- **impact magnitude** — how hard it pushed (in probability-ish units;
-  compare sizes within one plot, don't over-read the absolute number).
+- "…**is a contributing risk factor**" — pushed the score **up**;
+- "…**supports a lower risk assessment**" — pushed it **down**.
 
-The machinery is **SHAP (SHapley Additive exPlanations)**: a game-theoretic
-attribution that splits a prediction into per-feature contributions, so
-"the model said 41%" becomes "41% *because* cropping frequency is low (+)
-and peak vigor is steady (−)." This is per-plot, not global: the same
-feature can raise one farm's risk and lower another's.
+**How they are computed (since 2026-10-12): occlusion against a typical
+field.** The model is re-run with one part of the input swapped for a typical
+value, and the change in score is that part's contribution:
 
-**`excluded_drivers.json`**: one feature (`observed_years`) is barred from
-the driver display in this batch because it has near-zero variance across
-the 300 plots — every plot has essentially the same history length, so it
-cannot explain why any plot differs from another *today*, even if SHAP
-attributes weight to it. Filtering it is an honesty measure, not cosmetics.
+- the two-year radar curve is cut into **8 stretches of about 3 months**; each
+  stretch in turn is replaced by the per-date median curve of today's fields.
+  A driver such as "the radar record for Oct 2024 to Dec 2024" means that
+  stretch of this field's curve moved its score;
+- each of the 10 measurements in turn is set to its training average.
+
+The case file shows the top 10 as bars in percentage points ("what if only
+this part were typical?").
+
+**These contributions do not add up to the score.** The earlier XGBoost
+explanations (SHAP) were additive; occlusion is not, because the network
+combines inputs. Compare sizes within one plot; don't sum them. Credit
+analogy: "if this applicant's 2024 statements looked like an average
+customer's, their score would drop by 6 points", asked one item at a time.
+
+Stored in `data/scores/contributions.csv`; the `driver_k_shap` columns in
+`scores.csv` keep their old names but hold these values.
 
 ## 7. The narrative report
 
 The paragraph of prose per plot is generated by a **deterministic template**
 (`src/canopy/reports/narrative.py`) — every number is copied from the scored
-row, every directional phrase derived from the sign of that feature's SHAP
-value. **There is no LLM in this path.** An LLM inventing a credit-decision
+row, every directional phrase derived from the sign of that input's
+contribution. **There is no LLM in this path.** An LLM inventing a credit-decision
 justification is a regulatory nightmare, so the design makes hallucination
 *structurally impossible* rather than policy-forbidden. (An optional
 LLM "polish" pass exists behind an API-key check and may only reword tone —
@@ -199,25 +232,26 @@ never exercised.)
 **Faithfulness test** (`tests/test_narrative_faithfulness.py`, 9 tests, runs
 inside the batch pipeline and *blocks* completion on failure): machine-checks
 that every number in every narrative matches the underlying data, that
-directional phrases match SHAP signs, and that manual-review narratives
+directional phrases match contribution signs, and that manual-review narratives
 contain no score. This is the thesis line: *the system's explanations are
 tested, not trusted.*
 
 **`TODO(user): Bahasa Malaysia translation`** — a deliberate placeholder
 marking where the BM farmer/officer-facing text goes; documented future work.
 
-## 8. The three worked examples
+## 8. The worked examples
 
-Hand-picked plots demonstrating the three decision archetypes:
+The "How it works" tab walks through a few fields. Their labels are computed
+live from today's scores (since 2026-10-12), because fixed labels went stale:
 
-- **`mada_0117` — clear approve**: strong regular double-cropping, low
-  p_distress, drivers all favourable.
-- **`mada_0072` — clear flag**: routed to **manual review** — the headline
-  demo of "the model knows when not to answer": no score anywhere, just the
-  routing reason and a human hand-off.
-- **`mada_0086` — borderline**: mid-range probability with mixed drivers —
-  the case where SHAP earns its keep, because "42%" alone doesn't tell an
-  officer *what to go check*.
+- **`mada_0072`, `mada_0086`** — both **held back** under routing v2 (no
+  planting flood seen in either of the last two seasons). They demonstrate
+  "the model knows when not to answer": no score anywhere, just the reason
+  and a human hand-off.
+- **`mada_0117`** — scored; its rank among the 574 scored fields is shown live
+  (127th riskiest under the CNN on 2026-10-12).
+- **Today's riskiest and lowest-risk fields** — picked live, so the tab always
+  shows the two ends of the current book.
 
 ## 8b. "Check a plot" (added 2026-10-11)
 
@@ -279,13 +313,13 @@ A **PD-style model for a proxy of default**. The full mapping:
 |---|---|---|
 | Default event (90+ DPD) | Satellite-observed distress (proxy label) | **The one substitution everything rests on** |
 | PD | `p_distress` | Same mathematical object, different target |
-| Application data / bureau file | 11 radar features from the plot's own history | Complete |
-| Out-of-time validation | Two rolling temporal folds under a robustness harness, 584 plots (AUC ~0.64–0.67, with ranges) | Complete; 2025 seasons no longer untouched |
-| Adverse-action reasons | SHAP drivers + deterministic narrative | Complete, machine-tested |
+| Application data / bureau file | 2-year radar curve + 9 measurements + past missed seasons | Complete |
+| Out-of-time validation | Two test years under a robustness harness, plus a fresh cross-fitted hold-out on 4,756 unseen boxes (AUC 0.72 / 0.75) | Complete |
+| Adverse-action reasons | Occlusion drivers ("what if typical") + deterministic narrative | Complete, machine-tested |
 | Refer-to-underwriter rules | Confidence routing (manual_review) | Complete (demo thresholds) |
 | Scorecard scaling (300–850) | Not built | Trivial rescaling; add if a partner wants it |
 | Probability calibration | Not tuned | Standard post-processing (Platt/isotonic) |
-| Cutoff policy | Demo bins (15%/35%) | Needs a lender's economics |
+| Cutoff policy | Rank bands (top 10% / next 20%) and a decline-5% demo policy | Needs a lender's economics |
 | Validation against real repayment | **Missing** | The Agrobank aggregate-arrears ask |
 
 ### The load-bearing assumption
@@ -324,7 +358,8 @@ bureau file, no formal income record, often no collateral history. The
 relevant comparison is not "Canopy vs. a bank's scorecard" but "Canopy vs.
 nothing": a lender who currently declines all thin-file smallholders, or
 approves them blind. Against *that* baseline, a free-data signal that finds
-3.2× concentrations of next-season distress, explains itself per-farm, and
+about a quarter of next-season distress in its riskiest 5% (22% / 28% on the
+hold-out), explains itself per-farm, and
 abstains on thin evidence is a genuine underwriting input — an instrument
 for the unscorable, with a documented path to becoming a fully validated
 score.

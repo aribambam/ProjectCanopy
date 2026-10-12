@@ -9,6 +9,7 @@ server, not a batch step.
 Run:  .venv/bin/python notebooks/run_layer9.py
 """
 
+import argparse
 import json
 import subprocess
 import sys
@@ -22,16 +23,21 @@ import pandas as pd
 from canopy.data.plots import load_mada_candidates
 from canopy.reports.confidence import assign_routes
 from canopy.reports.narrative import render_narrative, risk_level
-from canopy.reports.scoring import N_TOP_DRIVERS, fit_served_model, score_plots
+from canopy.reports.scoring import (N_TOP_DRIVERS, SERVED_CNN_PATH, fit_served_cnn, load_served_cnn, score_plots,
+                                     serving_cutoff, serving_inputs)
 
 FEATURES_PATH = Path("data/features/agricultural_features_mada.csv")
 SCORES_DIR = Path("data/scores")
 FIGURES_MADA_DIR = Path("data/figures/mada")
 
+# Fields walked through in the docs. Picked under the July model as clear
+# approve / clear flag / borderline; those roles no longer hold (routing v2
+# holds back 0072 and 0086; the CNN ranks 0117 mid-pack), so they are tagged
+# neutrally and the dashboard shows each one's live rank instead.
 WORKED_EXAMPLES = {
-    "mada_0117": "clear_approve",
-    "mada_0072": "clear_flag",
-    "mada_0086": "borderline",
+    "mada_0117": "example",
+    "mada_0072": "example",
+    "mada_0086": "example",
 }
 
 
@@ -54,38 +60,39 @@ def routing_inputs(features_df):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--refit", action="store_true", help="retrain the served CNN")
+    args = ap.parse_args()
     SCORES_DIR.mkdir(parents=True, exist_ok=True)
     features_df = pd.read_csv(FEATURES_PATH)
     print(f"loaded features for {len(features_df)} plots")
 
     # === 9a: production-style scoring pass ===
     print("\n" + "=" * 60)
-    print("9a: production scoring pass")
+    print("9a: production scoring pass (CNN, adopted 2026-10-11)")
     print("=" * 60)
-    model, best = fit_served_model()
-    scored, excluded_drivers = score_plots(features_df, model)
+    if args.refit or not SERVED_CNN_PATH.exists():
+        model, meta = fit_served_cnn()
+    else:
+        model, meta = load_served_cnn()
+        print(f"  loaded {SERVED_CNN_PATH} (trained {meta['n_training_rows']} seasons, lead {meta['lead_days']} days); "
+              "--refit to retrain")
+    ts_by_plot = {p: pd.read_parquet(Path("data/timeseries") / f"{p}.parquet") for p in features_df["plot"]}
+    cutoff = serving_cutoff(ts_by_plot)
+    if str(cutoff.date()) != meta["serving_cutoff"]:
+        print(f"  WARNING: radar archive now ends {cutoff.date()}, model was trained for {meta['serving_cutoff']}; --refit")
+    seqs, scalars = serving_inputs(features_df, ts_by_plot, pd.read_csv("data/labels/season_labels.csv"), cutoff)
+    scored, contributions, excluded_drivers = score_plots(features_df, model, seqs, scalars, cutoff)
     (SCORES_DIR / "excluded_drivers.json").write_text(json.dumps({
         "excluded_features": excluded_drivers,
         "reason": "near-zero variance across this scoring batch (see scoring.py DRIVER_VARIANCE_FLOOR) "
-                  "-- can't explain why any plot differs from another today even if SHAP attributes weight to it.",
+                  "-- can't explain why any plot differs from another today.",
     }, indent=2))
     if excluded_drivers:
         print(f"  (excluded from driver display: {excluded_drivers} -- see data/scores/excluded_drivers.json)")
-
-    # keep the full per-feature SHAP matrix for the dashboard's top-5 chart
-    # (scores.csv itself only carries the top-3, per the plan). Same
-    # exclusion applied here so the detail view's bar chart can't show the
-    # excluded feature either -- api.py reads excluded_drivers.json to filter.
-    import shap
-
-    from canopy.models.dataset import AGRONOMIC_FEATURES
-
-    X = features_df[AGRONOMIC_FEATURES].to_numpy(dtype=float)
-    full_shap = np.mean([shap.TreeExplainer(m)(X).values for m in getattr(model, "models", [model])], axis=0)
-    shap_full_df = pd.DataFrame(full_shap, columns=AGRONOMIC_FEATURES)
-    shap_full_df.insert(0, "plot", features_df["plot"].to_numpy())
-    shap_full_df.to_csv(SCORES_DIR / "shap_full.csv", index=False)
-    print(f"wrote {SCORES_DIR / 'shap_full.csv'}")
+    # every part's contribution, for the dashboard's case-file chart
+    contributions.to_csv(SCORES_DIR / "contributions.csv", index=False)
+    print(f"wrote {SCORES_DIR / 'contributions.csv'} (curve stretches + measurements, log-odds vs a typical field)")
 
     # === 9b: confidence routing ===
     print("\n" + "=" * 60)
@@ -106,6 +113,8 @@ def main():
     narratives = {}
     final_rows = []
     for _, row in merged.iterrows():
+        # driver_*_shap keeps its old column name; since 2026-10-11 it holds the
+        # CNN's contribution (log-odds change vs a typical field, scoring.score_plots).
         drivers = [
             {"feature": row[f"driver_{i}_feature"], "shap_value": row[f"driver_{i}_shap"]}
             for i in range(1, N_TOP_DRIVERS + 1)

@@ -267,7 +267,7 @@ def _bootstrap(y, prob, windows, plots, n: int, seed: int = 0) -> dict:
 
 
 def evaluate_folds(training: pd.DataFrame, features=AGRONOMIC_FEATURES, test_training: pd.DataFrame = None,
-                   model: str = PRODUCTION_MODEL, bootstrap: int = 0) -> list:
+                   model: str = PRODUCTION_MODEL, bootstrap: int = 0, keep_predictions: bool = False) -> list:
     """Per rolling fold: fit on the fold's training windows, one evaluation on
     its test windows.
 
@@ -275,6 +275,8 @@ def evaluate_folds(training: pd.DataFrame, features=AGRONOMIC_FEATURES, test_tra
     standard labels), so a training-time label rule can't make the test easier.
     bootstrap: field-cluster bootstrap resamples for sampling CIs (0 = none;
     the harness uses it on the un-jittered run).
+    keep_predictions: also return each fold's test predictions under
+    "_predictions" (a DataFrame), for paired comparisons between models.
 
     Reported per population (POPULATIONS; suffix _served / _active, none for
     all): within-season AUC averaged equally over test windows (auc_within)
@@ -325,6 +327,9 @@ def evaluate_folds(training: pd.DataFrame, features=AGRONOMIC_FEATURES, test_tra
             })
             if bootstrap and pop in ("all", "served"):
                 row.update({f"{k}{sfx}": v for k, v in _bootstrap(y, p, w, test["plot"].to_numpy()[mask], bootstrap).items()})
+        if keep_predictions:
+            row["_predictions"] = pd.DataFrame({"plot": test["plot"], "window_id": windows, "y": y_te, "prob": prob,
+                                                "flag": flags, "served": _population_masks(test)["served"]})
         out.append(row)
     return out
 
@@ -401,6 +406,8 @@ class VariantTables:
     features: list
     shifts: dict
     n_grey: int
+    windows: list = None       # detected regional windows (before renaming to reference slots)
+    mapping: dict = None       # {detected window id: reference slot id}
 
 
 def add_label_history(table: pd.DataFrame, labels: pd.DataFrame) -> None:
@@ -460,7 +467,8 @@ def variant_tables(v: Variant, sigma_db: float, seed: int) -> VariantTables:
     mapping, shifts = reference_mapping(windows, reference=EXTENDED_REFERENCE_WINDOW_IDS + REFERENCE_WINDOW_IDS)
     _rename_windows([standard, train_tab], mapping)
     feats = [f for f in AGRONOMIC_FEATURES if f not in v.drop_features] + list(v.add_features)
-    return VariantTables(plots, feat_ts, feat_seasons, labels, standard, train_tab, feats, shifts, n_grey)
+    return VariantTables(plots, feat_ts, feat_seasons, labels, standard, train_tab, feats, shifts, n_grey,
+                         windows, mapping)
 
 
 def run_variant(v: Variant, sigma_db: float, seed: int) -> list:

@@ -2,10 +2,11 @@
 
 Runs against the real scoring artifacts under data/ (gitignored), so it is
 skipped when run_layer9.py has not been run. Asserts: (a) a manual_review
-plot never receives a score, rank, band or SHAP values from any endpoint --
-shap_full.csv does hold rows for those plots, so this is a live risk, not a
-formality; (b) the case-file waterfall is faithful: base + sum(SHAP) maps back
-to the served score exactly; (c) risk ranks are a complete 1..n ordering by
+plot never receives a score, rank, band or contributions from any endpoint --
+contributions.csv does hold rows for those plots, so this is a live risk, not
+a formality; (b) the case file's contributions and drivers are faithful to the
+scoring artifacts (since 2026-10-11 the CNN's contributions, which -- unlike
+tree SHAP -- do not sum to the score, so the old base + sum check is replaced); (c) risk ranks are a complete 1..n ordering by
 score; (d) the land check carries the sampling-time cropland share.
 """
 
@@ -42,7 +43,7 @@ def test_portfolio_withholds_scores_for_manual_review():
 def test_case_file_withholds_scores_for_manual_review():
     for p in WITHHELD:
         case = client.get(f"/api/plots/{p['plot']}/case").json()
-        for k in ("p_distress", "risk_level", "risk_rank", "shap", "shap_base_logodds"):
+        for k in ("p_distress", "risk_level", "risk_rank", "contributions"):
             assert k not in case, f"{p['plot']} case file leaks {k}"
         # "%" alone is legitimate here (the routing reason cites a rank cut,
         # e.g. "worst 9%"); what must never appear is a risk figure.
@@ -50,11 +51,20 @@ def test_case_file_withholds_scores_for_manual_review():
         assert not any(lvl in case["narrative_text"] for lvl in ("Low risk", "Moderate risk", "Elevated risk"))
 
 
-def test_waterfall_sums_to_served_score():
+def test_case_contributions_match_scoring_artifacts():
+    import pandas as pd
+    contrib = pd.read_csv("data/scores/contributions.csv").set_index("plot")
+    scores = pd.read_csv("data/scores/scores.csv").set_index("plot")
     for p in SCORED[::9]:
         case = client.get(f"/api/plots/{p['plot']}/case").json()
-        logodds = case["shap_base_logodds"] + sum(s["logodds"] for s in case["shap"])
-        assert math.isclose(1 / (1 + math.exp(-logodds)), case["p_distress"], abs_tol=5e-5)
+        assert math.isclose(case["p_distress"], round(float(scores.at[p["plot"], "p_distress"]), 4))
+        got = {c["feature"]: c["logodds"] for c in case["contributions"]}
+        assert set(got) == set(contrib.columns)
+        for f, v in got.items():
+            assert math.isclose(v, float(contrib.at[p["plot"], f]), rel_tol=1e-9, abs_tol=1e-12)
+        # the portfolio's top driver is the case file's largest eligible contribution
+        assert p["top_driver"] == scores.at[p["plot"], "driver_1_feature"]
+        assert math.isclose(got[p["top_driver"]], p["top_driver_shap"], abs_tol=5e-5)
 
 
 def test_risk_ranks_order_scores():

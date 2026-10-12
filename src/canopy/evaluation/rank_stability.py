@@ -46,7 +46,7 @@ from canopy.evaluation.robustness import FOLDS, Variant, variant_tables
 from canopy.labels.training import assert_no_leakage, compute_trailing_features
 from canopy.models.dataset import EXCLUDED_WINDOW, X_y
 from canopy.evaluation.robustness import PRODUCTION_MODEL, SELECTORS
-from canopy.reports.scoring import N_TOP_DRIVERS, score_plots
+from canopy.reports.scoring import N_TOP_DRIVERS, score_plots_tree as score_plots   # XGBoost run (IR 3.6, 2026-10-09)
 
 DECLINE_SHARE = 0.05
 CORE_SHARE = 0.80

@@ -4,7 +4,9 @@ DETERMINISTIC TEMPLATE CORE — this is a regulated-industry design choice.
 Every number in the rendered narrative is copied directly from the scored
 row (scores.csv / confidence routing output); every directional phrase
 ("contributing risk factor" vs. "supports a lower risk assessment") is
-derived directly from the sign of that specific feature's SHAP value.
+derived directly from the sign of that specific driver's contribution
+(SHAP value under the old tree model; since 2026-10-11, the CNN's change in
+log-odds when that part is replaced by a typical field's -- same sign rule).
 There is no LLM anywhere in this path, and none is needed for it to work —
 an LLM hallucinating a credit-decision justification is a regulatory
 nightmare, so this design makes that structurally impossible rather than
@@ -18,6 +20,8 @@ output ships as-is: it is the deliverable, not a fallback.
 """
 
 import os
+
+import pandas as pd
 
 RISK_BINS = [(0.15, "Low"), (0.35, "Moderate"), (1.01, "Elevated")]  # demo thresholds, not tuned
 # Since 2026-10-09 production bands are RANK-based (share of scored fields at or
@@ -39,7 +43,18 @@ FEATURE_DESCRIPTIONS = {
     "n_canonical_events": "number of observed cropping cycles on record",
     "observed_years": "length of the satellite observation history",
     "calendar_synchrony_days": "alignment with the regional planting calendar",
+    "prior_missed": "number of earlier seasons left unplanted",
 }
+
+
+def describe_feature(feature: str) -> str:
+    """Plain-language name. Radar-curve stretches (CNN explanations, since
+    2026-10-11) are named radar_<first day>_<last day>."""
+    if feature.startswith("radar_"):
+        _, d0, d1 = feature.split("_")
+        fmt = lambda d: pd.Timestamp(d).strftime("%b %Y")
+        return f"the radar record for {fmt(d0)} to {fmt(d1)}"
+    return FEATURE_DESCRIPTIONS.get(feature, feature)
 
 RISK_FACTOR_PHRASE = "is a contributing risk factor"
 LOWER_RISK_PHRASE = "supports a lower risk assessment"
@@ -62,7 +77,7 @@ def risk_level(p_distress: float, risk_share: float = None) -> str:
 
 
 def driver_phrase(feature: str, shap_value: float) -> str:
-    desc = FEATURE_DESCRIPTIONS.get(feature, feature)
+    desc = describe_feature(feature)
     if shap_value > 0:
         return f"{desc} {RISK_FACTOR_PHRASE}"
     if shap_value < 0:

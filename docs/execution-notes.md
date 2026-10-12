@@ -2220,3 +2220,213 @@ Full write-up in the student's notes ("Boundary Problem Report").
 - Tests: `tests/test_planting.py` (9, synthetic radar), `tests/test_check_plot.py` (7, Earth Engine
   stubbed). Suite: 60 passed.
 - Glossary section 8b added. Not shown yet: plot-level Sentinel-2 greenness (pathway B as a visual).
+
+## 2026-10-11 — Model bake-off: six learners × two feature sets
+
+`notebooks/model_bakeoff.py`; candidates in `canopy/models/candidates.py`. Settings, metric and selection rule were
+fixed in the script header before any result. Production harness: 1 un-jittered run with field bootstrap,
+plus 20 jittered runs. Tables are built once per run, so the comparisons are paired. The self-check reproduced
+the 9 Oct headline exactly. The metric is bad-weighted within-season AUC on served fields. Fold 2025 has
+18 valid runs (2 dropped a window). `interpret-core` 0.7.8 was added for EBM; 0.6.9 fails on numpy 2.4.
+
+| Learner, features | 2024 (run range) | 2025 (run range) | Score | Beats production 2024 / 2025 | Catch @5% | Profit @5% |
+|---|---|---|---|---|---|---|
+| **Logistic + history (chosen)** | 0.588 (0.54–0.65) | 0.743 (0.70–0.78) | **0.666** | 8/20, 18/18 | 15% / 25% | −0.8% / +1.2% |
+| Elastic-net + history | 0.588 | 0.742 | 0.665 (tied) | 9/20, 18/18 | 16% / 24% | −0.7% / +1.0% |
+| Logistic, base | 0.595 | 0.708 | 0.651 | 11/20, 18/18 | 12% / 21% | −2.1% / −0.1% |
+| Elastic-net, base | 0.595 | 0.707 | 0.651 | 11/20, 18/18 | 12% / 20% | −2.1% / −0.2% |
+| EBM + history | 0.599 | 0.698 | 0.649 | 11/20, 18/18 | 16% / 22% | −0.6% / +0.3% |
+| EBM, base | 0.596 | 0.687 | 0.642 | 13/20, 17/18 | 15% / 19% | −1.0% / −0.5% |
+| Random forest + history | 0.608 | 0.667 | 0.638 | 16/20, 17/18 | 16% / 25% | −0.3% / +1.2% |
+| Random forest, base | 0.606 | 0.658 | 0.632 | 14/20, 18/18 | 14% / 21% | −1.2% / −0.1% |
+| Monotone XGBoost + history | 0.595 | 0.661 | 0.628 | 12/20, 17/18 | 17% / 23% | +0.1% / +0.6% |
+| Monotone XGBoost, base | 0.592 | 0.652 | 0.622 | 11/20, 16/18 | 16% / 20% | −0.5% / −0.4% |
+| Bagged XGBoost + history | 0.590 | 0.639 | 0.615 | 10/20, 16/18 | 15% / 22% | −0.8% / +0.3% |
+| Bagged XGBoost, base (production) | 0.588 (0.53–0.67) | 0.628 (0.56–0.69) | 0.608 | — | 14% / 19% | −1.5% / −0.6% |
+
+Chosen model, logistic + history: missed-season AUC 0.71 / 0.86 (production 0.70 / 0.73); weak-harvest AUC
+0.43 / 0.60 (production 0.45 / 0.51). Bootstrap 95% CI, un-jittered: 0.50–0.68 / 0.66–0.82.
+
+Reading:
+- 2024 is a tie for every learner (0.59–0.61); its sampling interval touches 0.5 for all of them.
+- 2025 separates them. Linear models with the history flag are best in every run, and every learner beats
+  production in most runs.
+- EBM is 0.017 behind the winner, outside the pre-set 0.010 tie margin.
+- The test years were reused, so this is a second look, not a clean hold-out. Production is unchanged
+  until the student decides.
+
+## 2026-10-11 — Deep-learning test: 1D CNN on the raw radar curve vs logistic regression
+
+Script: `notebooks/deep_bakeoff.py`. Model: `canopy/models/sequence.py`. Training-only boxes come from
+`notebooks/sample_dense_plots.py` and `extract_dense.py`.
+
+The adoption margin (0.02) and the data scale (~5,000 extra boxes) were chosen by the student before the
+test was built. Settings, metric and rule were fixed in the script header before any result.
+
+**Setup**
+- The test rows are unchanged: the 584 production boxes, 2024 / 2025 served fields, standard labels.
+- Training adds 4,756 new boxes: same recipe, a 333 m grid, none touching a production box. All 4,756 were
+  extracted with no errors.
+- The CNN reads the last 2 years of VH before the window start, both orbits, on a 12-day grid.
+- It is pre-trained without labels by filling in hidden stretches of the curve. Pre-training crops end no
+  later than the first test window.
+- It is then fine-tuned, with early stopping on held-out training fields, as an ensemble of 5.
+- Harness: as the model bake-off, 1 un-jittered run plus 20 jittered. The self-check reproduced the
+  bake-off's logistic + history run exactly.
+
+| Model | 2024 (run range) | 2025 (run range) | Score | Beats LR-584 2024 / 2025 | Catch @5% | Profit @5% |
+|---|---|---|---|---|---|---|
+| **CNN + 9 measurements + history** | 0.637 (0.58–0.70) | 0.831 (0.76–0.87) | **0.734** | 20/20, 18/18 | 16% / 45% | −0.7% / +7.6% |
+| CNN + history | 0.637 (0.57–0.72) | 0.819 (0.75–0.85) | 0.728 | 20/20, 17/18 | 13% / 46% | −1.9% / +8.0% |
+| Logistic + history, 584 + new boxes | 0.614 (0.57–0.67) | 0.731 (0.69–0.76) | 0.673 | 19/20, 4/18 | 18% / 24% | +0.5% / +1.0% |
+| Logistic + history, 584 boxes (bake-off winner) | 0.588 (0.54–0.65) | 0.743 (0.70–0.78) | 0.666 | — | 15% / 25% | −0.8% / +1.2% |
+
+Pre-set verdict: best deep 0.734 ≥ best linear 0.673 − 0.02 → **ADOPT cnn_seq_feat**. It cleared the
+linear model outright; the margin was not needed.
+
+The CNN + 9 measurements model also scored:
+- Missed-season AUC: 0.74 / 0.97 (LR-584: 0.71 / 0.86).
+- Weak-harvest AUC: 0.51 / 0.67 (LR-584: 0.43 / 0.60).
+- Field-bootstrap 95% CI, un-jittered: 0.58–0.73 / 0.67–0.86 (LR-584: 0.50–0.68 / 0.66–0.82).
+
+**Checks run after the result** (not pre-registered)
+
+1. Early land preparation. Could the CNN be seeing the season start in its last weeks of input?
+   - I reran the un-jittered run with every CNN curve and pre-training crop ending 0 / 30 / 60 / 90 days
+     before the window start.
+   - CNN + 9 measurements served AUC: 0.652 / 0.772 at 0 days; 0.633 / 0.779 at 30; 0.651 / 0.802 at 60;
+     0.667 / 0.823 at 90.
+   - The edge does not shrink when the last three months are removed, so it is not reading early
+     preparation.
+   - Also, at the window start missed and planted fields have the same median minimum VH (about −18 dB, no
+     flood). On its own that number scores AUC 0.26–0.63, with inconsistent direction.
+   - Output: `data/evaluation/deep_bakeoff_lead_check.csv`.
+2. Paired field bootstrap of the difference (un-jittered, served, 1,000 resamples, same fields for both
+   models):
+   - CNN + 9 measurements minus LR-584: 2024 −0.016 to +0.150 (above 0 in 93% of resamples); 2025 −0.052
+     to +0.094 (74%).
+   - CNN alone minus LR-584: 2024 +0.001 to +0.172 (97%); 2025 −0.053 to +0.097 (75%).
+   - The jitter "wins" (20/20) show stability under radar noise, not under sampling. On sampling alone the
+     gap is likely but not proven, with only about 26 missed seasons per test year.
+   - Output: `data/evaluation/deep_bakeoff_predictions_{2024,2025}.csv`.
+3. The un-jittered 2025 CNN score (0.77) sits at the low end of its jittered range (0.75–0.87). The
+   jittered mean is the pre-set metric; both are reported.
+
+Adding the new boxes to logistic regression did not help it (2025 got worse, CI −0.061 to −0.004). The
+gain comes from the network reading the curve, not from the extra data alone. The test years were reused,
+so this is a second look, not a clean hold-out. Production is unchanged until the student decides.
+
+## 2026-10-11 — Fresh hold-out for the CNN (cross-fitted on the 4,756 training-only boxes)
+
+Script: `notebooks/deep_holdout.py`. The design and the pass rule were written into its header before the run.
+The student chose the rule; the adoption decision was already made, so this result is what gets reported.
+
+**Setup**
+- The 4,756 new boxes are grouped into 69 tiles of ~5 km, dealt with a fixed seed into halves A (31 tiles,
+  2,355 boxes) and B (38 tiles, 2,401 boxes).
+- For each half: train on the 584 + the other half, pre-train the encoder on those series only, and score
+  this half.
+- Every new box is scored once, by models that never saw its labels or radar. Nobody had looked at results
+  on these boxes before.
+- Served test rows: 9,118 (2024) / 8,920 (2025). Bad seasons: 331 / 356; of these, missed: 238 / 171. That
+  is about 8× the bad seasons in the 584-box test.
+
+| Model | 2024 un-jittered (jittered range) | 2025 un-jittered (jittered range) | Missed AUC | Catch @5% | Profit @5% |
+|---|---|---|---|---|---|
+| **CNN + 9 measurements + history (adopted)** | 0.712 (0.68–0.72) | 0.760 (0.75–0.79) | 0.78 / 0.90 | 22% / 30% | +1.6% / +6.2% |
+| CNN + history | 0.691 (0.69–0.72) | 0.742 (0.74–0.77) | 0.77 / 0.90 | 22% / 28% | +1.6% / +5.0% |
+| Logistic + history, 584 + other half | 0.696 (0.68–0.70) | 0.661 (0.66–0.67) | 0.76 / 0.82 | 18% / 20% | 0.0% / +1.7% |
+| Logistic + history, 584 | 0.673 (0.64–0.70) | 0.678 (0.67–0.68) | 0.72 / 0.80 | 18% / 20% | +0.2% / +1.4% |
+
+Paired tile bootstrap, un-jittered, 1,000 resamples (95% interval, share of resamples above 0):
+
+| Comparison | 2024 | 2025 |
+|---|---|---|
+| CNN + 9 measurements − LR-584 | +0.005 to +0.073 (99%) | +0.033 to +0.132 (100%) |
+| CNN + 9 measurements − LR-all | −0.009 to +0.040 (90%) | +0.051 to +0.150 (100%) |
+| CNN alone − LR-584 | −0.017 to +0.059 (83%) | +0.018 to +0.112 (100%) |
+| CNN alone − LR-all | −0.034 to +0.025 (38%) | +0.039 to +0.125 (100%) |
+| LR-all − LR-584 | +0.005 to +0.042 (99%) | −0.043 to +0.006 (7%) |
+
+**Pre-set verdict: NOT CONFIRMED.** Three of the four required intervals clear zero. The exception is 2024
+against logistic trained on the larger data, whose lower bound is −0.009.
+
+Reading:
+- **2025:** the CNN is better than either logistic model beyond reasonable sampling doubt.
+- **2024:** it is better than the 584-trained logistic model, and probably, but not provably, better than
+  the larger-data logistic model (point gap +0.016).
+- On fresh fields the CNN scores lower than on the 584 test boxes in 2025 (0.76 vs 0.83 jittered mean), but
+  it still ranks first in both years.
+- The 0.97 missed-season AUC from the 584-box test did not carry over; it is 0.90 here.
+- The verdict is reported as is, with no change to the rule after seeing the result.
+
+## 2026-10-12 — Production switched to the CNN (decision of 2026-10-11)
+
+**Serving phase.** The radar archive ends 2026-06-28. The next planting window starts around 90 days later,
+so the served model is trained on curves ending 90 days before each window. The rule was fixed in the
+`notebooks/deep_holdout.py` header before the run: serve the 90-day model if its fresh hold-out score is no
+more than 0.02 below the 0-day model's.
+
+| | 2024 | 2025 | Mean |
+|---|---|---|---|
+| 0-day | 0.712 | 0.760 | 0.736 |
+| 90-day | 0.720 | 0.746 | 0.733 |
+
+- The 90-day model is 0.003 below, within the margin, so production serves the 90-day model.
+- Its paired check gives the same verdict: NOT CONFIRMED.
+  - 2025: above zero against both logistic models (+0.010 to +0.124; +0.034 to +0.132).
+  - 2024: above zero against the 584-box logistic (+0.013 to +0.078); against the larger-data logistic
+    −0.002 to +0.050.
+- Decline-5%, mean of jittered runs: catches 22% / 28% of bad seasons; profit change +1.6% / +4.6%.
+- Output: `data/evaluation/deep_holdout_*_lead90.csv`.
+
+**Served model** (`reports/scoring.py`, `fit_served_cnn`): trained on every labelled season of the 584
+production boxes and the 4,756 training-only boxes. The 2022-10-04 window is left out, as before.
+
+| Item | Value |
+|---|---|
+| Training seasons | 30,511 (1,535 bad) |
+| Boxes | 5,312 |
+| Pre-training | label-free, on 5,340 series, readings before 2026-06-29 |
+| Ensemble | 5 networks |
+| Fit time | 15 minutes |
+| Saved model | `data/models/cnn_served.pt` + `.meta.json` |
+| Retrain | `run_layer9.py` loads the saved model; `--refit` retrains |
+
+**Serving inputs.**
+- The curve is the 2 years before 2026-06-29.
+- The 9 measurements come from `agricultural_features_mada.csv`. They match a fresh `serving_features` run
+  exactly.
+- `prior_missed` counts missed seasons in windows that ended before the cutoff.
+- The harness labels and `data/labels/season_labels.csv` are identical (5,518 seasons; no differences in
+  label, reason or dates).
+
+**Explanations** (`sequence.explain`). Occlusion against a typical field:
+- The 2-year curve is cut into 8 stretches of about 3 months. Each stretch is replaced in turn by the
+  per-date median curve of today's fields, and the score is recomputed.
+- Each measurement is set in turn to its training average.
+- A contribution is the change in log-odds. These are NOT additive, unlike tree SHAP.
+
+**Dashboard and files.**
+- `contributions.csv` replaces `shap_full.csv`. The `driver_*_shap` columns in `scores.csv` keep their
+  names but now hold the CNN contributions.
+- The case file's step 5 waterfall is replaced by a "what if only this part were typical" bar chart (top
+  10, in percentage points).
+- The portfolio's tested decline-5% outcome now comes from the 90-day hold-out (CNN, jittered mean).
+- The "How it works" model card is rewritten for the CNN and the hold-out.
+- The example-field labels are now computed live. "Clear approve / clear flag / borderline" had been stale
+  since routing v2 held back 0072 and 0086; under the CNN, 0117 ranks 127 of 574.
+
+**Checks.**
+- 70 tests pass. New: `tests/test_served_cnn.py`. The dashboard API test now checks that contributions
+  match the files, in place of the waterfall sum.
+- Live outputs match the scratchpad dry run byte for byte.
+- Headless Chrome: desktop, dark and 400 px all render; no page overflow; no errors except the favicon 404.
+
+**Today's list changes almost completely.** Spearman correlation between the old XGBoost scores and the CNN
+on today's fields is 0.14. The most common #1 drivers are radar stretches (Oct–Dec 2024: 134 fields;
+Sep 2025–Jan 2026: 97).
+
+**Not redone for the CNN.** `rank_stability.py` (IR 3.6) still measures the XGBoost run of 2026-10-09; it
+imports the tree path as `score_plots_tree`. The mid-season monitoring score (`run_monitoring.py`) is
+unchanged.

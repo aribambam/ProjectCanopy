@@ -19,13 +19,19 @@ const FEATURES = {
   n_canonical_events:          {name:"Seasons on record",              unit:"",       dp:0, mean:"Total cropping seasons seen since 2021."},
   observed_years:              {name:"Length of satellite record",     unit:"years",  dp:1, mean:"Identical for every field in this batch, so it cannot tell fields apart."},
   calendar_synchrony_days:     {name:"Days off the irrigation schedule", unit:"days", dp:1, mean:"How far planting strays from the regional schedule."},
+  prior_missed:                {name:"Earlier seasons left unplanted",  unit:"",       dp:0, mean:"How many earlier seasons the field showed no planting, from its own record."},
 };
 const REASONS = {
   amplitude_shortfall: "crop grew far less than usual",
   missed_season: "season not planted",
   flood_damage: "flood during growth",
 };
-const fname = f => (FEATURES[f] || {name:f}).name;
+/* CNN explanations name radar-curve stretches radar_<first day>_<last day>. */
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const monthYear = d => `${MONTHS[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
+const fname = f => f.startsWith("radar_")
+  ? `Radar, ${monthYear(f.split("_")[1])} – ${monthYear(f.split("_")[2])}`
+  : (FEATURES[f] || {name:f}).name;
 const fmt = (v, dp) => v == null ? "–" : Number(v).toFixed(dp);
 const pct = (p, dp=1) => (p * 100).toFixed(dp) + "%";
 const sigmoid = x => 1 / (1 + Math.exp(-x));
@@ -369,7 +375,7 @@ async function renderCase(name){
   const scored = c.route === "auto";
   const d = decisionFor(P.plots.find(p => p.plot === name));
   const lastObs = c.radar.length ? c.radar.map(r => r.date).sort().pop() : null;
-  const topShap = scored ? [...c.shap].filter(s => !isConstant(c, s.feature)).sort((a,b) => Math.abs(b.logodds) - Math.abs(a.logodds)).slice(0, 2) : [];
+  const topShap = scored ? [...c.contributions].filter(s => !isConstant(c, s.feature)).sort((a,b) => Math.abs(b.logodds) - Math.abs(a.logodds)).slice(0, 2) : [];
 
   const answers = scored ? `
     <div class="answers">
@@ -429,9 +435,9 @@ async function renderCase(name){
     </div></section>
     <section class="card step"><span class="n">5</span><div class="body">
       ${scored ? `<h2>How the model weighed it</h2>
-      <p class="lede">The model starts every field at the same point and then each measurement pushes the score up (raises risk) or down (lowers risk). The bars add up exactly to this field's score.</p>
+      <p class="lede">The model is a neural network that reads this field's last two years of radar (step 2) directly, together with the measurements (step 4) and the number of earlier seasons left unplanted. To see what drove the score, each part is swapped in turn for a typical field's and the score worked out again. Each bar is how far the score would move if only that part were typical: orange parts raise this field's risk, teal parts lower it. Radar stretches are about three months each.</p>
       <div class="chart-wrap" id="wf"></div>
-      <p class="note">The starting point is about 50% because the model was trained with bad seasons weighted up to balance the good ones (<code>scale_pos_weight</code>). That is why raw scores run high, and why fields are compared by rank, not by the raw percentage. Calibrating the score is planned.</p>`
+      <p class="note">Unlike points on a scorecard, these bars do not add up to the score: each one answers "what if only this part were typical?". The ten largest are shown. Raw scores run high because bad seasons were weighted up in training, which is why fields are compared by rank, not by the raw percentage.</p>`
       : `<h2>Why the model did not score it</h2>
       <div class="held"><p>${esc(c.route_reasons)}.</p>
       <p class="sub">Scoring would mean judging this farmer on thin evidence. A farmer should not get a worse score just because the satellite saw their field less often, so the case goes to a person instead.</p></div>`}
@@ -446,7 +452,7 @@ async function renderCase(name){
   drawRadar(c);
   document.getElementById("tl-load").addEventListener("click", () => loadTimelapse(c));
   drawMeasurements(c);
-  if (scored) drawWaterfall(c);
+  if (scored) drawContributions(c);
 }
 
 function isConstant(c, f){ const m = c.measurements.find(x => x.feature === f); return m && m.constant_in_batch; }
@@ -540,39 +546,31 @@ function drawMeasurements(c){
   document.getElementById("meas").innerHTML = s;
 }
 
-function drawWaterfall(c){
-  const rows = [...c.shap].sort((a, b) => Math.abs(b.logodds) - Math.abs(a.logodds));
-  const rowH = 30, labelW = 270, W = 1000, padR = 70, top = 34;
-  const H = top + (rows.length + 2) * rowH + 30;
-  let cum = c.shap_base_logodds;
-  const steps = rows.map(r => { const a = cum; cum += r.logodds; return {...r, a, b:cum}; });
-  const all = [c.shap_base_logodds, ...steps.map(s => s.b)];
-  const lo = Math.min(...all) - .25, hi = Math.max(...all) + .25;
-  const x = v => labelW + (v - lo) / (hi - lo) * (W - labelW - padR);
-  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="How each measurement moved this field's score from the 50% starting point to ${pct(c.p_distress)}">`;
-  [.05,.1,.2,.3,.4,.5,.6,.7,.8,.9].filter(p => logit(p) >= lo && logit(p) <= hi).forEach(p => {
-    const xx = x(logit(p));
-    s += `<line class="grid" x1="${xx}" x2="${xx}" y1="${top-8}" y2="${H-30}"/><text x="${xx}" y="${top-14}" text-anchor="middle">${pct(p,0)}</text>`;
+function drawContributions(c){
+  const lp = logit(c.p_distress);
+  const rows = [...c.contributions]
+    .map(r => ({...r, pts: (c.p_distress - sigmoid(lp - r.logodds)) * 100}))
+    .sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts)).slice(0, 10);
+  const rowH = 30, labelW = 290, W = 1000, padR = 84, top = 30;
+  const H = top + rows.length * rowH + 12;
+  const m = Math.max(0.5, ...rows.map(r => Math.abs(r.pts))) * 1.08;
+  const half = (W - labelW - padR) / 2, x0 = labelW + half;
+  const x = v => x0 + v / m * half;
+  const step = [0.5, 1, 2, 5, 10, 20, 50].find(t => m / t <= 3) || 50;
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="How far this field's score of ${pct(c.p_distress)} would move if each part were typical">`;
+  for (let v = -Math.floor(m / step) * step; v <= m; v += step) {
+    s += `<line class="grid" x1="${x(v)}" x2="${x(v)}" y1="${top-6}" y2="${H-8}"/><text x="${x(v)}" y="${top-12}" text-anchor="middle">${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)}${v ? " pts" : ""}</text>`;
+  }
+  rows.forEach((r, i) => {
+    const yy = top + i * rowH, constant = isConstant(c, r.feature);
+    const fill = constant ? "var(--muted)" : r.pts > 0 ? "var(--up)" : "var(--down)";
+    const x1 = Math.min(x(0), x(r.pts)), w = Math.max(2, Math.abs(x(r.pts) - x(0)));
+    s += `<text x="${labelW-12}" y="${yy+19}" text-anchor="end" style="fill:var(--ink)">${esc(fname(r.feature))}${constant ? " *" : ""}</text>
+      <rect x="${x1}" y="${yy+6}" width="${w}" height="${rowH-12}" rx="3" fill="${fill}"><title>If this part were typical, the score would be ${pct(sigmoid(lp - r.logodds))} instead of ${pct(c.p_distress)}</title></rect>
+      <text x="${x(Math.max(0, r.pts)) + 6}" y="${yy+19}">${r.pts >= 0 ? "+" : "−"}${Math.abs(r.pts).toFixed(1)} pts</text>`;
   });
-  const bar = (i, a, b, fill, label, valTxt, extra="") => {
-    const yy = top + i * rowH, x1 = Math.min(x(a), x(b)), w = Math.max(2, Math.abs(x(b) - x(a)));
-    return `<text x="${labelW-12}" y="${yy+19}" text-anchor="end" style="fill:var(--ink)">${label}</text>
-      <rect x="${x1}" y="${yy+6}" width="${w}" height="${rowH-12}" rx="3" fill="${fill}" ${extra}/>
-      <text x="${Math.max(x(a), x(b)) + 6}" y="${yy+19}">${valTxt}</text>`;
-  };
-  s += bar(0, lo, c.shap_base_logodds, "var(--muted)", "Starting point (every field)", pct(sigmoid(c.shap_base_logodds), 0));
-  steps.forEach((st, i) => {
-    const constant = isConstant(c, st.feature);
-    const fill = constant ? "var(--muted)" : st.logodds > 0 ? "var(--up)" : "var(--down)";
-    const label = esc(fname(st.feature)) + (constant ? " *" : "");
-    const delta = sigmoid(st.b) - sigmoid(st.a);
-    s += `<line x1="${x(st.a)}" x2="${x(st.a)}" y1="${top + i*rowH + 4}" y2="${top + (i+1)*rowH + 6}" stroke="var(--faint)" stroke-dasharray="2 2"/>`;
-    s += bar(i + 1, st.a, st.b, fill, label, (delta >= 0 ? "+" : "−") + Math.abs(delta * 100).toFixed(1) + " pts");
-  });
-  const fy = rows.length + 1;
-  s += bar(fy, lo, c.shap_base_logodds + rows.reduce((t, r) => t + r.logodds, 0), "var(--ink)", "<tspan font-weight='600'>This field's score</tspan>", `<tspan style="fill:var(--ink)" font-weight="600">${pct(c.p_distress)}</tspan>`);
-  s += `</svg>`;
-  s += `<p class="note">Orange bars raise risk, teal bars lower it, in the order of how much they moved the score. "pts" are percentage points at that step. * Same value for every field: this bar shows up on every case file and cannot explain why one field differs from another. It is under review in the agronomic agreement check.</p>`;
+  s += `<line x1="${x0}" x2="${x0}" y1="${top-6}" y2="${H-8}" stroke="var(--faint)"/></svg>`;
+  if (rows.some(r => isConstant(c, r.feature))) s += `<p class="note">* Same value for every field today, so it cannot explain why one field differs from another.</p>`;
   document.getElementById("wf").innerHTML = s;
 }
 

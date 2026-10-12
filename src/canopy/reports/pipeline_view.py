@@ -25,7 +25,27 @@ TIMESERIES_DIR = Path("data/timeseries")
 TRAINING_TABLE = Path("data/training/training_table.csv")
 LABELS_PATH = Path("data/labels/season_labels.csv")
 METRICS_PATH = Path("data/models/metrics.json")
-SERVED_META = Path("data/models/xgboost_11feat.meta.json")
+SERVED_META = Path("data/models/cnn_served.meta.json")      # the CNN since 2026-10-11
+HOLDOUT_RUNS = "data/evaluation/deep_holdout_runs{sfx}.csv"
+
+
+def _holdout_summary(lead_days: int) -> dict:
+    """Fresh hold-out (notebooks/deep_holdout.py) for the served configuration:
+    per year, the un-jittered score and the jittered runs' range, for the CNN
+    and the logistic baseline it was compared with."""
+    path = Path(HOLDOUT_RUNS.format(sfx=f"_lead{lead_days}" if lead_days else ""))
+    if not path.exists():
+        return {}
+    h = pd.read_csv(path, dtype={"fold": str})
+    out = {}
+    for v in ("cnn_seq_feat", "lr_hist_584", "lr_hist_all"):
+        out[v] = {}
+        for f, g in h[h["variant"] == v].groupby("fold"):
+            det, jit = g[g["sigma_db"] == 0], g[g["sigma_db"] > 0]["auc_within_w_served"]
+            out[v][f] = {"auc": float(det["auc_within_w_served"].iloc[0]), "lo": float(jit.min()), "hi": float(jit.max()),
+                         "caught_5": float(det["caught_5_served"].iloc[0]), "bad": int(det["test_pos_served"].iloc[0]),
+                         "rows": int(det["test_n_served"].iloc[0])}
+    return out
 
 
 def _d(ts):
@@ -173,7 +193,8 @@ def pipeline_for(plot: str) -> dict:
             "holdout_hyperparams": metrics["ablation_2_exclude_obs_quality"]["xgb_best"],
             "holdout_auc": metrics["ablation_2_exclude_obs_quality"]["test_metrics"]["auc_roc"],
             "holdout_pr_auc": metrics["ablation_2_exclude_obs_quality"]["test_metrics"]["pr_auc"],
-            "served_rows": served["n_training_rows"], "served_hyperparams": served["best_hyperparams"],
+            "served_rows": served["n_training_rows"], "served": served,
+            "holdout": _holdout_summary(served.get("lead_days", 0)),
             "feature_columns": feature_cols,
             "dropped_obs_quality": list(D.OBS_QUALITY_FEATURES),
             "dropped_time_proxy": list(D.TIME_PROXY_FEATURES),

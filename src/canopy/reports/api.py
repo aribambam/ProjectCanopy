@@ -29,17 +29,20 @@ app = FastAPI(title="Project Canopy — Layer 3 demo (thin, not a product)")
 def _load_data():
     scores_path = SCORES_DIR / "scores.csv"
     narratives_path = SCORES_DIR / "narratives.json"
-    shap_path = SCORES_DIR / "shap_full.csv"
-    if not (scores_path.exists() and narratives_path.exists() and shap_path.exists()):
+    # contributions.csv: every part's contribution to the served CNN's score
+    # (log-odds change when that part is replaced by a typical field's; since
+    # 2026-10-11 -- before that, shap_full.csv from the tree model).
+    contrib_path = SCORES_DIR / "contributions.csv"
+    if not (scores_path.exists() and narratives_path.exists() and contrib_path.exists()):
         raise HTTPException(503, "Scoring artifacts not found — run `.venv/bin/python notebooks/run_layer9.py` first.")
     scores = pd.read_csv(scores_path)
     narratives = json.loads(narratives_path.read_text())
-    shap_full = pd.read_csv(shap_path).set_index("plot")
+    contrib = pd.read_csv(contrib_path).set_index("plot")
 
     excluded_path = SCORES_DIR / "excluded_drivers.json"
     excluded = json.loads(excluded_path.read_text())["excluded_features"] if excluded_path.exists() else []
-    shap_full = shap_full.drop(columns=[c for c in excluded if c in shap_full.columns])
-    return scores, narratives, shap_full
+    contrib = contrib.drop(columns=[c for c in excluded if c in contrib.columns])
+    return scores, narratives, contrib
 
 
 def _clean(value):
@@ -64,17 +67,17 @@ def list_plots():
 
 @app.get("/api/plots/{name}")
 def plot_detail(name: str):
-    scores, narratives, shap_full = _load_data()
+    scores, narratives, contrib = _load_data()
     if name not in narratives:
         raise HTTPException(404, f"plot {name} not found")
     row = scores[scores["plot"] == name].iloc[0]
     narrative = narratives[name]
 
     top5 = []
-    if name in shap_full.index:
-        shap_row = shap_full.loc[name]
-        ranked = shap_row.abs().sort_values(ascending=False).head(5)
-        top5 = [{"feature": f, "shap_value": float(shap_row[f])} for f in ranked.index]
+    if name in contrib.index and row["route"] == "auto":
+        c_row = contrib.loc[name]
+        ranked = c_row.abs().sort_values(ascending=False).head(5)
+        top5 = [{"feature": f, "logodds": float(c_row[f])} for f in ranked.index]
 
     image_name = f"seasons_{name}.png"
     image_url = f"/figures/{image_name}" if (FIGURES_MADA_DIR / image_name).exists() else None
@@ -86,7 +89,7 @@ def plot_detail(name: str):
         "route": row["route"],
         "route_reasons": row["route_reasons"],
         "narrative_text": narrative["text"],
-        "top5_shap": top5,
+        "top5_drivers": top5,
         "image_url": image_url,
         "worked_example": _clean(row["worked_example"]),
     }
@@ -95,7 +98,7 @@ def plot_detail(name: str):
 # ---------------------------------------------------------------------------
 # Portfolio + case-file endpoints (dashboard v2). Still read-only, still local
 # artifacts only. Withheld (manual_review) plots never receive a score, a rank,
-# or SHAP values from these endpoints -- shap_full.csv holds rows for them,
+# or contributions from these endpoints -- contributions.csv holds rows for them,
 # so the filtering below is load-bearing, not cosmetic.
 # ---------------------------------------------------------------------------
 
@@ -104,7 +107,7 @@ FEATURES_DIR = Path("data/features/mada")
 TIMESERIES_DIR = Path("data/timeseries")
 LABELS_PATH = Path("data/labels/season_labels.csv")
 ECONOMICS_SUMMARY = Path("data/economics/summary.json")
-MODEL_META = Path("data/models/xgboost_11feat.meta.json")
+MODEL_META = Path("data/models/cnn_served.meta.json")
 
 # Window excluded from training by Mastermind ruling (sparse single-satellite
 # coverage contaminated the label mechanism) -- shown, but marked as such.
@@ -132,9 +135,26 @@ def _portfolio_frame():
     return df
 
 
-HEADLINE_SUMMARY = Path("data/evaluation/robustness_headline_summary.csv")
-HEADLINE_VARIANT = "production"
+# Tested outcome of the decline-5% policy for the SERVED model: the CNN on the
+# fresh hold-out (notebooks/deep_holdout.py), the configuration production
+# uses (lead days from the model's meta), mean of the jittered runs.
+HEADLINE_RUNS = "data/evaluation/deep_holdout_runs{sfx}.csv"
+HEADLINE_VARIANT = "cnn_seq_feat"
 HEADLINE_DECLINE_SHARE = 0.05
+
+
+def _headline_policy():
+    lead = json.loads(MODEL_META.read_text()).get("lead_days", 0) if MODEL_META.exists() else 0
+    path = Path(HEADLINE_RUNS.format(sfx=f"_lead{lead}" if lead else ""))
+    if not path.exists():
+        return None
+    h = pd.read_csv(path, dtype={"fold": str})
+    h = h[(h["variant"] == HEADLINE_VARIANT) & (h["sigma_db"] > 0)]
+    g = h.groupby("fold")
+    return {"declined_share": HEADLINE_DECLINE_SHARE,
+            "caught": g["caught_5_served"].mean().to_dict(),
+            "profit_lift": g["profit_lift_5_served"].mean().to_dict(),
+            "runs": int(g.size().min()), "source": f"fresh hold-out, {path.name}"}
 
 
 @app.get("/api/portfolio")
@@ -144,14 +164,7 @@ def portfolio():
     # Default = the pre-set "decline the riskiest 5%" policy, with its tested
     # outcome from the robustness harness on the fields production scores
     # (since 2026-10-09; previously a single-run, test-set-optimised share).
-    default_rate, holdout_policy = 1 - HEADLINE_DECLINE_SHARE, None
-    if HEADLINE_SUMMARY.exists():
-        h = pd.read_csv(HEADLINE_SUMMARY)
-        h = h[h["variant"] == HEADLINE_VARIANT].set_index("fold")
-        holdout_policy = {"declined_share": HEADLINE_DECLINE_SHARE,
-                          "caught": {f: float(h.at[f, "caught_5_served_mean"]) for f in h.index},
-                          "profit_lift": {f: float(h.at[f, "profit_lift_5_served_mean"]) for f in h.index},
-                          "runs": int(h["runs"].min())}
+    default_rate, holdout_policy = 1 - HEADLINE_DECLINE_SHARE, _headline_policy()
     plots = []
     for _, row in df.iterrows():
         scored = row["route"] == "auto"
@@ -186,8 +199,8 @@ def case_file(name: str):
         raise HTTPException(404, f"plot {name} not found")
     row = match.iloc[0]
     scored = row["route"] == "auto"
-    _scores, narratives, _shap = _load_data()
-    shap_all = pd.read_csv(SCORES_DIR / "shap_full.csv").set_index("plot")
+    _scores, narratives, _contrib = _load_data()
+    contrib_all = pd.read_csv(SCORES_DIR / "contributions.csv").set_index("plot")
     excluded = []
     excluded_path = SCORES_DIR / "excluded_drivers.json"
     if excluded_path.exists():
@@ -251,17 +264,14 @@ def case_file(name: str):
         "worked_example": _clean(row["worked_example"]),
     }
     if scored:
-        shap_row = shap_all.loc[name, feature_columns].astype(float)
-        p = float(row["p_distress"])
-        # TreeExplainer attributions are additive in log-odds:
-        # logit(p) = base + sum(shap). Base is recovered rather than stored.
-        base = _logit(p) - float(shap_row.sum())
+        c_row = contrib_all.loc[name].astype(float)
         out.update({
-            "p_distress": round(p, 4),
+            "p_distress": round(float(row["p_distress"]), 4),
             "risk_level": row["risk_level"],
             "risk_rank": int(row["risk_rank"]),
-            "shap_base_logodds": base,
-            "shap": [{"feature": f, "logodds": float(shap_row[f])} for f in feature_columns],
+            # Not additive (unlike tree SHAP): each value is the change in
+            # log-odds if only that part looked like a typical field's.
+            "contributions": [{"feature": f, "logodds": float(c_row[f])} for f in contrib_all.columns],
         })
     return out
 
