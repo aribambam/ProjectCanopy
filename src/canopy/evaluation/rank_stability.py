@@ -31,6 +31,15 @@ What is measured (criteria fixed before the first run, 2026-10-09):
 Routing (auto / held back) is taken from data/scores/scores.csv for every run:
 it depends on how thin a field's record is, which 0.15 dB of noise does not
 change.
+
+The 2026-10-09 runs measured the XGBoost model of the time (one_run). Since
+2026-10-12 the served model is the CNN; one_run_cnn rebuilds it exactly as
+scoring.fit_served_cnn does (584 + training-only boxes, curves ending
+SERVING_LEAD_DAYS before each window, fixed network seeds), so the same
+summaries apply. Jitter also disturbs the training-only boxes; bootstrap
+resamples all training boxes but leaves the unlabelled pre-training alone
+(it uses no outcomes). Past test seasons: rolling folds as the harness, CNN
+pre-trained only on readings before each fold's first test window.
 """
 
 import contextlib
@@ -96,6 +105,64 @@ def one_run(source: str, seed: int, feature_ts: str = "data/timeseries", drop_fe
             X_te, y_te = X_y(te, t.features)
             tests.append(te[["plot", "window_id"]].assign(fold=f.name, label=y_te,
                                                           prob=m.predict_proba(X_te)[:, 1]))
+    return {"source": source, "seed": seed, "scored": scored,
+            "tests": pd.concat(tests, ignore_index=True) if tests else None}
+
+
+def _cnn_cache(table: pd.DataFrame, series: dict, lead) -> dict:
+    from canopy.models import sequence as S
+    return {i: S.sequence(series[p], pd.Timestamp(ws) - lead)
+            for i, (p, ws) in enumerate(zip(table["plot"], table["window_start"]))}
+
+
+def _fit_cnn(table: pd.DataFrame, series: dict, encoder_cutoff, lead):
+    from canopy.models import sequence as S
+    from canopy.reports.scoring import SCALAR_COLUMNS
+    cache = _cnn_cache(table, series, lead)
+    X = np.column_stack([np.arange(len(table)), table[SCALAR_COLUMNS].to_numpy(dtype=float)])
+    encoder = S.pretrain_encoder(list(series.values()), encoder_cutoff, seed=S.SEED)
+    return S.fit_sequence_model(X, table["label"].to_numpy(dtype=int), table["plot"].to_numpy(), cache,
+                                encoder_state=encoder)[0]
+
+
+def one_run_cnn(source: str, seed: int, with_tests: bool = True) -> dict:
+    """one_run for the served CNN (see module docstring). Same return shape."""
+    from canopy.evaluation import dense as DENSE
+    from canopy.models import sequence as S
+    from canopy.reports.scoring import SCALAR_COLUMNS, SERVING_LEAD_DAYS, serving_cutoff, serving_inputs
+    from canopy.reports.scoring import score_plots as score_cnn
+    sigma = 0.15 if source == "jitter" else 0.0
+    lead = pd.Timedelta(days=SERVING_LEAD_DAYS)
+    t = variant_tables(Variant("served", "data/timeseries"), sigma, seed)
+    dtab, dts = DENSE.dense_table(t, sigma, seed)
+    table = pd.concat([t.train_tab, dtab], ignore_index=True)
+    table = table[table["window_id"] != EXCLUDED_WINDOW].reset_index(drop=True)
+    if source == "bootstrap":
+        table = _bootstrap_fields(table, seed)
+    series = {**t.feat_ts, **dts}
+    cutoff = serving_cutoff(t.feat_ts)
+    with contextlib.redirect_stdout(io.StringIO()):
+        ens = _fit_cnn(table, series, cutoff, lead)
+
+    today, _, max_used = compute_trailing_features(t.plots, t.feat_seasons, t.feat_ts, cutoff)
+    assert_no_leakage(max_used, cutoff, context="rank stability scoring (CNN)")
+    routes = pd.read_csv(SCORES_PATH).set_index("plot")["route"]
+    today = today[today["plot"].map(routes).eq("auto")].reset_index(drop=True)
+    seqs, scalars = serving_inputs(today, t.feat_ts, t.labels, cutoff)
+    scored = score_cnn(today, ens, seqs, scalars, cutoff)[0].set_index("plot")
+
+    tests = []
+    if source != "bootstrap" and with_tests:
+        for f in FOLDS:
+            tr = table[table["window_id"] <= f.train_through].reset_index(drop=True)
+            te = t.standard[t.standard["window_id"].isin(f.test)].reset_index(drop=True)
+            first_test = pd.to_datetime(te["window_start"]).min()
+            with contextlib.redirect_stdout(io.StringIO()):
+                m = _fit_cnn(tr, series, first_test - lead, lead)
+            seq_te = np.stack(list(_cnn_cache(te, series, lead).values()))
+            margin = m.margin(seq_te, te[SCALAR_COLUMNS].to_numpy(dtype=float))
+            tests.append(te[["plot", "window_id"]].assign(fold=f.name, label=te["label"].to_numpy(dtype=int),
+                                                          prob=1.0 / (1.0 + np.exp(-margin))))
     return {"source": source, "seed": seed, "scored": scored,
             "tests": pd.concat(tests, ignore_index=True) if tests else None}
 

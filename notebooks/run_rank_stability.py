@@ -2,6 +2,7 @@
 canopy.evaluation.rank_stability for what is measured and why.
 
 Run (from repo root):  .venv/bin/python notebooks/run_rank_stability.py [--runs 20] [--workers 6]
+       --cnn  measures the served CNN (since 2026-10-12; outputs get a _cnn suffix)
 
 Writes data/evaluation/rank_stability_{summary.json, fields_<source>.csv, tests.csv}.
 Self-check first: the un-disturbed run must reproduce the served scores in
@@ -11,7 +12,7 @@ data/scores/scores.csv.
 import argparse
 import json
 import sys
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 import pandas as pd
@@ -19,10 +20,59 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from canopy.evaluation.robustness import PRODUCTION_MODEL
-from canopy.evaluation.rank_stability import SCORES_PATH, one_run, summarise_tests, summarise_today
+from canopy.evaluation.rank_stability import SCORES_PATH, one_run, one_run_cnn, summarise_tests, summarise_today
 
 OUT_DIR = Path("data/evaluation")
 SELF_CHECK_TOL = 1e-6
+SELF_CHECK_TOL_CNN = 1e-5     # float32 network
+
+
+def _self_check(base) -> float:
+    served = pd.read_csv(SCORES_PATH).set_index("plot")["p_distress"].dropna()
+    return float((base["scored"]["p_distress"] - served.reindex(base["scored"].index)).abs().max())
+
+
+def main_cnn(args):
+    """All runs in one pool, the un-disturbed one first; stops if it does not
+    reproduce the served scores."""
+    sfx = f"_{args.tag or 'cnn'}"
+    jobs = [("none", 0)] + [(s, seed) for s in ("jitter", "bootstrap") for seed in range(1, args.runs + 1)]
+    results, base = [], None
+    with ProcessPoolExecutor(max_workers=args.workers) as pool:
+        futs = {pool.submit(one_run_cnn, s, seed): (s, seed) for s, seed in jobs}
+        for fut in as_completed(futs):
+            r = fut.result()
+            print(f"  done {futs[fut]}", flush=True)
+            if r["source"] == "none":
+                base = r
+                diff = _self_check(base)
+                print(f"self-check vs scores.csv: max score difference {diff:.2e} -> "
+                      f"{'PASS' if diff < SELF_CHECK_TOL_CNN else 'FAIL'}", flush=True)
+                if not diff < SELF_CHECK_TOL_CNN:
+                    for f in futs:
+                        f.cancel()
+                    raise SystemExit("un-disturbed CNN run does not reproduce the served scores; results not trusted")
+            else:
+                results.append(r)
+    write_outputs(base, results, sfx)
+
+
+def write_outputs(base, results, sfx):
+    out = {}
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    pd.to_pickle({"base": base, "runs": results}, OUT_DIR / f"rank_stability_raw{sfx}.pkl")
+    for source in ("jitter", "bootstrap"):
+        runs = sorted([r for r in results if r["source"] == source], key=lambda r: r["seed"])
+        summary, fields = summarise_today(base, runs)
+        out[source] = summary
+        fields.to_csv(OUT_DIR / f"rank_stability_fields_{source}{sfx}.csv")
+    tests = summarise_tests(base, sorted([r for r in results if r["source"] == "jitter"], key=lambda r: r["seed"]))
+    tests.to_csv(OUT_DIR / f"rank_stability_tests{sfx}.csv", index=False)
+    out["tests"] = tests.to_dict(orient="records")
+    (OUT_DIR / f"rank_stability_summary{sfx}.json").write_text(json.dumps(out, indent=2, default=float))
+    print(json.dumps({k: out[k] for k in ("jitter", "bootstrap")}, indent=2))
+    with pd.option_context("display.width", 200, "display.precision", 3):
+        print(tests.to_string(index=False))
 
 
 def main():
@@ -32,7 +82,10 @@ def main():
     ap.add_argument("--drop", default="", help="f1+f2: features removed (candidate model; skips the self-check)")
     ap.add_argument("--tag", default="")
     ap.add_argument("--model", default=PRODUCTION_MODEL, help="model family (default: production)")
+    ap.add_argument("--cnn", action="store_true", help="measure the served CNN")
     args = ap.parse_args()
+    if args.cnn:
+        return main_cnn(args)
     drop = tuple(args.drop.split("+")) if args.drop else ()
     sfx = f"_{args.tag}" if args.tag else ""
 

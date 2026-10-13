@@ -2427,6 +2427,60 @@ production boxes and the 4,756 training-only boxes. The 2022-10-04 window is lef
 on today's fields is 0.14. The most common #1 drivers are radar stretches (Oct–Dec 2024: 134 fields;
 Sep 2025–Jan 2026: 97).
 
-**Not redone for the CNN.** `rank_stability.py` (IR 3.6) still measures the XGBoost run of 2026-10-09; it
-imports the tree path as `score_plots_tree`. The mid-season monitoring score (`run_monitoring.py`) is
-unchanged.
+The mid-season monitoring score (`run_monitoring.py`) is unchanged.
+
+## Rank and explanation stability, redone for the CNN (2026-10-12)
+
+`one_run_cnn` in `canopy.evaluation.rank_stability`; `notebooks/run_rank_stability.py --cnn` (outputs
+`_cnn` suffix, log `data/evaluation/rank_stability_cnn.log`). Same criteria, disturbances and run counts as
+2026-10-09. Each run rebuilds the served CNN as `fit_served_cnn` does (584 + training-only boxes, lead 90,
+fixed network seeds); jitter also disturbs the training-only boxes; bootstrap resamples all training boxes
+(unlabelled pre-training left whole). Past test seasons: rolling folds, CNN pre-trained only on readings
+before each fold's first test window. Self-check: the un-disturbed refit reproduces `scores.csv`
+(max difference 1e-16). 41 refits, 8 workers, about 3 hours.
+
+**What the table measures** (credit analogies in brackets):
+
+- *Disturbances (columns), 20 runs each, model rebuilt from scratch every time.* **Radar noise**: 0.15 dB
+  random error on every reading (about normal measurement error), then seasons, labels, measurements and
+  model all rebuilt (re-pull every applicant's statements with small data-entry errors). **Resampled
+  training**: data unchanged, training fields drawn with replacement, so some appear twice and about a
+  third are left out (rebuild the scorecard on a different development sample). The **un-disturbed run**
+  is a plain rebuild; it reproduces today's live scores, so the test measures the real model.
+- *List overlap between re-runs*: in each run the riskiest 5% of today's fields is the decline list; for
+  every pair of runs (190 pairs), the share of the list they have in common. Mean, with the range of the
+  middle 95% of pairs. Two random lists share ~5% (how many of last month's declines are still declined
+  after a rebuild).
+- *Core fields*: fields on the list in at least 80% of runs (16+ of 20): declined whatever the disturbance.
+- *Fields ever in the top 5%*: distinct fields that appear on the list in at least one run. Minimum
+  possible is the list size; a small number means the churn is confined to a few borderline fields.
+- *Spearman between runs*: how similarly two runs order all fields (1 = identical order); mean over pairs
+  and the worst pair. Covers the whole book, not only the top.
+- *#1 reason matches*: share of fields whose top reason in a disturbed run equals the un-disturbed run's
+  (adverse-action reason codes should not change because the scorecard was rebuilt). "Declined" restricts
+  this to the fields on the un-disturbed decline list.
+
+The XGBoost run scored 526 fields (26-field list) under the old routing; overlap, Spearman and reason match
+are shares or correlations and compare directly, the two counts approximately.
+
+Today's decline list (29 of 574 auto fields). Last XGBoost (bagged, 26 of 526 fields, 2026-10-09) for comparison:
+
+| | CNN jitter | CNN bootstrap | XGBoost jitter | XGBoost bootstrap |
+|---|---|---|---|---|
+| Top-5% overlap between runs, mean (95% range) | 0.80 (0.69–0.90) | 0.82 (0.72–0.93) | 0.39 (0.23–0.58) | 0.33 (0.14–0.54) |
+| Core fields (≥80% of runs) | 22 | 24 | 5 | 3 |
+| Fields ever in the top 5% | 54 | 57 | 128 | 137 |
+| Spearman between runs, mean (min) | 0.84 (0.39) | 0.90 (0.81) | 0.45 (0.01) | 0.63 (0.29) |
+| #1 reason matches, all fields / declined | 0.47 / 0.63 | 0.45 / 0.61 | 0.46 / 0.26 | 0.52 / 0.39 |
+
+Rank spread (5th–95th percentile of a field's rank across runs), base decline list: median 20 (jitter) /
+15 (bootstrap) places out of 574. 22 of the 29 fields on today's list are core under jitter.
+
+Past test seasons (within-season top 5%, jitter): overlap between runs 0.77–0.84 (XGBoost 0.37–0.58); of
+the bad seasons the un-disturbed run caught, 78–91% are still declined in a disturbed run.
+
+**Reading:** the decline list is now largely stable: about four in five declined fields stay declined
+under radar noise or a different development sample, against about one in three before. Explanations are
+steadier for declined fields (#1 reason survives ~62% of the time) but not for the book as a whole (~46%):
+the eight 3-month curve stretches are close substitutes, so which one ranks first flips easily. Not
+tested: variation from the network's own random seeds (fixed here, as XGBoost's were).
