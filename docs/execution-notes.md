@@ -2484,3 +2484,86 @@ under radar noise or a different development sample, against about one in three 
 steadier for declined fields (#1 reason survives ~62% of the time) but not for the book as a whole (~46%):
 the eight 3-month curve stretches are close substitutes, so which one ranks first flips easily. Not
 tested: variation from the network's own random seeds (fixed here, as XGBoost's were).
+
+## 2026-10-14 — Field-level scoring test: a score per field against the area score
+
+Script: `notebooks/field_level_test.py`. The design and the pass rule were written into its header before
+the run (choices agreed with the student 2026-10-13); the result is reported as it came out.
+
+**Question:** each score today describes a 250 m square (~5 farm fields). Does the CNN rank individual
+fields better than giving every field its square's score? (An individual score against a postcode score,
+both judged on individual outcomes.)
+
+**Setup**
+- Fields: Fields of The World outlines (confidence ≥ 50, ≥ 0.2 ha) whose centroid lies in a production or
+  training-only square: 25,494 fields (2,675 in production squares), median 0.69 ha. Sentinel-1 VH
+  averaged over each outline, same span and orbits as the squares.
+- Answer key per field: the production label rule on the field's own radar, except that a missed season
+  counts as bad only if the 2026-10-11 planting rule (v2) also finds no planting; otherwise unlabelled.
+  This overturned 1,082 of 6,008 detector "missed" calls. Table: 164,677 field-seasons, 13,269 bad.
+- Field model: `cnn_seq_feat` with every setting unchanged, trained on field series and labels,
+  cross-fitted on the fresh hold-out's tile halves (production-square fields always train).
+- Area baseline: each field gets its square's score from the fresh hold-out
+  (`deep_holdout_predictions_lead90.csv`); no new fit, so it cannot be tuned to this test.
+- Test rows: field-seasons in the 2024 / 2025 folds whose square has an area score: 41,535 (2,502 bad)
+  and 39,903 (2,456 bad), about 22,000 fields in 4,500 squares; ~96% of field test rows.
+- Metric: bad-weighted within-season AUC on the per-field answer key. Pass rule: paired tile bootstrap
+  (1,000 resamples, 69 tiles) of field − area entirely above 0 in both years, un-jittered run.
+
+**What the table measures** (credit analogies in brackets):
+- *AUC*: how well each score orders bad field-seasons above good ones across the whole test book.
+- *Not planted / under-grew AUC*: the same, counting only missed seasons, or only weak harvests, as bad.
+- *Same-square ranking*: AUC using only pairs of fields in the same square and season (ranking
+  neighbours on the same street). The area score gives them all one number, so it scores 0.5 by
+  construction.
+- *Caught at 5% / profit*: decline the riskiest 5% each season; share of bad seasons declined and the
+  resulting profit, as in the hold-out.
+
+Un-jittered run (field / area):
+
+| | 2024 field | 2024 area | 2025 field | 2025 area |
+|---|---|---|---|---|
+| AUC | 0.655 | 0.613 | 0.700 | 0.676 |
+| Not planted AUC | 0.754 | 0.727 | 0.810 | 0.812 |
+| Under-grew AUC | 0.579 | 0.526 | 0.609 | 0.564 |
+| Same-square ranking | 0.647 | 0.500 | 0.668 | 0.500 |
+| Caught at 5% | 19.2% | 12.1% | 24.5% | 17.7% |
+| Profit at 5% | +7.2% | +1.1% | +12.4% | +6.4% |
+
+Jittered runs (0.15 dB, seeds 1–3), range: AUC field 0.654–0.663 vs area 0.613–0.622 (2024),
+0.704–0.719 vs 0.662–0.677 (2025); same-square ranking 0.64–0.66 / 0.67–0.68; caught at 5% 18–19% vs
+12–13% (2024), 24–25% vs 17–19% (2025). Field and area ranges do not overlap in either year.
+
+Paired tile bootstrap, field − area, un-jittered (95% interval, share of resamples above 0):
+
+| | 2024 | 2025 |
+|---|---|---|
+| Field − area | +0.042 (+0.019 to +0.065, 100%) | +0.024 (−0.005 to +0.055, 95%) |
+
+**Pre-set verdict: NOT CONFIRMED.** 2024 clears zero; 2025's lower bound is −0.005.
+
+Sentinel-2 check (standing water at planting on 600 sampled squares, a key the radar does not supply):
+10,034 field-seasons with a verdict, only 44 not planted, so exploratory. AUC field 0.79 vs area 0.72
+pooled (gap +0.004 to +0.160); 2024 0.70 vs 0.50 (11 cases), 2025 0.82 vs 0.79 (33 cases, interval
+crosses 0).
+
+**Reading:**
+- The field model scores higher than the area score on every measure in both years except 2025
+  not-planted (a tie), in the un-jittered run and in every jittered run.
+- It ranks neighbouring fields within a square (0.65–0.67) where the area score cannot.
+- The overall gain is modest (+0.02 to +0.04 AUC; about 6–7 more bad seasons caught per 100 at 5%
+  declined), proven in 2024 and not proven in 2025 under the pre-set rule.
+- These AUCs use the per-field answer key and are not comparable with the area model's hold-out 0.71 /
+  0.76 (box answer key).
+- Caveats from the header stand: FTW outlines are model predictions, not parcels; the field answer key
+  comes from the same radar the field model reads (the Sentinel-2 check covers missed seasons only); two
+  test years.
+
+**Run notes:** the first two attempts were stopped by the system for low memory. Building the field table in
+one pass peaked at 10.7 GB. It is now built in chunks of 2,000 fields and cached per run (peak 5.1 GB,
+~13 min per table). Every CNN input is per field except `calendar_synchrony_days`, which pools all fields'
+planting dates at each cutoff, so the chunks record those dates and synchrony is recomputed over all fields
+afterwards. On 600 fields the chunked build matched the one-pass build exactly in every column the CNN
+uses. The neighbour `peer_*` columns (not CNN inputs) are left empty. Training: 8 jobs, 2 at a time, about
+1 hour. Outputs: `data/evaluation/field_level_{predictions,runs,paired,s2}.csv`, log
+`data/fieldlevel/logs/analyse.log`.
