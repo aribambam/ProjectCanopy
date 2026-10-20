@@ -1,5 +1,6 @@
-"""Field layer under the square score (2026-10-16): scores every Fields of
-The World outline inside a production square with the field CNN.
+"""Field layer under the square score (2026-10-16): scores every plot outline
+inside a production square with the field CNN (Sentinel-2 outlines since
+2026-10-20; CANOPY_FIELD_SET in canopy.evaluation.fields).
 
 The square score from run_layer9.py stays the headline and the only input to
 the decision; run that first. See canopy.reports.field_scoring.

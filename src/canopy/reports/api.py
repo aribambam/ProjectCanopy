@@ -464,7 +464,7 @@ def drawn_plot(body: dict):
 
 
 # ---------------------------------------------------------------------------
-# Plot layer (2026-10-16): the Fields of The World outlines inside a square,
+# Plot layer (2026-10-16): the plot outlines inside a square (Sentinel-2 since 2026-10-20),
 # each scored by the field CNN (canopy.reports.field_scoring, written by
 # notebooks/run_field_layer.py). Shown under the square score; the decision
 # stays the square's. A held-back square or plot gets outlines only, no figure.

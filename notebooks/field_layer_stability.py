@@ -25,6 +25,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import numpy as np
 import pandas as pd
 
+from canopy.evaluation.fields import EVAL_SUFFIX  # noqa: E402
+
 OUT = Path("data/evaluation")
 SEEDS = (1, 2, 3)
 SIGMA = 0.15
@@ -34,7 +36,7 @@ TOP = 0.05
 def one(seed: int) -> Path:
     from canopy.reports.field_scoring import fit_field_cnn, score_fields
     from canopy.reports.scoring import SCORES_DIR
-    path = OUT / f"field_layer_stability_seed{seed}.csv"
+    path = OUT / f"field_layer_stability_seed{seed}{EVAL_SUFFIX}.csv"
     if path.exists():
         return path
     quiet = lambda *_: None
@@ -77,9 +79,9 @@ def main():
         for f in as_completed(futs):
             print(f"  done seed {futs[f]}: {f.result()}", flush=True)
     base = pd.read_csv("data/scores/field_scores.csv")
-    rows = [{"seed": s, **compare(base, pd.read_csv(OUT / f"field_layer_stability_seed{s}.csv"))} for s in SEEDS]
+    rows = [{"seed": s, **compare(base, pd.read_csv(OUT / f"field_layer_stability_seed{s}{EVAL_SUFFIX}.csv"))} for s in SEEDS]
     df = pd.DataFrame(rows)
-    df.to_csv(OUT / "field_layer_stability.csv", index=False)
+    df.to_csv(OUT / f"field_layer_stability{EVAL_SUFFIX}.csv", index=False)
     print(df.round(3).to_string(index=False))
     # chance levels: random top-5% overlap = 5%; random pair order = 50%
     print(json.dumps({"chance_top5_overlap": TOP, "chance_pairs_same_order": 0.5}))

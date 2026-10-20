@@ -11,8 +11,10 @@ except that a missed season counts as bad only if the plot-level planting
 rule (v2, 2026-10-11) also finds no planting; otherwise the field-season is
 unlabelled.
 
-Outline set: CANOPY_FIELD_SET (see FIELD_SET); the S2 set lives in data/fieldlevel_s2 and
-its evaluation files carry the suffix _s2outlines.
+Outline set: CANOPY_FIELD_SET (see FIELD_SET). Default "s2" (served since 2026-10-20, the
+set that passed the field-level test); the S2 set lives in data/fieldlevel_s2 and its
+evaluation files carry the suffix _s2outlines. CANOPY_FIELD_SET=ftw reproduces the
+2026-10-14 FTW run.
 
 Memory: tables over all ~25,000 fields are built in chunks of TABLE_CHUNK
 fields (the one-pass build peaked at 10.7 GB). Every CNN input is per field
@@ -32,8 +34,8 @@ import numpy as np
 import pandas as pd
 
 # Which outlines: "ftw" (Fields of The World, the 2026-10-14 test) or "s2" (multi-date
-# Sentinel-2 segments, notebooks/s2_outlines.py, 2026-10-19). Set CANOPY_FIELD_SET=s2.
-FIELD_SET = os.environ.get("CANOPY_FIELD_SET", "ftw")
+# Sentinel-2 segments, notebooks/s2_outlines.py, 2026-10-19; served from 2026-10-20).
+FIELD_SET = os.environ.get("CANOPY_FIELD_SET", "s2")
 assert FIELD_SET in ("ftw", "s2"), FIELD_SET
 OUT = Path({"ftw": "data/fieldlevel", "s2": "data/fieldlevel_s2"}[FIELD_SET])
 EVAL_SUFFIX = {"ftw": "", "s2": "_s2outlines"}[FIELD_SET]

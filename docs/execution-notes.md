@@ -2653,3 +2653,22 @@ Paired tile bootstrap, field − area, un-jittered (95% interval, share above 0)
 
 Outputs: `data/evaluation/field_level_{predictions,runs,paired}_s2outlines.csv`, outlines
 `data/fieldlevel_s2/fields.json`, logs `data/fieldlevel_s2/logs/`.
+
+## 2026-10-20 — Field layer switched to the Sentinel-2 outlines
+
+As set in `notebooks/s2_outlines.py` (switch only if the test passed). `canopy.evaluation.fields.FIELD_SET`
+now defaults to `s2`; `CANOPY_FIELD_SET=ftw` reproduces the FTW run. The FTW field model and scores are
+kept in `data/_archive/field_layer_ftw_2026-10-16/`.
+
+- Field CNN refit on 129,166 labelled field-seasons (10,283 bad) from 23,102 fields, served settings.
+- 2,459 of 2,600 fields in production squares scored. Held back 141: fewer than 2 completed seasons (72),
+  no planting flood in either of the last two seasons (41; 4 of them also have only 1 season), square held
+  back (28).
+- Stability (`notebooks/field_layer_stability.py`, 3 refits with 0.15 dB radar noise against the served
+  field model), FTW layer in brackets: top-5% overlap 0.80–0.87 (0.72–0.80; chance 0.05); same-square
+  pairs in the same order 0.84–0.86 (0.81–0.84; chance 0.5); riskiest field in a square unchanged
+  0.76–0.79 (0.69–0.70; chance 0.27 here, 0.24 for FTW); Spearman 0.93–0.95 (0.85–0.90).
+- Dashboard step 7 describes the new outlines; its evidence line reads the confirmed result from the
+  test outputs. Footer: "Check a plot" still uses FTW outlines.
+- Figures: `notebooks/outline_figures.py` draws the square, the FTW fields and the Sentinel-2 outlines
+  over one Sentinel-2 true-colour date (open data) for five squares, `docs/figures/outlines/`.

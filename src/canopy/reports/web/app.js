@@ -461,7 +461,7 @@ async function renderCase(name){
 }
 
 /* ---------- step 7: plots inside the box (field layer, 2026-10-16) ---------- */
-const plotNo = f => f.split("__f")[1];
+const plotNo = f => f.split("__")[1].slice(1);
 async function renderPlots(c){
   const el = document.getElementById("plots");
   let r;
@@ -469,9 +469,9 @@ async function renderPlots(c){
   catch (e){ el.querySelector(".loading").outerHTML = `<p class="note">Plot scores are not available: ${esc(e.message)}</p>`; return; }
   const ev = r.evidence || {};
   const evText = ev["2024"] && ev["2025"]
-    ? `Tested on the 2024 and 2025 seasons: given a bad and a good plot in the same box and season, the plot score put the bad one first ${pct(ev["2024"].within_box_field, 0)} / ${pct(ev["2025"].within_box_field, 0)} of the time (50% is a coin toss, and the box score cannot tell them apart). Over all plots it also beat the box score in both years, by enough to rule out chance in 2024 but not in 2025.`
+    ? `Tested on the 2024 and 2025 seasons: given a bad and a good plot in the same box and season, the plot score put the bad one first ${pct(ev["2024"].within_box_field, 0)} / ${pct(ev["2025"].within_box_field, 0)} of the time (50% is a coin toss, and the box score cannot tell them apart). Over all plots it also beat the box score in both years, ${ev["2024"].diff_lo > 0 && ev["2025"].diff_lo > 0 ? "by enough to rule out chance in both" : ev["2024"].diff_lo > 0 ? "by enough to rule out chance in 2024 but not in 2025" : "though not by enough to rule out chance"}.`
     : "";
-  const lede = `<p class="lede">Each outline is a farm plot predicted by Fields of The World, an AI model, not a land survey (outlines of at least 0.2 ha). A second network scores each plot from its own radar, the same way the box is scored. <b>The decision above stays the box's</b>; this shows which plots inside the box look riskier.</p>`;
+  const lede = `<p class="lede">Each outline is a patch of paddy that was planted and harvested as one unit, traced automatically from two and a half years of Sentinel-2 satellite images; it is not a land survey, and neighbouring lots farmed on the same days can show as one (outlines of at least 0.2 ha). A second network scores each plot from its own radar, the same way the box is scored. <b>The decision above stays the box's</b>; this shows which plots inside the box look riskier.</p>`;
   if (!r.fields.length){
     el.innerHTML = `<h2>The plots inside this box</h2>${lede}<p class="note">No plot outlines of at least 0.2 ha fall inside this box.</p>`;
     return;

@@ -1,16 +1,16 @@
 """Field layer (2026-10-16, Arielle's option 2 after the field-level test).
 
 The square's area score stays the headline and the only input to the lending
-decision. Underneath it, each Fields of The World outline inside a production
-square gets its own score from a CNN with the served settings, trained on
+decision. Underneath it, each plot outline inside a production square (the
+Sentinel-2 outlines since 2026-10-20, canopy.evaluation.fields.FIELD_SET) gets its own score from a CNN with the served settings, trained on
 field series and the per-field answer key (canopy.evaluation.fields). The
 dashboard shows how the fields inside one square compare.
 
-Evidence (docs/execution-notes.md, 2026-10-14): within a square the field
-model orders neighbours at 0.65 / 0.67 (2024 / 2025), where the area score
-cannot (0.5); over the whole book it beat the area score in both years,
-beyond sampling doubt in 2024 (+0.019 to +0.065) but not in 2025 (-0.005 to
-+0.055). Credit analogy: an individual score shown under the postcode score,
+Evidence (docs/execution-notes.md, 2026-10-19/20, Sentinel-2 outlines): within
+a square the field model orders neighbours at 0.71 / 0.72 (2024 / 2025), where
+the area score cannot (0.5); over the whole book it beat the area score in both
+years beyond sampling doubt (+0.081 to +0.127, +0.028 to +0.093). The earlier
+FTW outlines did not pass (2026-10-14). Credit analogy: an individual score shown under the postcode score,
 not replacing it.
 
 A field gets a score only if its square is scored (route auto) AND the field
@@ -36,8 +36,8 @@ FIELD_CNN_META_PATH = MODELS_DIR / "cnn_field.meta.json"
 FIELD_SCORES_PATH = SCORES_DIR / "field_scores.csv"
 FIELD_CONTRIB_PATH = SCORES_DIR / "field_contributions.csv"
 FIELD_META_PATH = SCORES_DIR / "field_meta.json"
-PAIRED_PATH = Path("data/evaluation/field_level_paired.csv")
-RUNS_PATH = Path("data/evaluation/field_level_runs.csv")
+PAIRED_PATH = Path(f"data/evaluation/field_level_paired{FL.EVAL_SUFFIX}.csv")
+RUNS_PATH = Path(f"data/evaluation/field_level_runs{FL.EVAL_SUFFIX}.csv")
 
 
 def _field_tables(log=print, sigma: float = 0.0, seed: int = 0):
@@ -87,6 +87,7 @@ def fit_field_cnn(lead_days: int = SERVING_LEAD_DAYS, log=print, sigma: float = 
         "training_windows": sorted(table["window_id"].astype(str).unique().tolist()),
         "lead_days": int(lead_days), "serving_cutoff": str(cutoff.date()),
         "ensemble": S.N_ENSEMBLE,
+        "outlines": FL.FIELD_SET,
         "note": "Field layer under the square score. Same settings as the served CNN; field series and "
                 "per-field answer key (canopy.evaluation.fields). Evaluation: notebooks/field_level_test.py.",
     }
@@ -159,7 +160,6 @@ def score_fields(square_scores: pd.DataFrame, ens, meta, log=print, sigma: float
     scored, contrib, excluded = score_plots(feats, ens, seqs, scalars, cutoff)
     out = routes[["plot", "box", "route", "route_reasons"]].merge(scored, on="plot")
     out["area_ha"] = out["plot"].map(lambda n: round(cat[n]["area_ha"], 3))
-    out["ftw_confidence"] = out["plot"].map(lambda n: cat[n]["confidence"])
     auto = out["route"] == ROUTE_AUTO
     score_cols = ["p_distress"] + [c for c in out.columns if c.startswith("driver_")]
     out.loc[~auto, score_cols] = np.nan              # no figure for a held-back field, anywhere
