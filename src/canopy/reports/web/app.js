@@ -446,6 +446,10 @@ async function renderCase(name){
       <h2>The written report</h2>
       <p class="lede">Generated from fixed templates, not a language model. Every number and direction in it is checked against the model output by automated tests.</p>
       <div class="report">${esc(c.narrative_text)}</div>
+    </div></section>
+    <section class="card step"><span class="n">7</span><div class="body" id="plots">
+      <h2>The plots inside this box</h2>
+      <p class="loading">Loading plots…</p>
     </div></section>`;
 
   drawCaseMap(c);
@@ -453,6 +457,62 @@ async function renderCase(name){
   document.getElementById("tl-load").addEventListener("click", () => loadTimelapse(c));
   drawMeasurements(c);
   if (scored) drawContributions(c);
+  renderPlots(c);
+}
+
+/* ---------- step 7: plots inside the box (field layer, 2026-10-16) ---------- */
+const plotNo = f => f.split("__f")[1];
+async function renderPlots(c){
+  const el = document.getElementById("plots");
+  let r;
+  try { r = await getJSON(`/api/plots/${encodeURIComponent(c.plot)}/fields`); }
+  catch (e){ el.querySelector(".loading").outerHTML = `<p class="note">Plot scores are not available: ${esc(e.message)}</p>`; return; }
+  const ev = r.evidence || {};
+  const evText = ev["2024"] && ev["2025"]
+    ? `Tested on the 2024 and 2025 seasons: given a bad and a good plot in the same box and season, the plot score put the bad one first ${pct(ev["2024"].within_box_field, 0)} / ${pct(ev["2025"].within_box_field, 0)} of the time (50% is a coin toss, and the box score cannot tell them apart). Over all plots it also beat the box score in both years, by enough to rule out chance in 2024 but not in 2025.`
+    : "";
+  const lede = `<p class="lede">Each outline is a farm plot predicted by Fields of The World, an AI model, not a land survey (outlines of at least 0.2 ha). A second network scores each plot from its own radar, the same way the box is scored. <b>The decision above stays the box's</b>; this shows which plots inside the box look riskier.</p>`;
+  if (!r.fields.length){
+    el.innerHTML = `<h2>The plots inside this box</h2>${lede}<p class="note">No plot outlines of at least 0.2 ha fall inside this box.</p>`;
+    return;
+  }
+  const held = r.square_route !== "auto";
+  const rows = r.fields.map(f => f.scored ? `<tr>
+      <td class="num">${f.rank_in_square}</td>
+      <td>Plot ${esc(plotNo(f.field))}</td>
+      <td class="num">${fmt(f.area_ha, 2)} ha</td>
+      <td class="num">${f.field_rank} of ${r.n_scored_total}</td>
+      <td>${f.drivers.map(d => `${esc(fname(d.feature))} <span class="${d.logodds > 0 ? "dir-up" : "dir-down"}">${d.logodds > 0 ? "raises" : "lowers"}</span>`).join("; ")}</td>
+    </tr>` : `<tr class="muted-row">
+      <td class="num">–</td><td>Plot ${esc(plotNo(f.field))}</td><td class="num">${fmt(f.area_ha, 2)} ha</td>
+      <td colspan="2">No score: ${esc(f.reason)}</td></tr>`).join("");
+  el.innerHTML = `<h2>The plots inside this box</h2>${lede}
+    ${held ? `<div class="held"><p>This box is held back for a person, so its plots get no score either.</p></div>` : ""}
+    <div class="minimap" id="pmap2"></div>
+    <div class="legend"><span><span class="ramp"><b style="background:var(--r1)"></b><b style="background:var(--r2)"></b><b style="background:var(--r3)"></b><b style="background:var(--r4)"></b><b style="background:var(--r5)"></b></span>plot risk rank among all ${r.n_scored_total} scored plots, lower to higher</span><span><i class="ring"></i>no score</span><span>Numbers: order within this box, 1 = riskiest</span></div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Order in box</th><th>Plot</th><th>Size</th><th>Rank among all plots</th><th>What drove it</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+    <p class="note">${evText} Plot scores, like box scores, are compared by rank; scores are from radar to ${esc(r.cutoff)}.</p>`;
+  drawPlotsMap(c, r);
+}
+function drawPlotsMap(c, r){
+  const m = newMap("pmap2", {zoomControl:true});
+  if (!m || c.lat == null) return;
+  const dLat = 125 / 111320, dLon = 125 / (111320 * Math.cos(c.lat * Math.PI / 180));
+  const box = [[c.lat - dLat, c.lon - dLon], [c.lat + dLat, c.lon + dLon]];
+  L.rectangle(box, {color:"#ffffff", weight:2, fill:false, dashArray:"4 4"}).addTo(m);
+  r.fields.forEach(f => {
+    const style = f.scored
+      ? {color:"#111", weight:1, fillColor:rankColour(f.field_rank, r.n_scored_total), fillOpacity:.75}
+      : {color:"#ffffff", weight:1.5, fillOpacity:0};
+    const lyr = L.geoJSON(f.geometry, {style}).addTo(m);
+    if (f.scored) lyr.bindTooltip(String(f.rank_in_square), {permanent:true, direction:"center", className:"plot-num"});
+    lyr.bindPopup(f.scored
+      ? `<b>Plot ${esc(plotNo(f.field))}</b><br>${fmt(f.area_ha, 2)} ha<br>Order in box ${f.rank_in_square} of ${r.n_scored_in_square}<br>Rank ${f.field_rank} of ${r.n_scored_total} plots`
+      : `<b>Plot ${esc(plotNo(f.field))}</b><br>No score: ${esc(f.reason)}`);
+  });
+  m.fitBounds(box, {padding:[40, 40], maxZoom:17});
 }
 
 function isConstant(c, f){ const m = c.measurements.find(x => x.feature === f); return m && m.constant_in_batch; }

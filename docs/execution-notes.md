@@ -2567,3 +2567,89 @@ afterwards. On 600 fields the chunked build matched the one-pass build exactly i
 uses. The neighbour `peer_*` columns (not CNN inputs) are left empty. Training: 8 jobs, 2 at a time, about
 1 hour. Outputs: `data/evaluation/field_level_{predictions,runs,paired,s2}.csv`, log
 `data/fieldlevel/logs/analyse.log`.
+
+## 2026-10-16 — Field layer under the square score (student's option 2)
+
+Code: `src/canopy/evaluation/fields.py` (field answer key and tables, moved unchanged from the field-level
+test), `src/canopy/reports/field_scoring.py`, `notebooks/run_field_layer.py`, API
+`/api/plots/{name}/fields`, dashboard step 7.
+
+- The square score stays the headline and the only input to the decision. Underneath it, each field in a
+  production square gets its own score from a CNN with the served settings, trained on all labelled
+  field-seasons (an individual score shown under the postcode score, not replacing it).
+- A field is scored only if its square is scored and the field passes the same routing rules on its own
+  record. 2,594 of 2,675 FTW fields were scored, 81 held back.
+- Stability (`notebooks/field_layer_stability.py`, 3 refits with 0.15 dB radar noise against the served
+  field model): top-5% overlap 0.72–0.80 (chance 0.05); same-square pairs kept in the same order 0.81–0.84
+  (chance 0.5); riskiest field in a square unchanged 0.69–0.70 (chance 0.24); Spearman 0.85–0.90.
+
+## 2026-10-19/20 — Field-level test re-run on Sentinel-2 outlines: CONFIRMED
+
+**Why:** on the dashboard the FTW outlines did not follow the visible paddies (student, 2026-10-19): jagged,
+overlapping, and the fields the test kept covered a median 51% of a production square (13% in mada_0117).
+FTW predicts from two Sentinel-2 dates; MADA lots are long strips 2–4 pixels wide that look alike on any one
+date but differ in planting history.
+
+**Method** (`notebooks/s2_outlines.py`; the header records the rules, fixed before any result beyond a
+5-square probe the student judged better than FTW by eye):
+- Sentinel-2 L2A (B4, B3, B2, B8, SCL), every day 2024-01-01 to 2026-06-30 whose tile is ≥ 90% clear:
+  245 days, 451 scenes, 329 tiles of 2 km (+400 m margin) on one 10 m UTM 47N grid.
+- Per date NDVI, NDWI, log red, log NIR, standardised; the edge weight between neighbouring pixels is the
+  RMS difference over the dates both are clear (same lot, same history, small weight).
+- Felzenszwalb graph segmentation; pieces under 8 pixels absorbed. Split setting k from {1, 2, 3, 4, 6, 8}
+  chosen by the Johnson & Xie (2011) score (within-segment variance plus Moran's I, each normalised; lower
+  is better) on the 267 tiles holding production squares: k=1 1.00, 2 0.88, **3 0.87**, 4 0.88, 6 0.94,
+  8 1.00. The minimum is shallow.
+- Paddy filter: the segment's median NDVI reaches ≥ 0.6 (90th percentile over dates) and falls to ≤ 0.3
+  (10th percentile). Units: paddy segments ≥ 0.2 ha with their centroid in a square, as for FTW.
+- Result: 24,098 fields in 5,285 squares (2,600 in production squares), median 0.70 ha. Median share of a
+  production square covered: 63% (middle half 43–78%), against 53% (36–67%) for the FTW fields the test
+  kept. Known weakness: neighbouring strips farmed on the same calendar merge, because nothing in 10 m
+  imagery separates them (Sentinel-1's own resolution is about 20 m).
+
+**Data source:** the Earth Engine project went into restricted mode (noncommercial quota exceeded) during
+the Sentinel-2 download, so imagery came from the open AWS archive (Element84 Earth Search,
+`sentinel-2-l2a`). On two test dates its values matched Earth Engine's `S2_SR_HARMONIZED` exactly (the
+reflectance offset is already removed). Sentinel-1 extraction still worked under restricted mode, but more
+than about 3 concurrent jobs hit the concurrency limit (3 of 8 jobs stopped and were resumed).
+
+**Test:** `notebooks/field_level_test.py` unchanged (answer key, folds, metrics, pass rule), run with
+`CANOPY_FIELD_SET=s2`. Table: 148,555 field-seasons, 13,140 bad; the v2 planting rule overturned 1,128 of
+7,873 detector "missed" calls. Test rows 37,657 (2,449 bad) in 2024 and 36,421 (2,738 bad) in 2025, about
+20,000 fields in 4,600 squares.
+
+Un-jittered run (field / area):
+
+| | 2024 field | 2024 area | 2025 field | 2025 area |
+|---|---|---|---|---|
+| AUC | 0.729 | 0.626 | 0.719 | 0.661 |
+| Not planted AUC | 0.829 | 0.677 | 0.851 | 0.756 |
+| Under-grew AUC | 0.581 | 0.549 | 0.583 | 0.564 |
+| Same-square ranking | 0.707 | 0.500 | 0.721 | 0.500 |
+| Caught at 5% | 27.6% | 13.4% | 24.2% | 15.0% |
+| Profit at 5% | +17.4% | +3.4% | +21.1% | +8.6% |
+
+Jittered runs (0.15 dB, seeds 1–3), range: AUC field 0.715–0.722 vs area 0.618–0.628 (2024), 0.733–0.742
+vs 0.642–0.661 (2025); same-square ranking 0.706–0.714 / 0.719–0.723; caught at 5% 26–28% vs 13% (2024),
+22–24% vs 14–16% (2025).
+
+Paired tile bootstrap, field − area, un-jittered (95% interval, share above 0):
+
+| | 2024 | 2025 |
+|---|---|---|
+| FTW outlines (2026-10-14) | +0.042 (+0.019 to +0.065, 100%) | +0.024 (−0.005 to +0.055, 95%) |
+| Sentinel-2 outlines | +0.103 (+0.081 to +0.127, 100%) | +0.058 (+0.028 to +0.093, 100%) |
+
+**Pre-set verdict: CONFIRMED** for the Sentinel-2 outlines.
+
+**Reading:**
+- The area score's AUC on the field answer key barely moved between the two outline sets (0.62–0.63 /
+  0.64–0.68), so the gain comes from the field model reading cleaner fields, not from an easier yardstick.
+- Two outline sets were tried; only the second passed. Both are reported. The second's rules were fixed
+  before its run, the student judged its outlines before any result, and it was run once.
+- As in the FTW test, each field's answer key comes from its own radar, which the field model also reads,
+  while the area score reads the whole square.
+- Not run for these outlines: the Sentinel-2 standing-water check.
+
+Outputs: `data/evaluation/field_level_{predictions,runs,paired}_s2outlines.csv`, outlines
+`data/fieldlevel_s2/fields.json`, logs `data/fieldlevel_s2/logs/`.

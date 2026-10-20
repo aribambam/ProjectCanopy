@@ -463,6 +463,64 @@ def drawn_plot(body: dict):
     return out
 
 
+# ---------------------------------------------------------------------------
+# Plot layer (2026-10-16): the Fields of The World outlines inside a square,
+# each scored by the field CNN (canopy.reports.field_scoring, written by
+# notebooks/run_field_layer.py). Shown under the square score; the decision
+# stays the square's. A held-back square or plot gets outlines only, no figure.
+# ---------------------------------------------------------------------------
+
+FIELD_SCORES = SCORES_DIR / "field_scores.csv"
+FIELD_CONTRIB = SCORES_DIR / "field_contributions.csv"
+FIELD_META = SCORES_DIR / "field_meta.json"
+_OUTLINES = {}
+
+
+def _outlines(box: str) -> dict:
+    """{field: (geometry, area_ha)} for every catalogued outline in a production square (read once)."""
+    if not _OUTLINES:
+        from canopy.evaluation.fields import field_catalogue
+        for n, v in field_catalogue().items():
+            if v["pool"] == "production":
+                _OUTLINES.setdefault(v["box"], {})[n] = (v["geometry"], v["area_ha"])
+    return _OUTLINES.get(box, {})
+
+
+@app.get("/api/plots/{name}/fields")
+def square_fields(name: str):
+    if not (FIELD_SCORES.exists() and FIELD_META.exists()):
+        raise HTTPException(503, "Plot scores not found -- run `notebooks/run_field_layer.py` first.")
+    df = _portfolio_frame()
+    match = df[df["plot"] == name]
+    if match.empty:
+        raise HTTPException(404, f"plot {name} not found")
+    meta = json.loads(FIELD_META.read_text())
+    fs = pd.read_csv(FIELD_SCORES)
+    fs = fs[fs["box"] == name].set_index("field")
+    contrib = pd.read_csv(FIELD_CONTRIB).set_index("field") if FIELD_CONTRIB.exists() else pd.DataFrame()
+    excluded = set(meta.get("excluded_drivers", []))
+    out = []
+    for f, (geom, ha) in sorted(_outlines(name).items()):
+        rec = {"field": f, "area_ha": round(float(ha), 2), "geometry": geom, "scored": False,
+               "reason": "no radar series for this outline"}
+        if f in fs.index:
+            r = fs.loc[f]
+            rec["reason"] = r["route_reasons"]
+            if r["route"] == "auto":
+                c = contrib.loc[f].drop(labels=[k for k in excluded if k in contrib.columns]).astype(float)
+                top = c.abs().sort_values(ascending=False).index[:2]
+                rec.update(scored=True, reason=None,
+                           p_distress=round(float(r["p_distress"]), 4),
+                           rank_in_square=int(r["rank_in_square"]), field_rank=int(r["field_rank"]),
+                           drivers=[{"feature": k, "logodds": round(float(c[k]), 4)} for k in top])
+        out.append(rec)
+    out.sort(key=lambda x: (not x["scored"], x.get("rank_in_square", 0), x["field"]))
+    return {"square": name, "square_route": match.iloc[0]["route"], "cutoff": meta["cutoff"],
+            "n_scored_total": meta["n_scored"], "n_in_square": len(out),
+            "n_scored_in_square": sum(x["scored"] for x in out), "evidence": meta.get("evidence", {}),
+            "fields": out}
+
+
 if FIGURES_MADA_DIR.exists():
     app.mount("/figures", StaticFiles(directory=str(FIGURES_MADA_DIR)), name="figures")
 # Catch-all static mount MUST be last: it matches "/" and everything under

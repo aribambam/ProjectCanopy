@@ -89,3 +89,59 @@ def test_monitoring_withholds_scores_for_held_back_fields():
         assert p["score"] is None and p["rank"] is None and p["status"] == "Held back"
     ranks = sorted(p["rank"] for p in d["plots"] if p["route"] == "auto")
     assert ranks == list(range(1, len(ranks) + 1))
+
+
+# ---------------------------------------------------------------------------
+# Plot layer (2026-10-16): plots inside a box, scored by the field CNN.
+# ---------------------------------------------------------------------------
+
+FIELD_SCORES = Path("data/scores/field_scores.csv")
+needs_fields = pytest.mark.skipif(not FIELD_SCORES.exists(), reason="plot scores not built (run notebooks/run_field_layer.py)")
+FIELD_KEYS = ("p_distress", "rank_in_square", "field_rank", "drivers")
+
+
+@needs_fields
+def test_plots_in_held_back_box_get_no_score():
+    for p in WITHHELD[:15]:
+        r = client.get(f"/api/plots/{p['plot']}/fields").json()
+        assert r["square_route"] != "auto"
+        for f in r["fields"]:
+            assert not f["scored"], f"{f['field']} in held-back {p['plot']} is scored"
+            for k in FIELD_KEYS:
+                assert k not in f, f"{f['field']} leaks {k}"
+
+
+@needs_fields
+def test_plot_scores_match_artifacts_and_order_within_box():
+    import pandas as pd
+    fs = pd.read_csv(FIELD_SCORES).set_index("field")
+    seen = 0
+    for p in SCORED[::7]:
+        r = client.get(f"/api/plots/{p['plot']}/fields").json()
+        scored = [f for f in r["fields"] if f["scored"]]
+        assert r["n_scored_in_square"] == len(scored)
+        assert [f["rank_in_square"] for f in scored] == list(range(1, len(scored) + 1))
+        ps = [f["p_distress"] for f in scored]
+        assert ps == sorted(ps, reverse=True), f"{p['plot']}: order in box does not follow the score"
+        for f in r["fields"]:
+            row = fs.loc[f["field"]]
+            if f["scored"]:
+                assert row["route"] == "auto"
+                assert math.isclose(f["p_distress"], round(float(row["p_distress"]), 4))
+                assert f["field_rank"] == int(row["field_rank"])
+            else:
+                assert row["route"] != "auto" and pd.isna(row["p_distress"])
+                for k in FIELD_KEYS:
+                    assert k not in f
+        seen += len(scored)
+    assert seen, "expected some scored plots"
+
+
+@needs_fields
+def test_plot_ranks_are_a_complete_ordering():
+    import pandas as pd
+    fs = pd.read_csv(FIELD_SCORES)
+    auto = fs[fs["route"] == "auto"].sort_values("field_rank")
+    assert auto["field_rank"].tolist() == list(range(1, len(auto) + 1))
+    assert auto["p_distress"].is_monotonic_decreasing
+    assert fs.loc[fs["route"] != "auto", "p_distress"].isna().all()

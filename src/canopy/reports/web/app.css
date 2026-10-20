@@ -250,3 +250,8 @@ details.draw-how p{font-size:13.5px; color:var(--soft); padding-bottom:10px}
   .draw-map{height:420px}
   .draw-answers{grid-template-columns:minmax(0,1fr)}
 }
+
+/* plot layer (step 7) */
+.plot-num{background:rgba(17,17,17,.75); border:0; box-shadow:none; color:#fff; font:600 11px var(--mono); padding:1px 5px; border-radius:6px}
+.plot-num::before{display:none}
+.muted-row td{color:var(--faint)}
