@@ -2672,3 +2672,101 @@ kept in `data/_archive/field_layer_ftw_2026-10-16/`.
   test outputs. Footer: "Check a plot" still uses FTW outlines.
 - Figures: `notebooks/outline_figures.py` draws the square, the FTW fields and the Sentinel-2 outlines
   over one Sentinel-2 true-colour date (open data) for five squares, `docs/figures/outlines/`.
+
+---
+
+## Mobile layer on the CNN: phone-usage features calibrated on Findex 2024 (2026-10-29)
+
+**A simulation, not a measured result.** Nobody has measured whether phone data predicts missed seasons for
+Malaysian farmers. The survey never returned, so the features now take their distributions from public data.
+New `src/canopy/mobile/phone_features.py` holds six features with Global Findex 2024 Malaysia shares for rural
+adults in income quintiles 1–2 (n = 199, weighted, all adults):
+- smartphone
+- phone use frequency
+- phone activity breadth (0–8)
+- data top-up frequency
+- mobile money account
+- any digital payment
+
+Two features use national figures and are flagged as such: prepaid share (MCMC 1Q2026; 65.7% is our arithmetic)
+and active SIMs (HPUS 2018). Cut: months with the current number (Arielle, 29 Oct: no Malaysian source), night
+usage and call/SMS volume (no source). Only the aggregate shares are in the repo; World Bank terms forbid
+redistributing the microdata. `generator.py` (the Task 8 placeholders) is left untouched.
+
+**Design** (`notebooks/run_mobile_capacity.py`):
+- Base score: the CNN's honest hold-out predictions (deep_holdout lead-90, cnn_seq_feat, un-jittered; ~4,700
+  fresh boxes, 9,228 / 9,009 rows, 388 / 417 bad).
+- Each feature is drawn from a latent linked to the label at an assumed strength r, then cut into its real Findex
+  categories.
+- Fusion: logistic regression on CNN log-odds + phone features, cross-fitted across the tile halves.
+- Metric: within-season AUC computed per season × half. The first run pooled halves, and the halves' differently
+  scaled fits cost about 0.02 at r = 0; fixed. CNN baseline per half: 0.807 / 0.796.
+- 10 seeds per cell.
+
+**Null check:** r = 0 gives a gain of −0.005 to 0.000. PASS.
+
+**A. Capacity: each feature alone + CNN, mean gain in within-season AUC, both folds**
+
+| Feature | r = 0.1 | r = 0.2 | r = 0.3 |
+|---|---|---|---|
+| Activity breadth | +0.018 | +0.059 | +0.102 |
+| Data top-up frequency | +0.015 | +0.051 | +0.093 |
+| Prepaid (national) | +0.013 | +0.047 | +0.086 |
+| Digital payment | +0.013 | +0.046 | +0.082 |
+| Phone use frequency | +0.012 | +0.044 | +0.089 |
+| Smartphone | +0.012 | +0.043 | +0.086 |
+| Active SIMs (national) | +0.011 | +0.030 | +0.048 |
+| Mobile money account | +0.010 | +0.025 | +0.040 |
+
+Mobile money carries least: only 22.7% have one, so "no" lumps most of the group together.
+
+**B. All six Findex features + CNN, by assumed strength**
+
+| r | Gain 2024 | Gain 2025 | Phone-only AUC 2024 | Phone-only AUC 2025 |
+|---|---|---|---|---|
+| 0.05 | +0.019 | +0.023 | 0.63 | 0.63 |
+| 0.10 | +0.064 | +0.066 | 0.76 | 0.75 |
+| 0.20 | +0.145 | +0.148 | 0.92 | 0.91 |
+
+The literature's phone-only band (0.60–0.76) sits at about r = 0.04–0.10, where the gain is roughly +0.02 to
++0.07. With 17% of rows carrying someone else's SIM (Findex con11), the gain at r = 0.05–0.10 is +0.012 to +0.044.
+
+**C. Drop one feature at r = 0.2:** every drop costs 0.005–0.016. The largest loss is from activity breadth, the
+smallest from mobile money.
+
+**Caveats:**
+- The features are generated independently given the label. Real phone behaviours overlap (no data plan ⇒ low
+  breadth ⇒ often no smartphone), so the combined gain is overstated and drop-one costs are understated. Fitting
+  the generator to Findex's joint distribution is the fix (not done).
+- Risk is placed in the low tail of each behaviour by construction (least connected = riskiest). That is an
+  assumption, not a finding.
+- The literature AUCs are for loan default; the label here is a missed season.
+
+Outputs: `data/mobile/capacity_single.csv`, `capacity_lift_curve.csv`, `capacity_drop_one.csv`,
+`logs/capacity_2026-10-29.log`.
+
+**Update, same day: features drawn together from real Findex profiles (study D).**
+- The Gaussian-copula route was dropped. The answers are nested (no smartphone ⇒ no activities and no data
+  purchases; a mobile money account counts as a digital payment). Pairwise polychoric correlations hit 0.99, and
+  the matrix was not positive definite (min eigenvalue −0.28; `logs/findex_joint_2026-10-29.log`).
+- Instead, `generate_joint` gives each row all six answers of one real respondent (196 rural bottom-40%
+  profiles, drawn by survey weight). The label is linked to the respondent's connectedness index at strength r.
+- `data/mobile/findex_profiles.csv` is built locally by `notebooks/findex_joint.py` from the microdata. It is
+  gitignored and must never be committed (World Bank terms).
+- At the same r, real overlap roughly halves the gain (r = 0.2: +0.145 independent vs +0.066 joint, 2024),
+  confirming that study B overstated the gain at a fixed r.
+- **At the same phone-only AUC, the axis the literature band is stated on, the two generators agree within
+  0.004:**
+
+  | Phone-only AUC | Gain 2024 (independent / joint) | Gain 2025 (independent / joint) |
+  |---|---|---|
+  | 0.60 | +0.013 / +0.011 | +0.017 / +0.012 |
+  | 0.68 | +0.035 / +0.033 | +0.041 / +0.037 |
+  | 0.76 | +0.064 / +0.064 | +0.072 / +0.070 |
+
+- With 17% SIM sharing, the gain at an equal phone-only AUC is unchanged (0.011–0.073). Sharing lowers the
+  phone-only AUC itself, so it only matters at a fixed underlying link. The earlier "+0.01 to +0.04 with sharing"
+  was at fixed r.
+- **Headline:** if Malaysian phone-usage data were as predictive as phone data in other thin-file markets
+  (phone-only AUC 0.60–0.76), adding it to the CNN would raise within-season AUC by about **+0.01 to +0.07**. This
+  holds with or without the real overlap. Outputs: `capacity_lift_curve_joint.csv`, `capacity_band_comparison.csv`.
