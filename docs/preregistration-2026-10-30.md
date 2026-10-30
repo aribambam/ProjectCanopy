@@ -184,4 +184,19 @@ written up as its own dated section here before it is run.
 
 ## Changes to this pre-registration
 
-(none yet)
+### 2026-10-30 (afternoon), before C1 was run: definition of "flip" in C1
+
+The C1 rule says "≤ 15% of missed-season labels flip" without defining a flip. Fixed now, before any C1 output
+exists, taking the conservative reading:
+- **out:** baseline (−21 dB) `missed_season` rows whose label at the new threshold is anything else, or is gone.
+- **in:** rows that are `missed_season` at the new threshold but were not at the baseline.
+- Both are divided by the baseline missed count. The rule uses **max(out, in)**, pooled over the 584 and hold-out
+  boxes and over every window.
+- For the AUC part, rows unlabelled at the new threshold are dropped, and newly labelled rows (no prediction) are
+  counted, not scored. The served mask stays as in A1.
+
+The AUC rule ("changes by ≤ 0.03") applies to **each** test year. Implemented in
+`notebooks/c1_threshold_sensitivity.py`.
+
+Recorded alongside: one implementation bug found during A1 (a jittered run that merges a test window away crashed
+the fold set-up; fixed to mark the fold invalid, as every earlier run does). This was not a rule change.
