@@ -200,3 +200,28 @@ The AUC rule ("changes by ≤ 0.03") applies to **each** test year. Implemented 
 
 Recorded alongside: one implementation bug found during A1 (a jittered run that merges a test window away crashed
 the fold set-up; fixed to mark the fold invalid, as every earlier run does). This was not a rule change.
+
+### 2026-10-31, before any D variant was built or run: D compares seed-averaged models
+
+**Reason.** C2 was adopted and A1 re-run on the new labels (`_serving90_c2`, see `docs/execution-notes.md`).
+- The CNN moved from 0.716 / 0.702 to 0.737 / 0.694.
+- Scoring the *old* predictions against the new labels gives 0.716 / 0.700. So the shift comes from **retraining**
+  on a training set that differs by 13 labels, not from the labels themselves.
+- A single CNN fit therefore varies by about ±0.02. That is as large as the gains D looks for, and the paired tile
+  bootstrap does not see it, because it holds the model fixed.
+
+**Change.** D's rule stays as written above (97.5% intervals; adopt only if all three conditions hold). Every number
+it uses now comes from three trained copies of each contender instead of one.
+- **Contenders.** The C-stage model (`cnn_seq_feat`, A1 regime, C2 labels; C3 changes no model), D1 and D2.
+- **Training seed** t ∈ {0, 1, 2}. The offset 1000·t is added to every seed the CNN uses: encoder pre-training
+  (`S.SEED + seed`) and each ensemble member's initial weights, validation split and batch order (`SEED + k`).
+  - t = 0 reproduces the existing un-jittered run.
+  - Data, split, labels and folds are identical across seeds. Only the un-jittered data is used.
+- **Point estimate** per year and model: the mean over the three seeds of the within-season AUC (and of the
+  weak-harvest AUC).
+- **Interval.** A paired tile bootstrap: 1,000 resamples of whole tiles, rng seed 0. In each resample, each seed's AUC
+  is computed, averaged over the three seeds per model, and the variant minus the C-stage model is taken. The 97.5%
+  interval comes from those differences.
+- **Also reported, not used in the rule:** the seed-to-seed SD per model and year.
+- **Jittered runs are not done for D.** They were never used in a rule, and their compute goes to the seeds.
+- **The served model** after D is refit once with t = 0, as now.
