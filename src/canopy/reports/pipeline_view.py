@@ -27,13 +27,15 @@ LABELS_PATH = Path("data/labels/season_labels.csv")
 METRICS_PATH = Path("data/models/metrics.json")
 SERVED_META = Path("data/models/cnn_served.meta.json")      # the CNN since 2026-10-11
 HOLDOUT_RUNS = "data/evaluation/deep_holdout_runs{sfx}.csv"
+SEED_RUNS = Path("data/evaluation/d_compare_seeds.csv")
+SEED_RUNS_SUFFIX = "_serving90_c2"     # the configuration d_compare.py's contender C trained
 
 
-def _holdout_summary(lead_days: int) -> dict:
+def _holdout_summary(lead_days: int, suffix: str = None) -> dict:
     """Fresh hold-out (notebooks/deep_holdout.py) for the served configuration:
     per year, the un-jittered score and the jittered runs' range, for the CNN
     and the logistic baseline it was compared with."""
-    path = Path(HOLDOUT_RUNS.format(sfx=f"_lead{lead_days}" if lead_days else ""))
+    path = Path(HOLDOUT_RUNS.format(sfx=suffix or (f"_lead{lead_days}" if lead_days else "")))
     if not path.exists():
         return {}
     h = pd.read_csv(path, dtype={"fold": str})
@@ -46,6 +48,19 @@ def _holdout_summary(lead_days: int) -> dict:
                          "caught_5": float(det["caught_5_served"].iloc[0]), "bad": int(det["test_pos_served"].iloc[0]),
                          "rows": int(det["test_n_served"].iloc[0])}
     return out
+
+
+def _seed_average(suffix: str = None):
+    """The served configuration trained 3 separate times (notebooks/d_compare.py,
+    contender C): per year the mean and range of the un-jittered AUC. Reported
+    beside the pre-registered headline, which stays the first training (seed 0).
+    None unless those runs are of the configuration being served."""
+    if suffix != SEED_RUNS_SUFFIX or not SEED_RUNS.exists():
+        return None
+    s = pd.read_csv(SEED_RUNS, dtype={"fold": str})
+    s = s[s["model"] == "C"]
+    return {f: {"mean": float(g["auc"].mean()), "lo": float(g["auc"].min()), "hi": float(g["auc"].max()),
+                "runs": len(g)} for f, g in s.groupby("fold")}
 
 
 def _d(ts):
@@ -194,7 +209,8 @@ def pipeline_for(plot: str) -> dict:
             "holdout_auc": metrics["ablation_2_exclude_obs_quality"]["test_metrics"]["auc_roc"],
             "holdout_pr_auc": metrics["ablation_2_exclude_obs_quality"]["test_metrics"]["pr_auc"],
             "served_rows": served["n_training_rows"], "served": served,
-            "holdout": _holdout_summary(served.get("lead_days", 0)),
+            "holdout": _holdout_summary(served.get("lead_days", 0), served.get("holdout_suffix")),
+            "holdout_seed_average": _seed_average(served.get("holdout_suffix")),
             "feature_columns": feature_cols,
             "dropped_obs_quality": list(D.OBS_QUALITY_FEATURES),
             "dropped_time_proxy": list(D.TIME_PROXY_FEATURES),

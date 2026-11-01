@@ -2,10 +2,11 @@
 
 Credit-scoring analogy: the pre-season score is an application score (it
 knows only history); this is a behavioural score -- it also sees how THIS
-season is going. Tested in canopy.evaluation.nowcast: within-season AUC
-~0.77 / 0.87 at 90 days and ~0.80 / 0.90 at 120 days (2024 / 2025 seasons,
-12 jittered runs), ~0.75 counting weak crops only. A monitoring product,
-deliberately kept separate from the credit score.
+season is going. A 4 Oct run in canopy.evaluation.nowcast gave ~0.77 / 0.87
+at 90 days, but for another model, checkpoint and population (all fields,
+equal-weighted); the served configuration here has not been re-tested (audit
+30 Oct, R-4). A monitoring product, deliberately kept separate from the
+credit score.
 
 How it is produced:
 1. The current regional season is the trailing window the label pipeline
@@ -109,8 +110,9 @@ def run(log=print) -> pd.DataFrame:
         "trained_on_rows": len(train), "trained_on_bad": int(train.label.sum()),
         "model": {"family": "xgboost", **FIXED_XGB, "bags": N_BAGS}, "features": MONITORING_FEATURES,
         "bands": [{"top_share": c, "label": l} for c, l in BANDS],
-        "tested_accuracy_note": "Within-season AUC in testing: ~0.77 / 0.87 at 90 days, ~0.80 / 0.90 at "
-                                "120 days (2024 / 2025 seasons); ~0.75 on weak crops only. Experimental.",
+        # The ~0.77 / 0.87 once quoted here came from a 4 Oct run with another
+        # model, checkpoint and population (audit 30 Oct, R-4); never re-tested.
+        "tested_accuracy_note": "Not re-tested for this model and checkpoint. Experimental.",
     }, indent=2))
     log(f"scored {n} fields (held back {len(cur) - n}); status counts: {cur.status.value_counts().to_dict()}")
     return cur

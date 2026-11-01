@@ -19,6 +19,7 @@ a direction, or the route. Absent the key, the deterministic `render_narrative`
 output ships as-is: it is the deliverable, not a fallback.
 """
 
+import math
 import os
 
 import pandas as pd
@@ -60,7 +61,6 @@ RISK_FACTOR_PHRASE = "is a contributing risk factor"
 LOWER_RISK_PHRASE = "supports a lower risk assessment"
 NEUTRAL_PHRASE = "is roughly neutral"
 
-BM_TODO = "TODO(user): Bahasa Malaysia translation."
 
 
 def risk_level(p_distress: float, risk_share: float = None) -> str:
@@ -109,10 +109,9 @@ def render_narrative(scored_row: dict) -> dict:
 
     if route == "manual_review":
         text_lines = [
-            f"Plot {plot}: MANUAL REVIEW REQUIRED — no automated score is displayed.",
+            f"Block {plot}: MANUAL REVIEW REQUIRED — no automated score is displayed.",
             f"Reason: {scored_row['route_reasons']}.",
             recommendation_line(route, None),
-            BM_TODO,
         ]
         return {
             "plot": plot, "route": route, "risk_level": None, "p_distress_pct": None,
@@ -128,12 +127,14 @@ def render_narrative(scored_row: dict) -> dict:
         drivers_rendered.append({"feature": d["feature"], "shap_value": d["shap_value"], "phrase": phrase})
 
     text_lines = [
-        f"Plot {plot}: estimated distress probability {p_pct}% — {level} risk.",
+        (f"Block {plot}: {level} risk, among the riskiest {math.ceil(scored_row['risk_share'] * 100)}% of scored blocks "
+         f"(uncalibrated model score {p_pct}%; compare blocks by rank, not by this number).")
+        if scored_row.get("risk_share") is not None else
+        f"Block {plot}: {level} risk (uncalibrated model score {p_pct}%; compare blocks by rank, not by this number).",
         "Key drivers:",
         *driver_lines,
         recommendation_line(route, level),
         f"Confidence: {scored_row['route_reasons']}.",
-        BM_TODO,
     ]
     return {
         "plot": plot, "route": route, "risk_level": level, "p_distress_pct": p_pct,

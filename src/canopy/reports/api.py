@@ -144,8 +144,9 @@ HEADLINE_DECLINE_SHARE = 0.05
 
 
 def _headline_policy():
-    lead = json.loads(MODEL_META.read_text()).get("lead_days", 0) if MODEL_META.exists() else 0
-    path = Path(HEADLINE_RUNS.format(sfx=f"_lead{lead}" if lead else ""))
+    meta = json.loads(MODEL_META.read_text()) if MODEL_META.exists() else {}
+    lead = meta.get("lead_days", 0)
+    path = Path(HEADLINE_RUNS.format(sfx=meta.get("holdout_suffix") or (f"_lead{lead}" if lead else "")))
     if not path.exists():
         return None
     h = pd.read_csv(path, dtype={"fold": str})
@@ -155,6 +156,21 @@ def _headline_policy():
             "caught": g["caught_5_served"].mean().to_dict(),
             "profit_lift": g["profit_lift_5_served"].mean().to_dict(),
             "runs": int(g.size().min()), "source": f"fresh hold-out, {path.name}"}
+
+
+def _band_bad_rates():
+    """Observed bad-season rate per risk band on the fresh hold-out, per test
+    year, with tile-bootstrap intervals (notebooks/b_fairness_calibration.py,
+    B2 of docs/preregistration-2026-10-30.md, whose rule decided these are
+    shown). Rates for the band, not a probability for one block."""
+    meta = json.loads(MODEL_META.read_text()) if MODEL_META.exists() else {}
+    path = Path(f"data/evaluation/b2_calibration{meta.get('holdout_suffix', '')}.csv")
+    if not meta.get("holdout_suffix") or not path.exists():
+        return None
+    c = pd.read_csv(path, dtype={"fold": str}).set_index("fold")
+    return {b: {f: {"rate": float(c.at[f, f"bad_rate_{b}"]), "lo": float(c.at[f, f"bad_rate_{b}_lo"]),
+                    "hi": float(c.at[f, f"bad_rate_{b}_hi"])} for f in c.index}
+            for b in ("Elevated", "Moderate", "Low")}
 
 
 @app.get("/api/portfolio")
@@ -187,6 +203,7 @@ def portfolio():
         "n_review": len(df) - n_scored,
         "default_approval_rate": default_rate,
         "holdout_policy": holdout_policy,
+        "band_bad_rates": _band_bad_rates(),
         "plots": plots,
     }
 
@@ -517,8 +534,43 @@ def square_fields(name: str):
     out.sort(key=lambda x: (not x["scored"], x.get("rank_in_square", 0), x["field"]))
     return {"square": name, "square_route": match.iloc[0]["route"], "cutoff": meta["cutoff"],
             "n_scored_total": meta["n_scored"], "n_in_square": len(out),
-            "n_scored_in_square": sum(x["scored"] for x in out), "evidence": meta.get("evidence", {}),
+            "n_scored_in_square": sum(x["scored"] for x in out),
+            "evidence": {**meta.get("evidence", {}), "weak_only": _weak_only_evidence()},
             "fields": out}
+
+
+def _weak_only_evidence() -> dict:
+    """Field minus area AUC on weak-harvest labels only (notebooks/label_noise_checks.py), by test year."""
+    from canopy.evaluation.fields import EVAL_SUFFIX
+    path = Path(f"data/evaluation/label_noise_checks{EVAL_SUFFIX}.csv")
+    if not path.exists():
+        return {}
+    d = pd.read_csv(path, dtype={"fold": str})
+    d = d[d["subset"] == "weak harvest only"]
+    return {r.fold: {"diff_lo": round(float(r.diff_lo), 3), "diff_hi": round(float(r.diff_hi), 3)} for r in d.itertuples()}
+
+
+MOBILE_WEIGHTS = Path("data/mobile/fusion_weights.json")
+
+
+@app.get("/api/mobile")
+def mobile():
+    """Phone data tab: simulated weights for the six phone answers
+    (notebooks/mobile_weights.py), the Findex share of each answer, and the
+    spread of the served CNN log-odds, so the page can move one block's score
+    by its answers and re-rank it. No farmer's phone data exists; every
+    number here comes from the simulation."""
+    from canopy.mobile.phone_features import FINDEX_MARGINALS
+
+    if not MOBILE_WEIGHTS.exists():
+        raise HTTPException(503, "Phone weights not found -- run `notebooks/mobile_weights.py` first.")
+    df = _portfolio_frame()
+    p = df.loc[df["route"] == "auto", "p_distress"].astype(float)
+    return {
+        **json.loads(MOBILE_WEIGHTS.read_text()),
+        "shares": {f: {str(int(k)): v for k, v in m.items()} for f, m in FINDEX_MARGINALS.items()},
+        "score_sd": round(float(np.log(p / (1 - p)).std()), 4),
+    }
 
 
 if FIGURES_MADA_DIR.exists():

@@ -3,13 +3,13 @@
  * a behavioural score -- it also sees how the current season is going. */
 
 const SEASON_STATUS = {
-  "Falling behind":        {color:"--r5", order:0, help:"Among the riskiest 10% of scored fields this season."},
-  "No planting flood yet": {color:"--ink", order:1, help:"The radar hasn't seen this field flood for planting this season."},
+  "Falling behind":        {color:"--r5", order:0, help:"Among the riskiest 10% of scored blocks this season."},
+  "No planting flood yet": {color:"--ink", order:1, help:"The radar hasn't seen this block flood for planting this season."},
   "Watch":                 {color:"--r3", order:2, help:"The next 20% by risk."},
   "On track":              {color:"--accent", order:3, help:"The remaining 70%."},
   "Held back":             {color:"--faint", order:4, help:"Held back for a person (same as the credit score): no planting seen in the last two seasons, or too little history."},
 };
-const season = {data:null, filter:"all"};
+const season = {data:null, filter:"all", q:"", page:0};
 
 async function loadSeason(){
   if (!season.data) season.data = await getJSON("/api/monitoring");
@@ -33,12 +33,12 @@ async function renderSeason(){
   $app.innerHTML = `
     <div class="intro">
       <span class="kicker">This season · day ${M.days}</span>
-      <h1>Which fields are falling behind this season?</h1>
-      <p>The season opened on <b>${esc(M.season_start)}</b>; the latest radar reading is from <b>${esc(M.archive_end)}</b>. This mid-season score also sees how <i>this</i> season is going: whether each field flooded for planting, when, and how fast the crop is growing.</p>
+      <h1>Which blocks are falling behind this season?</h1>
+      <p>The season opened on <b>${esc(M.season_start)}</b>; the latest radar reading is from <b>${esc(M.archive_end)}</b>. This mid-season score also sees how <i>this</i> season is going: whether each block flooded for planting, when, and how fast the crop is growing.</p>
     </div>
     <div class="analogy-box">
       <b>In credit-scoring terms</b>
-      <span>The Portfolio view is an <b>application score</b>: it only knows each field's history. This view is a <b>behavioural score</b>: it watches the loan while it's running. In testing it ranked fields at about <b>0.77–0.87 AUC</b> by 90–120 days in, against about 0.65–0.72 before the season. It's an early-warning tool, not a credit decision. <span class="sub">Experimental.</span></span>
+      <span>The Portfolio view is an <b>application score</b>: it only knows each block's history. This view is a <b>behavioural score</b>: it watches the loan while it's running. It's an early-warning tool, not a credit decision. <span class="sub">Experimental: an archived example season, scored by an earlier tree model (bagged XGBoost). Its accuracy has not been re-tested on the current hold-out, so no figure is shown.</span></span>
     </div>
     <div class="figures season-figs">
       ${statuses.map(s => `<button class="fig sfig" type="button" data-s="${esc(s)}" aria-pressed="false"><span class="v" style="color:var(${SEASON_STATUS[s].color})">${counts[s]}</span><span class="l">${esc(s)}</span></button>`).join("")}
@@ -46,29 +46,34 @@ async function renderSeason(){
     <div class="split">
       <section class="card">
         <h2>Where they are</h2>
-        <p class="sub">Click a field for its case file.</p>
+        <p class="sub">Click a block for its case file.</p>
         <div class="map" id="smap"></div>
         <div class="legend">${statuses.map(s => `<span><i style="background:var(${SEASON_STATUS[s].color})${s==="Held back"?";background:transparent;border:2px solid var(--faint)":""}"></i>${esc(s)}</span>`).join("")}</div>
       </section>
       <section class="card" style="display:flex;flex-direction:column;gap:10px">
         <h2>What each status means</h2>
         ${statuses.map(s => `<p><b style="color:var(${SEASON_STATUS[s].color})">${esc(s)}</b> <span class="sub">${esc(SEASON_STATUS[s].help)}</span></p>`).join("")}
-        <p class="note">The 10% / 20% bands are a display choice, not tuned. The model was trained on ${M.trained_on_rows.toLocaleString()} past field-seasons scored at the same day ${M.days}.</p>
+        <p class="note">The 10% / 20% bands are a display choice, not tuned. The model was trained on ${M.trained_on_rows.toLocaleString()} past block-seasons scored at the same day ${M.days}.</p>
       </section>
     </div>
     <section class="card">
-      <h2>Fields by mid-season risk</h2>
+      <h2>Blocks by mid-season risk</h2>
       <div class="filters" role="group" aria-label="Filter by status">
         <button class="chip" data-sf="all">All ${d.plots.length}</button>
         ${statuses.map(s => `<button class="chip" data-sf="${esc(s)}">${esc(s)}</button>`).join("")}
+        <input type="search" id="sq" class="search" placeholder="Search block, e.g. mada_0241" aria-label="Search blocks" autocomplete="off">
       </div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>Rank</th><th>Field</th><th>Status</th><th>What the radar shows this season</th></tr></thead>
+        <thead><tr><th>Rank</th><th>Block</th><th>Status</th><th>What the radar shows this season</th></tr></thead>
         <tbody id="srows"></tbody>
       </table></div>
+      <div class="pager" id="spager"></div>
     </section>`;
 
-  const setFilter = f => { season.filter = f; drawSeasonRows(); };
+  const setFilter = f => { season.filter = f; season.page = 0; drawSeasonRows(); };
+  const sq = document.getElementById("sq");
+  sq.value = season.q;
+  sq.addEventListener("input", () => { season.q = sq.value; season.page = 0; drawSeasonRows(); });
   document.querySelectorAll("[data-sf]").forEach(b => b.addEventListener("click", () => setFilter(b.dataset.sf)));
   document.querySelectorAll(".sfig").forEach(b => b.addEventListener("click", () => setFilter(b.dataset.s)));
   drawSeasonRows();
@@ -79,14 +84,17 @@ function drawSeasonRows(){
   const d = season.data;
   document.querySelectorAll("[data-sf]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.sf === season.filter)));
   document.querySelectorAll(".sfig").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.s === season.filter)));
-  let rows = d.plots.filter(p => season.filter === "all" || p.status === season.filter);
-  rows.sort((a, b) => (SEASON_STATUS[a.status].order - SEASON_STATUS[b.status].order) || ((a.rank ?? 1e9) - (b.rank ?? 1e9)));
+  let rows = d.plots.filter(p => (season.filter === "all" || p.status === season.filter) && matchesQuery(p.plot, season.q));
+  rows.sort((a, b) => ((a.rank ?? 1e9) - (b.rank ?? 1e9)) || (SEASON_STATUS[a.status].order - SEASON_STATUS[b.status].order));
   const n = d.plots.filter(p => p.route === "auto").length;
-  document.getElementById("srows").innerHTML = rows.map(p => `<tr tabindex="0" data-plot="${p.plot}">
+  const shown = pageSlice(rows, season.page);
+  season.page = shown.page;
+  drawPager("spager", rows.length, shown.page, pg => { season.page = pg; drawSeasonRows(); });
+  document.getElementById("srows").innerHTML = shown.rows.map(p => `<tr tabindex="0" data-plot="${p.plot}">
       <td class="num">${p.rank != null ? p.rank + ` <span class="sub">of ${n}</span>` : "–"}</td>
       <td class="mono">${p.plot}</td>
       <td><span class="pill" style="background:color-mix(in srgb, var(${SEASON_STATUS[p.status].color}) 16%, transparent); color:var(${SEASON_STATUS[p.status].color})">${esc(p.status)}</span></td>
-      <td>${seasonSignal(p)}</td></tr>`).join("") || `<tr><td colspan="4" class="sub">No fields match this filter.</td></tr>`;
+      <td>${seasonSignal(p)}</td></tr>`).join("") || `<tr><td colspan="4" class="sub">No blocks match this filter.</td></tr>`;
   document.querySelectorAll("#srows tr[data-plot]").forEach(tr => {
     const go = () => location.hash = "#/field/" + tr.dataset.plot;
     tr.addEventListener("click", go); tr.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
@@ -116,6 +124,6 @@ async function seasonBanner(name){
     const p = d.plots.find(x => x.plot === name);
     if (!p) return "";
     const st = SEASON_STATUS[p.status];
-    return `<div class="analogy-box"><b>This season so far (day ${d.meta.days})</b><span><span class="pill" style="background:color-mix(in srgb, var(${st.color}) 16%, transparent); color:var(${st.color})">${esc(p.status)}</span> ${p.rank != null ? `Mid-season risk rank ${p.rank}. ` : ""}${seasonSignal(p)}. <a href="#/season">See this season</a></span></div>`;
+    return `<div class="analogy-box"><b>This season so far (day ${d.meta.days})</b><span><span class="pill" style="background:color-mix(in srgb, var(${st.color}) 16%, transparent); color:var(${st.color})">${esc(p.status)}</span> ${p.rank != null ? `This-season watch rank ${p.rank} of ${d.plots.filter(x => x.rank != null).length} (a separate score that also sees this season so far; the risk rank above uses past seasons only). ` : ""}${seasonSignal(p)}. <a href="#/season">See this season</a></span></div>`;
   } catch (e) { return ""; }
 }

@@ -182,6 +182,10 @@ td.hl{background:color-mix(in srgb, var(--r2) 30%, transparent); font-weight:500
 tr.rej td{color:var(--r4)}
 .btn.primary{background:var(--accent); color:#fff; border-color:var(--accent); text-decoration:none; display:inline-block}
 a.chip{text-decoration:none}
+.chip:disabled{opacity:.4; cursor:default}
+.search{margin-left:auto; min-width:0; width:220px; max-width:100%; border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:999px; padding:4px 12px; font:400 13px var(--sans)}
+.search:focus-visible{outline:2px solid var(--ink); outline-offset:1px}
+.pager{display:flex; gap:10px; align-items:center; justify-content:flex-end; flex-wrap:wrap; margin-top:10px}
 
 .s1-row{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px}
 .s1-fig{margin:0; display:flex; flex-direction:column; gap:6px}
@@ -255,3 +259,56 @@ details.draw-how p{font-size:13.5px; color:var(--soft); padding-bottom:10px}
 .plot-num{background:rgba(17,17,17,.75); border:0; box-shadow:none; color:#fff; font:600 11px var(--mono); padding:1px 5px; border-radius:6px}
 .plot-num::before{display:none}
 .muted-row td{color:var(--faint)}
+
+/* decline presets, outcome counts, reason tags (29 Oct redesign) */
+.seg{display:flex; flex-wrap:wrap; gap:6px}
+.segb{border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:8px; padding:7px 12px; font:500 14px var(--sans); cursor:pointer}
+.segb[aria-pressed="true"]{background:var(--ink); color:var(--surface); border-color:var(--ink)}
+.segb:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.policy-out{flex-direction:row; justify-content:space-between; gap:8px}
+.po{display:flex; flex-direction:column; font-size:13px; color:var(--soft)}
+.po b{font:500 26px var(--mono); color:var(--ink)}
+.po.bad b{color:var(--bad)}
+details.more summary{cursor:pointer; font-size:13.5px; color:var(--soft)}
+details.more[open] summary{margin-bottom:8px}
+.tag{display:inline-block; border-radius:999px; padding:1px 8px; font-size:12px; font-weight:600; white-space:nowrap}
+.tag.up{background:color-mix(in srgb, var(--bad) 16%, transparent); color:var(--bad)}
+.tag.down{background:color-mix(in srgb, var(--good) 22%, transparent); color:var(--accent)}
+.reasons{display:flex; flex-direction:column; gap:6px; margin-top:4px}
+
+/* phone data tab (2026-10-30) */
+.case-act{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+.phone-split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.phone-form,.phone-result{display:flex; flex-direction:column; gap:10px}
+.select{font:400 14px var(--mono); color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:7px 10px; max-width:100%}
+.ph-presets{margin:4px 0 2px}
+.ph-q{display:flex; flex-direction:column; gap:5px; padding:10px 0; border-top:1px solid var(--hair)}
+.ph-qn{font-weight:500; font-size:14px}
+.ph-opts{display:flex; flex-wrap:wrap; gap:4px}
+.ph-opts > .ph-opt{flex:1 1 64px}
+.ph-opts.many > .ph-opt{flex:1 1 34px}
+.ph-opt{display:flex; flex-direction:column; align-items:center; gap:0; border:1px solid var(--line); background:var(--surface); color:var(--ink);
+  border-radius:8px; padding:5px 4px; font:500 13px var(--sans); cursor:pointer; min-width:0}
+.ph-opt span:first-child{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%}
+.ph-sh{font:400 11px var(--mono); color:var(--faint)}
+.ph-opt[aria-pressed="true"]{background:var(--ink); color:var(--surface); border-color:var(--ink)}
+.ph-opt[aria-pressed="true"] .ph-sh{color:var(--surface); opacity:.75}
+.ph-opt:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.ph-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ph-flip{color:var(--bad); font-weight:600}
+.ph-level{display:flex; flex-direction:column; gap:6px; padding-top:12px; border-top:1px solid var(--hair)}
+.ph-parts{display:grid; margin-bottom:10px; grid-template-columns:minmax(0,1.6fr) auto minmax(60px,1fr); gap:8px 12px; align-items:center; font-size:14px}
+.ph-bar{display:block; height:8px; background:var(--sunk); border-radius:4px; overflow:hidden}
+.ph-bar i{display:block; height:100%; border-radius:4px}
+.ph-gain{margin:12px 0 4px}
+.fig.ph-on{border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink)}
+@media (max-width:900px){
+  .phone-split{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:560px){
+  .ph-two{grid-template-columns:minmax(0,1fr)}
+  .ph-parts{grid-template-columns:minmax(0,1fr) auto}
+  .ph-parts .ph-bar{display:none}
+}
+.ph-none{background:none}
+.ph-banner{border:1px solid var(--r3); background:color-mix(in srgb, var(--r2) 14%, var(--surface)); border-radius:10px; padding:10px 14px; font-size:14px; max-width:900px}

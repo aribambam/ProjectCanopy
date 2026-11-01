@@ -141,10 +141,11 @@ def test_recommendation_line_present_for_every_case():
         assert "Recommendation:" in rendered["text"]
 
 
-def test_bm_translation_todo_present():
+def test_no_placeholder_text_shown():
+    # The Bahasa Malaysia placeholder was removed 2026-10-27 (BM output is future work).
     for case in AUTO_CASES + [MANUAL_REVIEW_CASE]:
         rendered = render_narrative(case)
-        assert "TODO(user)" in rendered["text"]
+        assert "TODO" not in rendered["text"]
 
 
 def test_unrecognized_feature_falls_back_to_raw_name():

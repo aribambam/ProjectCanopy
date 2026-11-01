@@ -57,7 +57,7 @@ function emptyResult(){
   return `<h2>What you'll see</h2>
     <ol class="steps-mini">
       <li><b>Planting history:</b> for each season since 2021, did this plot flood for planting and then grow back? Read from the plot's own radar.</li>
-      <li><b>Block score:</b> the model's risk score for the 250 m block the plot sits in. It describes the neighbourhood (about 7 farms), not this farmer.</li>
+      <li><b>Block score:</b> the model's risk score for the 250 m block the plot sits in. It describes the neighbourhood (several farms), not this farmer.</li>
       <li><b>Plots under 0.2 ha</b> are too small to read on their own, so they only get the block score.</li>
     </ol>
     <p class="note">Nothing is drawn yet. Try the example to see a finished check.</p>`;

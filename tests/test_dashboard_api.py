@@ -145,3 +145,36 @@ def test_plot_ranks_are_a_complete_ordering():
     assert auto["field_rank"].tolist() == list(range(1, len(auto) + 1))
     assert auto["p_distress"].is_monotonic_decreasing
     assert fs.loc[fs["route"] != "auto", "p_distress"].isna().all()
+
+
+def test_seed_average_matches_runs_and_headline():
+    """The 3-run average is shown only for the configuration those runs trained,
+    and the pre-registered headline (first training) is one of its runs."""
+    from canopy.reports import pipeline_view as V
+    assert V._seed_average("_serving90") is None
+    if not V.SEED_RUNS.exists():
+        pytest.skip("seed runs not built (run notebooks/d_compare.py)")
+    avg = V._seed_average(V.SEED_RUNS_SUFFIX)
+    holdout = V._holdout_summary(0, V.SEED_RUNS_SUFFIX)["cnn_seq_feat"]
+    assert sorted(avg) == ["2024", "2025"]
+    for f, a in avg.items():
+        assert a["runs"] == 3
+        assert a["lo"] <= a["mean"] <= a["hi"]
+        assert a["lo"] - 1e-6 <= holdout[f]["auc"] <= a["hi"] + 1e-6
+
+
+def test_phone_tab_weights_are_consistent():
+    """Phone data tab (2026-10-30): simulated overlay weights. More connected
+    answers lower risk at every strength (the assumed direction); stronger
+    assumed phone data never adds less; each answer's Findex shares sum to 1."""
+    if not Path("data/mobile/fusion_weights.json").exists():
+        pytest.skip("phone weights not built (run notebooks/mobile_weights.py)")
+    d = client.get("/api/mobile").json()
+    levels = [d["levels"][k] for k in ("low", "mid", "high")]
+    for lv in levels:
+        assert all(w <= 0 for w in lv["weight_sd"].values())
+    for a, b in zip(levels, levels[1:]):
+        assert all(b["gain"][y] >= a["gain"][y] for y in a["gain"])
+    for f, shares in d["shares"].items():
+        assert math.isclose(sum(shares.values()), 1, abs_tol=1e-3), f
+    assert d["score_sd"] > 0

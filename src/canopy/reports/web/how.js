@@ -1,9 +1,9 @@
-/* "How it's built": the real pipeline, re-run live on one field.
+/* "How it's built": the real pipeline, re-run live on one block.
  * Every number on this page comes from /api/plots/{name}/pipeline, which calls
  * the production functions directly. Code excerpts are read from those same
  * functions on the server, so they always match what runs. */
 
-/* Example fields, labelled from the live scores so the labels follow the
+/* Example blocks, labelled from the live scores so the labels follow the
  * served model (fixed labels went stale when routing and the model changed). */
 const HOW_EXAMPLES = ["mada_0117", "mada_0086", "mada_0072"];
 function howFields(P){
@@ -12,8 +12,8 @@ function howFields(P){
   const out = HOW_EXAMPLES.filter(n => by[n]).map(n => [n, `worked example · ${lbl(by[n])}`]);
   const scored = P.plots.filter(p => p.route === "auto").sort((a, b) => a.risk_rank - b.risk_rank);
   if (scored.length){
-    out.push([scored[0].plot, "riskiest field today"]);
-    out.push([scored[scored.length - 1].plot, "lowest-risk field today"]);
+    out.push([scored[0].plot, "riskiest block today"]);
+    out.push([scored[scored.length - 1].plot, "lowest-risk block today"]);
   }
   return out;
 }
@@ -34,12 +34,12 @@ async function renderHow(name){
   $app.innerHTML = `
     <div class="intro">
       <span class="kicker">How it's built</span>
-      <h1>The pipeline, run live on field <span class="mono">${esc(name)}</span></h1>
-      <p>Every chart and number below is produced by the project's own code, re-run on this field when you open the page. Open "Show the code" under any step to see the exact function that did it.</p>
+      <h1>The pipeline, run live on block <span class="mono">${esc(name)}</span></h1>
+      <p>Every chart and number below is produced by the project's own code, re-run on this block when you open the page. Open "Show the code" under any step to see the exact function that did it.</p>
       <div class="filters" role="group" aria-label="Choose a field">
         <span class="sub">Try another field:</span>
         ${howFields(state.portfolio).map(([p, lbl]) => `<a class="chip" href="#/how/${p}" ${p === name ? 'aria-pressed="true"' : ""}>${p} · ${lbl}</a>`).join("")}
-        <a class="chip" href="#/field/${name}">Open this field's case file →</a>
+        <a class="chip" href="#/field/${name}">Open this block's case file →</a>
       </div>
     </div>
 
@@ -49,22 +49,22 @@ async function renderHow(name){
       <div class="two-sat">
         <div class="sat in"><b>Sentinel-1 · radar</b><span class="pill approve">the model's only input</span>
           <p>Sends its own microwave signal and measures what bounces back, so it works through cloud and at night. Flooded paddy shows up as a dark dip. Every measurement and every good/bad season label in the model comes from this.</p></div>
-        <div class="sat out"><b>Sentinel-2 · camera</b><span class="pill review">not used by the model</span>
-          <p>Takes ordinary colour photos, so it is blind whenever there is cloud. It does not measure backscatter. The dashboard uses it only so a person can check by eye what the radar saw (case file, step 3).</p></div>
+        <div class="sat out"><b>Sentinel-2 · camera</b><span class="pill review">outlines only, not a score input</span>
+          <p>Takes ordinary colour photos, so it is blind whenever there is cloud. It does not measure backscatter. It is used for two things: tracing the plot outlines inside each block (case file, step 7), and letting a person check by eye what the radar saw (case file, step 3). No Sentinel-2 number goes into any score.</p></div>
       </div>
       <p class="note">Combining the two inside the model (for example adding a greenness index from Sentinel-2 on clear days) was in the early plan but was never built. It is future work.</p>
     </section>
 
     <section class="card step"><span class="n">0</span><div class="body">
       <h2>What the satellite actually delivers</h2>
-      <p class="lede">Sentinel-1 sends back a picture made of 10 m pixels, each holding one number: how much radar signal bounced back (dB). It has no idea where fields are. The red square is the 250 m box <i>we</i> chose; averaging the pixels inside it gives one dot on the curve below.</p>
+      <p class="lede">Sentinel-1 sends back a picture made of 10 m pixels, each holding one number: how much radar signal bounced back (dB). It has no idea where fields are. The red square is the 250 m block <i>we</i> chose; averaging the pixels inside it gives one dot on the curve below.</p>
       <div id="s1view"><button class="btn primary" id="s1-load" type="button">Show the real radar images for ${esc(name)}</button>
         <p class="note">Fetched from Google Earth Engine the first time (about a minute), then saved on this computer.</p></div>
     </div></section>
 
     <section class="card step"><span class="n">1</span><div class="body">
       <h2>Read the radar, one viewing angle at a time</h2>
-      <p class="lede">The satellite passes over going north (ascending) and going south (descending). Each pass sees the field from a different angle, so the readings sit at different levels. Each angle is processed separately, start to finish, so the levels are never mixed.</p>
+      <p class="lede">The satellite passes over going north (ascending) and going south (descending). Each pass sees the block from a different angle, so the readings sit at different levels. Each angle is processed separately, start to finish, so the levels are never mixed.</p>
       <div class="filters" role="group" aria-label="Viewing angle" id="track-chips"></div>
       <div class="chart-wrap" id="how-raw"></div>
       ${codeBlock(d.code.smooth, "Show the smoothing code")}
@@ -94,14 +94,14 @@ async function renderHow(name){
 
     <section class="card step"><span class="n">5</span><div class="body">
       <h2>Turn seasons into measurements</h2>
-      <p class="lede">The merged seasons become the numbers the model reads. Here is the arithmetic for this field.</p>
+      <p class="lede">The merged seasons become the numbers the model reads. Here is the arithmetic for this block.</p>
       <div id="worked"></div>
       ${codeBlock(d.code.features)}
     </div></section>
 
     <section class="card step"><span class="n">6</span><div class="body">
       <h2>Label past seasons, without peeking</h2>
-      <p class="lede">For training, each past regional season gets a label (normal or bad) and a set of measurements. The measurements are recomputed using <b>only readings from before that season started</b>. The code checks this for every row and stops with an error if a single reading leaks through. A field needs at least ${K.min_prior_complete_seasons} finished seasons before a cut-off to get a training row.</p>
+      <p class="lede">For training, each past regional season gets a label (normal or bad) and a set of measurements. The measurements are recomputed using <b>only readings from before that season started</b>. The code checks this for every row and stops with an error if a single reading leaks through. A block needs at least ${K.min_prior_complete_seasons} finished seasons before a cut-off to get a training row.</p>
       <div class="chart-wrap" id="how-windows"></div>
       <div class="tbl-wrap" id="window-table"></div>
       ${codeBlock(d.code.firewall, "Show the time cut-off code")}
@@ -109,16 +109,16 @@ async function renderHow(name){
     </div></section>
 
     <section class="card step"><span class="n">7</span><div class="body">
-      <h2>Train on every field, test on later seasons</h2>
-      <p class="lede">The rows from all ${state.portfolio ? state.portfolio.n_plots : ""} fields are pooled, together with ${M.served ? (M.served.n_boxes - M.served.n_production_boxes).toLocaleString() : "4,756"} extra boxes used only for training. Every test is on later seasons the model never saw: trained up to October 2023 and tested on 2024, then up to October 2024 and tested on 2025. The final check scored boxes no model had seen at all.</p>
+      <h2>Train on every block, test on later seasons</h2>
+      <p class="lede">The rows from all ${state.portfolio ? state.portfolio.n_plots : ""} blocks are pooled, together with ${M.served ? (M.served.n_boxes - M.served.n_production_boxes).toLocaleString() : "4,756"} extra blocks used only for training. Every test is on later seasons the model never saw: trained up to October 2023 and tested on 2024, then up to October 2024 and tested on 2025. The final check scored blocks no model had seen at all.</p>
       <div class="chart-wrap" id="how-pool"></div>
       <div class="facts" id="model-facts"></div>
       <div class="callout" id="obs-years"></div>
     </div></section>
 
     <section class="card step"><span class="n">8</span><div class="body">
-      <h2>Score the field today</h2>
-      <p class="lede">For today's scores the model is refit on all ${Number(M.served_rows).toLocaleString()} labelled seasons (train and test together, ${M.served ? M.served.n_boxes.toLocaleString() : ""} boxes), and each field's radar curve and measurements are taken from its record up to ${esc(W.last_obs)}. The score, the breakdown of what moved it, and the written report are in this field's case file.</p>
+      <h2>Score the block today</h2>
+      <p class="lede">For today's scores the model is refit on all ${Number(M.served_rows).toLocaleString()} labelled seasons (train and test together, ${M.served ? M.served.n_boxes.toLocaleString() : ""} blocks), and each block's radar curve and measurements are taken from its record up to ${esc(W.last_obs)}. The score, the breakdown of what moved it, and the written report are in this block's case file.</p>
       <p><a class="btn primary" href="#/field/${name}">Open the case file for ${esc(name)} →</a></p>
     </div></section>`;
 
@@ -229,10 +229,10 @@ function drawWorked(){
     ["Length of satellite record", `${W.last_obs} − ${W.first_obs}, in years <i>(not scored: a clock, see step 7)</i>`, F.observed_years, 2],
     ["Unexpected floods", `dips below −25 dB that are not a planting flood and are not followed by crop growth (a 4 dB rise within 40 days), merged across angles`, F.flood_anomaly_count, 0],
   ];
-  document.getElementById("worked").innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Measurement</th><th>How it's calculated for this field</th><th>Result</th></tr></thead><tbody>
+  document.getElementById("worked").innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Measurement</th><th>How it's calculated for this block</th><th>Result</th></tr></thead><tbody>
     ${rows.map(([n, how, v, dp]) => `<tr><td>${n}</td><td class="sub">${how}</td><td class="num">${(+v).toFixed(dp)}</td></tr>`).join("")}
     </tbody></table></div>
-    <p class="note">Two more go into the model: overall regularity (1 ÷ (1 + the average relative spread of season length, rise and growth speed), so 1 means perfectly regular) and days off the irrigation schedule (compares this field's planting dates with all 300 fields'). Three coverage numbers are also computed here but are never scored; they decide whether a field is held back: readings per year ${F.obs_per_year.toFixed(1)}, longest gap ${F.longest_gap_days} days, share of low-confidence seasons ${(F.frac_low_confidence_seasons*100).toFixed(0)}%.</p>`;
+    <p class="note">Two more go into the model: overall regularity (1 ÷ (1 + the average relative spread of season length, rise and growth speed), so 1 means perfectly regular) and days off the irrigation schedule (compares this block's planting dates with all 300 blocks'). Three coverage numbers are also computed here but are never scored; they decide whether a block is held back: readings per year ${F.obs_per_year.toFixed(1)}, longest gap ${F.longest_gap_days} days, share of low-confidence seasons ${(F.frac_low_confidence_seasons*100).toFixed(0)}%.</p>`;
 }
 
 function drawWindows(){
@@ -261,7 +261,7 @@ function drawWindows(){
   document.getElementById("window-table").innerHTML = `<table><thead><tr><th>Cut-off</th><th>Outcome</th>${feats.map(f => `<th>${esc(fname(f))}</th>`).join("")}</tr></thead><tbody>
     ${d.windows.filter(w => w.features).map(w => `<tr><td class="mono">${w.start}</td><td>${w.label ? `<span style="color:var(--bad)">bad</span>` : "normal"}</td>${feats.map(f => `<td class="num ${clock(f) ? "hl" : ""}">${(+w.features[f]).toFixed(f === "growth_rate_mean_db_per_day" ? 3 : f === "n_canonical_events" ? 0 : 2)}</td>`).join("")}</tr>`).join("")}
     </tbody></table>
-    <p class="note">The same field's measurements, recomputed at each cut-off from earlier readings only. Watch the last two columns: they climb with the calendar, whatever the farm does.</p>`;
+    <p class="note">The same block's measurements, recomputed at each cut-off from earlier readings only. Watch the last two columns: they climb with the calendar, whatever the farm does.</p>`;
 }
 
 function drawPool(){
@@ -275,31 +275,34 @@ function drawPool(){
   P.forEach((p, i) => {
     const xx = pad.l + i * bw + bw * .18, w = bw * .64;
     const fill = p.split === "test" ? "var(--ink)" : p.split === "excluded" ? "var(--muted)" : "var(--accent)";
-    s += `<rect x="${xx}" y="${y(p.distress_rate)}" width="${w}" height="${H-pad.b-y(p.distress_rate)}" rx="3" fill="${fill}"><title>${p.window_id}: ${p.rows} rows, ${(p.distress_rate*100).toFixed(1)}% bad · record length ${p.observed_years.toFixed(2)} years for every field</title></rect>`;
+    s += `<rect x="${xx}" y="${y(p.distress_rate)}" width="${w}" height="${H-pad.b-y(p.distress_rate)}" rx="3" fill="${fill}"><title>${p.window_id}: ${p.rows} rows, ${(p.distress_rate*100).toFixed(1)}% bad · record length ${p.observed_years.toFixed(2)} years for every block</title></rect>`;
     s += `<text x="${xx+w/2}" y="${y(p.distress_rate)-6}" text-anchor="middle" style="fill:var(--ink)">${(p.distress_rate*100).toFixed(0)}%</text>`;
     s += `<text x="${xx+w/2}" y="${H-pad.b+16}" text-anchor="middle" class="mono">${p.window_id}</text>`;
     s += `<text x="${xx+w/2}" y="${H-pad.b+32}" text-anchor="middle">${p.split === "test" ? "test" : p.split === "excluded" ? "left out" : "train"} · ${p.rows}</text>`;
   });
-  s += `</svg><p class="note">Share of field-seasons that went badly, per regional season, across all fields. Teal: training. Black: the 2025 test seasons. Grey: left out. Bottom number: rows.</p>`;
+  s += `</svg><p class="note">Share of block-seasons that went badly, per regional season, across all blocks. Teal: training. Black: the 2025 test seasons. Grey: left out. Bottom number: rows.</p>`;
   document.getElementById("how-pool").innerHTML = s;
 
   const sv = M.served || {}, ho = M.holdout || {};
   const yr = (v, f) => ho[v] && ho[v][f] ? ho[v][f] : null;
   const res = f => { const c = yr("cnn_seq_feat", f), l = yr("lr_hist_584", f), la = yr("lr_hist_all", f);
-    return c ? `${f}: <b>${c.auc.toFixed(2)}</b> (runs ${c.lo.toFixed(2)}–${c.hi.toFixed(2)}) vs logistic regression ${l.auc.toFixed(2)} (584 boxes) / ${la.auc.toFixed(2)} (larger data)` : ""; };
+    return c ? `${f}: <b>${c.auc.toFixed(2)}</b> (runs ${c.lo.toFixed(2)}–${c.hi.toFixed(2)}) vs logistic regression ${l.auc.toFixed(2)} (584 blocks) / ${la.auc.toFixed(2)} (larger data)` : ""; };
+  const sa = M.holdout_seed_average;
+  const saYears = sa ? Object.keys(sa).sort() : [];
+  const seedNote = saYears.length ? `<br>Average of ${sa[saYears[0]].runs} separate trainings: ${saYears.map(f => `${f} <b>${sa[f].mean.toFixed(2)}</b> (${sa[f].lo.toFixed(2)}–${sa[f].hi.toFixed(2)})`).join(", ")}. The figures above and the verdict below use the first training, as fixed in advance.` : "";
   document.getElementById("model-facts").innerHTML = `
-    <div><span class="q">Model</span><b>Neural network reading the radar curve (1D CNN)</b><span class="sub">It reads the field's last ${Math.round((sv.seq_days || 730) / 365)} years of radar, both viewing angles, in ${sv.step_days || 12}-day steps, and learns its own patterns from it. It first learns what normal curves look like from all ${sv.n_boxes ? sv.n_boxes.toLocaleString() : ""} boxes without any labels (filling in hidden stretches), then learns from the labelled seasons. The score is the average of ${sv.ensemble || 5} such networks.</span></div>
+    <div><span class="q">Model</span><b>Neural network reading the radar curve (1D CNN)</b><span class="sub">It reads the block's last ${Math.round((sv.seq_days || 730) / 365)} years of radar, both viewing angles, in ${sv.step_days || 12}-day steps, and learns its own patterns from it. It first learns what normal curves look like from all ${sv.n_boxes ? sv.n_boxes.toLocaleString() : ""} blocks without any labels (filling in hidden stretches), then learns from the labelled seasons. The score is the average of ${sv.ensemble || 5} such networks.</span></div>
     <div><span class="q">Inputs</span><b>Radar curve + ${M.feature_columns.length} measurements + earlier unplanted seasons</b><span class="sub">The three coverage numbers (${M.dropped_obs_quality.join(", ")}) are left out on purpose; they decide holding back instead. Two clock-like counts are left out too (see below).</span></div>
-    <div><span class="q">Balancing</span><b>Bad seasons weighted up</b><span class="sub">Only ${sv.n_bad && sv.n_training_rows ? (sv.n_bad / sv.n_training_rows * 100).toFixed(1) : "–"}% of training seasons are bad, so each counts more in training. That is why raw scores run high and fields are compared by rank.</span></div>
-    <div><span class="q">Fresh hold-out (within-season AUC)</span><b>${ho.cnn_seq_feat ? "Best in both years" : "–"}</b><span class="sub">${res("2024")}<br>${res("2025")}<br>Scored on ${["2024","2025"].filter(f => yr("cnn_seq_feat", f)).map(f => `${yr("cnn_seq_feat", f).rows.toLocaleString()} (${f})`).join(" and ")} field-seasons on boxes no model had seen. The gain over logistic regression is statistically clear in 2025; in 2024 it cannot be told apart from logistic regression trained on the same larger data.</span></div>`;
+    <div><span class="q">Balancing</span><b>Bad seasons weighted up</b><span class="sub">Only ${sv.n_bad && sv.n_training_rows ? (sv.n_bad / sv.n_training_rows * 100).toFixed(1) : "–"}% of training seasons are bad, so each counts more in training. That is why raw scores run high and blocks are compared by rank.</span></div>
+    <div><span class="q">Fresh hold-out (within-season AUC)</span><b>${ho.cnn_seq_feat ? "Best in both years" : "–"}</b><span class="sub">${res("2024")}<br>${res("2025")}${seedNote}<br>Scored on ${["2024","2025"].filter(f => yr("cnn_seq_feat", f)).map(f => `${yr("cnn_seq_feat", f).rows.toLocaleString()} (${f})`).join(" and ")} block-seasons on blocks no model had seen, with every input cut 90 days before the season, as when scoring today. The gain over logistic regression is statistically clear in 2024; in 2025 it cannot be told apart from either logistic model. A rule with no training (how close a block's past flood dips sat to the radar's detection line) scores about as well in both years.</span></div>`;
 
   const ob = P.map(p => `${p.window_id}: <b>${p.observed_years.toFixed(2)}</b>`).join(" · ");
   const sameForAll = P.every(p => (p.observed_years_spread || 0) < 1e-6);
   document.getElementById("obs-years").innerHTML = `
     <b>Removed from the model: two measurements that were really clocks</b>
-    <p>At every cut-off, all fields have ${sameForAll ? "exactly the same" : "nearly the same"} record length: ${ob} years. So within a season it cannot tell one farm from another; it only tells the model <i>which season</i> a row comes from, and so that season's overall share of bad outcomes (the bars above). Today every field would read ${how.data.worked.observed_years.toFixed(2)} years, beyond anything seen in training.</p>
+    <p>At every cut-off, all blocks have ${sameForAll ? "exactly the same" : "nearly the same"} record length: ${ob} years. So within a season it cannot tell one farm from another; it only tells the model <i>which season</i> a row comes from, and so that season's overall share of bad outcomes (the bars above). Today every block would read ${how.data.worked.observed_years.toFixed(2)} years, beyond anything seen in training.</p>
     <p class="sub">"Length of satellite record" was taken out on 4 October 2026: removing it cost neither XGBoost nor logistic regression any accuracy.</p>
-    <p>"Seasons on record" has the same problem more quietly: it rises by about one per season (field average ${P.map(p => (+p.n_events).toFixed(1)).join(" → ")} across these seasons) and today is beyond the training range for almost every field. It made today's decline list reshuffle between re-runs, and was taken out on 9 October 2026, again at no measurable accuracy cost. Both are still computed (step 5) and still used to decide holding back, just no longer scored.</p>`;
+    <p>"Seasons on record" has the same problem more quietly: it rises by about one per season (block average ${P.map(p => (+p.n_events).toFixed(1)).join(" → ")} across these seasons) and today is beyond the training range for almost every block. It made today's decline list reshuffle between re-runs, and was taken out on 9 October 2026, again at no measurable accuracy cost. Both are still computed (step 5) and still used to decide holding back, just no longer scored.</p>`;
 }
 
 async function loadS1View(name){
@@ -317,10 +320,10 @@ async function loadS1View(name){
       <figure class="s1-fig"><img src="${f.png}" alt="Sentinel-1 radar image of the area around ${esc(name)} on ${f.date}" width="420" height="420">
       <figcaption><b>${LBL[k]}</b> · <span class="mono">${f.date}</span> · ${v.view_m / 1000} km window</figcaption></figure>`; }).join("")}</div>
     <div class="s1-scale"></div><p class="note mono">${lo} dB (dark: little signal back, e.g. still water) → ${hi} dB (bright: e.g. dense crop, roads, buildings)</p>
-    <h3>Every 10 m pixel inside the box</h3>
+    <h3>Every 10 m pixel inside the block</h3>
     <p class="note">Hover a cell for its value. Neighbouring pixels differ by several dB even on one date: radar "speckle", plus bunds, ditches and anything that isn't crop.</p>
     <div class="s1-row">${kinds.map(k => { const f = v.frames[k], n = f.pixels[0].length; return `
-      <div class="s1-fig"><div class="s1-grid" style="grid-template-columns:repeat(${n},1fr)" role="img" aria-label="${f.n_pixels} pixel values inside the box on ${f.date}">
+      <div class="s1-fig"><div class="s1-grid" style="grid-template-columns:repeat(${n},1fr)" role="img" aria-label="${f.n_pixels} pixel values inside the block on ${f.date}">
         ${f.pixels.flat().map(x => `<i style="background:${shade(x)}" title="${x == null ? "no data" : x.toFixed(1) + " dB"}"></i>`).join("")}</div>
       <p class="s1-mean">average of ${f.n_pixels} pixels = <span class="mono">${f.mean_db.toFixed(1)} dB</span></p></div>`; }).join("")}</div>
     <p class="note">These two averages are the same numbers the pipeline stored for those dates (checked when the view is built). One average per pass, 2021–2026, makes the curve in step 1.</p>`;
