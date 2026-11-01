@@ -141,3 +141,22 @@ change to labels, inputs or training after that commit.
 
 **What this stage cannot show.** With no repayment data, nothing here links the score to default.
 A second rice area is not part of this stage. It would need its own section before any of its data is extracted.
+
+---
+
+## Freeze (2026-11-01, after E1–E3, before any E4 data is extracted)
+
+E1: signal real no; CNN adds to the rule no. E2: mixing not supported, so no hold-back rule. E3: keep a single training
+(overlap gain 0.004 / 0.075 against the required 0.10).
+
+**Frozen configuration F:** the C-stage model, unchanged.
+- `cnn_seq_feat`, `S.N_ENSEMBLE` = 5 networks, a single training per fit, no extra input channels.
+- Labels: `LabelRule()` with the merged-season guard, −21 dB line, track-averaged amplitude.
+- Inputs cut at window start − 90 days, as `deep_holdout.py --serving`.
+
+**E4's figure for F** is the mean AUC over trainings t = 0, 1, 2, as in D, with each training also reported. The trainings
+only measure training luck; they are not an averaged model.
+
+No change to labels, inputs or training after this commit. Code changes for E4 only add the 2026 window and the new data
+folders. They must reproduce the existing labels on earlier windows, apart from any changes caused by the longer series,
+and those changes are counted and reported.
