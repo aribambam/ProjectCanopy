@@ -160,3 +160,42 @@ only measure training luck; they are not an averaged model.
 No change to labels, inputs or training after this commit. Code changes for E4 only add the 2026 window and the new data
 folders. They must reproduce the existing labels on earlier windows, apart from any changes caused by the longer series,
 and those changes are counted and reported.
+
+---
+
+## Amendment (2026-11-02, before any E4 flag, NDVI value or model score was read)
+
+**What the checks found.** Counts and dates only.
+- The radar series now reach 2026-10-20. The 2026 window is planting wave 2026-03-20 to 2026-08-30, slot `2026-03-20`.
+- 749 of 4,756 dense boxes (15.7%) carry a label in it, against the 80% required. Most seasons are still in progress. By
+  this rule **E4 has no verdict today**, and nothing has been trained or scored on the window.
+- The same measure on earlier windows, on the full series, gives 0.856–0.992. Cutting an 800-box sample of earlier
+  off-seasons at set dates after window start gives 0.056 / 0.256 at day 214, 0.635 / 0.660 at day 228, 0.831 / 0.746 at
+  day 242 and 0.911 / 0.919 at day 256 (2024 / 2025). The 80th percentile of 2026 planting comes 7 to 19 days later than in those
+  years, so the crossing is expected around 22 Nov to 10 Dec 2026. This date is an estimate.
+- 1,245 of 4,710 hold-out boxes (88 tiles) have the 2 clear views and 2 reference seasons the optical label needs, because
+  July to September 2026 was cloudy. At the earlier share of optical-bad rows (1.2–1.6%) that is about 15–20 rows, below
+  E1's floor of 30. The green period has passed, so waiting does not change this.
+
+**Rules added.**
+1. **Waiting.** No E4 model run and no E4 flag or NDVI value is read while the share is below 80%. The share is measured as
+   labelled rows over dense boxes. From 24 Nov 2026 the radar is pulled again about weekly and only the share is read. The
+   first pull at or above 80% is the one used, and the series are not extended after it.
+2. **Last check: 7 Dec 2026.** If the share is still below 80%, E4 is reported as "could not be read before the report", no
+   model is run on the window, and the "otherwise" branch of the served-model rule applies: serve the dip-depth rule.
+3. **Too few optical rows.** E1's floor applies to E4: with fewer than 30 optical-bad rows, the optical label is reported as
+   "too few to test" and its paired interval is not used. F's "holds up" reading then cannot be reached in full. If F's radar
+   interval lies above 0.5 and its radar AUC is at least 0.68, the result is "holds on the radar label; no independent
+   check on fresh data". Otherwise "does not hold on fresh data". The served-model rule is unchanged and can then only be met
+   on the radar label.
+4. **Keeping the 2026 wave.** The detector holds back the latest wave as unresolved. Runs with `--fresh` keep it, for E4
+   only. Rows still in progress stay unlabelled, as in every window.
+
+**Limit, reported with the result.** Unlabelled rows at the cut are the later planters, so the labelled set leans towards
+earlier planters and missed seasons. The count of rows left out is reported.
+
+**Label changes on the longer series, hold-out rows** (rule in the freeze): 10 of 4,565, 3 of 4,577, 9 of 4,606 and 235 of
+4,290 for the four test windows in date order. In the last window, 157 rows went unlabelled; 153 of those are now "in
+progress", a detector effect: a box's latest detected planting (here about Dec 2025) stays open when no later planting dip
+is detected, so a later crop's peak is read as its own. On the longer-series labels, the recorded scores give CNN 0.738 / 0.741
+(recorded 0.735 / 0.726) and dip rule 0.709 / 0.705 (recorded 0.709 / 0.695).
