@@ -86,7 +86,8 @@ def field_labels(plots, ts, windows, rule) -> tuple:
                                  exclude_flooded_overlong=rule.exclude_flooded_overlong,
                                  exclude_flooded_shortfall=rule.exclude_flooded_shortfall,
                                  same_track_amplitude=rule.same_track_amplitude,
-                                 exclude_flooded_no_harvest=rule.exclude_flooded_no_harvest)
+                                 exclude_flooded_no_harvest=rule.exclude_flooded_no_harvest,
+                                 exclude_merged_season=rule.exclude_merged_season)
     missed = labels["criteria_flags"] == "missed_season"
     planted = np.array([v2_planted(ts[r.plot], r.window_start, r.window_end) if m else False
                         for r, m in zip(labels.itertuples(index=False), missed)], dtype=bool)

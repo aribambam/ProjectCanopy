@@ -46,7 +46,8 @@ def dense_table(t, sigma: float, seed: int):
                                  exclude_flooded_overlong=rule.exclude_flooded_overlong,
                                  exclude_flooded_shortfall=rule.exclude_flooded_shortfall,
                                  same_track_amplitude=rule.same_track_amplitude,
-                                 exclude_flooded_no_harvest=rule.exclude_flooded_no_harvest)
+                                 exclude_flooded_no_harvest=rule.exclude_flooded_no_harvest,
+                                 exclude_merged_season=rule.exclude_merged_season)
     tab = build_training_table(plots, seasons, ts, labels, t.windows, log=lambda *_: None, max_season_days=cap)
     R.add_label_history(tab, labels)
     R._rename_windows([tab], t.mapping)

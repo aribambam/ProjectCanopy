@@ -362,10 +362,12 @@ class LabelRule:
     exclude_flooded_shortfall: bool = True
     same_track_amplitude: bool = False
     exclude_flooded_no_harvest: bool = True
+    exclude_merged_season: bool = True   # since 2026-10-30 (pre-registered C2)
 
 
-ORIGINAL_RULE = LabelRule(ORIGINAL_MAX_SEASON_DAYS, False, False, False, False)
-PRE_AUDIT_RULE = LabelRule(exclude_flooded_no_harvest=False)   # 2026-10-03 .. 2026-10-09 (before audit)
+ORIGINAL_RULE = LabelRule(ORIGINAL_MAX_SEASON_DAYS, False, False, False, False, False)
+PRE_AUDIT_RULE = LabelRule(exclude_flooded_no_harvest=False, exclude_merged_season=False)   # 2026-10-03 .. 2026-10-09 (before audit)
+PRE_C2_RULE = LabelRule(exclude_merged_season=False)            # 2026-10-09 .. 2026-10-30 (before C2)
 
 
 @dataclass(frozen=True)
@@ -450,7 +452,8 @@ def variant_tables(v: Variant, sigma_db: float, seed: int) -> VariantTables:
                                  exclude_flooded_overlong=v.rule.exclude_flooded_overlong,
                                  exclude_flooded_shortfall=v.rule.exclude_flooded_shortfall,
                                  same_track_amplitude=v.rule.same_track_amplitude,
-                                 exclude_flooded_no_harvest=v.rule.exclude_flooded_no_harvest)
+                                 exclude_flooded_no_harvest=v.rule.exclude_flooded_no_harvest,
+                                 exclude_merged_season=v.rule.exclude_merged_season)
     feat_seasons = lab_seasons if feat_ts is lab_ts else {n: detect_plot_seasons(feat_ts[n], cap)[0] for n in plots["name"]}
 
     standard = build_training_table(plots, feat_seasons, feat_ts, labels, windows, log=lambda *_: None, max_season_days=cap)

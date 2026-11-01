@@ -10,6 +10,9 @@ definition this implements. Distress = 1 if ANY of:
    Since 2026-10-03, a window where the radar shows a planting flood but
    the season ran past the length cap is NOT a missed season (the field was
    flooded); it is left unlabelled. See flooded_but_overlong.
+   Since 2026-10-30 (pre-registered test C2), a window that follows a
+   season the radar may have merged with the next one is also left
+   unlabelled. See merged_season_transplants.
 3. flood_damage — a flood anomaly inside the season's growth phase, AND
    the season already fails criterion 1 (this is a refinement flag, never
    independent of amplitude_shortfall).
@@ -28,11 +31,15 @@ import pandas as pd
 
 from canopy.features.canonical import DEFAULT_TOLERANCE_DAYS, cluster_canonical_events
 from canopy.features.credit_features import canonical_event_summary, detect_flood_anomalies
+import canopy.features.seasons as SEAS
 from canopy.features.seasons import MAX_SEASON_DAYS, detect_track_seasons
 
 AMPLITUDE_MARGIN_DB_DEFAULT = 3.0
 MIN_OWN_SEASONS_FOR_OWN_REFERENCE = 3
 MIN_PRIOR_WINDOWS_FOR_HISTORICAL_ACTIVITY = 2
+# Near-dip bands of the merged-season guard = robustness.GreyZone's dip/drop bands.
+MERGED_NEAR_DIP_BAND_DB = 2.0
+MERGED_NEAR_DROP_BAND_DB = 1.0
 
 
 def build_events_by_plot(plots_df: pd.DataFrame, seasons_by_plot: dict, tolerance_days: int = DEFAULT_TOLERANCE_DAYS) -> dict:
@@ -233,6 +240,52 @@ def flooded_but_overlong(ts: pd.DataFrame, start, end, max_season_days: int = MA
     return False
 
 
+def merged_season_transplants(ts: pd.DataFrame, max_season_days: int = MAX_SEASON_DAYS) -> list:
+    """Transplant dates of complete seasons, on any track, that may hide a
+    second planting (pre-registered test C2, adopted 2026-10-30 after a blind
+    visual check: 7 of 9 decided cases were planted). A season is flagged when
+    (a) its harvest index is the next dip itself, or (b) between its dip and
+    its harvest the smoothed VH has a local minimum below the dip threshold +
+    MERGED_NEAR_DIP_BAND_DB that dropped at least DIP_MIN_DROP_DB -
+    MERGED_NEAR_DROP_BAND_DB from the preceding maximum: a second flood the dip
+    test narrowly failed to count. The threshold is read at call time."""
+    out = []
+    for (op, ro), tdf in ts.groupby(["orbit_pass", "relative_orbit"]):
+        tdf = tdf.sort_values("date").reset_index(drop=True)
+        seasons, _ = detect_track_seasons(tdf, f"{op}_{ro}", max_season_days)
+        sm = SEAS.smooth(tdf["VH"])
+        minima, maxima = SEAS.local_extrema(sm, tdf["VH"].to_numpy())
+        dips = SEAS.transplant_dip_indices(sm, minima, maxima)
+        idx_of = {d: i for i, d in enumerate(tdf["date"])}
+        for s in seasons:
+            if s.status != "complete":
+                continue
+            dip, harv = idx_of[s.transplant_date], idx_of[s.harvest_date]
+            nxt = [d for d in dips if d > dip]
+            if nxt and harv == nxt[0]:
+                out.append(s.transplant_date)
+                continue
+            for i in minima:
+                if dip < i < harv:
+                    prev = [m for m in maxima if m < i]
+                    drop = sm[prev[-1]] - sm[i] if prev else float("inf")
+                    if (sm[i] < SEAS.DIP_VH_THRESHOLD_DB + MERGED_NEAR_DIP_BAND_DB
+                            and drop >= SEAS.DIP_MIN_DROP_DB - MERGED_NEAR_DROP_BAND_DB):
+                        out.append(s.transplant_date)
+                        break
+    return out
+
+
+def follows_merged_season(transplants: list, window, windows: list) -> bool:
+    """True if `window` is the first window starting after a flagged transplant."""
+    starts = sorted(w.start for w in windows)
+    for t in transplants:
+        later = [s for s in starts if s > t]
+        if later and later[0] == window.start:
+            return True
+    return False
+
+
 def build_season_labels(
     plots_df: pd.DataFrame,
     seasons_by_plot: dict,
@@ -244,6 +297,7 @@ def build_season_labels(
     exclude_flooded_shortfall: bool = True,
     same_track_amplitude: bool = False,
     exclude_flooded_no_harvest: bool = True,
+    exclude_merged_season: bool = True,
 ) -> pd.DataFrame:
     """max_season_days must match the cap the seasons were detected with.
     exclude_flooded_overlong=False reproduces the pre-2026-10-03 labels.
@@ -254,13 +308,15 @@ def build_season_labels(
     a healthy crop lowers the radar peak, so the shortfall is a measurement
     artefact rather than a weak crop.
     same_track_amplitude: option, off by default; see amplitude_reference.
-    exclude_flooded_no_harvest (default since 2026-10-09): see flooded_but_overlong."""
+    exclude_flooded_no_harvest (default since 2026-10-09): see flooded_but_overlong.
+    exclude_merged_season (default since 2026-10-30): see merged_season_transplants."""
     events_by_plot = build_events_by_plot(plots_df, seasons_by_plot)
     flood_dates_by_plot = {
         name: plot_flood_anomaly_dates(ts_by_plot[name], seasons_by_plot[name])
         for name in plots_df["name"]
     }
 
+    merged = {}
     rows = []
     for w_idx, window in enumerate(windows):
         prior_windows = windows[:w_idx]
@@ -273,6 +329,11 @@ def build_season_labels(
                     and flooded_but_overlong(ts_by_plot[name], window.start, window.end, max_season_days,
                                              include_no_harvest=exclude_flooded_no_harvest)):
                 continue
+            if exclude_merged_season and row.criteria_flags == "missed_season":
+                if name not in merged:
+                    merged[name] = merged_season_transplants(ts_by_plot[name], max_season_days)
+                if follows_merged_season(merged[name], window, windows):
+                    continue
             if exclude_flooded_shortfall and row.criteria_flags == "amplitude_shortfall,flood_damage":
                 continue
             rows.append(row)

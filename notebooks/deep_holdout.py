@@ -50,7 +50,16 @@ Choice rule for production, fixed now: serve the 90-day model if its
 un-jittered hold-out score (mean of the two years) is no more than 0.02 below
 the lead-0 model's; otherwise serve lead 0.
 
-Run:  .venv/bin/python notebooks/deep_holdout.py [--runs 5] [--workers 6] [--lead-days 0]
+Serving-consistent variant (A1 of docs/preregistration-2026-10-30.md, rules
+committed in 4531d6c before this code was written): --serving cuts EVERYTHING
+at the decision date d = window_start - 90 days, as at serving: the radar
+curve and encoder (as --lead-days 90), the 9 measurements (complete seasons
+before d), prior_missed and the last2_missed routing mask (windows ending
+before d), and the training windows (only those ending before the fold's
+first decision date). Same split, contenders, metric and verdict rule;
+outputs get a _serving90 suffix and never overwrite the _lead90 files.
+
+Run:  .venv/bin/python notebooks/deep_holdout.py [--runs 5] [--workers 6] [--lead-days 0] [--serving]
 """
 
 import argparse
@@ -96,16 +105,56 @@ def tile_halves() -> pd.DataFrame:
     return out
 
 
-def one_run(sigma: float, seed: int, lead_days: int = 0) -> pd.DataFrame:
+from canopy.evaluation import serving_consistent as SC
+
+SERVING_LEAD_DAYS = SC.SERVING_LEAD_DAYS
+_history_at = SC.history_at          # names kept for notebooks/a2_baselines.py
+
+
+def _serving_folds(t, lead: pd.Timedelta) -> tuple:
+    """R.FOLDS with train_through moved back to the last window that ENDED
+    before the fold's first decision date (pre-registered rule 3)."""
+    ref = {t.mapping[w.window_id]: w for w in t.windows}
+    folds = []
+    for f in R.FOLDS:
+        if any(w not in ref for w in f.test):      # a jittered run merged a test window away:
+            folds.append(f)                        # evaluate_folds marks the fold invalid, as before
+            continue
+        d_first = min(ref[w].start for w in f.test) - lead
+        done = sorted(wid for wid, w in ref.items() if w.end < d_first and wid != R.EXCLUDED_WINDOW)
+        folds.append(R.Fold(f.name, done[-1], f.test))
+    return tuple(folds)
+
+
+def one_run(sigma: float, seed: int, lead_days: int = 0, serving: bool = False, train_seed: int = 0,
+            extra: tuple = (), variants: tuple = ()) -> pd.DataFrame:
+    # Pre-registered D (amendment 2026-10-31): training seed t offsets every CNN seed by 1000*t
+    # (t = 0 = the original runs); extra = CNN input channels (sequence.EXTRA). Set per job,
+    # since pool workers are reused.
+    S.SEED = 42 + 1000 * train_seed
+    S.EXTRA = tuple(extra)
+    if "rain" in S.EXTRA and not S.RAIN:
+        from canopy.data import chirps
+        S.RAIN = chirps.load()
+    if serving:
+        lead_days = SERVING_LEAD_DAYS
     lead = pd.Timedelta(days=lead_days)
     split = tile_halves()
     half = split.set_index("plot")["half"]
     t = R.variant_tables(R.Variant("holdout", "data/timeseries"), sigma, seed)
-    dtab, dts = D.dense_table(t, sigma, seed)
+    if serving:
+        dtab, dts = SC.lag_tables(t, lead, sigma, seed)
+        R.FOLDS = _serving_folds(t, lead)      # this worker process only
+        print(f"serving-consistent run sigma={sigma} seed={seed}: folds "
+              f"{[(f.name, f.train_through) for f in R.FOLDS]}", flush=True)
+    else:
+        dtab, dts = D.dense_table(t, sigma, seed)
     dtab["half"] = dtab["plot"].map(half)
 
     D.CACHE.clear(); D.ROW_WINDOW.clear()
     series = {**t.feat_ts, **dts}
+    for name, ts in series.items():
+        ts.attrs["plot"] = name                      # sequence.EXTRA "rain" looks the box up by name
     keys = pd.concat([t.train_tab[["plot", "window_id", "window_start"]], dtab[["plot", "window_id", "window_start"]]])
     keys = keys.drop_duplicates(["plot", "window_id"]).reset_index(drop=True)
     keys["row_id"] = np.arange(len(keys))
@@ -136,11 +185,14 @@ def one_run(sigma: float, seed: int, lead_days: int = 0) -> pd.DataFrame:
             "cnn_seq_feat": (combined, D.SEQ_FEAT_FEATS, "cnn_seq_feat"),
         }
         for name, (train, feats, model) in runs.items():
+            if variants and name not in variants:
+                continue
             for r in R.evaluate_folds(train, feats, test_training=test, model=model, keep_predictions=True):
                 if not r["valid"]:
                     continue
                 p = r["_predictions"].assign(variant=name, fold=str(r["fold"]), half=test_half,
-                                             sigma_db=sigma, seed=seed)
+                                             sigma_db=sigma, seed=seed, train_seed=train_seed,
+                                             extra="+".join(extra) or "none")
                 preds.append(p)
     out = pd.concat(preds, ignore_index=True)
     return out.merge(split[["plot", "tile"]], on="plot", how="left")
@@ -192,24 +244,37 @@ def main():
     ap.add_argument("--runs", type=int, default=5)
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--lead-days", type=int, default=0)
+    ap.add_argument("--serving", action="store_true", help="pre-registered A1: cut everything at window_start - 90 d")
+    ap.add_argument("--tag", default="", help="appended to the output suffix, e.g. c2 -> _serving90_c2")
+    ap.add_argument("--train-seeds", type=int, nargs="+", default=[0], help="D amendment: e.g. 0 1 2")
+    ap.add_argument("--extra", nargs="*", default=[], choices=["vv", "rain"], help="D1 vv, D2 rain")
+    ap.add_argument("--variants", nargs="*", default=[], help="fit only these (D: cnn_seq_feat)")
     args = ap.parse_args()
-    sfx = f"_lead{args.lead_days}" if args.lead_days else ""
+    sfx = "_serving90" if args.serving else (f"_lead{args.lead_days}" if args.lead_days else "")
+    sfx += f"_{args.tag}" if args.tag else ""
 
     split = tile_halves()
     print("tiles:", split.groupby("half")["tile"].nunique().to_dict(), "boxes:", split["half"].value_counts().to_dict(),
           flush=True)
 
-    jobs = [(0.0, 0)] + [(0.15, s) for s in range(1, args.runs + 1)]
+    jobs = [(0.0, 0, t) for t in args.train_seeds] + [(0.15, s, 0) for s in range(1, args.runs + 1)]
+    n = len(jobs)
     with ProcessPoolExecutor(args.workers) as pool:
-        preds = pd.concat(list(pool.map(one_run, *zip(*jobs), [args.lead_days] * len(jobs))), ignore_index=True)
+        preds = pd.concat(list(pool.map(one_run, [j[0] for j in jobs], [j[1] for j in jobs], [args.lead_days] * n,
+                                         [args.serving] * n, [j[2] for j in jobs], [tuple(args.extra)] * n,
+                                         [tuple(args.variants)] * n)), ignore_index=True)
     OUT.mkdir(parents=True, exist_ok=True)
     preds.to_csv(OUT / f"deep_holdout_predictions{sfx}.csv", index=False)
 
     rows = []
-    for (sigma, seed, v, fold), g in preds.groupby(["sigma_db", "seed", "variant", "fold"]):
-        rows.append({"sigma_db": sigma, "seed": seed, "variant": v, "fold": fold, **pooled_metrics(g)})
+    for (sigma, seed, ts, v, fold), g in preds.groupby(["sigma_db", "seed", "train_seed", "variant", "fold"]):
+        rows.append({"sigma_db": sigma, "seed": seed, "train_seed": ts, "variant": v, "fold": fold, **pooled_metrics(g)})
     runs = pd.DataFrame(rows)
     runs.to_csv(OUT / f"deep_holdout_runs{sfx}.csv", index=False)
+    if args.variants or args.train_seeds != [0]:
+        print(runs.drop(columns=["sigma_db", "seed"]).to_string(index=False))
+        print("restricted run (D): paired comparison in notebooks/d_compare.py")
+        return
 
     det = preds[preds["sigma_db"] == 0]
     boot = pd.concat([paired_bootstrap(det, f) for f in ("2024", "2025")], ignore_index=True)

@@ -26,6 +26,21 @@ STEP_DAYS = 12
 N_STEPS = SEQ_DAYS // STEP_DAYS + 1          # 61
 VH_CENTER, VH_SCALE = -20.0, 5.0
 CHANNELS = 4                                 # asc VH, asc present, desc VH, desc present
+# Pre-registered D variants (docs/preregistration-2026-10-30.md), off in production.
+# Extra channels are appended after the four above, so indices 0-3 keep their meaning.
+#   "vv"   (D1): asc VV, asc VH-VV, desc VV, desc VH-VV (presence as the VH channels)
+#   "rain" (D2): CHIRPS 12-day total, and its departure from the box's 2017-2023 normal
+#                for the same calendar days; needs RAIN = canopy.data.chirps.load() and
+#                ts.attrs["plot"] on every series
+EXTRA = ()
+RAIN = {}
+VV_CENTER, VV_SCALE = -11.0, 3.0                # median / SD over 50 production boxes, 31 Oct
+RATIO_CENTER, RATIO_SCALE = -8.0, 2.5
+RAIN_SCALE_MM = 100.0
+
+
+def n_channels() -> int:
+    return CHANNELS + 4 * ("vv" in EXTRA) + 2 * ("rain" in EXTRA)
 HIDDEN = 32
 EMBED = 64
 N_ENSEMBLE = 5
@@ -48,14 +63,16 @@ class SequenceLeakage(Exception):
 
 
 def sequence(ts: pd.DataFrame, cutoff) -> np.ndarray:
-    """(CHANNELS, N_STEPS) array from readings strictly before cutoff, binned
+    """(n_channels(), N_STEPS) array from readings strictly before cutoff, binned
     to 12-day steps ending at the cutoff. Missing steps are 0 with present=0."""
     cutoff = pd.Timestamp(cutoff)
     start = cutoff - pd.Timedelta(days=SEQ_DAYS)
     t = ts[(ts["date"] >= start) & (ts["date"] < cutoff)]
     if len(t) and t["date"].max() >= cutoff:
         raise SequenceLeakage(f"reading on/after cutoff {cutoff.date()}")
-    out = np.zeros((CHANNELS, N_STEPS), dtype=np.float32)
+    out = np.zeros((n_channels(), N_STEPS), dtype=np.float32)
+    if "rain" in EXTRA:
+        out[-2:] = _rain_channels(ts.attrs["plot"], start, cutoff)
     if not len(t):
         return out
     step = ((t["date"] - start).dt.days // STEP_DAYS).clip(0, N_STEPS - 1).to_numpy()
@@ -69,6 +86,29 @@ def sequence(ts: pd.DataFrame, cutoff) -> np.ndarray:
         have = counts > 0
         out[c, have] = sums[have] / counts[have]
         out[c + 1, have] = 1.0
+        if "vv" in EXTRA:
+            k = CHANNELS + (0 if orbit == "ASCENDING" else 2)
+            vv = t["VV"].to_numpy()[m]
+            for j, (val, c0, sc) in enumerate(((vv, VV_CENTER, VV_SCALE),
+                                               (t["VH"].to_numpy()[m] - vv, RATIO_CENTER, RATIO_SCALE))):
+                sm = np.bincount(step[m], weights=(val - c0) / sc, minlength=N_STEPS)
+                out[k + j, have] = sm[have] / counts[have]
+    return out
+
+
+def _rain_channels(plot: str, start, cutoff) -> np.ndarray:
+    """(2, N_STEPS): CHIRPS mm per 12-day step (days before cutoff only) and its
+    departure from the box's own normal for the same calendar days, / RAIN_SCALE_MM."""
+    daily, normal = RAIN[plot]
+    d = daily[(daily.index >= start) & (daily.index < cutoff)]
+    out = np.zeros((2, N_STEPS), dtype=np.float32)
+    if not len(d):
+        return out
+    step = ((d.index - start).days // STEP_DAYS).to_numpy().clip(0, N_STEPS - 1)
+    total = np.bincount(step, weights=d.to_numpy(), minlength=N_STEPS)
+    norm = np.bincount(step, weights=normal[d.index.dayofyear.to_numpy() - 1], minlength=N_STEPS)
+    out[0] = total / RAIN_SCALE_MM
+    out[1] = (total - norm) / RAIN_SCALE_MM
     return out
 
 
@@ -82,7 +122,7 @@ def build_encoder():
     torch = _torch()
     nn = torch.nn
     return nn.Sequential(
-        nn.Conv1d(CHANNELS, HIDDEN, 5, padding=2), nn.GELU(),
+        nn.Conv1d(n_channels(), HIDDEN, 5, padding=2), nn.GELU(),
         nn.Conv1d(HIDDEN, HIDDEN, 5, padding=4, dilation=2), nn.GELU(),
         nn.Conv1d(HIDDEN, EMBED, 5, padding=8, dilation=4), nn.GELU(),
     )
@@ -170,7 +210,7 @@ class SequenceEnsemble:
         self.mean, self.std = np.asarray(scalar_mean, dtype=float), np.asarray(scalar_std, dtype=float)
 
     def margin(self, seq: np.ndarray, scalars: np.ndarray) -> np.ndarray:
-        """Ensemble log-odds. seq: (N, CHANNELS, N_STEPS); scalars: (N, k) raw
+        """Ensemble log-odds. seq: (N, n_channels(), N_STEPS); scalars: (N, k) raw
         (unstandardised) values in the training column order."""
         torch = _torch()
         seq = torch.tensor(np.asarray(seq, dtype=np.float32))

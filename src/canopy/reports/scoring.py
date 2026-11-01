@@ -136,14 +136,16 @@ def score_plots_tree(features_df: pd.DataFrame, model, feature_columns=AGRONOMIC
 # notebooks/deep_holdout.py (serving-phase variant).
 # ---------------------------------------------------------------------------
 
-from canopy.evaluation import dense as DENSE
 from canopy.evaluation import robustness as R
+from canopy.evaluation import serving_consistent as SC
 from canopy.models import sequence as S
 
 SERVED_CNN_PATH = MODELS_DIR / "cnn_served.pt"
 SERVED_CNN_META_PATH = MODELS_DIR / "cnn_served.meta.json"
 SCALAR_COLUMNS = ["prior_missed"] + list(AGRONOMIC_FEATURES)
 SERVING_LEAD_DAYS = 90
+# Hold-out files of the served configuration: A1 regime, labels with C2's guard (30 Oct).
+HOLDOUT_SUFFIX = "_serving90_c2"
 N_CURVE_STRETCHES = 8
 
 
@@ -155,11 +157,14 @@ def serving_cutoff(ts_by_plot: dict) -> pd.Timestamp:
 def fit_served_cnn(lead_days: int = SERVING_LEAD_DAYS, log=print):
     """Fits and saves the served CNN. Returns (ensemble, meta)."""
     t = R.variant_tables(R.Variant("served", "data/timeseries"), 0.0, 0)
-    dtab, dts = DENSE.dense_table(t, 0.0, 0)
+    lead = pd.Timedelta(days=lead_days)
+    # Measurements and prior_missed at each row's decision date as well, not
+    # only the curve: what serving sees (pre-registered A1, 2026-10-30; the
+    # hold-out of this configuration is deep_holdout.py --serving).
+    dtab, dts = SC.lag_tables(t, lead)
     table = pd.concat([t.train_tab, dtab], ignore_index=True)
     table = table[table["window_id"] != R.EXCLUDED_WINDOW].reset_index(drop=True)
     series = {**t.feat_ts, **dts}
-    lead = pd.Timedelta(days=lead_days)
     cache = {i: S.sequence(series[p], pd.Timestamp(ws) - lead)
              for i, (p, ws) in enumerate(zip(table["plot"], table["window_start"]))}
     X = np.column_stack([np.arange(len(table)), table[SCALAR_COLUMNS].to_numpy(dtype=float)])
@@ -180,9 +185,11 @@ def fit_served_cnn(lead_days: int = SERVING_LEAD_DAYS, log=print):
         "n_boxes": int(table["plot"].nunique()), "n_production_boxes": int(t.train_tab["plot"].nunique()),
         "training_windows": sorted(table["window_id"].astype(str).unique().tolist()),
         "lead_days": int(lead_days), "serving_cutoff": str(cutoff.date()),
+        "serving_consistent": True, "holdout_suffix": HOLDOUT_SUFFIX,
         "ensemble": S.N_ENSEMBLE, "seq_days": S.SEQ_DAYS, "step_days": S.STEP_DAYS,
         "note": "Production refit on every labelled season (584 + 4,756 training-only boxes). "
-                "Evaluation: notebooks/deep_bakeoff.py, notebooks/deep_holdout.py.",
+                "Curve, measurements and prior_missed all end lead_days before each window. "
+                "Evaluation: notebooks/deep_holdout.py --serving --tag c2 (data/evaluation/*_serving90_c2*).",
     }
     SERVED_CNN_META_PATH.write_text(json.dumps(meta, indent=2))
     return ens, meta
