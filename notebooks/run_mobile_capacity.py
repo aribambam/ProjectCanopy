@@ -7,9 +7,10 @@ much could it add to the served CNN, given how that behaviour is really
 distributed among rural low-income Malaysians (Findex 2024)? A feature that
 adds nothing even under that assumption can be dropped with a clear reason.
 
-Base score: the CNN's honest hold-out predictions (deep_holdout lead-90,
+Base score: the CNN's honest hold-out predictions (deep_holdout --serving,
 cnn_seq_feat, un-jittered run): the ~4,700 fresh boxes, scored by a model
-that never trained on them. Fusion: logistic regression on the CNN log-odds
+that never trained on them, restricted to served rows (blocks production
+would score; since 30 Oct). Fusion: logistic regression on the CNN log-odds
 plus the phone features (a champion score plus new variables, as in a
 scorecard overlay), cross-fitted across the hold-out's tile halves
 (fit on A, score B, and back). Metric: within-season AUC, both the
@@ -46,7 +47,8 @@ from canopy.mobile.phone_features import (ALL_MARGINALS, FINDEX_FEATURES, NATION
 
 warnings.filterwarnings("ignore")
 
-PRED = Path("data/evaluation/deep_holdout_predictions_lead90.csv")
+from canopy.reports.scoring import HOLDOUT_SUFFIX
+PRED = Path(f"data/evaluation/deep_holdout_predictions{HOLDOUT_SUFFIX}.csv")   # the served model's hold-out
 OUT = Path("data/mobile")
 SEEDS = range(1, 11)
 R_SINGLE = (0.0, 0.1, 0.2, 0.3)
@@ -96,7 +98,10 @@ def run(fold_df, feats, r, seed, sim_share=0.0, phone_only=False, profiles=None)
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     p = pd.read_csv(PRED)
-    p = p[(p.variant == "cnn_seq_feat") & (p.sigma_db == 0) & (p.seed == 0)].copy()
+    # Served rows only: the blocks production scores (routing holds the rest
+    # back for a person), the population of the headline 0.72 / 0.75. The
+    # 29 Oct run kept all rows, which inflated the CNN baseline (audit 30 Oct).
+    p = p[(p.variant == "cnn_seq_feat") & (p.sigma_db == 0) & (p.seed == 0) & p.served].copy()
     p["logit"] = np.log(p.prob.clip(1e-6, 1 - 1e-6) / (1 - p.prob.clip(1e-6, 1 - 1e-6)))
     folds = {f: d.reset_index(drop=True) for f, d in p.groupby("fold")}
     base = {}
