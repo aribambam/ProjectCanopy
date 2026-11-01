@@ -116,14 +116,24 @@ conditional-simulation disclosure this task is built around.
 .venv/bin/python notebooks/sample_dense_plots.py  # 4,756 training-only boxes (333 m grid)
 .venv/bin/python notebooks/extract_dense.py       # their radar series
 .venv/bin/python notebooks/deep_bakeoff.py        # CNN vs logistic regression, pre-set adoption rule
-.venv/bin/python notebooks/deep_holdout.py --lead-days 90   # fresh cross-fitted hold-out (69 tiles)
+.venv/bin/python notebooks/deep_holdout.py --serving   # fresh cross-fitted hold-out, everything cut 90 days ahead (69 tiles)
 ```
 
 Every script fixes its settings and decision rule in its header before any
 result. The adopted model is the CNN (`src/canopy/models/sequence.py`,
-`cnn_seq_feat`): fresh hold-out within-season AUC 0.72 / 0.75 (2024 / 2025)
-against about 0.67–0.70 for logistic regression; better in both years,
-beyond sampling doubt in 2025 only. Full tables in `docs/execution-notes.md`.
+`cnn_seq_feat`): fresh hold-out within-season AUC 0.737 / 0.694 (2024 / 2025)
+with every input cut 90 days before the window, as at serving, on labels with
+the merged-season guard (pre-registered in `docs/preregistration-2026-10-30.md`,
+tests A1 and C2), against 0.65–0.67 for logistic regression: better in both
+years, beyond sampling doubt against both logistic models in 2024 only (NOT
+CONFIRMED overall). Those figures and that verdict use the first training, as
+fixed in advance. Averaged over 3 separate trainings the CNN scores 0.735 / 0.726
+(2024 trainings 0.737, 0.729, 0.739; 2025 trainings 0.694, 0.728, 0.756), so the
+2025 figure of a single run depends on training luck by about ±0.03.
+A no-training rule, how close a block's past flood dips sat to the -21 dB
+detection line, scores 0.709 / 0.695: the CNN does not beat it beyond
+sampling doubt. Full tables in
+`docs/execution-notes.md`.
 
 ## Running the Task 9 reports + dashboard (Layer 3, thin demo)
 

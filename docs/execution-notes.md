@@ -2673,6 +2673,92 @@ kept in `data/_archive/field_layer_ftw_2026-10-16/`.
 - Figures: `notebooks/outline_figures.py` draws the square, the FTW fields and the Sentinel-2 outlines
   over one Sentinel-2 true-colour date (open data) for five squares, `docs/figures/outlines/`.
 
+**Sentinel-2 standing-water check on the Sentinel-2 outlines (2026-10-21):** same 600 sampled squares, test
+windows and rule as for FTW (`s2water`, then `analyse`; Earth Engine ran in restricted mode without errors).
+9,474 field-seasons with a verdict, only 23 not planted per Sentinel-2 (FTW: 44), so exploratory. AUC field
+0.77 vs area 0.73 pooled (gap −0.075 to +0.169, above 0 in 81% of resamples); 2025 0.82 vs 0.71 (17 cases,
++0.040 to +0.224); 2024 0.63 vs 0.76 (6 cases, −0.442 to +0.207). Too few cases to support or contradict the
+main result; output `data/evaluation/field_level_s2_s2outlines.csv`.
+
+## 2026-10-26 — Visual audit of "missed season" labels (`notebooks/visual_label_audit.py`)
+
+Design and reading fixed before judging (script header). 80 blind, shuffled cases judged by the student from
+Sentinel-2 photos (10 m) on 2026-10-26; the judging rule for late planting was clarified on the page after 2
+answers (planted anywhere inside the window = planted). The student reported low confidence on many cases and
+outlines that overlap roads, paths or houses.
+
+| Group | Planted | Not planted | Can't tell |
+|---|---|---|---|
+| D: radar missed, S2 water planted (40) | 19 | 3 | 18 |
+| A: radar missed, S2 water not planted (10) | 6 | 3 | 1 |
+| N: radar normal, S2 water planted (30) | 19 | 3 | 8 |
+
+- **Pre-set reading for D:** judged not planted 3 of 22 decided (0.14, Wilson 95% 0.05–0.33): upper bound
+  < 0.5, so "radar labels mostly wrong here".
+- **Judging checks failed:** controls N were judged not planted at the same rate as D (3 of 22), and A, where
+  both satellites say not planted, was judged mostly planted (3 of 9 not planted, 0.12–0.65). Photo judging
+  did not separate groups whose answer was otherwise known, so the reading is weak evidence. Recorded as set,
+  not overridden.
+- 32 of 80 "can't tell"; 18 of 40 in D. Cases 53–80 were answered in about 3 minutes.
+- Not pre-set, found afterwards: D plots are small (median 0.48 ha against 0.85 ha for N). Across all 76,788
+  test field-seasons, the missed-season rate falls with plot size, 6.6% (smallest quarter, median 0.28 ha),
+  5.0%, 3.6%, 1.9% (largest, 2.64 ha); weak harvest falls less (4.0% to 2.3%). Consistent with the radar
+  missing the planting flood on small plots whose pixels mix with roads and neighbours; also consistent with
+  small farms genuinely skipping more seasons. Not separated here.
+
+Outputs: `data/fieldlevel_s2/visual_audit/{cases.csv, answers.csv}` (cases.csv holds the hidden groups).
+
+## 2026-10-27 — Label-noise checks on the field-level result (`notebooks/label_noise_checks.py`)
+
+Existing test predictions, no refit; reading fixed in the script header before running. AUC ranges over the
+un-jittered and jittered runs; difference intervals from the paired tile bootstrap of the un-jittered run.
+
+| Subset | Year | Field AUC | Area AUC | Size alone | Field − area (95%) |
+|---|---|---|---|---|---|
+| All labels | 2024 | 0.715–0.729 | 0.618–0.628 | 0.600 | +0.103 [0.081, 0.127] |
+| All labels | 2025 | 0.719–0.742 | 0.642–0.661 | 0.610 | +0.058 [0.028, 0.093] |
+| Weak harvest only | 2024 | 0.551–0.581 | 0.537–0.551 | 0.531 | +0.031 [−0.000, 0.061] |
+| Weak harvest only | 2025 | 0.583–0.616 | 0.543–0.564 | 0.591 | +0.019 [−0.013, 0.056] |
+| Size Q1 (median 0.28 ha) | 2024 / 2025 | 0.747–0.761 / 0.720–0.740 | 0.618–0.627 / 0.630–0.657 | 0.51 / 0.52 | +0.136 [0.101, 0.170] / +0.064 [0.031, 0.099] |
+| Size Q2 (0.53 ha) | 2024 / 2025 | 0.705–0.722 / 0.709–0.729 | 0.612–0.627 / 0.642–0.666 | 0.51 / 0.52 | +0.092 [0.060, 0.124] / +0.045 [0.016, 0.082] |
+| Size Q3 (1.01 ha) | 2024 / 2025 | 0.675–0.694 / 0.702–0.735 | 0.614–0.632 / 0.657–0.670 | 0.52 / 0.55 | +0.062 [0.030, 0.102] / +0.034 [−0.003, 0.079] |
+| Size Q4 (2.65 ha) | 2024 / 2025 | 0.655–0.675 / 0.674–0.710 | 0.621–0.633 / 0.641–0.665 | 0.57 / 0.57 | +0.052 [0.002, 0.107] / +0.016 [−0.023, 0.068] |
+
+- **Check 1 (weak harvest only): DOES NOT HOLD.** The field model is ahead in both years on point estimates,
+  but both intervals touch or cross 0, and both scores are weak (0.54–0.62). In 2025, plot size alone
+  (0.591) is inside the field model's range.
+- **Check 2 (within plot size): HOLDS.** The field model beats the area score in every size quarter in both
+  years; size alone is 0.51–0.57 within quarters. The field model is not just scoring plot size. The gap
+  narrows on larger plots, and its interval crosses 0 in Q3 and Q4 for 2025.
+- So most of the field model's discriminating power, and its lead over the area score, comes from the
+  "missed season" labels, whose accuracy the visual audit could not settle.
+
+Output: `data/evaluation/label_noise_checks_s2outlines.csv`.
+
+## 2026-10-27 — Dashboard polish before the code freeze
+
+Wording and display only; no model, score or rank changed (`data/scores/narratives.json` regenerated from the
+existing scores with the new template; risk levels, scores and drivers checked identical for all 584).
+- The 250 m squares are called **blocks** everywhere; "plot" means a traced outline (step 7).
+- Raw model scores are no longer shown as the headline: the portfolio and case file show the rank and a
+  **risk band** (Elevated = riskiest 10%, Moderate = next 20%, Low = the rest; the cut-offs the written report
+  already used). The raw score appears once, in step 5, marked uncalibrated. The score histogram is replaced
+  by a bar of blocks in rank order with the bands marked.
+- Radar drivers read "What the radar saw, Oct–Dec 2024" instead of "Radar, Oct 2024 – Dec 2024".
+- Written report: Bahasa Malaysia placeholder removed (BM output is future work); opens with the band and rank
+  share, with the uncalibrated score in brackets.
+- Step 7 adds the label-noise result (read from `label_noise_checks_s2outlines.csv`): most of the plot score's
+  lead over the block score comes from "never planted" seasons; on weak harvests alone it is not confirmed.
+- How it's built: Sentinel-2 is "outlines only, not a score input". This season: list sorted by rank; the
+  case-file banner calls its rank the "this-season watch rank" and says how it differs from the risk rank.
+
+## 2026-10-29 — Search and paging on the block tables
+
+Requested on the UI review page (question P2). The Portfolio "All blocks" table and the This season list now
+show 25 rows per page with Previous/Next and a "1–25 of 584" count, plus a search box that matches block names
+(for example "0241"). Changing a filter, the sort or the search goes back to page 1; moving the approval slider
+keeps the page. Display only; no score or rank changed.
+
 ---
 
 ## Mobile layer on the CNN: phone-usage features calibrated on Findex 2024 (2026-10-29)
@@ -2770,3 +2856,430 @@ Outputs: `data/mobile/capacity_single.csv`, `capacity_lift_curve.csv`, `capacity
 - **Headline:** if Malaysian phone-usage data were as predictive as phone data in other thin-file markets
   (phone-only AUC 0.60–0.76), adding it to the CNN would raise within-season AUC by about **+0.01 to +0.07**. This
   holds with or without the real overlap. Outputs: `capacity_lift_curve_joint.csv`, `capacity_band_comparison.csv`.
+
+## 2026-10-30 — Phone data tab on the dashboard (simulated)
+
+- **What it does:** pick a scored block, enter the farmer's six phone answers (the Findex questions behind
+  `phone_features.py`), choose an assumed strength, and see the satellite-only rank and decision next to the
+  satellite + phone rank and decision. The Portfolio's decline rule is applied unchanged. Route `#/phone/<block>`;
+  the case file links to it ("Add phone answers").
+- **How the two combine** (credit analogy: champion score + overlay): combined log-odds = the CNN's served
+  log-odds + Σ weight × (answer − typical answer). "Typical" is the Findex weighted mean, so a farmer with typical
+  answers keeps the satellite rank. The block is re-ranked against the other scored blocks, which have no phone
+  answers and so count as typical.
+- **Weights** (`notebooks/mobile_weights.py` → `data/mobile/fusion_weights.json`): the fusion logistic regression of
+  the capacity study (CNN log-odds + six features, standardised, C = 1), fitted on each test year's whole hold-out
+  with real Findex profiles (`generate_joint`), 10 seeds, averaged. Each weight is c_k / b (the answer's worth in CNN
+  log-odds), divided by the hold-out's SD of the CNN log-odds; the page multiplies by the served scores' SD (0.94),
+  because the spreads differ. Three strengths, phone-only AUC 0.60 / 0.68 / 0.76, mapped to r = 0.077 / 0.134 / 0.202
+  on study D's curve.
+- **Results:** all six weights lower risk at every strength (the assumed direction). Mobile money and digital
+  payment carry the most per step, and smartphone the least once the overlapping answers are in. A real respondent's
+  answers move the score by an SD of 0.42 / 0.72 / 1.07 CNN-score SDs (weighted over Findex profiles).
+- **First attempt discarded:** the independent generator's weights, with r taken from the joint curve, were 3–10×
+  larger. The independent features reach a given phone-only AUC at a lower r, so the mapping was wrong for them.
+  The real-profile weights match the figure and the headline numbers.
+- **Test:** `test_phone_tab_weights_are_consistent` (direction, gain rising with strength, shares summing to 1).
+
+## 2026-10-30 — Audit quick fixes: mobile study on served rows, Phone tab wording, stale monitoring figure
+
+The 30 Oct audit panel (findings ADV-6, M-5, R-4, CL-8, SK-5, FA-5) flagged three inconsistencies. All are fixed.
+
+- **Mobile study re-run on served rows.** On 29 Oct `run_mobile_capacity.py` and `mobile_weights.py` kept all hold-out
+  rows, including the blocks routing holds back for a person (110 in 2024, 89 in 2025, over half of them bad). The
+  Phone tab therefore showed the CNN at 0.81 / 0.80 while every other page said 0.72 / 0.75. Both scripts now
+  filter `served`. Log: `data/mobile/logs/capacity_2026-10-30_served.log`.
+  - CNN baseline per half (the study's internal metric): 0.774 / 0.761 (was 0.807 / 0.796). The tab now shows the
+    headline metric: 0.720 / 0.746 (served, bad-weighted within-season), equal to `deep_holdout`.
+  - **Band, real profiles (D):** at phone-only AUC 0.60 / 0.68 / 0.76 the gain is +0.011 / +0.037 / +0.073 (2024)
+    and +0.014 / +0.041 / +0.080 (2025). Independent generator (B): +0.014 / +0.039 / +0.077 and +0.018 / +0.046 /
+    +0.083. **The headline becomes about +0.01 to +0.08** (was +0.01 to +0.07). The served baseline is lower, so there is
+    a little more room. With 17% SIM sharing: +0.008 to +0.081.
+  - Single-feature ranking at r = 0.2 is unchanged: breadth +0.081 > top-ups +0.069 > use frequency ≈ digital payment
+    ≈ smartphone (+0.061 to +0.063) > mobile money +0.034. Null (r = 0): −0.005 / −0.007.
+  - Weights refitted. Strengths map to r = 0.082 / 0.134 / 0.195. All weights are still risk-lowering. A real
+    respondent's shift has an SD of 0.54 / 0.89 / 1.33 CNN-score SDs.
+  - Ch5 figure regenerated (footnote now says served blocks).
+- **Phone tab reworded as a what-if simulator.** It now has a persistent "Simulated, not for lending decisions"
+  banner. The result box reads "With phone (simulated)", and "Decision changed" became "The simulated weights would
+  change the decision". The strength note adds that the studies' later-period (out-of-time) AUCs, 0.59–0.64, point
+  to the weak end. "What this does not show" gains two caveats:
+  - the conditional-independence assumption makes the gains likely optimistic;
+  - the overlay weighs more on older and less-schooled adults. Findex 2024, rural bottom 40%, weighted: smartphone
+    ownership is 95% at age 15–34, 90% at 35–54 and 46% at 55+; mobile money is 37% / 21% / 0.3%.
+- **This season tab:** the 0.77–0.87 figure is removed. It came from a 4 Oct run with a different model, checkpoint and
+  population, and the served day-100 monitoring model was never evaluated. The tab now calls the view an archived
+  example season scored by an earlier tree model, with accuracy not re-tested. The master brief's PROVEN list is
+  corrected to match, and its pre-season figure becomes 0.720 / 0.746.
+
+## 2026-10-30 — A1, A2, B1, B2 results (pre-registered in 4531d6c)
+
+Rules: `docs/preregistration-2026-10-30.md`. Code: `deep_holdout.py --serving`, `notebooks/a2_baselines.py`,
+`notebooks/b_fairness_calibration.py`. Logs: `data/evaluation/*serving90*.log`.
+
+**Bug fix during the run, not a rule change.** In the first A1 launch, the seed-4 jittered run merged a 2025 test
+window away, and the new fold-setup code raised a KeyError, losing all jobs (log kept as
+`deep_holdout_serving90_crash1.log`). Fix: such a fold keeps its original definition and `evaluate_folds` marks it
+invalid, as in every earlier run. The run was then repeated unchanged.
+
+### A1 — serving-consistent hold-out (`_serving90`)
+
+The served CNN, with everything cut at the decision date, un-jittered, served rows:
+
+| | 2024 | 2025 |
+|---|---|---|
+| within-season AUC (bad-weighted), **new headline** | **0.716** | **0.702** |
+| previous headline (`_lead90`, measurements and prior_missed not lagged) | 0.720 | 0.746 |
+| missed-season AUC | 0.771 | 0.837 |
+| weak-harvest AUC | 0.563 | 0.573 |
+| caught at decline-5% | 21.3% | 24.4% |
+| jittered runs (0.15 dB), min–mean–max | 0.738–0.750–0.758 | 0.701–0.717–0.733 |
+
+- The lag cost almost nothing in 2024 (−0.004) and 0.044 in 2025. The old 2025 figure leaned on information not
+  available at serving.
+- Logistic contenders: lr_hist_all 0.668 / 0.652; lr_hist_584 0.562 / 0.661.
+- Paired tile bootstrap, CNN minus logistic:
+  - 2024: vs lr_hist_584 [+0.101, +0.208]; vs lr_hist_all [+0.023, +0.071]. Above zero against both.
+  - 2025: vs lr_hist_584 [−0.010, +0.098]; vs lr_hist_all [+0.004, +0.101].
+- **VERDICT: NOT CONFIRMED** (2025 vs lr_hist_584 crosses zero). This is the reverse of the `_lead90` pattern, where
+  2024 was the uncertain year.
+- Served-model rule: lr_hist_all is not higher in both years, so **the CNN stays**. Per the rule, it is to be **refit
+  under the serving-consistent regime** (not yet done).
+
+### A2 — no-training baselines (served rows, A1 decision date)
+
+| | CNN | dip depth | CNN − dip [95%] | persistence | CNN − persistence [95%] |
+|---|---|---|---|---|---|
+| 2024 | 0.716 | 0.710 | +0.006 [−0.038, +0.045] | 0.577 | +0.139 [+0.088, +0.193] |
+| 2025 | 0.702 | 0.693 | +0.008 [−0.033, +0.056] | 0.588 | +0.114 [+0.064, +0.158] |
+
+- **The CNN adds value over persistence in both years, but NOT over the dip-depth rule in either year.** Dip depth is
+  the median of four half-yearly minima of the smoothed VH, with no fitting.
+- Descriptive, CNN within dip-depth tertiles:
+  - 2024: deep 0.654 / middle 0.668 / shallow 0.637;
+  - 2025: 0.579 / 0.591 / 0.698.
+  - 220 of 348 (2024) and 224 of 365 (2025) bad seasons fall in the shallow tertile.
+- Reading [inference]: the outcome is mostly "will next season's flood dip clear −21 dB", and how close a box's dips
+  sit to that threshold already predicts it. Whether shallow dips are real water problems or a radar artefact is
+  what C1 (threshold sensitivity) and C3 (optical agreement) address.
+
+### B1 — fairness (served rows, A1 predictions)
+
+- **Farm size: no group flagged in either year.** Declined-goods rate relative to overall:
+  - 0.2–0.5 ha: 1.12× / 1.08×;
+  - > 3 ha: 0.50× / 0.45×, lower but within the ratio rule.
+  - The 5× small-plot effect the audit found was on the field score, not on this block score.
+- Region: south-east carries most bad seasons (bad rate 5.3% / 6.9%) and is not flagged. **Flagged: north-east 2025**
+  (false-positive rate 2.07× overall, interval 0.045–0.169 above the overall 0.042; declined/bad ratio 3.0×), and
+  "no outlines" 2024 (89 rows, ratio rule).
+- **Tiles: almost every tile with ≥ 10 bad rows is flagged:** 10 of 10 in 2024, 9 of 9 in 2025. The flags run both
+  ways:
+  - over-declined: e.g. tile 2224_135, FPR 6.3× / 5.6×;
+  - under-declined: e.g. 2221_133, ratio 0.10, so its bad seasons are missed.
+  - Caveat found in the output: a tile bootstrap cannot give an interval for a single tile (the tile is either
+    resampled or not), so tile intervals are degenerate. The FPR flag therefore fires on the point estimate alone.
+    This makes the tile flags more numerous, not fewer, and they are all reported as limitations.
+- Mechanism (local irrigation blocks, radar geometry, or real behaviour) is unresolved.
+
+### B2 — calibration
+
+| | 2024 | 2025 |
+|---|---|---|
+| Brier, raw → calibrated (cross-fitted isotonic) | 0.243 → 0.036 | 0.119 → 0.038 |
+| bad-season rate, Elevated (top 10%) | 12.7% [10.3, 15.3] | 13.4% [9.3, 17.6] |
+| Moderate (next 20%) | 5.2% [4.1, 6.4] | 5.2% [3.4, 7.3] |
+| Low (70%) | 2.1% [1.5, 2.9] | 2.5% [1.6, 3.7] |
+
+- **Decision: SHOW band bad rates** on the dashboard (calibrated Brier lower and bands in order, both years). It shows
+  per-band rates from the hold-out, not a per-block probability. Not yet implemented.
+
+### Served model refit serving-consistently; dashboard updated (A1 and B2 rules applied)
+
+- **Code.** The decision-date helpers moved to `src/canopy/evaluation/serving_consistent.py`, used by both
+  `deep_holdout.py --serving` and `scoring.fit_served_cnn`. Production training rows now take the 9 measurements and
+  `prior_missed` at `window_start − 90`, like the curve. The meta records `serving_consistent: true` and
+  `holdout_suffix: _serving90`, and the dashboard reads its hold-out figures from that suffix.
+- **Refit.** `run_layer9.py --refit`: 30,511 seasons (1,535 bad), 5,312 boxes, 574 scored / 10 held back (unchanged).
+  The previous model and scores are archived in `data/_archive/2026-10-30_pre_serving90/`. Against the old scores:
+  Spearman 0.975; 25 of 29 decline-5% blocks are the same; 48 of 57 top-10%. 85.5% of top drivers are radar
+  stretches.
+- **Dashboard.**
+  - The headline comes from `_serving90`: 0.716 / 0.702; decline-5% catch 22.4% / 25.7% (jittered mean, 4–5 runs).
+  - Band bad-season rates (B2) are shown on the Portfolio bar and in each scored case file.
+  - "How it's built" is corrected: the gain over logistic regression is now clear in 2024, not 2025, and the
+    dip-depth tie is stated.
+  - The monitoring accuracy note is removed at its source (`monitoring.py`).
+  - The README headline is updated.
+- **Mobile study re-run on the serving-consistent predictions.** The CNN baseline is now 0.716 / 0.702. Real
+  profiles, at phone-only AUC 0.60 / 0.68 / 0.76: gain +0.022 / +0.057 / +0.102 (2024) and +0.025 / +0.059 / +0.106
+  (2025). **The band becomes about +0.02 to +0.11.** It is larger than before because the honest baseline is lower
+  and leaves more room; the same caveats apply (conditional independence, assumed direction). Weights refitted and
+  the Ch5 figure regenerated. All 74 tests pass.
+
+## 2026-10-30 — C1 dip-threshold sensitivity (pre-registered; flip definition committed in 178de14 before the run)
+
+Script: `notebooks/c1_threshold_sensitivity.py`. Log: `data/evaluation/c1_threshold_sensitivity.log`. Labels only,
+un-jittered, 584 + 4,756 boxes, every window.
+- **Baseline check:** re-labelling at −21.0 reproduces the A1 test labels on 100% of 18,044 served test rows.
+
+| | −20.5 dB (dip easier to detect) | −21.5 dB (stricter) |
+|---|---|---|
+| missed-season labels (baseline 1,060) | 870 | 1,344 |
+| missed: out / in, share of baseline | 217 / 27, **20.5%** / 2.5% | 70 / 354, 6.6% / **33.4%** |
+| weak-harvest: out / in share | 2.7% / 8.7% | 11.5% / 5.0% |
+| regional windows moved | 2 (2023-03-21 end +3 d; 2025-04-03 start −12 d) | 1 (2025-04-03 start +12 d) |
+| A-stage CNN AUC 2024 / 2025 (no refit) | 0.696 / 0.674 (−0.020 / −0.028) | 0.737 / 0.733 (+0.021 / +0.031) |
+| newly labelled test rows, unscored | 193 | 204 |
+
+- **VERDICT: NOT robust.** Missed-season flips are 20.5% and 33.4% (rule ≤ 15%), and the 2025 AUC change at −21.5 is
+  0.031 (rule ≤ 0.03).
+- Per the pre-registered rule: threshold sensitivity is a **main limitation**, and C2's guard is evaluated at all
+  three thresholds.
+- Reading:
+  - A fifth to a third of the missed-season labels hinge on half a decibel. Many radar "not planted" seasons are
+    boxes whose flood dip came within about 0.5 dB of the line.
+  - Weak-harvest labels are far steadier (≤ 12%).
+  - The CNN scores *better* against the stricter label. This fits A2: the model ranks how close a box's dips sit to
+    the line, so moving the line toward those boxes helps it.
+  - [inference] Whether those near-line dips are unplanted fields or planted fields seen shallowly (mixed pixels,
+    a late flood, radar geometry) is not settled by radar alone. That is what C2 (by eye) and C3 (optical) are for.
+
+## 2026-10-30 — C2 merged-season guard: count, cases, verdict
+
+Script: `notebooks/c2_merged_season_guard.py` (`count`, `sample`). Outputs: `data/evaluation/c2_guard/`.
+- **Guard** (as pre-registered). A complete season is flagged if either:
+  - its harvest index is the next dip; or
+  - between its dip and harvest a local minimum lies below threshold + 2 dB with a drop of at least 3 dB (the
+    GreyZone near-miss bands).
+
+  A missed-season label in the first regional window that starts after a flagged season's transplant is unlabelled.
+- **Labels affected:**
+
+  | Threshold | Affected | Reasons |
+  |---|---|---|
+  | −21.0 dB | **13 of 1,060** missed labels (1.2%; 2 of them on the 584) | 11 near-dip, 2 harvest-is-next-dip |
+  | −20.5 dB | 9 of 870 | |
+  | −21.5 dB | 11 of 1,344 | |
+
+  Merged seasons are a small source; they do not explain C1's threshold sensitivity.
+- **Cases.** 10 of the 13 (rng seed 30) are shown on a private judging page,
+  https://claude.ai/artifact/XThmN96t92A8TvsqrnRsx2. Each case has:
+  - the radar curve (both tracks, the window shaded, the −21 dB line);
+  - 3–6 monthly Sentinel-2 photos from Earth Engine (`canopy.data.timelapse`, cached in `data/imagery/`), with the
+    block square drawn.
+
+  No box name, label, reason or score is shown. The key is in `c2_guard/cases_key.csv`. Arielle judges planted /
+  not planted / can't tell before any AUC is computed. Rule: guard adopted if ≥ 6 of the decided cases are judged
+  planted.
+
+### C2 verdict: guard ADOPTED (judged before any AUC was computed)
+
+Before seeing any key or AUC, Arielle was given only a colour-reading guide for true-colour photos. The guide said
+that flooded (dark) = start of a season, then green, then yellow/tan, and that bare tan with no flood and no
+green-up = not planted. Answers are saved verbatim in `c2_guard/answers.txt`; the key and answers are joined in
+`c2_guard/judged.csv`.
+
+| Answer | Cases |
+|---|---|
+| Planted | 7 (C03–C09; this includes C09, the one harvest-is-next-dip case drawn) |
+| Not planted | 2 (C01, C02) |
+| Can't tell | 1 (C10) |
+
+**7 of 9 decided were planted, against a bar of ≥ 6, so the guard is adopted.** On these cases the radar's "missed
+season" was wrong 7 times out of 9. The guard is a small correction: 13 labels.
+
+**Implementation.** The guard lives in `labels.proxy_labels`:
+- `merged_season_transplants` and `follows_merged_season`;
+- `build_season_labels(exclude_merged_season=True)`, the new default;
+- `LabelRule.exclude_merged_season=True`, threaded through dense, fields, serving_consistent, robustness and
+  a2_baselines.
+
+`PRE_C2_RULE` reproduces the earlier labels. C1's script is pinned to `PRE_C2_RULE`, so its recorded results still
+reproduce.
+
+**Check** (`c2 … analyse`, `c2_guard/implementation_check.csv`). At every threshold the implemented guard removes
+exactly the labels the count stage listed: 13 / 9 / 11, all `missed_season`, with no other label changed. The bad
+rate goes from 4.68% to 4.65% at −21 dB.
+
+**Next, per the rule:** A1 re-run on the rebuilt labels (`deep_holdout.py --serving --tag c2`, outputs
+`*_serving90_c2`); its CNN figures become the headline.
+
+
+### C2 → A1 re-run on the guard labels (`_serving90_c2`)
+
+`deep_holdout.py --serving --tag c2`. Served test rows: 9,142 / 8,896, down 4 / 2 from the guard. Un-jittered, pooled:
+
+| | 2024 | 2025 | was (`_serving90`) |
+|---|---|---|---|
+| `cnn_seq_feat` | **0.737** | **0.694** | 0.716 / 0.702 |
+| `cnn_seq` | 0.741 | 0.681 | 0.736 / 0.699 |
+| `lr_hist_all` | 0.669 | 0.651 | 0.668 / 0.652 |
+| `lr_hist_584` | 0.560 | 0.660 | 0.562 / 0.661 |
+| CNN jittered runs (5) | 0.738–0.758 | 0.701–0.728 | |
+
+**Verdict unchanged: NOT CONFIRMED.**
+- 2024: the CNN is clear against both logistic models (CI 0.039–0.096 against `lr_hist_all`).
+- 2025: the CNN now crosses zero against **both** (−0.024 to 0.098 against `lr_hist_584`; −0.011 to 0.102 against
+  `lr_hist_all`).
+
+Per the A1 rule the CNN stays, and per C2 these become the headline.
+
+**Where the change comes from: retraining, not the labels.** Scoring the *old* `_serving90` CNN predictions against
+the new labels (the guard's rows dropped) gives 0.716 / 0.700, almost no change. The +0.021 / −0.008 shift is the
+CNN refitting on a training set 13 labels different. The logistic models moved by ≤ 0.002. So a single CNN run varies
+by about ±0.02 from small training perturbations. The paired tile bootstrap does not capture this, because it
+resamples test tiles with the model held fixed.
+
+This matters for D, whose rule compares single runs. It is flagged for a decision before D runs.
+
+**A2 re-run** (`a2_baselines.py _serving90_c2`). Dip depth scores 0.709 / 0.695. CNN − dip: +0.028 (−0.012 to 0.066)
+and −0.001 (−0.055 to 0.054). **The tie stands in both years.** The CNN still beats persistence (0.578 / 0.584).
+
+**B re-run** (`b_fairness_calibration.py --suffix _serving90_c2`), for the dashboard's band rates. The B2 rule still
+holds:
+
+| | Brier raw → calibrated | Elevated | Moderate | Low |
+|---|---|---|---|---|
+| 2024 | 0.260 → 0.035 | 13.1% | 5.6% | 1.9% |
+| 2025 | 0.103 → 0.038 | 15.0% | 4.3% | 2.5% |
+
+B1 flags: 2024 has 9 tiles and 1 farm-size group (the same as before); 2025 has 7 tiles and the north-east region.
+The B verdicts stay those of the A-stage model.
+
+**Code.**
+- `scoring.HOLDOUT_SUFFIX = "_serving90_c2"` feeds the model meta, the dashboard and the mobile scripts.
+- `a2_baselines.py` and `b_fairness_calibration.py` take the suffix as an argument; the default `_serving90`
+  reproduces the earlier runs, with `PRE_C2_RULE` for a2.
+- Model and scores before this refit are in `data/_archive/2026-10-30_pre_c2/`.
+
+### Served model refit on the guard labels; dashboard and mobile study updated
+
+- **Refit** (`run_layer9.py --refit`, log `data/evaluation/refit_c2.log`). 30,498 seasons (1,522 bad; 13 fewer
+  rows and 13 fewer bad), 5,312 boxes, 574 scored / 10 held back (unchanged). Against the pre-C2 scores:
+  - Spearman 0.949;
+  - **24 of 29** decline-5% blocks are the same, and 45 of 57 top-10%.
+
+  This is more reshuffling than 13 labels alone would cause: it is the same retraining variability as above.
+- **Dashboard** reads `_serving90_c2`:
+  - headline 0.737 / 0.694;
+  - decline-5% catch 21.7% / 25.4% (jittered mean, 4–5 runs);
+  - band rates as in the B re-run.
+
+  `how.js` now says that in 2025 the CNN cannot be told apart from *either* logistic model. README updated.
+- **Mobile study** re-run on `_serving90_c2` (`run_mobile_capacity.py`, `mobile_weights.py`, `mobile_figure.py`).
+  Real profiles, at phone-only AUC 0.60 / 0.68 / 0.76:
+
+  | Year | 0.60 | 0.68 | 0.76 |
+  |---|---|---|---|
+  | 2024 | +0.013 | +0.043 | +0.084 |
+  | 2025 | +0.022 | +0.060 | +0.108 |
+
+  **The band is about +0.01 to +0.11.**
+- **Method change in `mobile_weights.py`.** A weight fitted against the assumed direction is set to 0. Smartphone at
+  the low level came out at +0.068; over 40 fits its mean was 0.000 with SD 0.32, i.e. noise, because its effect is
+  carried by the correlated answers. All 75 tests pass.
+
+## 2026-10-31 — Pre-registration amendment for D (committed 9692518 before any D run)
+
+D compares **seed-averaged** models, because one CNN fit varies by about ±0.02 (see the C2 → A1 re-run).
+- Each contender is trained with 3 training seeds (offset 1000·t on every CNN seed; t = 0 = the existing run).
+- AUC is averaged over the seeds, and the tile bootstrap averages over the seeds inside each resample.
+- The 97.5% intervals and the adoption rule are unchanged.
+- Jittered runs are dropped for D.
+
+## 2026-10-31 — C3 radar–optical agreement (pre-registered, descriptive)
+
+Script: `notebooks/c3_radar_optical.py`. Outputs: `c3_ndvi_serving90_c2.csv` (per row) and `c3_summary_serving90_c2.csv`.
+- **Data.** Served hold-out rows of the C-stage model (`_serving90_c2`, un-jittered).
+- **NDVI.** Box NDVI p90 from the local Sentinel-2 tiles:
+  - period: window start to window end + 90 days;
+  - pixels: SCL 4/5/6/7;
+  - value: per-pixel p90, then the median over the 25 × 25-pixel box.
+- **Coverage.** Every row has ≥ 2 clear views (median 11; range 2–33).
+
+| | 2024 | 2025 |
+|---|---|---|
+| Radar `missed_season` rows | 251 | 176 |
+| … NDVI p90 < 0.60 (**agree-bad**) | **72** | **39** |
+| … NDVI p90 ≥ 0.60 (missed but green) | 179 | 137 |
+| Radar `none` rows | 8,798 | 8,533 |
+| … NDVI ≥ 0.60 (**agree-good**) | 7,027 | 8,431 |
+| … NDVI < 0.60 (normal but not green) | 1,771 | 102 |
+| Median NDVI p90, missed / none | 0.72 / 0.83 | 0.73 / 0.86 |
+| P(missed box less green than a normal one) | 0.69 | 0.90 |
+| CNN within-season AUC, all served rows | 0.737 | 0.694 |
+| **CNN AUC on the agreement subset** | **0.758** | **0.728** |
+
+**Rule: ≥ 30 agree-bad rows in each year, so C3 is reported.** On the rows where both sensors agree, the CNN ranks
+somewhat better (+0.02 / +0.03). This is descriptive and changes no model.
+
+Reading:
+- **Fact.** Most radar "missed" boxes have NDVI p90 ≥ 0.60 (71% / 78%). They are still clearly less green than normal
+  boxes (agreement 0.69 / 0.90).
+- **Inference, not tested here.** The 0.60 cut is strict for a 250 m box. The 20 Oct audit found that boxes both
+  sensors called not planted still had a median p90 of 0.75, from neighbouring fields and weeds inside the box. So
+  "missed but green" mixes label errors with box mixing, and the data cannot separate them.
+- **Fact.** The 1,771 "normal but not green" rows in 2024 are concentrated in that year: 102 in 2025.
+- **Inference.** This looks like a 2024 optical or season-timing effect, not the label; it is not investigated.
+
+## 2026-10-31 — D set-up (pre-registered; seed amendment 9692518)
+
+- **D1, `sequence.EXTRA = ("vv",)`.** Four channels are appended after the original four: asc VV, asc VH−VV, desc VV
+  and desc VH−VV, with presence shared with VH. They are centred and scaled by the median and SD over 50 production
+  boxes (VV −11 / 3, VH−VV −8 / 2.5). Pre-training still reconstructs VH only, while the hidden spans mask every
+  channel.
+- **D2, `sequence.EXTRA = ("rain",)`.** Two channels: the CHIRPS 12-day total, and its departure from the box's own
+  2017–2023 day-of-year normal, both ÷ 100 mm.
+  - Source: `src/canopy/data/chirps.py`. Earth Engine `UCSB-CHG/CHIRPS/DAILY`, fetched in restricted mode without
+    trouble, one `getRegion` per year at pixel centres.
+  - The 5,340 boxes fall in **60 CHIRPS pixels**: 208,080 pixel-days, 2017-01-01 to 2026-06-30, in
+    `data/rain/`.
+  - Check: annual median 2,100–3,000 mm, driest in Jan–Feb and wettest in Sep–Oct.
+- **Production is unchanged.** With `EXTRA = ()` the code builds the same 4 channels, and all 75 tests pass.
+- **Runs.** Each is `deep_holdout.py --serving --runs 0 --train-seeds 0 1 2 --variants cnn_seq_feat` with
+  `--tag d0`, `--tag d1 --extra vv` or `--tag d2 --extra rain`.
+  - Training seed t sets `S.SEED = 42 + 1000·t`, which drives pre-training and each ensemble member.
+  - Comparison: `notebooks/d_compare.py`. It also checks that C's seed 0 reproduces `_serving90_c2`.
+- **Not done.** No jitter on VV, since D has no jittered runs. If D1 is adopted, `typical_curve` (used only by
+  explanations) needs its VV channels filled.
+
+## 2026-10-31 — D result: neither variant adopted (pre-registered rule, seed-averaged per 9692518)
+
+`notebooks/d_compare.py` (log `data/evaluation/d_compare.log`, tables `d_compare_seeds.csv` and
+`d_compare_paired.csv`). Check: C's seed 0 reproduces `_serving90_c2` (max |prob diff| 3e-8 on all 18,231 rows).
+
+Seed means (SD over 3 training seeds), served rows:
+
+| | 2024 AUC | 2025 AUC | 2024 weak-harvest | 2025 weak-harvest |
+|---|---|---|---|---|
+| C-stage | 0.735 (0.005) | 0.726 (0.031) | 0.563 | 0.597 |
+| D1 (+VV) | 0.741 (0.003) | 0.755 (0.015) | 0.556 | 0.639 |
+| D2 (+rain) | 0.729 (0.008) | 0.726 (0.006) | 0.563 | 0.609 |
+
+Variant − C, 97.5% paired tile interval:
+
+| | 2024 | 2025 |
+|---|---|---|
+| D1 | +0.006 (−0.003 to 0.016) | +0.029 (−0.012 to 0.074) |
+| D2 | −0.005 (−0.018 to 0.011) | −0.000 (−0.031 to 0.035) |
+
+**Verdict.**
+- **D1 does not qualify.** Neither interval is above zero, and its weak-harvest AUC is lower in 2024 (−0.007).
+- **D2 does not qualify.**
+- **The C-stage model stays.** The D1+D2 follow-up is not run, since D2 shows nothing to add.
+
+Reading:
+- **D1** is the most promising result in D. Its point gains are positive in both years (92% / 94% of resamples above
+  0), and weak-harvest improves by +0.04 in 2025. But it misses the pre-registered bar, so it is reported as "not
+  shown", not as "no effect". It cannot be re-tested on this hold-out without a fresh split, so it goes in the
+  thesis as future work.
+- **D2:** regional rainfall at ~5.5 km adds nothing measurable.
+
+**Training-seed variability of the served configuration** (fact; reported, no rule changes):
+- C-stage seeds give 0.737 / 0.729 / 0.739 in 2024 and **0.694 / 0.728 / 0.756** in 2025. The pre-registered
+  headline (seed 0) is the lowest of the three in 2025.
+- The seed mean is 0.735 / 0.726.
+- The 2025 figure depends on training luck by about ±0.03, which the tile intervals do not include.
+- **Decision (2026-11-01):** the 3-run average and the seed range are reported beside the headline, in the thesis, the
+  README and the dashboard's How it works tab. The headline (0.737 / 0.694) and the A1 verdict stay on the first
+  training, as pre-registered; no rule changes.
