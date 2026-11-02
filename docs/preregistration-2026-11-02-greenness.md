@@ -108,3 +108,28 @@ report "too few to test", and G cannot pass. AUC, tile bootstrap (1,000 resample
   holds no 2026 data, and each half is trained on other tiles' plots, but a lender could not have computed that exact label at d.
 - **A small overlap.** 2025-04-03's look-back includes the first 6 days of 2024-10-17's green period, which stays in its reference.
 - **Plots are not farmers,** and passing does not show the model predicts repayment.
+
+## Freeze (2026-11-02, before any 2026 greenness value was read)
+
+Nothing has been read from the 2026 green period: `data/evaluation/g_ndvi_2026.csv` does not exist. The test stage refused to run when tried, because E4 is not settled. No rule above has changed.
+
+**Saved, with SHA-256:**
+- `data/evaluation/g_scores.csv` (every score for all 21,498 dense plots): `3fab77d1119decee264025c914be79df07c202e1de1f6002a54b7cf8d9c25491`
+- `data/models/g_greenness_models.joblib`: `d6111aa06b4d0d16979ffacb6a79213511333cde533b083f9f21138778485a0e`
+- `notebooks/g_greenness.py`: `ee4597d6ec1b393d99ce3c5a7eea77d04b4f3c2f2dc5b2c49986b3868923fa39`
+
+**Seen before freezing, no change followed from them:**
+
+| Check on seen seasons | Rows (bad) | Model [95%] | Dip rule per block [95%] | Model − dip rule per block [95%] |
+|---|---|---|---|---|
+| Off-season 2025-04-03 | 20,075 (1,177) | 0.661 [0.620, 0.703] | 0.542 [0.490, 0.585] | +0.120 [0.048, 0.198] |
+| Main season 2025-10-15 | 8,824 (298) | 0.481 [0.400, 0.536] | 0.624 [0.566, 0.681] | −0.144 [−0.258, −0.046] |
+
+- **Fitted coefficients:** lower recent greenness and deeper plot dips raise the score, in both halves.
+- **Rank correlations of the frozen scores**, which use no label: model against dip rule per block −0.42, against plot CNN −0.14.
+- **Dry run of the test stage,** on made-up 2026 peaks and no imagery, to check the code runs: model 0.469 [0.446, 0.494], reference level alone 0.347. So on pure noise the label's chance level is not exactly 0.5: a plot with a high reference has further to fall. On this run the effect worked against the model. The result was not used to change anything.
+
+**Failed runs:** the first freeze stopped on a lookup bug (a repeated box index) in the plot CNN step, after saving the logistic models and before any comparison score. The refit models have the same hash, and the fix touched only that lookup. The first version of the script called a method that does not exist; that was fixed before any run.
+
+**Still to add, reported only:** the comparisons with F, the radar label and E4's block rows need E4's files, so they are added when those exist. They cannot change G1 or G2.
+
