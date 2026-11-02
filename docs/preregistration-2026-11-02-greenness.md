@@ -133,3 +133,9 @@ Nothing has been read from the 2026 green period: `data/evaluation/g_ndvi_2026.c
 
 **Still to add, reported only:** the comparisons with F, the radar label and E4's block rows need E4's files, so they are added when those exist. They cannot change G1 or G2.
 
+
+## Added 2026-11-03, before any 2026 greenness value was read: late planting
+
+**No rule above changes.** Press reports found on 2026-11-03 say the 2026 off-season ran late because of a water shortage: planting about 49% around 18 June and 98% by 16 September, harvest 9.3% on 16 September. The green period is fixed at 10 July to before 18 September, so a healthy late plot may not reach its peak inside it and can read as optical-bad. The size is unknown.
+
+**Reported beside G1 and G2, no rule:** the same AUCs with the latest quartile of radar-detected planting removed, and on a key re-read from 35 to before 105 days after each plot's planting. Planting dates for 2026 are read only after E4 is settled. Stage K (`docs/preregistration-2026-11-03-keys.md`) measures the effect on past seasons.

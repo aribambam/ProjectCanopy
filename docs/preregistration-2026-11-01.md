@@ -199,3 +199,9 @@ earlier planters and missed seasons. The count of rows left out is reported.
 progress", a detector effect: a box's latest detected planting (here about Dec 2025) stays open when no later planting dip
 is detected, so a later crop's peak is read as its own. On the longer-series labels, the recorded scores give CNN 0.738 / 0.741
 (recorded 0.735 / 0.726) and dip rule 0.709 / 0.705 (recorded 0.709 / 0.695).
+
+## Added 2026-11-03, before any E4 flag, NDVI value or model score was read: late planting
+
+**No rule above changes.** Press reports found on 2026-11-03 say the 2026 off-season ran late because of a water shortage: planting about 49% around 18 June and 98% by 16 September, harvest 9.3% on 16 September. E4's optical green period is fixed, so a healthy late box may read as optical-bad, and a radar label may be delayed or read a late season as missed. The size is unknown.
+
+**Reported beside E4, no rule:** the optical and radar AUCs with the latest quartile of radar-detected planting removed. Planting dates for 2026 are read only after E4's labelled share has passed its check or its last check has gone by. Stage K (`docs/preregistration-2026-11-03-keys.md`) measures the effect on past seasons.
