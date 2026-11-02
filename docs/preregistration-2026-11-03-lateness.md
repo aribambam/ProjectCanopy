@@ -64,3 +64,15 @@ L on E4's block rows on both keys; L within tile-season and within block; the op
 - **Cause unknown.** Possible causes are later water delivery, flood-prone land or farming habits. Late planting after the Nov–Dec 2024 flood may drive the 2025-10-15 figure. These are inferences; nothing here separates them.
 - **Fairness.** If lateness comes from where water arrives last, a score using it would mark farmers down for something they do not control, and tail-end land may mark poorer households. That needs thought before any use in a decision.
 - **One season, off-season,** radar partly unread by then, plots are not farmers, and nothing here connects to repayment.
+
+## Freeze (2026-11-03, before any 2026 value was read)
+
+Nothing from 2026 has been read: `g_ndvi_2026.csv` and `e4_auc.csv` do not exist, and the test stage refused to run when tried. No rule above has changed. The code was run once on made-up 2026 peaks, with outputs kept outside the project, to check it works; that is noise and no value from it is used.
+
+**Saved, with SHA-256:**
+- `data/evaluation/h_scores_box.csv`: `f11bd59ea0239dcc709ece69e38d1f6952b324ef74da607e43a5a0de0650ef79`
+- `data/evaluation/h_scores_plot.csv`: `5f6ff14cca54a201e32c88575d41400f0c6a6eccecf8f0160833cdc1cac567ec`
+- `data/evaluation/h_coefficients.json` (b₁ 0.748, b₂ 0.257 per sd, mean 61.2, sd 25.4; 18,231 rows, 799 bad): `e9c169da2ba2b25c4e9920b3decc44d774990e8c604cc5b22cecbb941ab849ea`
+- `notebooks/h_lateness.py`: `d83462f3c98ce322fdad86f170bf5ba605232ef969ca8f160fd174c86f728c34`
+
+**Still to add, no rule changed:** H1 and the reported comparisons need E4's files, so they are added when those exist. They use C's frozen coefficients.
