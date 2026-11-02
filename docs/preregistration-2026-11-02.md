@@ -106,3 +106,17 @@ its ranks, and the change in ranks is reported. That refit does not touch the bl
   Plot medians are purer than box medians, so the label itself is not on the same footing as E1's.
 - **Plots are not farmers.** Outlines can merge neighbours who plant on the same days, and no plot is linked to a borrower.
 - **Two years, one run.** Passing does not show the model predicts repayment.
+
+## Amendment, 2026-11-02 (before any P result)
+
+**The Sentinel-2 date limit.** The ground rules above say nothing reads a Sentinel-2 file dated 2026 or later. That contradicts
+P2, which adopts E1's green periods: the main season 2025-10-15 runs from 2025-12-26 to before 2026-03-06. The script's guard
+stopped the run on this before any file was read, so no plot NDVI, label or score had been computed.
+
+**Rule from here:** Sentinel-2 files are read only inside the four green periods of P2, the latest ending before 2026-03-06.
+This is 14 days before the 2026 test window's start slot (2026-03-20) and months before its green period (weeks 16–26). It
+keeps what the rule was for: no reading of the 2026 window's imagery. `data/e4` stays unread, and the 2026 window stays unused.
+E1 read the same dates for the block label.
+
+**Correction, no rule affected.** "What was already known" says "2 Oct-built outlines" for the Fields of The World set. That
+was wrong: those outlines were selected on 13 Oct and their test result came on 14 Oct.
