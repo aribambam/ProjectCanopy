@@ -108,6 +108,8 @@ def tile_halves() -> pd.DataFrame:
 from canopy.evaluation import serving_consistent as SC
 
 SERVING_LEAD_DAYS = SC.SERVING_LEAD_DAYS
+E4_TS, E4_DENSE_TS = Path("data/e4/timeseries"), Path("data/e4/timeseries_dense")
+E4_SLOTS, E4_TEST_WINDOW = ("2026-03-20",), "2026-03-20"      # read from notebooks/e4_final_test.py windows
 _history_at = SC.history_at          # names kept for notebooks/a2_baselines.py
 
 
@@ -126,8 +128,26 @@ def _serving_folds(t, lead: pd.Timedelta) -> tuple:
     return tuple(folds)
 
 
+def use_fresh_data():
+    """E4 of docs/preregistration-2026-11-01.md: the extended series and the 2026 test
+    fold, in this worker process only. Labels, inputs and training are unchanged."""
+    from canopy.evaluation import dense as DN
+    DN.DENSE_TS = E4_DENSE_TS
+    DN._cache = None
+    if E4_SLOTS[0] not in R.EXTENDED_REFERENCE_WINDOW_IDS:
+        R.EXTENDED_REFERENCE_WINDOW_IDS = R.EXTENDED_REFERENCE_WINDOW_IDS + list(E4_SLOTS)
+        # The detector holds back the latest wave as unresolved, and the 2026 wave is the latest. E4 names it as
+        # the test window; rows still in progress stay unlabelled, and the 80% check decides if it can be read.
+        detect = R.detect_regional_windows
+        def keep_latest(*a, **k):
+            windows, latest = detect(*a, **k)
+            return windows + [latest], None
+        R.detect_regional_windows = keep_latest
+    R.FOLDS = (R.Fold("2026", "2025-04-03", (E4_TEST_WINDOW,)),)
+
+
 def one_run(sigma: float, seed: int, lead_days: int = 0, serving: bool = False, train_seed: int = 0,
-            extra: tuple = (), variants: tuple = ()) -> pd.DataFrame:
+            extra: tuple = (), variants: tuple = (), fresh: bool = False) -> pd.DataFrame:
     # Pre-registered D (amendment 2026-10-31): training seed t offsets every CNN seed by 1000*t
     # (t = 0 = the original runs); extra = CNN input channels (sequence.EXTRA). Set per job,
     # since pool workers are reused.
@@ -141,7 +161,9 @@ def one_run(sigma: float, seed: int, lead_days: int = 0, serving: bool = False, 
     lead = pd.Timedelta(days=lead_days)
     split = tile_halves()
     half = split.set_index("plot")["half"]
-    t = R.variant_tables(R.Variant("holdout", "data/timeseries"), sigma, seed)
+    if fresh:
+        use_fresh_data()
+    t = R.variant_tables(R.Variant("holdout", str(E4_TS) if fresh else "data/timeseries"), sigma, seed)
     if serving:
         dtab, dts = SC.lag_tables(t, lead, sigma, seed)
         R.FOLDS = _serving_folds(t, lead)      # this worker process only
@@ -249,7 +271,9 @@ def main():
     ap.add_argument("--train-seeds", type=int, nargs="+", default=[0], help="D amendment: e.g. 0 1 2")
     ap.add_argument("--extra", nargs="*", default=[], choices=["vv", "rain"], help="D1 vv, D2 rain")
     ap.add_argument("--variants", nargs="*", default=[], help="fit only these (D: cnn_seq_feat)")
+    ap.add_argument("--fresh", action="store_true", help="E4: extended series, 2026 test fold (needs --serving)")
     args = ap.parse_args()
+    assert args.serving or not args.fresh
     sfx = "_serving90" if args.serving else (f"_lead{args.lead_days}" if args.lead_days else "")
     sfx += f"_{args.tag}" if args.tag else ""
 
@@ -262,7 +286,7 @@ def main():
     with ProcessPoolExecutor(args.workers) as pool:
         preds = pd.concat(list(pool.map(one_run, [j[0] for j in jobs], [j[1] for j in jobs], [args.lead_days] * n,
                                          [args.serving] * n, [j[2] for j in jobs], [tuple(args.extra)] * n,
-                                         [tuple(args.variants)] * n)), ignore_index=True)
+                                         [tuple(args.variants)] * n, [args.fresh] * n)), ignore_index=True)
     OUT.mkdir(parents=True, exist_ok=True)
     preds.to_csv(OUT / f"deep_holdout_predictions{sfx}.csv", index=False)
 

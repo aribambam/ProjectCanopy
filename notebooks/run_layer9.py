@@ -21,6 +21,7 @@ import numpy as np
 import pandas as pd
 
 from canopy.data.plots import load_mada_candidates
+from canopy.reports.block_facts import BLOCK_FACTS, write_block_facts
 from canopy.reports.confidence import assign_routes
 from canopy.reports.narrative import render_narrative, risk_level
 from canopy.reports.scoring import (N_TOP_DRIVERS, SERVED_CNN_PATH, fit_served_cnn, load_served_cnn, score_plots,
@@ -145,6 +146,9 @@ def main():
 
     (SCORES_DIR / "narratives.json").write_text(json.dumps(narratives, indent=2, default=str))
     print(f"wrote {SCORES_DIR / 'narratives.json'}")
+
+    write_block_facts(scores_out["plot"].tolist(), Path("data/timeseries"), Path("data/features/mada"))
+    print(f"wrote {BLOCK_FACTS}")
 
     for name in WORKED_EXAMPLES:
         if name not in narratives:

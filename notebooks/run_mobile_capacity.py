@@ -47,9 +47,9 @@ from canopy.mobile.phone_features import (ALL_MARGINALS, FINDEX_FEATURES, NATION
 
 warnings.filterwarnings("ignore")
 
-from canopy.reports.scoring import HOLDOUT_SUFFIX
+from canopy.reports.scoring import HOLDOUT_SUFFIX, MOBILE_DIR, SERVED_VARIANT
 PRED = Path(f"data/evaluation/deep_holdout_predictions{HOLDOUT_SUFFIX}.csv")   # the served model's hold-out
-OUT = Path("data/mobile")
+OUT = MOBILE_DIR
 SEEDS = range(1, 11)
 R_SINGLE = (0.0, 0.1, 0.2, 0.3)
 R_GRID = (0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5)
@@ -101,7 +101,7 @@ def main():
     # Served rows only: the blocks production scores (routing holds the rest
     # back for a person), the population of the headline 0.72 / 0.75. The
     # 29 Oct run kept all rows, which inflated the CNN baseline (audit 30 Oct).
-    p = p[(p.variant == "cnn_seq_feat") & (p.sigma_db == 0) & (p.seed == 0) & p.served].copy()
+    p = p[(p.variant == SERVED_VARIANT) & (p.sigma_db == 0) & (p.seed == 0) & p.served].copy()
     p["logit"] = np.log(p.prob.clip(1e-6, 1 - 1e-6) / (1 - p.prob.clip(1e-6, 1 - 1e-6)))
     folds = {f: d.reset_index(drop=True) for f, d in p.groupby("fold")}
     base = {}

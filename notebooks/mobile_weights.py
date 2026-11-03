@@ -42,11 +42,11 @@ from canopy.mobile.phone_features import FINDEX_FEATURES, FINDEX_MARGINALS, gene
 
 warnings.filterwarnings("ignore")
 
-from canopy.reports.scoring import HOLDOUT_SUFFIX
+from canopy.reports.scoring import HOLDOUT_SUFFIX, MOBILE_DIR, SERVED_VARIANT
 PRED = Path(f"data/evaluation/deep_holdout_predictions{HOLDOUT_SUFFIX}.csv")   # the served model's hold-out
-CURVE = Path("data/mobile/capacity_lift_curve_joint.csv")
-BAND_CMP = Path("data/mobile/capacity_band_comparison.csv")
-OUT = Path("data/mobile/fusion_weights.json")
+CURVE = MOBILE_DIR / "capacity_lift_curve_joint.csv"
+BAND_CMP = MOBILE_DIR / "capacity_band_comparison.csv"
+OUT = MOBILE_DIR / "fusion_weights.json"
 SEEDS = range(1, 11)
 LEVELS = {"low": 0.60, "mid": 0.68, "high": 0.76}
 
@@ -60,7 +60,7 @@ def fit(y, logit, mob):
 
 def main():
     p = pd.read_csv(PRED)
-    p = p[(p.variant == "cnn_seq_feat") & (p.sigma_db == 0) & (p.seed == 0) & p.served].copy()   # served rows, as the study
+    p = p[(p.variant == SERVED_VARIANT) & (p.sigma_db == 0) & (p.seed == 0) & p.served].copy()   # served rows, as the study
     p["logit"] = np.log(p.prob.clip(1e-6, 1 - 1e-6) / (1 - p.prob.clip(1e-6, 1 - 1e-6)))
     curve = pd.read_csv(CURVE)
     curve = curve[curve.sim_share == 0].groupby("r").phone_eq.mean()

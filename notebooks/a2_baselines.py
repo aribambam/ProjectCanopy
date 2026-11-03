@@ -33,30 +33,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deep_holdout as H
 from canopy.evaluation import dense as DN
 from canopy.evaluation import robustness as R
-from canopy.features.seasons import detect_plot_seasons, smooth
+from canopy.features.seasons import detect_plot_seasons
 from canopy.labels.proxy_labels import build_season_labels
+from canopy.reports.block_facts import dip_depth
 
 SFX = sys.argv[1] if len(sys.argv) > 1 else "_serving90"
 PRED = Path(f"data/evaluation/deep_holdout_predictions{SFX}.csv")
 OUT = Path("data/evaluation")
 LEAD = pd.Timedelta(days=H.SERVING_LEAD_DAYS)
-BLOCK_DAYS, N_BLOCKS = 182, 4
 BOOT = 1000
-
-
-def dip_depth(ts: pd.DataFrame, d: pd.Timestamp) -> float:
-    start = d - pd.Timedelta(days=BLOCK_DAYS * N_BLOCKS)
-    scores = []
-    for _, g in ts[ts["date"] < d].groupby(["orbit_pass", "relative_orbit"]):
-        g = g.sort_values("date")
-        sm = pd.Series(smooth(g["VH"].reset_index(drop=True)), index=g["date"].to_numpy())
-        sm = sm[sm.index >= start]
-        mins = [sm[(sm.index >= start + pd.Timedelta(days=BLOCK_DAYS * k)) &
-                   (sm.index < start + pd.Timedelta(days=BLOCK_DAYS * (k + 1)))].min() for k in range(N_BLOCKS)]
-        mins = [m for m in mins if not np.isnan(m)]
-        if mins:
-            scores.append(float(np.median(mins)))
-    return float(np.mean(scores)) if scores else np.nan
 
 
 def within_w(y, s, w):

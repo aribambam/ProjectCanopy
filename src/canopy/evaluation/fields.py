@@ -42,6 +42,7 @@ EVAL_SUFFIX = {"ftw": "", "s2": "_s2outlines"}[FIELD_SET]
 FIELDS = OUT / "fields.json"
 S1_DIR = OUT / "s1"
 TABLES = OUT / "tables"
+TABLES_SERVING = OUT / "tables_serving90"      # stage P: inputs at the decision date, current labels
 TABLE_CHUNK = 2000
 FIELD_JITTER_OFFSET = 400_000
 # plot_level_planting_v2 chosen rule (2026-10-11)
@@ -95,13 +96,32 @@ def field_labels(plots, ts, windows, rule) -> tuple:
     return labels[~planted].reset_index(drop=True), seasons, counts
 
 
-def _field_table_part(plots, ts, t, rule) -> tuple:
+def _features_at_decision_date(tab, plots, ts, lead, rule) -> None:
+    """serving_consistent.features_at, for fields: it goes through the module attribute so the pooled-synchrony
+    recorder sees every decision date. calendar_synchrony_days is overwritten afterwards, pooled over all fields."""
+    from canopy.labels import training as TR
+    from canopy.models.dataset import AGRONOMIC_FEATURES
+    for start, idx in tab.groupby(pd.to_datetime(tab["window_start"])).groups.items():
+        d = start - lead
+        feat, _, max_used = TR.compute_trailing_features(plots, {}, ts, d, max_season_days=rule.max_season_days)
+        TR.assert_no_leakage(max_used, d, context=f"field features at {d.date()}")
+        feat = feat.set_index("plot")
+        for col in AGRONOMIC_FEATURES:
+            tab.loc[idx, col] = tab.loc[idx, "plot"].map(feat[col]).to_numpy()
+
+
+def _field_table_part(plots, ts, t, rule, lead=None) -> tuple:
     from canopy.evaluation import robustness as R
+    from canopy.evaluation import serving_consistent as SC
     from canopy.labels.training import build_training_table
     labels, seasons, counts = field_labels(plots, ts, t.windows, rule)
     tab = build_training_table(plots, seasons, ts, labels, t.windows, log=lambda *_: None,
                                max_season_days=rule.max_season_days)
-    R.add_label_history(tab, labels)
+    if lead is None:
+        R.add_label_history(tab, labels)
+    else:
+        _features_at_decision_date(tab, plots, ts, lead, rule)
+        SC.history_at(tab, labels, lead)
     return tab, counts
 
 
@@ -140,11 +160,13 @@ def _synchrony(events: dict, names: list) -> dict:
     return out
 
 
-def field_table(t, sigma: float, seed: int, log=print, chunk: int = TABLE_CHUNK) -> tuple:
+def field_table(t, sigma: float, seed: int, log=print, chunk: int = TABLE_CHUNK, lead: pd.Timedelta = None) -> tuple:
     """Training table for every extracted field, aligned to t (a
     VariantTables) like dense.dense_table, with the v2 missed-season check.
     Returns (table, jittered series, label counts). Jitter is applied to all
-    fields first so the noise draws match the one-pass build."""
+    fields first so the noise draws match the one-pass build.
+    lead (stage P): measurements, synchrony and label history taken at
+    window_start - lead instead of at the window start."""
     from canopy.evaluation import robustness as R
     meta, ts = load_field_series()
     ts = R.jitter(ts, sigma, seed + FIELD_JITTER_OFFSET)
@@ -153,7 +175,7 @@ def field_table(t, sigma: float, seed: int, log=print, chunk: int = TABLE_CHUNK)
     with _pooled_synchrony() as (events, recording):
         parts, total = [], np.zeros(3, dtype=int)
         for k in range(0, len(plots), chunk):
-            part, c = _field_table_part(plots.iloc[k:k + chunk].reset_index(drop=True), ts, t, rule)
+            part, c = _field_table_part(plots.iloc[k:k + chunk].reset_index(drop=True), ts, t, rule, lead)
             parts.append(part)
             total += c
             gc.collect()
@@ -165,8 +187,10 @@ def field_table(t, sigma: float, seed: int, log=print, chunk: int = TABLE_CHUNK)
                 recording(missing.iloc[k:k + chunk].reset_index(drop=True), {}, ts, cutoff,
                           max_season_days=rule.max_season_days)
     tab = pd.concat(parts, ignore_index=True)
-    sync = _synchrony(events, plots["name"].tolist())
-    tab["calendar_synchrony_days"] = [sync[pd.Timestamp(w)][p] for p, w in zip(tab["plot"], tab["window_start"])]
+    at = lambda w: pd.Timestamp(w) - (lead if lead is not None else pd.Timedelta(0))
+    needed = {at(w) for w in tab["window_start"].unique()}
+    sync = _synchrony({k: v for k, v in events.items() if k in needed}, plots["name"].tolist())
+    tab["calendar_synchrony_days"] = [sync[at(w)][p] for p, w in zip(tab["plot"], tab["window_start"])]
 
     counts = dict(zip(["labels", "missed_detector", "missed_dropped_v2"], map(int, total)))
     R._rename_windows([tab], t.mapping)
@@ -176,8 +200,8 @@ def field_table(t, sigma: float, seed: int, log=print, chunk: int = TABLE_CHUNK)
     return tab, ts, counts
 
 
-def table_path(sigma: float, seed: int) -> Path:
-    return TABLES / f"sigma{sigma}_seed{seed}.pkl"
+def table_path(sigma: float, seed: int, tables: Path = TABLES) -> Path:
+    return tables / f"sigma{sigma}_seed{seed}.pkl"
 
 
 def serving_field_features(ts: dict, names: list, cutoff, chunk: int = TABLE_CHUNK, log=print) -> pd.DataFrame:

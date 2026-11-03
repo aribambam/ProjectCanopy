@@ -3283,3 +3283,291 @@ Reading:
 - **Decision (2026-11-01):** the 3-run average and the seed range are reported beside the headline, in the thesis, the
   README and the dashboard's How it works tab. The headline (0.737 / 0.694) and the A1 verdict stay on the first
   training, as pre-registered; no rule changes.
+
+## 2026-11-01 — Stage E: is the signal real? (`docs/preregistration-2026-11-01.md`, rules committed in 5f7d2f1)
+
+### E0: two oddities from C3 (`notebooks/e0_label_oddities.py`; labels and imagery only, no model score read)
+
+- **2024's "normal but not green" rows are mainly an imagery gap.** In window 2024-03-27, 878 normal rows have no clear
+  view in the green period, and 90.5% of those read "not green" on C3's measure. With a view in the period the share is
+  8.5%, still above the other windows (0.0–1.8%); that remainder is unexplained.
+- **Correction to C3:** 31 of its 72 agree-bad rows in 2024 have no view in the green period, so C3's 2024 subset AUC
+  (0.758) should not be relied on. With a green-period view, 82% / 73% of radar-missed rows have peak NDVI ≥ 0.60.
+- **Weak harvest cannot be checked with NDVI:** median peak is 0.84–0.88 against 0.86–0.89 for normal rows in every window.
+- **Track mixing does not explain the 2025 rise in weak-harvest labels:** on one track the 2025-10-15 count goes up
+  (179 to 303). The label does depend on the track choice (2025-04-03: 31 against 121).
+
+### E1: the model against an optical label (`notebooks/e1_e2_optical.py`)
+
+Optical-bad = peak NDVI at least 0.15 below the box's median peak in its other seasons. The merged table reproduces the
+recorded radar-label AUCs first (dip 0.709 / 0.695, CNN 0.735 / 0.726).
+
+| AUC on optical-bad (95% tile interval) | 2024 (93 bad of 5,655) | 2025 (96 bad of 7,959) |
+|---|---|---|
+| CNN, mean of 3 trainings | 0.513 (0.353–0.650) | 0.589 (0.486–0.689) |
+| Dip-depth rule | 0.512 (0.418–0.598) | 0.611 (0.531–0.682) |
+| `lr_hist_all` | 0.548 (0.403–0.668) | 0.609 (0.546–0.663) |
+| Persistence | 0.512 (0.483–0.541) | 0.529 (0.498–0.561) |
+| CNN − dip rule | +0.001 (−0.094 to 0.095) | −0.022 (−0.084 to 0.036) |
+
+- **Pre-set reading: signal real NO; CNN adds to the rule NO.**
+- **The labels mostly disagree:** of the optical-bad rows, 10 of 93 and 33 of 96 carry a radar-bad label.
+- **Reported, not in a rule.** On rows the radar called normal, the CNN scores 0.481 / 0.473, so it gives no sign of finding
+  failures the radar label missed. At the −0.10 cut the CNN is below the dip rule in 2025 (−0.047, −0.086 to −0.009).
+- **Reading (inference):** this does not prove the score is empty. The intervals are wide, the optical label is itself noisy
+  (a noisy label pulls every AUC towards 0.5), and which label is closer to the truth is not settled. What it does show
+  is that no independent evidence supports the CNN's 0.73, and that 2025 evidence is a little stronger for the simpler
+  scores than for the CNN.
+
+### E2: is the disagreement in mixed boxes?
+
+Among radar-missed rows with an optical value, the share that look like the box's usual seasons:
+
+| Purity tercile (largest outline ÷ 6.25 ha) | Rows | Share |
+|---|---|---|
+| Mixed (≤ 0.29) | 94 | 0.862 |
+| Middle | 55 | 0.727 |
+| Pure (> 0.549) | 39 | 0.744 |
+
+Mixed − pure +0.118 (95% −0.035 to +0.243). **Pre-set reading: mixing not supported, so no further work on mixing here.**
+Three in four radar-missed rows look usual even in the purest boxes.
+
+### E3: does averaging trainings stabilise the score?
+
+| | 2024 | 2025 |
+|---|---|---|
+| Single training, mean AUC (range over t = 0–5) | 0.736 (0.729–0.747) | 0.732 (0.694–0.756) |
+| Average of 3 trainings, AUC (t = 0–2, t = 3–5) | 0.738, 0.739 | 0.735, 0.742 |
+| Decline-5% overlap, single against single | 0.751 | 0.799 |
+| Decline-5% overlap, average against average | 0.755 | 0.874 |
+| Gain (0.10 needed in both years) | 0.004 | 0.075 |
+
+**Pre-set reading: keep a single training.** Frozen as configuration F in `8b1971a`.
+
+### E4: final test (not read yet)
+
+The pre-set check failed on 2026-11-02, so there is no verdict. Rules for what follows are in the dated amendment in
+`docs/preregistration-2026-11-01.md` (`190a092`), committed before any E4 flag, NDVI value or score was read.
+
+- **Data pulled:** radar to 2026-10-20 for all 5,340 boxes (18 readings added per box; existing readings unchanged, `data/e4/`),
+  Sentinel-2 for 24 more days. `grid.json` and `box_tiles.csv` unchanged (md5).
+- **2026 window:** 2026-03-20 to 2026-08-30. The detector holds back the latest wave, so `--fresh` keeps it for E4 only.
+- **Labelled share:** 749 of 4,756 dense boxes (15.7%), needs 80%. Estimated crossing 22 Nov to 10 Dec 2026 (inference, from
+  cutting earlier off-seasons at set dates). First re-check 24 Nov, last 7 Dec. Past the last check, the dip rule is served.
+- **Optical label:** 1,245 of 4,710 hold-out boxes can have a value, about 15–20 optical-bad rows at earlier rates (inference),
+  under E1's floor of 30. So the optical half of E4 will probably report "too few to test".
+- **Label changes on the longer series, hold-out rows:** 10 of 4,565, 3 of 4,577, 9 of 4,606, 235 of 4,290. In the last
+  window 153 rows became "in progress", because a box's latest detected planting stays open when no later dip is detected and a
+  later crop's peak is read as its own. Recorded scores on the longer-series labels: CNN 0.738 / 0.741, dip rule 0.709 / 0.705.
+  **Finding:** labels in the latest window or two depend on how far the series runs.
+- **Next pull:** empty `data/e4/tails` first (the cache skips boxes it holds), then `e4_extract.py tail`, `merge`, `e4_final_test.py checks`.
+
+## 2026-11-02 — Dashboard: to-do list, season record note, model switch
+
+No model, label or score changed. Stage P (`docs/preregistration-2026-11-02.md`) was running throughout and is reported separately.
+
+- **To-do list on the Portfolio.** Order: held back (10, no decision until a person inspects), declined with an incomplete
+  record (8), other declines (21). It follows the decline cut-off. The case file has previous/next and "mark reviewed";
+  reviewed marks stay in the browser and change no decision. Mid-season alerts are left out because that tab is an archived
+  example, not live data.
+- **Season record incomplete.** Display rule, chosen for the page, not tested: no detected planting for at least 730 days
+  (`api.RECORD_GAP_DAYS`). Found while reviewing rank 1 (`mada_0080`: 4 seasons, gap Jun 2021 – Dec 2024). 8 of 29 declined
+  blocks against 9 of 545 approved. In 24 of the 25 flagged blocks across all routes, smoothed VH still reaches −21 dB inside
+  the gap, which **suggests** detector misses but does not separate them from unplanted fields. Exploratory, not pre-registered.
+- **What stands out** replaces "Top reason", which read "Radar pattern" on every row. It shows measurements
+  (`reports/block_facts.py`), not model reasons: the record note, or the dip depth against other blocks. The case file's Why
+  card keeps the model's own reasons and marks the dip line "Measured".
+- **Bug fixed.** The Phone tab's direction word was inverted ("riskier" for a move to a safer rank) since it was added.
+- **Model switch.** `CANOPY_SERVED_MODEL=dip` (`reports/served.py`) serves the dip-depth rule from its own files, built by
+  `notebooks/run_dip_serving.py`, and changes no CNN file. Its hold-out AUC reproduces A2 (0.709 / 0.695). The moved
+  `dip_depth` equals A2's (max difference 0.0 over 120 calls). Ranks come from dip depth alone; a one-variable logistic fit on
+  the hold-out only gives the Phone tab a log-odds scale. Calibration and the phone study were re-run for it (`data/mobile/dip/`,
+  gains +0.01–0.02, +0.05, +0.09–0.10). Its B2 check prints "stay rank-only" because raw and calibrated Brier are equal (the
+  logistic fit is already calibrated); its bands are in order and their rates are shown. The Mid-season tab and the plot layer
+  keep their own models under the switch.
+
+## 2026-11-02 — Stage P result: the block keeps the decision (`docs/preregistration-2026-11-02.md`, rules 4c5ec5e, amendment 1b8cdab)
+
+**Reading by the pre-set rule: P1 CONFIRMED. P2 signal not real, plots do not beat blocks. Block keeps the decision; the plot
+model stays a layer under it.** Not eligible to replace the block, so no switch and no fresh test arises from this stage.
+
+Plot minus block, within-season AUC, un-jittered, training t = 0, 69 tiles (64 on the optical key):
+
+| Key | Year | Rows (bad) | Plot [95%] | Block [95%] | Plot − block [95%] |
+|---|---|---|---|---|---|
+| P1 radar | 2024 | 37,717 (2,444) | 0.732 [0.715, 0.752] | 0.647 [0.622, 0.670] | +0.085 [0.066, 0.104] |
+| P1 radar | 2025 | 36,311 (2,740) | 0.723 [0.698, 0.746] | 0.616 [0.580, 0.649] | +0.107 [0.084, 0.131] |
+| P2 optical | 2024 | 25,310 (761) | 0.521 [0.459, 0.568] | 0.535 [0.450, 0.608] | −0.014 [−0.053, 0.034] |
+| P2 optical | 2025 | 33,861 (1,476) | 0.516 [0.476, 0.551] | 0.497 [0.455, 0.547] | +0.019 [−0.009, 0.046] |
+
+Block's check on its own rows reproduced the recorded 0.737 / 0.694 before it was used.
+
+**Reported, not in a rule:**
+- **Optical cut:** −0.10 and −0.20 read the same. Plot minus block −0.018 and −0.011 in 2024, +0.013 and +0.012 in 2025, every interval spanning 0.
+- **Three trainings:** plot 0.725 / 0.733, block 0.646 / 0.641, difference +0.079 [0.059, 0.098] and +0.092 [0.073, 0.114] on radar; −0.044 [−0.083, 0.006] and +0.004 [−0.024, 0.032] on optical.
+- **Jitter (0.15 dB, seeds 1–3):** plot 0.711–0.730 / 0.732–0.746, block 0.650–0.652 / 0.634–0.647.
+- **Within a box, radar key:** 0.695 / 0.702 (the block score cannot order plots in its box, 0.5).
+- **Where the radar lead comes from:** missed seasons 0.823 / 0.839 against 0.695 / 0.695; weak harvests 0.598 / 0.603 against 0.575 / 0.534. Decline-5% caught 0.264 / 0.235 against 0.110 / 0.119.
+- **Served-only plot rows:** plot 0.713 / 0.701, block 0.642 / 0.607, difference interval above 0 in both years.
+- **Block's own scale (keys that favour the block):** area-weighted plot mean minus block on the block radar key −0.038 [−0.075, 0.002], +0.029 [−0.021, 0.081]; on the block optical key −0.012 [−0.069, 0.067], +0.042 [−0.008, 0.096]. No clear difference either way.
+- **Dip rule:** on radar, dip per plot 0.689 / 0.691 and dip per block 0.628 / 0.641; plot model above both in both years. On optical, dip per block 0.554 [0.493, 0.613] / 0.555 [0.510, 0.591], the highest of the scores, and above dip per plot by 0.059 [0.029, 0.088] and 0.047 [0.023, 0.069]. Plot model minus dip per block on optical −0.033 [−0.077, 0.015], −0.039 [−0.070, −0.005].
+- **Optical failures the radar key called normal:** plot 0.509 / 0.462 [0.422, 0.496], block 0.511 / 0.450 [0.412, 0.484]. In 2025 both rank these rows below chance.
+- **Standing-water check:** plot 0.809, block 0.656, on only 24 not-planted rows of 9,482.
+- **Coverage:** 37,717 of 38,773 and 36,311 of 37,973 plot rows matched a served block score.
+
+**Reading.** Better on the radar key means the plot model reads radar seasons better, and most of that lead is in missed seasons. It says nothing independent, because that key comes from the same radar as the inputs. The optical key does not support it. The optical key is a second opinion, not ground truth, so this does not show that the radar lead is false. The caveats written in advance stand: seen data, outlines traced from test-year imagery (could favour plots, not measured), plots are not farmers. Plot medians are purer than box medians, so P2's label is not on the same footing as E1's.
+
+**A bug, no rule affected.** The first `analyse` run stopped before computing anything: the script filtered `_serving90_c2` on a `train_seed` column that file does not have, since it holds one training. The filter was removed; the match key (box, window, jitter, seed) has no duplicates in that file.
+
+**Plot layer refit, as the rule requires.** `field_scoring.fit_field_cnn` now reads `tables_serving90` (inputs at the decision date, guard labels): 129,099 plot-seasons (10,216 bad), 23,102 plots; before 129,166 (10,283). Block model and scores untouched. The same 2,459 of 2,600 plots are scored. Rank change against the 20 Oct layer (`data/evaluation/p_rank_change.csv`, old files in `data/evaluation/pre_p/`): Spearman 0.953, riskiest-5% overlap 82% (123 plots), same-box pairs in the same order 87% (5,685 pairs), same riskiest plot in 79% of 528 boxes.
+
+**Dashboard.** Step 7's evidence now reads from stage P and states the optical result. The weak-harvest sentence came from pre-fix `label_noise_checks` and was removed. Outlines are unchanged.
+
+## 2026-11-02 — Dashboard: intro text removed, static website build
+
+No model, label or score changed. Page intros, kickers and "prototype" labels were removed at the student's request. Kept because they are limits, not intros: the footer (scores predict crop distress, not default; no borrower scored), "Simulated" on Phone data, "Archived example, experimental" on Mid-season, and "the decision stays the block's" on step 7.
+
+`reports/export_site.py` saves every read-only API answer to `data/site`, a static site for Vercel or any web server (no Python, model or Earth Engine). It shows the scores on disk when run, so it must be re-run after any re-scoring. Not in that version, because they need live radar: Check a plot; radar pictures and monthly photos of blocks not already fetched. `data/site` stays out of git; it holds no Findex respondent rows, only shares and simulated weights.
+
+## 2026-11-02 — Why the optical key reads near chance (exploratory, after stage P, changes no rule)
+
+Read after the stage P result, on the same 2024–2025 plot rows with an anomaly value (61,620 rows; 2,407 optical-bad, 4,394 radar-bad, 599 both). Not pre-registered, reads no 2026 data, and can only suggest what to test on fresh data.
+
+| Check (within-season AUC unless stated) | 2024 | 2025 |
+|---|---|---|
+| Low greenness against the radar label, same season | 0.522 | 0.600 |
+| Radar-bad seasons that are also optical-bad (share) | 8.7% | 16.6% |
+| Optical-bad seasons that are also radar-bad (share) | 17.3% | 28.9% |
+| Previous season's low peak greenness against optical-bad | 0.646 | 0.585 |
+| Optical-bad rate among other plots in the tile, same season, against optical-bad | 0.734 | 0.695 |
+| Optical-bad rate among other plots in the block, same season, against optical-bad | 0.774 | 0.746 |
+
+- **Fact.** The two keys mostly mark different seasons, so a model trained on the radar key is graded on something it was not trained on.
+- **Fact.** One simple earlier reading, previous greenness, scores above the plot model (0.521 / 0.516) on this key. It is not a test: these seasons are already seen.
+- **Fact.** Optical-bad seasons cluster in space. Neighbours' outcomes are not known at the decision date, so this is not a usable input.
+- **Inference, not separated here.** The clustering could be shared local causes (weather, water) or image artefacts, since plots in a tile share clear dates.
+
+## 2026-11-02 — Stage G set-up: a greenness-trained model (`docs/preregistration-2026-11-02-greenness.md`, rules f57f51a)
+
+**Correction to the section above.** "Previous season's low peak greenness" (0.646 / 0.585) used a green period that mostly falls after the decision date, which is 90 days before the window starts. A lender would not have had it, so that figure is not usable, and the sentence saying it beat the plot model should not be quoted.
+
+Stage G is set up and frozen; see the freeze section of its pre-registration for the hashes. Logistic regression on recent plot greenness (175 days before the decision date) and plot dip depth, trained on 2024-10-17 and 2025-04-03 labels. Checks on seen seasons, no rule: off-season 2025-04-03 0.661 [0.620, 0.703], ahead of the dip rule per block by +0.120 [0.048, 0.198]; main season 2025-10-15 0.481 [0.400, 0.536], behind it by 0.144 [0.046, 0.258]. **The test is on 2026 and has not been read.** It waits for E4 (`g_greenness.py test` refuses until E4 is settled). Expect about 88 tiles and at most 5,979 plots, because July to September 2026 was cloudy.
+
+Dry run on made-up peaks: on noise the label's chance level is not exactly 0.5, because a plot with a high reference has further to fall, so the plot's own reference level is reported beside the model.
+
+
+## 2026-11-03 — Stage K: how far can the two answer keys be trusted? (`docs/preregistration-2026-11-03-keys.md`, rules 0715187)
+
+A literature search (`reports/Independent answer keys for paddy failure.md`) found no better independent key for 2024–2026: official figures stop at Muda-wide 2024, no yield grid reaches 2024 over Malaysia, takaful claims are not public, and other satellites are too coarse or unproven. The student chose its first two steps and dropped PlanetScope. Script `notebooks/k_keys.py`; files `data/evaluation/k*.csv`; log `data/fieldlevel_s2/logs/stage_k_analyse.log`. No 2026 value was read. All results reproduced stage P to 0.001 first. No model, label or decision changed.
+
+**Run note.** The first run's "planted after the window's end" and "missed but transplanted within 60 days after the end" counts used `p_end` from `e0_rows.csv`, which is not the window's end. Those two outputs are wrong and were removed, and the second is replaced below by a direct count. Nothing else used that column. The re-read fixed key matched stage P on 100% of 81,985 plot-windows.
+
+### K1. Attenuation arithmetic (rows with both keys: 25,310 and 33,861)
+
+| | 2024 | 2025 |
+|---|---|---|
+| Overlap, times chance, by season | 1.05, 6.09 | 2.33, 5.96 |
+| d′ within tile-season | 0.082 [0.034, 0.124] | 0.193 [0.125, 0.270] |
+| Cap on the plot model's true AUC, with its conditions | 0.756 [0.50, 1.00] | 0.582 [0.50, 0.737] |
+| Plot on optical: observed − radar-only expectation | +0.002 [−0.056, 0.043] | −0.028 [−0.058, −0.000] |
+| Plot on optical, within radar-bad / radar-normal | 0.468 / 0.509 | 0.446 [0.395, 0.489] / 0.462 [0.422, 0.496] |
+| Block on optical, within radar-bad / radar-normal | 0.616 / 0.511 | 0.528 / 0.450 [0.412, 0.484] |
+| Dip per block on optical, within radar-bad / radar-normal | 0.601 / 0.534 | 0.557 / 0.511 |
+
+- **Fact.** The keys overlap far more in main seasons than off-seasons. The report's pooled cap of 0.61 was too simple: within year it is 0.76 and 0.58, both with wide intervals.
+- **Read by the rule.** 2024: no sign of skill on the optical key beyond the radar key. 2025: the plot model is below even that expectation, with the interval's top at 0.
+- **Baselines on optical.** Plot and block lead no baseline in either year. Dip per block leads plot by 0.039 [0.005, 0.070] and block by 0.058 [0.011, 0.097] in 2025; both intervals in 2024 contain 0. Persistence 0.523 / 0.520, rain 0.556 / 0.470.
+- **Baselines on radar.** Plot leads all of them in both years. Rain 0.443 / 0.425: more rain before the decision date goes with more radar-bad seasons.
+
+### K2. Late planting in past seasons
+
+The student asked whether events like 2026's may have affected past data. **They did, and the radar shows it without outside records.**
+
+| Season | Median planting | Optical-bad, by lateness quartile (earliest to latest) | Radar weak harvest, same quartiles |
+|---|---|---|---|
+| 2024-03-27 | 26 May 2024 | 5.4%, 3.0%, 4.4%, **15.1%** | 5.1%, 3.6%, 3.7%, 3.7% |
+| 2024-10-17 | 22 Nov 2024 | 0.8%, 0.9%, 0.9%, **3.0%** | 1.7%, 1.3%, 1.3%, 1.7% |
+| 2025-04-03 | 5 Jun 2025 | 2.6%, 3.9%, 5.3%, **12.7%** | 1.4%, 1.0%, 1.6%, 2.7% |
+| 2025-10-15 | 29 Nov 2025 | 1.3%, 1.4%, 1.6%, **4.5%** | 4.7%, 5.6%, 5.7%, 11.6% |
+
+| AUC moves | 2024 | 2025 |
+|---|---|---|
+| Plot on optical: fixed → latest quartile out → aligned → wide | 0.521 → 0.511 → 0.456 → 0.447 | 0.516 → 0.528 → 0.508 → 0.500 |
+| Block on optical, same | 0.535 → 0.490 → 0.452 → 0.448 | 0.497 → 0.517 → 0.499 → 0.469 |
+| Dip per block on optical, same | 0.554 → 0.541 → 0.515 → 0.476 | 0.555 → 0.559 → 0.525 → 0.488 |
+| Plot − dip per block, same | −0.033, −0.030, −0.059 [−0.099, −0.013], −0.029 | −0.039 [−0.070, −0.005], −0.031, −0.017, +0.012 |
+| Plot on radar, full → latest quartile out | 0.732 → 0.743 | 0.723 → 0.751 |
+
+- **Read by the rule: late planting matters.** AUCs move by more than 0.02, and the 2025 paired interval changes side on the re-read keys.
+- **Fact.** Lateness alone scores 0.655 [0.571, 0.714] and 0.673 [0.649, 0.698] on optical-bad, above every model. It is not known at the decision date.
+- **Fact.** Re-reading the key does not rescue the models: they stay at or below chance. So calendar effects are not why the plot model reads near chance.
+- **Fact.** The dip rule's lead on the optical key does not survive re-reading: 0.55 falls to 0.49–0.53. "Dip per block scored highest on optical" should be quoted with this.
+- **Fact.** Aligned 2024-03-27 is odd: the earliest quartile is 20.6% bad. That season is only 40% readable. The cause was not looked into, so aligned 2024 figures should be read with care.
+- **Steady habit:** Spearman of lateness between same-type seasons 0.449 and 0.567.
+- **Missed seasons:** 0.3–2.5% of missed-season rows have a transplant later, before the next window, at a median of 129–168 days. So the radar label's "missed" is rarely just late.
+
+### K3. Dated events (press figures quoting MADA officials, in-house regions)
+
+- **Nov 2025 flood, north minus south, against 2024-10-17:** optical −0.008 [−0.030, 0.012]; radar −0.024 [−0.076, 0.019]; weak harvest −0.003; missed −0.021; unlabelled −0.026; planting −6.4 days [−11.2, −1.7]. **Neither key responds.**
+- **Positive control:** low-VH share +0.055 [−0.004, 0.114]. It does not lie above 0, so **by the rule this reads "the event could not be located this way", not "the keys failed".** Dropping plots within 3 km of the line gives +0.064 [0.004, 0.119]. Rain 20 Nov to 5 Dec 2025: north 360 mm, south 388 mm. The north-south mapping is coarse, and 2024-10-17 had its own flood.
+- **Season-wide:** radar-bad rose on both sides, north 4.4% → 10.2%, south 4.9% → 12.9%, and unlabelled rose from 9–10% to 15–19%.
+- **Sept 2024 flood near harvest, Pendang against the rest:** optical **+0.137 [0.068, 0.201]**, where the rules expected no response. Radar −0.048 [−0.075, 0.025].
+- **Exploratory explanation:** Pendang-nearest plots planted 12.6 days later than the rest compared with the baseline [3.8, 20.4]. On the aligned key the optical response goes away (+0.013 [−0.044, 0.064]). So this looks like a calendar false alarm, not the flood. It is the clearest single example of the fixed green period misleading.
+- **Scores, 2025-10-15:** plot on radar north 0.694, south 0.739; on optical north 0.551, south 0.673.
+
+### K4. Negative control land
+
+Perennial pixels, 326 of 326 tiles, median 2,958 pixels. **False-alarm rate 0 of 976 tile-seasons.** Control anomaly against mean paddy anomaly: Spearman +0.147 [0.073, 0.220], highest in 2025-04-03 (0.317). Against the optical-bad rate −0.069 [−0.124, −0.010]. **Read by the rule: a weak warning of shared image or weather effects, not enough to explain the key's clustering.** Trees do not trigger the key.
+
+### K5. Placebos
+
+- **Shuffled:** 0.498–0.501 on all. The code is sound.
+- **Other tile:** 0.485–0.512.
+- **Neighbour in the block, radar key:** 0.589 and 0.602 against 0.731 and 0.724. Real scores lead by 0.141 [0.124, 0.161] and 0.122 [0.104, 0.143], so **the plot model's radar lead is about the plot, not only its block.**
+- **Neighbour, optical key:** 0.506 and 0.521, the same as real.
+- **Time-reversed, 2024 keys:** on optical the later score does better than the real one, 0.535 against 0.505 (−0.030 [−0.067, −0.003]), so what signal there is reads steady traits, not the season. On radar 0.837 against 0.728, expected because the later score has the earlier label as an input.
+
+### K6. Cloud
+
+- **Readable:** 40.0% in 2024-03-27, 93–94% in the others. In 2024-03-27 the north is 81% unreadable and the south 25%.
+- **Block score on "no value":** 0.379 [0.319, 0.452] in 2024, so clouded rows have lower block scores.
+- **Radar AUC, with / without an optical value:** plot 0.726 / 0.741 and 0.728 / 0.676.
+- **Weighted for cloud:** plot 0.495 / 0.511, block 0.515 / 0.496, dip per block 0.535 / 0.554. Little change except 2024's plot.
+- **Tipping point:** if clouded top-half rows had 2, 3 or 5 times the odds of failing, plot would read 0.553, 0.577, 0.601 in 2024, and 0.520, 0.524, 0.527 in 2025. So cloud could change 2024's reading, not 2025's.
+
+### What stage K supports
+
+- **Supported:** the plot model has a real, plot-specific lead on the radar key; nothing shows it reaches greenness failure; a fixed green period misleads on late plots; trees and clean placebos clear the code and most image artefacts.
+- **Not supported:** any true AUC, or calling 0.73 skill at predicting crop failure. The event test could not confirm either key.
+
+## 2026-11-03 — Follow-up found last-year planting lateness; stage H frozen (`docs/preregistration-2026-11-03-lateness.md`, 9e1f4dd, 55ca4a1)
+
+The student asked whether late planting could be factored into the model. **This-season lateness cannot, because planting happens after the decision date. Last year's can.** Exploratory, seen seasons, `notebooks/k7_hist_plots.py` and `k7_hist_blocks.py`, `data/evaluation/k7_*.csv`.
+
+| Blocks | 2024-03-27 | 2024-10-17 | 2025-04-03 | 2025-10-15 |
+|---|---|---|---|---|
+| Greenness key: lateness / CNN / dip | 0.586 / 0.501 / 0.504 | 0.582 / 0.505 / 0.571 | 0.697 / 0.413 / 0.536 | 0.879 / 0.787 / 0.762 |
+| Radar key: lateness / CNN / dip | 0.535 / 0.728 / 0.694 | 0.692 / 0.771 / 0.763 | 0.580 / 0.763 / 0.767 | 0.700 / 0.668 / 0.667 |
+
+- **Block score plus lateness:** fitted on 2024, scored on 2025: radar +0.022 [0.012, 0.032], optical +0.041 [0.028, 0.055]. Fitted on 2025, scored on 2024: radar −0.012 [−0.029, 0.003], optical +0.046 [0.013, 0.086]. **Mixed on radar.**
+- **Plots, greenness key:** 0.607 [0.526, 0.661] and 0.646 [0.609, 0.681], above plot model and dip rule on points. On the aligned key 0.473 and 0.619.
+- **Much of it is about areas:** within tile-season 2025-10-15 falls from 0.705 to 0.656, within block to 0.585.
+- **Inference, not separated:** later water delivery, flood-prone land, or habit. The 2025-10-15 figure may reflect the Nov–Dec 2024 flood delaying planting on the same land that flooded again.
+- **The CNN does not have this input in signed form:** `calendar_synchrony_days` is distance from the regional rhythm, without direction.
+
+**Stage H** tests it once on 2026 after E4 (H1: block score + lateness beats F on radar; H2: lateness alone beats the dip rule on greenness, on G's rows). Scores and coefficients are hashed. The test refused when tried. A dry run on made-up peaks gave L 0.498 and dip per block 0.468 on noise, so the chance level again is not exactly 0.5. **Fairness caveat, in the rules:** if lateness comes from water arriving last, using it would mark farmers down for something they do not control. Not served; no decision changed.
+
+## 2026-11-03 — Do two-year record gaps weaken high block scores? (exploratory, `notebooks/k8_record_gap.py`, seen seasons)
+
+The top-ranked decline, `mada_0080`, carries "Season record incomplete", so high scores on such blocks may be detector misses. Gap measured on radar cut at each decision date, top 5% within season.
+
+| Test year | Gap blocks in the top 5% | Radar-bad, gap / no gap | Optical-bad, gap / no gap |
+|---|---|---|---|
+| 2024 | 13 of 458 | 23.1% / 14.8% | 0 of 10 / 4.4% of 293 |
+| 2025 | 127 of 446 | 16.5% / 19.7% | 0 of 59 / 3.2% of 249 |
+
+Holding gap blocks back and refilling the list: radar-bad 15.1% → 14.4% and 18.8% → 18.5%; optical-bad 4.3% → 4.3% and 2.6% → 3.4%. **No case for a hold-back rule from this.** About 28% of the 2025 top 5% has a gap, and none of the 69 readable gap rows read optical-bad, which fits some being detector misses but is too few to show it. The flag stays display only and the warning stays worded as it is.
+
+## 2026-11-03 — Dashboard: works without outside scripts, narrow screens, printing
+
+No score or decision changed. Leaflet 1.9.4, MapLibre GL 5.24.0 and IBM Plex now load from `web/vendor`. Tested with all outside requests blocked: every tab runs with no page errors, and only satellite imagery and 3D terrain are missing. Tabs scroll on one line on narrow screens, and the page no longer scrolls sideways at 390 px. Printing opens all sections of a case file. Phone: heading "Answers", and a note that "Most common" is not the average, which is why it can move a rank. How tab: a late-planting line read from `k2_quartiles.csv`. Static site rebuilt. Backup screenshots and a sample case PDF: `data/viva_backup` (not in git).
