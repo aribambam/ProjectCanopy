@@ -145,7 +145,7 @@ SERVED_CNN_META_PATH = MODELS_DIR / "cnn_served.meta.json"
 SCALAR_COLUMNS = ["prior_missed"] + list(AGRONOMIC_FEATURES)
 SERVING_LEAD_DAYS = 90
 # Hold-out files of the served configuration: A1 regime, labels with C2's guard (30 Oct).
-HOLDOUT_SUFFIX = "_serving90_c2"
+from canopy.reports.served import HOLDOUT_SUFFIX, MOBILE_DIR, SERVED_VARIANT  # noqa: F401  (used by the notebooks)
 N_CURVE_STRETCHES = 8
 
 

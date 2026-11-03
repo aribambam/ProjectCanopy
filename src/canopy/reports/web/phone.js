@@ -37,20 +37,11 @@ async function renderPhone(name){
   if (!phone.block) phone.block = scored[Math.min(nDeclined() + 2, scored.length - 1)].plot;
 
   $app.innerHTML = `
-    <div class="intro">
-      <span class="kicker">Phone data · what-if</span>
-      <h1>What would phone answers change?</h1>
-      <p>Pick a block, enter the farmer's phone answers, and see what the simulated weights would do to its rank.</p>
-    </div>
-    <p class="ph-banner"><b>Simulated, not for lending decisions.</b> No farmer's phone data has been measured. The weights show what a model would learn if phone data worked as it does in other countries.</p>
+    <p class="ph-banner"><b>Simulated, not for lending decisions.</b> No farmer's phone data has been measured.</p>
     ${held ? `<p class="callout">Block <span class="mono">${esc(name)}</span> is held back for a person, so it has no satellite score to add to. Showing <span class="mono">${esc(phone.block)}</span> instead.</p>` : ""}
-    <div class="analogy-box">
-      <b>In credit-scoring terms</b>
-      <span>The satellite score is the main score. The phone answers are an <b>overlay</b>: each one adds or takes off points. The block is then re-ranked, and the same decline rule as the Portfolio applies.</span>
-    </div>
     <div class="split phone-split">
       <section class="card phone-form">
-        <h2>Applicant</h2>
+        <h2>Answers</h2>
         <label class="sub" for="ph-block">Block</label>
         <select id="ph-block" class="select">${scored.map(p => `<option value="${p.plot}"${p.plot === phone.block ? " selected" : ""}>${p.plot} · rank ${p.risk_rank}</option>`).join("")}</select>
         <div class="seg ph-presets" role="group" aria-label="Fill in answers">
@@ -77,9 +68,9 @@ async function renderPhone(name){
       <div class="figures ph-gain" id="ph-gain"></div>
       <details class="more"><summary>How the two scores combine</summary>
         <ol class="steps-mini">
-          <li><b>Satellite score.</b> The CNN scores the block from its radar history, as on the Portfolio.</li>
+          <li><b>Satellite score.</b> The block is scored from its radar history, as on the Portfolio.</li>
           <li><b>Phone overlay.</b> Each answer is compared with the typical answer. Each step away from it adds or takes off a fixed amount. More connected answers lower risk, which is an assumption.</li>
-          <li><b>One score.</b> Satellite score + overlay. A farmer with typical answers keeps the satellite rank.</li>
+          <li><b>One score.</b> Satellite score + overlay. A farmer with exactly typical (average) answers keeps the satellite rank; "Most common" is the likeliest set of answers, not the average, so it can move the rank.</li>
           <li><b>One decision.</b> The block is re-ranked against the others and the decline rule is applied. Other blocks have no phone answers, so they count as typical.</li>
         </ol>
         <p class="note">The weights come from a logistic regression fitted to the satellite score plus simulated phone answers, drawn from real Findex answer patterns. This is the same fusion as the capacity study (notebooks/mobile_weights.py).</p>
@@ -139,7 +130,7 @@ function drawPhone(){
     <span class="a">Rank ${r} <span class="sub">of ${n}</span></span>
     <span class="d">${band(r, n).t} · ${decisionPill(dec(r))}</span>${extra || ""}</div>`;
   const change = moved === 0 ? "No change in rank"
-    : `${Math.abs(moved)} place${Math.abs(moved) === 1 ? "" : "s"} ${moved > 0 ? "safer" : "riskier"}`;
+    : `${Math.abs(moved)} place${Math.abs(moved) === 1 ? "" : "s"} ${moved > 0 ? "riskier" : "safer"}`;
   const flipped = dec(rank1) !== dec(b.risk_rank);
   const maxV = Math.max(...parts.map(x => Math.abs(x.v)), 1e-9);
 

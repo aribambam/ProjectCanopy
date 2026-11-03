@@ -33,18 +33,14 @@ async function renderHow(name){
 
   $app.innerHTML = `
     <div class="intro">
-      <span class="kicker">How it's built</span>
-      <h1>The pipeline, run live on block <span class="mono">${esc(name)}</span></h1>
-      <p>Every chart and number below is produced by the project's own code, re-run on this block when you open the page. Open "Show the code" under any step to see the exact function that did it.</p>
+      <h1>Block <span class="mono">${esc(name)}</span></h1>
       <div class="filters" role="group" aria-label="Choose a field">
-        <span class="sub">Try another field:</span>
         ${howFields(state.portfolio).map(([p, lbl]) => `<a class="chip" href="#/how/${p}" ${p === name ? 'aria-pressed="true"' : ""}>${p} · ${lbl}</a>`).join("")}
         <a class="chip" href="#/field/${name}">Open this block's case file →</a>
       </div>
     </div>
 
     <section class="card">
-      <span class="kicker">Before the steps</span>
       <h2>Two satellites, two different jobs</h2>
       <div class="two-sat">
         <div class="sat in"><b>Sentinel-1 · radar</b><span class="pill approve">the model's only input</span>
@@ -109,8 +105,8 @@ async function renderHow(name){
     </div></section>
 
     <section class="card step"><span class="n">7</span><div class="body">
-      <h2>Train on every block, test on later seasons</h2>
-      <p class="lede">The rows from all ${state.portfolio ? state.portfolio.n_plots : ""} blocks are pooled, together with ${M.served ? (M.served.n_boxes - M.served.n_production_boxes).toLocaleString() : "4,756"} extra blocks used only for training. Every test is on later seasons the model never saw: trained up to October 2023 and tested on 2024, then up to October 2024 and tested on 2025. The final check scored blocks no model had seen at all.</p>
+      <h2>${M.served_model === "dip" ? "Test on later seasons" : "Train on every block, test on later seasons"}</h2>
+      ${M.served_model === "dip" ? `<p class="lede">The rule has no training. It was tested on the same later seasons as the neural network, 2024 and 2025, on blocks no model had seen.</p>` : `<p class="lede">The rows from all ${state.portfolio ? state.portfolio.n_plots : ""} blocks are pooled, together with ${M.served ? (M.served.n_boxes - M.served.n_production_boxes).toLocaleString() : "4,756"} extra blocks used only for training. Every test is on later seasons the model never saw: trained up to October 2023 and tested on 2024, then up to October 2024 and tested on 2025. The final check scored blocks no model had seen at all.</p>`}
       <div class="chart-wrap" id="how-pool"></div>
       <div class="facts" id="model-facts"></div>
       <div class="callout" id="obs-years"></div>
@@ -118,9 +114,10 @@ async function renderHow(name){
 
     <section class="card step"><span class="n">8</span><div class="body">
       <h2>Score the block today</h2>
-      <p class="lede">For today's scores the model is refit on all ${Number(M.served_rows).toLocaleString()} labelled seasons (train and test together, ${M.served ? M.served.n_boxes.toLocaleString() : ""} blocks), and each block's radar curve and measurements are taken from its record up to ${esc(W.last_obs)}. The score, the breakdown of what moved it, and the written report are in this block's case file.</p>
+      ${M.served_model === "dip" ? `<p class="lede">Today's score is the rule applied to each block's radar up to ${esc(W.last_obs)}. The score and the written report are in this block's case file.</p>` : `<p class="lede">For today's scores the model is refit on all ${Number(M.served_rows).toLocaleString()} labelled seasons (train and test together, ${M.served ? M.served.n_boxes.toLocaleString() : ""} blocks), and each block's radar curve and measurements are taken from its record up to ${esc(W.last_obs)}. The score, the breakdown of what moved it, and the written report are in this block's case file.</p>`}
       <p><a class="btn primary" href="#/field/${name}">Open the case file for ${esc(name)} →</a></p>
-    </div></section>`;
+    </div></section>
+    ${testsCard(M.tests)}`;
 
   document.getElementById("s1-load").addEventListener("click", () => loadS1View(name));
   drawTrackChips();
@@ -290,11 +287,16 @@ function drawPool(){
   const sa = M.holdout_seed_average;
   const saYears = sa ? Object.keys(sa).sort() : [];
   const seedNote = saYears.length ? `<br>Average of ${sa[saYears[0]].runs} separate trainings: ${saYears.map(f => `${f} <b>${sa[f].mean.toFixed(2)}</b> (${sa[f].lo.toFixed(2)}–${sa[f].hi.toFixed(2)})`).join(", ")}. The figures above and the verdict below use the first training, as fixed in advance.` : "";
-  document.getElementById("model-facts").innerHTML = `
+  const dip = M.served_model === "dip";
+  const dipRes = f => { const c = yr("dip_rule", f), n = yr("cnn_seq_feat", f); return c ? `${f}: <b>${c.auc.toFixed(2)}</b>${n ? ` vs neural network ${n.auc.toFixed(2)}` : ""}` : ""; };
+  document.getElementById("model-facts").innerHTML = dip ? `
+    <div><span class="q">Model</span><b>Fixed rule on radar dips</b><span class="sub">The lowest radar reading in each of the last four half-years, per viewing angle, averaged. Shallower dips rank as riskier. Nothing is trained.</span></div>
+    <div><span class="q">Why this one</span><b>It tied the neural network</b><span class="sub">Tested in advance on the same seasons. A rule anyone can check is the better choice when a trained model does not clearly beat it.</span></div>
+    <div><span class="q">Fresh hold-out (within-season AUC)</span><b>${yr("dip_rule", "2024") ? "Same test as the neural network" : "–"}</b><span class="sub">${dipRes("2024")}<br>${dipRes("2025")}</span></div>` : `
     <div><span class="q">Model</span><b>Neural network reading the radar curve (1D CNN)</b><span class="sub">It reads the block's last ${Math.round((sv.seq_days || 730) / 365)} years of radar, both viewing angles, in ${sv.step_days || 12}-day steps, and learns its own patterns from it. It first learns what normal curves look like from all ${sv.n_boxes ? sv.n_boxes.toLocaleString() : ""} blocks without any labels (filling in hidden stretches), then learns from the labelled seasons. The score is the average of ${sv.ensemble || 5} such networks.</span></div>
     <div><span class="q">Inputs</span><b>Radar curve + ${M.feature_columns.length} measurements + earlier unplanted seasons</b><span class="sub">The three coverage numbers (${M.dropped_obs_quality.join(", ")}) are left out on purpose; they decide holding back instead. Two clock-like counts are left out too (see below).</span></div>
     <div><span class="q">Balancing</span><b>Bad seasons weighted up</b><span class="sub">Only ${sv.n_bad && sv.n_training_rows ? (sv.n_bad / sv.n_training_rows * 100).toFixed(1) : "–"}% of training seasons are bad, so each counts more in training. That is why raw scores run high and blocks are compared by rank.</span></div>
-    <div><span class="q">Fresh hold-out (within-season AUC)</span><b>${ho.cnn_seq_feat ? "Best in both years" : "–"}</b><span class="sub">${res("2024")}<br>${res("2025")}${seedNote}<br>Scored on ${["2024","2025"].filter(f => yr("cnn_seq_feat", f)).map(f => `${yr("cnn_seq_feat", f).rows.toLocaleString()} (${f})`).join(" and ")} block-seasons on blocks no model had seen, with every input cut 90 days before the season, as when scoring today. The gain over logistic regression is statistically clear in 2024; in 2025 it cannot be told apart from either logistic model. A rule with no training (how close a block's past flood dips sat to the radar's detection line) scores about as well in both years.</span></div>`;
+    <div><span class="q">Fresh hold-out (within-season AUC)</span><b>${ho.cnn_seq_feat ? "Highest estimate, not confirmed" : "–"}</b><span class="sub">${res("2024")}<br>${res("2025")}${seedNote}<br>Scored on ${["2024","2025"].filter(f => yr("cnn_seq_feat", f)).map(f => `${yr("cnn_seq_feat", f).rows.toLocaleString()} (${f})`).join(" and ")} block-seasons on blocks no model had seen, with every input cut 90 days before the season, as when scoring today. The gain over logistic regression is statistically clear in 2024; in 2025 it cannot be told apart from either logistic model. A rule with no training (how close a block's past flood dips sat to the radar's detection line) scores about as well in both years.</span></div>`;
 
   const ob = P.map(p => `${p.window_id}: <b>${p.observed_years.toFixed(2)}</b>`).join(" · ");
   const sameForAll = P.every(p => (p.observed_years_spread || 0) < 1e-6);
@@ -310,7 +312,9 @@ async function loadS1View(name){
   el.innerHTML = `<p class="loading">Fetching radar images for ${esc(name)} from Earth Engine…</p>`;
   let v;
   try { v = await getJSON(`/api/plots/${encodeURIComponent(name)}/s1view`); }
-  catch (e){ el.innerHTML = `<p class="error">Couldn't load the radar view: ${esc(e.message)}</p><p class="note">This needs an internet connection and a working Earth Engine login.</p>`; return; }
+  catch (e){
+    if (window.CANOPY_STATIC){ el.innerHTML = `<p class="note">The radar pictures for this block run only in the local version.</p>`; return; }
+    el.innerHTML = `<p class="error">Couldn't load the radar view: ${esc(e.message)}</p><p class="note">This needs an internet connection and a working Earth Engine login.</p>`; return; }
   const [lo, hi] = v.vis_db;
   const shade = x => { if (x == null) return "var(--sunk)"; const g = Math.round(Math.max(0, Math.min(1, (x - lo) / (hi - lo))) * 255); return `rgb(${g},${g},${g})`; };
   const LBL = {flood:"Darkest pass in 2024 (flooded)", peak:"Brightest pass in 2024 (peak growth)"};
@@ -327,4 +331,24 @@ async function loadS1View(name){
         ${f.pixels.flat().map(x => `<i style="background:${shade(x)}" title="${x == null ? "no data" : x.toFixed(1) + " dB"}"></i>`).join("")}</div>
       <p class="s1-mean">average of ${f.n_pixels} pixels = <span class="mono">${f.mean_db.toFixed(1)} dB</span></p></div>`; }).join("")}</div>
     <p class="note">These two averages are the same numbers the pipeline stored for those dates (checked when the view is built). One average per pass, 2021–2026, makes the curve in step 1.</p>`;
+}
+
+/* What the tests found: read from the saved results (pipeline_view._test_results), never typed in. */
+function testsCard(T){
+  if (!T) return "";
+  const num = r => r ? `<b>${r.auc.toFixed(3)}</b>${r.lo != null ? ` <span class="sub">(${r.lo.toFixed(2)}–${r.hi.toFixed(2)})</span>` : ""}` : "–";
+  const row = (t, k, m) => `<tr><td>${t}</td>${T.years.map(y => `<td class="num">${num(T[k][y] && T[k][y][m])}</td>`).join("")}</tr>`;
+  const e4 = T.final_test;
+  return `<section class="card"><h2>What the tests found</h2>
+    <ul class="verdicts">
+      <li><b>Against a simple rule: ${T.beats_rule_radar ? "better" : "no clear gain"}.</b> <span class="sub">A rule with no training scores about the same.</span></li>
+      <li><b>Independent check: ${T.signal_real ? "supported" : "not confirmed"}.</b> <span class="sub">On seasons that look failed from Sentinel-2, with no radar in the label.</span></li>
+      ${T.late_planting ? `<li><b>Late planting: can mislead the Sentinel-2 check.</b> <span class="sub">The latest-planted quarter of plots reads bad ${T.late_planting.low.toFixed(1)}–${T.late_planting.high.toFixed(1)} times as often. The check reads fixed weeks, so some of this may be timing, not failure.</span></li>` : ""}
+      <li><b>Final test on 2026: ${e4 ? (e4.share >= e4.needed ? "ready to run" : `waiting, ${Math.round(e4.share * 100)}% of seasons labelled, ${Math.round(e4.needed * 100)}% needed`) : "not run"}.</b> <span class="sub">Whether the model stays depends on it.</span></li>
+    </ul>
+    <details class="more"><summary>The figures</summary><div class="tbl-wrap"><table>
+      <thead><tr><th>Within-season AUC (0.5 = coin toss)</th>${T.years.map(y => `<th>${y}</th>`).join("")}</tr></thead>
+      <tbody>${row("Radar label: model, average of 3 trainings", "radar", "model")}${row("Radar label: simple rule", "radar", "rule")}${row("Sentinel-2 label: model", "optical", "model")}${row("Sentinel-2 label: simple rule", "optical", "rule")}</tbody>
+    </table></div><p class="note">Brackets are 95% intervals. The Sentinel-2 label is itself noisy, so this does not prove the score is empty. Nothing here links a score to loan repayment.</p></details>
+  </section>`;
 }

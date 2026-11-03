@@ -45,6 +45,7 @@ FEATURE_DESCRIPTIONS = {
     "observed_years": "length of the satellite observation history",
     "calendar_synchrony_days": "alignment with the regional planting calendar",
     "prior_missed": "number of earlier seasons left unplanted",
+    "dip_depth": "the depth of the block's radar dips over the last two years",
 }
 
 
@@ -127,8 +128,7 @@ def render_narrative(scored_row: dict) -> dict:
         drivers_rendered.append({"feature": d["feature"], "shap_value": d["shap_value"], "phrase": phrase})
 
     text_lines = [
-        (f"Block {plot}: {level} risk, among the riskiest {math.ceil(scored_row['risk_share'] * 100)}% of scored blocks "
-         f"(uncalibrated model score {p_pct}%; compare blocks by rank, not by this number).")
+        f"Block {plot}: {level} risk, among the riskiest {math.ceil(scored_row['risk_share'] * 100)}% of scored blocks."
         if scored_row.get("risk_share") is not None else
         f"Block {plot}: {level} risk (uncalibrated model score {p_pct}%; compare blocks by rank, not by this number).",
         "Key drivers:",

@@ -6,12 +6,13 @@ Sentinel-2 outlines since 2026-10-20, canopy.evaluation.fields.FIELD_SET) gets i
 field series and the per-field answer key (canopy.evaluation.fields). The
 dashboard shows how the fields inside one square compare.
 
-Evidence (docs/execution-notes.md, 2026-10-19/20, Sentinel-2 outlines): within
-a square the field model orders neighbours at 0.71 / 0.72 (2024 / 2025), where
-the area score cannot (0.5); over the whole book it beat the area score in both
-years beyond sampling doubt (+0.081 to +0.127, +0.028 to +0.093). The earlier
-FTW outlines did not pass (2026-10-14). Credit analogy: an individual score shown under the postcode score,
-not replacing it.
+Evidence (docs/preregistration-2026-11-02.md, stage P, written up in
+docs/execution-notes.md): on the plot's own radar answer key the plot model beat
+the block score in both years, and within a block it orders neighbours where the
+block score cannot. On the independent optical key it did neither: no better than
+chance, and no better than the block score. So the block keeps the decision and
+this layer only shows where the radar differs inside a block. Credit analogy: an
+individual score shown under the postcode score, not replacing it.
 
 A field gets a score only if its square is scored (route auto) AND the field
 itself passes the same routing rules on its own record; otherwise no field
@@ -36,24 +37,20 @@ FIELD_CNN_META_PATH = MODELS_DIR / "cnn_field.meta.json"
 FIELD_SCORES_PATH = SCORES_DIR / "field_scores.csv"
 FIELD_CONTRIB_PATH = SCORES_DIR / "field_contributions.csv"
 FIELD_META_PATH = SCORES_DIR / "field_meta.json"
-PAIRED_PATH = Path(f"data/evaluation/field_level_paired{FL.EVAL_SUFFIX}.csv")
-RUNS_PATH = Path(f"data/evaluation/field_level_runs{FL.EVAL_SUFFIX}.csv")
+STAGE_P_PAIRED = Path("data/evaluation/p_paired.csv")
+STAGE_P_AUC = Path("data/evaluation/p_auc.csv")
+STAGE_P_RUNS = Path("data/evaluation/p_runs.csv")
 
 
-def _field_tables(log=print, sigma: float = 0.0, seed: int = 0):
-    """(VariantTables, field training table). The field tables are the ones
-    the field-level test built (cached by notebooks/field_level_test.py
-    tables); rebuilt the same way if the cache is missing."""
-    t = R.variant_tables(R.Variant("served", "data/timeseries"), sigma, seed)
-    path = FL.table_path(sigma, seed)
-    if path.exists():
-        tab, _ = pd.read_pickle(path)
-        log(f"  field table from {path} ({len(tab)} rows)")
-    else:
-        tab, _, counts = FL.field_table(t, sigma, seed, log=log)
-        FL.TABLES.mkdir(parents=True, exist_ok=True)
-        pd.to_pickle((tab, counts), path)
-    return t, tab
+def _field_table(log=print, sigma: float = 0.0, seed: int = 0) -> pd.DataFrame:
+    """The serving-consistent field training table of stage P: measurements, label history
+    and calendar pooled at each window's decision date, on the current label rule."""
+    path = FL.table_path(sigma, seed, FL.TABLES_SERVING)
+    if not path.exists():
+        raise FileNotFoundError(f"{path} not found -- run notebooks/p_plot_retest.py tables first.")
+    tab = pd.read_pickle(path)[0]
+    log(f"  field table from {path} ({len(tab)} rows)")
+    return tab
 
 
 def _series(sigma: float, seed: int) -> dict:
@@ -66,7 +63,7 @@ def fit_field_cnn(lead_days: int = SERVING_LEAD_DAYS, log=print, sigma: float = 
     """Fits the field CNN on every labelled field-season (all 25,494 fields,
     2022-10-04 window left out) and, if save, writes it as the served field
     model. sigma/seed: radar noise, for the stability check. Returns (ensemble, meta)."""
-    t, tab = _field_tables(log, sigma, seed)
+    tab = _field_table(log, sigma, seed)
     table = tab[tab["window_id"] != R.EXCLUDED_WINDOW].reset_index(drop=True)
     ts = _series(sigma, seed)
     lead = pd.Timedelta(days=lead_days)
@@ -88,8 +85,10 @@ def fit_field_cnn(lead_days: int = SERVING_LEAD_DAYS, log=print, sigma: float = 
         "lead_days": int(lead_days), "serving_cutoff": str(cutoff.date()),
         "ensemble": S.N_ENSEMBLE,
         "outlines": FL.FIELD_SET,
+        "serving_consistent": True,
         "note": "Field layer under the square score. Same settings as the served CNN; field series and "
-                "per-field answer key (canopy.evaluation.fields). Evaluation: notebooks/field_level_test.py.",
+                "per-field answer key (canopy.evaluation.fields). Curve, measurements and label history all "
+                "end lead_days before each window. Evaluation: notebooks/p_plot_retest.py (stage P).",
     }
     if save:
         MODELS_DIR.mkdir(parents=True, exist_ok=True)
@@ -117,17 +116,32 @@ def field_routing_inputs(features: pd.DataFrame, ts: dict, labels: pd.DataFrame)
 
 
 def _evidence() -> dict:
-    """Field-level test numbers shown beside the layer (read from its outputs)."""
-    if not (PAIRED_PATH.exists() and RUNS_PATH.exists()):
+    """Stage P numbers shown beside the layer (read from its outputs)."""
+    if not (STAGE_P_PAIRED.exists() and STAGE_P_AUC.exists() and STAGE_P_RUNS.exists()):
         return {}
-    paired = pd.read_csv(PAIRED_PATH, dtype={"fold": str}).set_index("fold")
-    runs = pd.read_csv(RUNS_PATH, dtype={"fold": str})
+    r3 = lambda v: round(float(v), 3)
+    paired = pd.read_csv(STAGE_P_PAIRED, dtype={"fold": str})
+    paired = paired[(paired["score"] == "plot") & (paired["minus"] == "block")]
+    auc = pd.read_csv(STAGE_P_AUC, dtype={"fold": str})
+    runs = pd.read_csv(STAGE_P_RUNS, dtype={"fold": str})
     base = runs[runs["sigma_db"] == 0].set_index("fold")
-    return {f: {"within_box_field": round(float(base.at[f, "within_box_field"]), 3),
-                "auc_field": round(float(base.at[f, "auc_field"]), 3),
-                "auc_area": round(float(base.at[f, "auc_area"]), 3),
-                "diff_lo": round(float(paired.at[f, "lo"]), 3), "diff_hi": round(float(paired.at[f, "hi"]), 3)}
-            for f in paired.index}
+
+    def year(f: str) -> dict:
+        diff = lambda key: paired[(paired["set"] == key) & (paired["fold"] == f)].iloc[0]
+        score = lambda who: auc[(auc["set"] == "P2_optical") & (auc["fold"] == f) & (auc["score"] == who)].iloc[0]
+        radar, optical = diff("P1_radar"), diff("P2_optical")
+        return {"within_box_field": r3(base.at[f, "within_box_field"]),
+                "auc_field": r3(base.at[f, "auc_field"]), "auc_area": r3(base.at[f, "auc_area"]),
+                "diff_lo": r3(radar["lo"]), "diff_hi": r3(radar["hi"]),
+                "optical_auc": r3(score("plot")["auc"]), "optical_lo": r3(score("plot")["lo"]),
+                "optical_hi": r3(score("plot")["hi"]), "optical_block_auc": r3(score("block")["auc"]),
+                "optical_diff_lo": r3(optical["lo"]), "optical_diff_hi": r3(optical["hi"])}
+
+    years = {f: year(f) for f in base.index}
+    return {**years,
+            "radar_beats_block": all(y["diff_lo"] > 0 for y in years.values()),
+            "optical_signal_real": all(y["optical_lo"] > 0.5 for y in years.values()),
+            "optical_beats_block": all(y["optical_diff_lo"] > 0 for y in years.values())}
 
 
 def score_fields(square_scores: pd.DataFrame, ens, meta, log=print, sigma: float = 0.0, seed: int = 0,

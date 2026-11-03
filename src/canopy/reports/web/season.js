@@ -18,10 +18,10 @@ async function loadSeason(){
 
 function seasonSignal(p){
   if (p.route !== "auto") return `<span class="sub">Not scored</span>`;
-  if (!(p.flood_seen >= 0.5)) return "No planting flood seen yet";
+  if (!(p.flood_seen >= 0.5)) return `<span class="sub">–</span>`;
   const parts = [];
-  if (p.days_to_flood != null) parts.push(p.days_to_flood <= 0 ? "flooded as the season opened" : `flooded on day ${Math.round(p.days_to_flood)} of the season`);
-  if (p.rise_since_min_db != null) parts.push(`crop signal has risen ${p.rise_since_min_db.toFixed(1)} dB since`);
+  if (p.days_to_flood != null) parts.push(p.days_to_flood <= 0 ? "Flooded at season start" : `Flooded on day ${Math.round(p.days_to_flood)}`);
+  if (p.rise_since_min_db != null) parts.push(`crop signal up ${p.rise_since_min_db.toFixed(1)} dB`);
   return parts.join("; ");
 }
 
@@ -31,15 +31,7 @@ async function renderSeason(){
   const counts = {}; d.plots.forEach(p => counts[p.status] = (counts[p.status] || 0) + 1);
   const statuses = Object.keys(SEASON_STATUS).filter(s => counts[s]);
   $app.innerHTML = `
-    <div class="intro">
-      <span class="kicker">This season · day ${M.days}</span>
-      <h1>Which blocks are falling behind this season?</h1>
-      <p>The season opened on <b>${esc(M.season_start)}</b>; the latest radar reading is from <b>${esc(M.archive_end)}</b>. This mid-season score also sees how <i>this</i> season is going: whether each block flooded for planting, when, and how fast the crop is growing.</p>
-    </div>
-    <div class="analogy-box">
-      <b>In credit-scoring terms</b>
-      <span>The Portfolio view is an <b>application score</b>: it only knows each block's history. This view is a <b>behavioural score</b>: it watches the loan while it's running. It's an early-warning tool, not a credit decision. <span class="sub">Experimental: an archived example season, scored by an earlier tree model (bagged XGBoost). Its accuracy has not been re-tested on the current hold-out, so no figure is shown.</span></span>
-    </div>
+    <p class="ph-banner"><b>Archived example, experimental.</b> Day ${M.days} of the season opened ${esc(M.season_start)}; an earlier model, accuracy not re-tested.</p>
     <div class="figures season-figs">
       ${statuses.map(s => `<button class="fig sfig" type="button" data-s="${esc(s)}" aria-pressed="false"><span class="v" style="color:var(${SEASON_STATUS[s].color})">${counts[s]}</span><span class="l">${esc(s)}</span></button>`).join("")}
     </div>
@@ -53,18 +45,18 @@ async function renderSeason(){
       <section class="card" style="display:flex;flex-direction:column;gap:10px">
         <h2>What each status means</h2>
         ${statuses.map(s => `<p><b style="color:var(${SEASON_STATUS[s].color})">${esc(s)}</b> <span class="sub">${esc(SEASON_STATUS[s].help)}</span></p>`).join("")}
-        <p class="note">The 10% / 20% bands are a display choice, not tuned. The model was trained on ${M.trained_on_rows.toLocaleString()} past block-seasons scored at the same day ${M.days}.</p>
+        <details class="more"><summary>What is this?</summary><p class="note">In credit terms, the Portfolio is an application score: it only knows a block's history. This is a behavioural score: it also sees how the season is going. It is an early warning, not a credit decision. Bagged XGBoost, trained on ${M.trained_on_rows.toLocaleString()} past block-seasons scored at day ${M.days}, and not re-tested on the current hold-out, so no accuracy figure is shown. The 10% / 20% bands are a display choice, not tuned.</p></details>
       </section>
     </div>
     <section class="card">
-      <h2>Blocks by mid-season risk</h2>
+      <h2>All blocks</h2>
       <div class="filters" role="group" aria-label="Filter by status">
         <button class="chip" data-sf="all">All ${d.plots.length}</button>
         ${statuses.map(s => `<button class="chip" data-sf="${esc(s)}">${esc(s)}</button>`).join("")}
         <input type="search" id="sq" class="search" placeholder="Search block, e.g. mada_0241" aria-label="Search blocks" autocomplete="off">
       </div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>Rank</th><th>Block</th><th>Status</th><th>What the radar shows this season</th></tr></thead>
+        <thead><tr><th>Rank</th><th>Block</th><th>Status</th><th>Radar this season</th></tr></thead>
         <tbody id="srows"></tbody>
       </table></div>
       <div class="pager" id="spager"></div>
@@ -85,7 +77,7 @@ function drawSeasonRows(){
   document.querySelectorAll("[data-sf]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.sf === season.filter)));
   document.querySelectorAll(".sfig").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.s === season.filter)));
   let rows = d.plots.filter(p => (season.filter === "all" || p.status === season.filter) && matchesQuery(p.plot, season.q));
-  rows.sort((a, b) => ((a.rank ?? 1e9) - (b.rank ?? 1e9)) || (SEASON_STATUS[a.status].order - SEASON_STATUS[b.status].order));
+  rows.sort((a, b) => (SEASON_STATUS[a.status].order - SEASON_STATUS[b.status].order) || ((a.rank ?? 1e9) - (b.rank ?? 1e9)));
   const n = d.plots.filter(p => p.route === "auto").length;
   const shown = pageSlice(rows, season.page);
   season.page = shown.page;
@@ -124,6 +116,6 @@ async function seasonBanner(name){
     const p = d.plots.find(x => x.plot === name);
     if (!p) return "";
     const st = SEASON_STATUS[p.status];
-    return `<div class="analogy-box"><b>This season so far (day ${d.meta.days})</b><span><span class="pill" style="background:color-mix(in srgb, var(${st.color}) 16%, transparent); color:var(${st.color})">${esc(p.status)}</span> ${p.rank != null ? `This-season watch rank ${p.rank} of ${d.plots.filter(x => x.rank != null).length} (a separate score that also sees this season so far; the risk rank above uses past seasons only). ` : ""}${seasonSignal(p)}. <a href="#/season">See this season</a></span></div>`;
+    return `<div class="analogy-box"><b>Mid-season example (day ${d.meta.days})</b><span><span class="pill" style="background:color-mix(in srgb, var(${st.color}) 16%, transparent); color:var(${st.color})">${esc(p.status)}</span> ${p.flood_seen >= 0.5 && p.route === "auto" ? seasonSignal(p) + ". " : ""}<a href="#/season">See all</a></span></div>`;
   } catch (e) { return ""; }
 }

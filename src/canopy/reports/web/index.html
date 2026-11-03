@@ -3,19 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Canopy Lender View</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<title>Project Canopy</title>
+<link rel="stylesheet" href="vendor/fonts.css">
+<link rel="stylesheet" href="vendor/leaflet.min.css">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <header class="bar">
-  <a class="brand" href="#/">Project Canopy <span>Lender view · prototype</span></a>
+  <a class="brand" href="#/">Project Canopy</a>
   <nav class="tabs" aria-label="Views">
     <a href="#/" data-view="portfolio">Portfolio</a>
-    <a href="#/season" data-view="season">This season</a>
+    <a href="#/season" data-view="season">Mid-season</a>
+    <a href="#/map3d" data-view="map3d">3D map</a>
     <a href="#/plot" data-view="plot">Check a plot</a>
     <a href="#/phone" data-view="phone">Phone data</a>
     <a href="#/how/mada_0086" data-view="how">How it's built</a>
@@ -28,15 +27,15 @@
 </main>
 
 <footer class="foot">
-  Read-only prototype. Scores predict satellite-observed crop distress, not loan default.
-  No borrower has been scored. Raw model scores are uncalibrated; ranks are the primary measure. Blocks are 250 m squares, not real parcel boundaries; plot outlines are drawn by hand or AI-predicted (Check a plot) or traced automatically from satellite images (the plots inside each block), not surveyed. Plot scores sit under the block score; the decision is the block's.
+  Scores predict crop distress seen from satellite, not loan default. No borrower has been scored.
 </footer>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="vendor/leaflet.min.js"></script>
 <script src="how.js"></script>
 <script src="season.js"></script>
 <script src="plot.js"></script>
 <script src="phone.js"></script>
+<script src="map3d.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

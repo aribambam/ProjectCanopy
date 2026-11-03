@@ -25,7 +25,9 @@ TIMESERIES_DIR = Path("data/timeseries")
 TRAINING_TABLE = Path("data/training/training_table.csv")
 LABELS_PATH = Path("data/labels/season_labels.csv")
 METRICS_PATH = Path("data/models/metrics.json")
-SERVED_META = Path("data/models/cnn_served.meta.json")      # the CNN since 2026-10-11
+from canopy.reports.served import SERVED_META_FILE, SERVED_MODEL  # noqa: E402
+
+SERVED_META = SERVED_META_FILE      # the CNN since 2026-10-11, unless the dip rule is switched on
 HOLDOUT_RUNS = "data/evaluation/deep_holdout_runs{sfx}.csv"
 SEED_RUNS = Path("data/evaluation/d_compare_seeds.csv")
 SEED_RUNS_SUFFIX = "_serving90_c2"     # the configuration d_compare.py's contender C trained
@@ -40,11 +42,12 @@ def _holdout_summary(lead_days: int, suffix: str = None) -> dict:
         return {}
     h = pd.read_csv(path, dtype={"fold": str})
     out = {}
-    for v in ("cnn_seq_feat", "lr_hist_584", "lr_hist_all"):
+    for v in ("cnn_seq_feat", "dip_rule", "lr_hist_584", "lr_hist_all"):
         out[v] = {}
         for f, g in h[h["variant"] == v].groupby("fold"):
             det, jit = g[g["sigma_db"] == 0], g[g["sigma_db"] > 0]["auc_within_w_served"]
-            out[v][f] = {"auc": float(det["auc_within_w_served"].iloc[0]), "lo": float(jit.min()), "hi": float(jit.max()),
+            out[v][f] = {"auc": float(det["auc_within_w_served"].iloc[0]), "lo": None if jit.empty else float(jit.min()),
+                         "hi": None if jit.empty else float(jit.max()),
                          "caught_5": float(det["caught_5_served"].iloc[0]), "bad": int(det["test_pos_served"].iloc[0]),
                          "rows": int(det["test_n_served"].iloc[0])}
     return out
@@ -61,6 +64,46 @@ def _seed_average(suffix: str = None):
     s = s[s["model"] == "C"]
     return {f: {"mean": float(g["auc"].mean()), "lo": float(g["auc"].min()), "hi": float(g["auc"].max()),
                 "runs": len(g)} for f, g in s.groupby("fold")}
+
+
+def _test_results(suffix: str = None):
+    """The How tab's results card, read from the saved outputs of stages A and E
+    (docs/preregistration-2026-11-01.md). None unless every file exists."""
+    ev = Path("data/evaluation")
+    need = [ev / "e1_auc.csv", ev / f"a2_baselines_paired{suffix}.csv"]
+    avg = _seed_average(suffix)
+    if avg is None or not all(p.exists() for p in need):
+        return None
+    e1 = pd.read_csv(need[0], dtype={"fold": str})
+    e1 = e1[e1["set"] == "optical"]
+    a2 = pd.read_csv(need[1], dtype={"fold": str})
+    a2 = a2[a2["baseline"] == "dip_depth"].set_index("fold")
+    pick = lambda g, m: g[g["model"] == m].iloc[0]
+    ci = lambda r: {"auc": float(r["auc"]), "lo": float(r["lo"]), "hi": float(r["hi"])}
+    years = sorted(avg)
+    optical = {y: {"model": ci(pick(e1[e1["fold"] == y], "cnn")), "rule": ci(pick(e1[e1["fold"] == y], "dip_depth"))} for y in years}
+    out = {
+        "years": years,
+        "radar": {y: {"model": {"auc": avg[y]["mean"]}, "rule": {"auc": float(a2.at[y, "baseline_auc"])}} for y in years},
+        "optical": optical,
+        # the pre-set reading of E1, and a paired interval above 0 in both years against the rule
+        "signal_real": all(optical[y]["model"]["lo"] > 0.5 for y in years),
+        "beats_rule_radar": bool((a2["lo"] > 0).all()),
+    }
+    # Stage K: how much more often the latest-planted quarter of plots reads bad on the Sentinel-2 label.
+    q = ev / "k2_quartiles.csv"
+    if q.exists():
+        k = pd.read_csv(q)
+        k = k[k["late_q"].astype(str).isin(["0.0", "1.0", "2.0", "3.0"])]
+        latest = k["late_q"].astype(str) == "3.0"
+        rest = k[~latest].groupby("window_id")["optical_bad"].mean()
+        ratio = k[latest].set_index("window_id")["optical_bad"] / rest
+        out["late_planting"] = {"low": float(ratio.min()), "high": float(ratio.max())}
+    checks = ev / "e4_checks.csv"
+    if checks.exists():
+        c = pd.read_csv(checks).iloc[0]
+        out["final_test"] = {"share": float(c["share"]), "needed": 0.80}
+    return out
 
 
 def _d(ts):
@@ -208,9 +251,11 @@ def pipeline_for(plot: str) -> dict:
             "holdout_hyperparams": metrics["ablation_2_exclude_obs_quality"]["xgb_best"],
             "holdout_auc": metrics["ablation_2_exclude_obs_quality"]["test_metrics"]["auc_roc"],
             "holdout_pr_auc": metrics["ablation_2_exclude_obs_quality"]["test_metrics"]["pr_auc"],
-            "served_rows": served["n_training_rows"], "served": served,
+            "served_rows": served.get("n_training_rows"), "served": served,
             "holdout": _holdout_summary(served.get("lead_days", 0), served.get("holdout_suffix")),
+            "served_model": SERVED_MODEL,
             "holdout_seed_average": _seed_average(served.get("holdout_suffix")),
+            "tests": _test_results(SEED_RUNS_SUFFIX),      # the same tests, whichever model is served
             "feature_columns": feature_cols,
             "dropped_obs_quality": list(D.OBS_QUALITY_FEATURES),
             "dropped_time_proxy": list(D.TIME_PROXY_FEATURES),

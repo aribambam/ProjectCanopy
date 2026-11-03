@@ -25,12 +25,11 @@ async function postJSON(url, body){
 }
 
 async function renderCheckPlot(){
+  if (window.CANOPY_STATIC){
+    $app.innerHTML = `<p class="note">Check a plot reads live radar, so it runs only in the local version.</p>`;
+    return;
+  }
   $app.innerHTML = `
-  <section class="intro">
-    <span class="kicker">Check a plot</span>
-    <h1>One farmer's plot, read from its own radar</h1>
-    <p>Outline the farmer's plot on the map, or zoom in and click a field outline. You get two separate answers: whether <b>this plot</b> was planted each season, from its own radar, and the risk score of the <b>250 m block</b> it sits in.</p>
-  </section>
   <section class="split draw-split">
     <div class="card">
       <h2>Outline the plot</h2>

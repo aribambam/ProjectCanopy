@@ -19,6 +19,9 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 
+from canopy.reports.block_facts import BLOCK_FACTS
+from canopy.reports.served import MOBILE_DIR, SERVED_META_FILE, SERVED_MODEL, SERVED_SCORES_DIR, SERVED_VARIANT
+
 SCORES_DIR = Path("data/scores")
 FIGURES_MADA_DIR = Path("data/figures/mada")
 WEB_DIR = Path(__file__).resolve().parent / "web"
@@ -27,19 +30,19 @@ app = FastAPI(title="Project Canopy — Layer 3 demo (thin, not a product)")
 
 
 def _load_data():
-    scores_path = SCORES_DIR / "scores.csv"
-    narratives_path = SCORES_DIR / "narratives.json"
+    scores_path = SERVED_SCORES_DIR / "scores.csv"
+    narratives_path = SERVED_SCORES_DIR / "narratives.json"
     # contributions.csv: every part's contribution to the served CNN's score
     # (log-odds change when that part is replaced by a typical field's; since
     # 2026-10-11 -- before that, shap_full.csv from the tree model).
-    contrib_path = SCORES_DIR / "contributions.csv"
+    contrib_path = SERVED_SCORES_DIR / "contributions.csv"
     if not (scores_path.exists() and narratives_path.exists() and contrib_path.exists()):
         raise HTTPException(503, "Scoring artifacts not found — run `.venv/bin/python notebooks/run_layer9.py` first.")
     scores = pd.read_csv(scores_path)
     narratives = json.loads(narratives_path.read_text())
     contrib = pd.read_csv(contrib_path).set_index("plot")
 
-    excluded_path = SCORES_DIR / "excluded_drivers.json"
+    excluded_path = SERVED_SCORES_DIR / "excluded_drivers.json"
     excluded = json.loads(excluded_path.read_text())["excluded_features"] if excluded_path.exists() else []
     contrib = contrib.drop(columns=[c for c in excluded if c in contrib.columns])
     return scores, narratives, contrib
@@ -107,7 +110,7 @@ FEATURES_DIR = Path("data/features/mada")
 TIMESERIES_DIR = Path("data/timeseries")
 LABELS_PATH = Path("data/labels/season_labels.csv")
 ECONOMICS_SUMMARY = Path("data/economics/summary.json")
-MODEL_META = Path("data/models/cnn_served.meta.json")
+MODEL_META = SERVED_META_FILE
 
 # Window excluded from training by Mastermind ruling (sparse single-satellite
 # coverage contaminated the label mechanism) -- shown, but marked as such.
@@ -139,7 +142,7 @@ def _portfolio_frame():
 # fresh hold-out (notebooks/deep_holdout.py), the configuration production
 # uses (lead days from the model's meta), mean of the jittered runs.
 HEADLINE_RUNS = "data/evaluation/deep_holdout_runs{sfx}.csv"
-HEADLINE_VARIANT = "cnn_seq_feat"
+HEADLINE_VARIANT = SERVED_VARIANT
 HEADLINE_DECLINE_SHARE = 0.05
 
 
@@ -150,7 +153,9 @@ def _headline_policy():
     if not path.exists():
         return None
     h = pd.read_csv(path, dtype={"fold": str})
-    h = h[(h["variant"] == HEADLINE_VARIANT) & (h["sigma_db"] > 0)]
+    h = h[h["variant"] == HEADLINE_VARIANT]
+    if (h["sigma_db"] > 0).any():          # the dip rule has no jittered runs
+        h = h[h["sigma_db"] > 0]
     g = h.groupby("fold")
     return {"declined_share": HEADLINE_DECLINE_SHARE,
             "caught": g["caught_5_served"].mean().to_dict(),
@@ -173,6 +178,27 @@ def _band_bad_rates():
             for b in ("Elevated", "Moderate", "Low")}
 
 
+RECORD_GAP_DAYS = 730      # no season found for two years: tell the lender the record is incomplete
+_FACTS = {}
+
+
+def _block_facts(df) -> dict:
+    """{plot: {dip_pct, record}} from data/scores/block_facts.csv (run_layer9.py). dip_pct: share of scored blocks whose
+    radar dips are deeper than this one's, whole percent, kept within 1-99 (no block beats all others and itself). record: the season gap, when it is long enough to mention. Empty if not built."""
+    if _FACTS or not BLOCK_FACTS.exists():
+        return _FACTS
+    f = pd.read_csv(BLOCK_FACTS).set_index("plot")
+    scored = f.loc[df.loc[df["route"] == "auto", "plot"], "dip_depth"].dropna()
+    for name, r in f.iterrows():
+        long_gap = r["gap_days"] >= RECORD_GAP_DAYS
+        _FACTS[name] = {
+            "dip_pct": None if pd.isna(r["dip_depth"]) else int(np.clip((scored < r["dip_depth"]).mean() * 100, 1, 99)),
+            "record": {"from": r["gap_from"], "to": r["gap_to"], "days": int(r["gap_days"]),
+                       "dips": bool(r["dips_in_gap"])} if long_gap else None,
+        }
+    return _FACTS
+
+
 @app.get("/api/portfolio")
 def portfolio():
     df = _portfolio_frame()
@@ -181,7 +207,7 @@ def portfolio():
     # outcome from the robustness harness on the fields production scores
     # (since 2026-10-09; previously a single-run, test-set-optimised share).
     default_rate, holdout_policy = 1 - HEADLINE_DECLINE_SHARE, _headline_policy()
-    plots = []
+    plots, facts = [], _block_facts(df)
     for _, row in df.iterrows():
         scored = row["route"] == "auto"
         plots.append({
@@ -196,8 +222,10 @@ def portfolio():
             "top_driver": row["driver_1_feature"] if scored else None,
             "top_driver_shap": round(float(row["driver_1_shap"]), 4) if scored else None,
             "worked_example": _clean(row["worked_example"]),
+            **facts.get(row["plot"], {"dip_pct": None, "record": None}),
         })
     return {
+        "served_model": SERVED_MODEL,
         "n_plots": len(df),
         "n_scored": n_scored,
         "n_review": len(df) - n_scored,
@@ -217,9 +245,9 @@ def case_file(name: str):
     row = match.iloc[0]
     scored = row["route"] == "auto"
     _scores, narratives, _contrib = _load_data()
-    contrib_all = pd.read_csv(SCORES_DIR / "contributions.csv").set_index("plot")
+    contrib_all = pd.read_csv(SERVED_SCORES_DIR / "contributions.csv").set_index("plot")
     excluded = []
-    excluded_path = SCORES_DIR / "excluded_drivers.json"
+    excluded_path = SERVED_SCORES_DIR / "excluded_drivers.json"
     if excluded_path.exists():
         excluded = json.loads(excluded_path.read_text())["excluded_features"]
 
@@ -272,6 +300,7 @@ def case_file(name: str):
         "cropland_pct": _clean(row["cropland_pct"]),
         "longest_gap_days": feats.get("longest_gap_days"),
         "n_canonical_events": feats.get("n_canonical_events"),
+        **_block_facts(df).get(name, {"dip_pct": None, "record": None}),
         "events": feats.get("events", []),
         "radar": radar,
         "history": history,
@@ -535,22 +564,53 @@ def square_fields(name: str):
     return {"square": name, "square_route": match.iloc[0]["route"], "cutoff": meta["cutoff"],
             "n_scored_total": meta["n_scored"], "n_in_square": len(out),
             "n_scored_in_square": sum(x["scored"] for x in out),
-            "evidence": {**meta.get("evidence", {}), "weak_only": _weak_only_evidence()},
+            "evidence": meta.get("evidence", {}),
             "fields": out}
 
 
-def _weak_only_evidence() -> dict:
-    """Field minus area AUC on weak-harvest labels only (notebooks/label_noise_checks.py), by test year."""
-    from canopy.evaluation.fields import EVAL_SUFFIX
-    path = Path(f"data/evaluation/label_noise_checks{EVAL_SUFFIX}.csv")
-    if not path.exists():
-        return {}
-    d = pd.read_csv(path, dtype={"fold": str})
-    d = d[d["subset"] == "weak harvest only"]
-    return {r.fold: {"diff_lo": round(float(r.diff_lo), 3), "diff_hi": round(float(r.diff_hi), 3)} for r in d.itertuples()}
+_MAP3D = {}
+MAP3D_MARGIN_DEG = 0.012      # about 1.3 km of context kept around the blocks
+MAP3D_PLOT_GAP_DEG = 5 / 111320   # each outline drawn 5 m inside its edge, or touching plots merge into one 3D lump
 
 
-MOBILE_WEIGHTS = Path("data/mobile/fusion_weights.json")
+def _with_gap(geom: dict) -> dict:
+    """The outline as drawn on the 3D map: pulled in slightly. Its stored geometry and area are unchanged."""
+    from shapely.geometry import JOIN_STYLE, mapping, shape
+    inner = shape(geom).buffer(-MAP3D_PLOT_GAP_DEG, join_style=JOIN_STYLE.mitre)
+    return geom if inner.is_empty else mapping(inner)
+
+
+@app.get("/api/map3d")
+def map3d():
+    """Blocks and plots as GeoJSON for the 3D tab, plus the area outside the rice blocks, which it dims."""
+    if _MAP3D:
+        return _MAP3D
+    from shapely.geometry import Point, box, mapping
+    from shapely.ops import unary_union
+    feature = lambda geom, **props: {"type": "Feature", "geometry": geom, "properties": props}
+    collection = lambda fs: {"type": "FeatureCollection", "features": fs}
+    df = _portfolio_frame()
+    blocks, plots = [], []
+    field_ranks = {}
+    if FIELD_SCORES.exists():
+        fs = pd.read_csv(FIELD_SCORES)
+        field_ranks = fs[fs["route"] == "auto"].set_index("field")["field_rank"].astype(int).to_dict()
+    for _, r in df.iterrows():
+        lat, lon = float(r["lat"]), float(r["lon"])
+        d_lat, d_lon = 125 / 111320, 125 / (111320 * np.cos(np.radians(lat)))
+        rank = int(r["risk_rank"]) if r["route"] == "auto" else None
+        blocks.append(feature(mapping(box(lon - d_lon, lat - d_lat, lon + d_lon, lat + d_lat)), plot=r["plot"], rank=rank))
+        for f, (geom, ha) in _outlines(r["plot"]).items():
+            plots.append(feature(_with_gap(geom), box=r["plot"], rank=field_ranks.get(f), ha=round(float(ha), 2)))
+    area = unary_union([Point(float(a), float(b)).buffer(MAP3D_MARGIN_DEG, 8) for a, b in zip(df["lon"], df["lat"])]).simplify(0.001)
+    w, s, e, n = area.bounds
+    _MAP3D.update(blocks=collection(blocks), plots=collection(plots), n_scored_plots=len(field_ranks),
+                  outside=mapping(box(w - 3, s - 3, e + 3, n + 3).difference(area)),
+                  bounds=[round(x, 4) for x in (w - .12, s - .12, e + .12, n + .12)])
+    return _MAP3D
+
+
+MOBILE_WEIGHTS = MOBILE_DIR / "fusion_weights.json"
 
 
 @app.get("/api/mobile")

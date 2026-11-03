@@ -14,6 +14,7 @@ import math
 import sys
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -178,3 +179,67 @@ def test_phone_tab_weights_are_consistent():
     for f, shares in d["shares"].items():
         assert math.isclose(sum(shares.values()), 1, abs_tol=1e-3), f
     assert d["score_sd"] > 0
+
+
+def test_block_facts_describe_the_radar_and_the_detected_seasons():
+    from canopy.reports import api as A
+    from canopy.reports.block_facts import season_gap
+    if not A.BLOCK_FACTS.exists():
+        pytest.skip("block facts not built")
+    P = A.portfolio()
+    assert all(p["dip_pct"] is None or 0 <= p["dip_pct"] <= 100 for p in P["plots"])
+    for p in [x for x in P["plots"] if x["record"]]:
+        assert p["record"]["days"] >= A.RECORD_GAP_DAYS and p["record"]["from"] < p["record"]["to"]
+    ts = pd.DataFrame({"date": pd.date_range("2021-01-01", "2024-01-01", freq="30D"), "VH": -15.0, "orbit_pass": "A", "relative_orbit": 1})
+    gap = season_gap(ts, ["2021-02-01", "2023-06-01"])
+    assert (gap["gap_from"], gap["gap_to"], gap["dips_in_gap"]) == ("2021-02-01", "2023-06-01", False)
+    ts.loc[12, "VH"] = ts.loc[11, "VH"] = ts.loc[13, "VH"] = -24.0
+    assert season_gap(ts, ["2021-02-01", "2023-06-01"])["dips_in_gap"] is True
+
+
+def test_dip_rule_files_rank_by_dip_depth_and_keep_the_routing():
+    """The switch's files: same routing as the CNN, ranks in dip order, shallower = riskier."""
+    from canopy.reports.block_facts import BLOCK_FACTS
+    path = Path("data/scores_dip/scores.csv")
+    if not path.exists():
+        pytest.skip("dip rule files not built")
+    dip, cnn = pd.read_csv(path).set_index("plot"), pd.read_csv("data/scores/scores.csv").set_index("plot")
+    assert dip["route"].equals(cnn["route"].loc[dip.index])
+    auto = dip[dip["route"] == "auto"].join(pd.read_csv(BLOCK_FACTS).set_index("plot")["dip_depth"])
+    assert auto["p_distress"].rank().equals(auto["dip_depth"].rank())
+    assert dip.loc[dip["route"] != "auto", "p_distress"].isna().all()
+
+
+def test_cnn_is_served_by_default(monkeypatch):
+    monkeypatch.delenv("CANOPY_SERVED_MODEL", raising=False)
+    import importlib
+    from canopy.reports import served
+    assert importlib.reload(served).SERVED_MODEL == "cnn"
+
+
+def test_results_card_matches_saved_results():
+    """The How tab's verdicts follow the saved stage A and E outputs, and are None without them."""
+    from canopy.reports import pipeline_view as V
+    assert V._test_results("_serving90") is None
+    r = V._test_results(V.SEED_RUNS_SUFFIX)
+    if r is None:
+        pytest.skip("stage E results not built (run notebooks/e1_e2_optical.py)")
+    assert r["years"] == ["2024", "2025"]
+    avg = V._seed_average(V.SEED_RUNS_SUFFIX)
+    for y in r["years"]:
+        assert r["radar"][y]["model"]["auc"] == avg[y]["mean"]
+        o = r["optical"][y]["model"]
+        assert o["lo"] <= o["auc"] <= o["hi"]
+    assert r["signal_real"] == all(r["optical"][y]["model"]["lo"] > 0.5 for y in r["years"])
+
+
+def test_map3d_blocks_and_plots_match_the_portfolio():
+    """Every block is on the 3D map with its Portfolio rank, and no plot sits outside the production blocks."""
+    from canopy.reports import api as A
+    if not A.FIELD_SCORES.exists():
+        pytest.skip("plot scores not built")
+    P, M = A.portfolio(), A.map3d()
+    ranks = {p["plot"]: p["risk_rank"] for p in P["plots"]}
+    assert {f["properties"]["plot"]: f["properties"]["rank"] for f in M["blocks"]["features"]} == ranks
+    assert {f["properties"]["box"] for f in M["plots"]["features"]} <= set(ranks)
+    assert sum(f["properties"]["rank"] is not None for f in M["plots"]["features"]) <= M["n_scored_plots"]

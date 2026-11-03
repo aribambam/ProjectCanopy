@@ -19,6 +19,7 @@ const FEATURES = {
   n_canonical_events:          {name:"Seasons on record",              unit:"",       dp:0, mean:"Total cropping seasons seen since 2021."},
   observed_years:              {name:"Length of satellite record",     unit:"years",  dp:1, mean:"Identical for every block in this batch, so it cannot tell blocks apart."},
   calendar_synchrony_days:     {name:"Days off the irrigation schedule", unit:"days", dp:1, mean:"How far planting strays from the regional schedule."},
+  dip_depth:                   {name:"Radar dips",                     unit:"dB",     dp:1, mean:"The lowest radar reading in each half-year, over the last two years. Shallower dips mean more risk on this rule."},
   prior_missed:                {name:"Earlier seasons left unplanted",  unit:"",       dp:0, mean:"How many earlier seasons the block showed no planting, from its own record."},
 };
 const REASONS = {
@@ -37,6 +38,89 @@ const fname = f => f.startsWith("radar_")
 /* A reason for lenders: direction first, then what, with the radar window as a muted caption. */
 const reasonHTML = (f, v) => `<span class="tag ${v > 0 ? "up" : "down"}">${v > 0 ? "Raises risk" : "Lowers risk"}</span> ${f.startsWith("radar_")
   ? `Radar pattern <span class="sub">${span(f.split("_")[1], f.split("_")[2])}</span>` : esc(fname(f))}`;
+/* Plain measurements, not model output: the radar dips against other blocks, and gaps in the season record. */
+const gapSpan = r => `${monthYear(r.from)} – ${monthYear(r.to)}`;
+const dipFact = pc => pc == null ? {t:"Radar dips", d:""}
+  : pc >= 80 ? {t:"Shallow radar dips", d:`shallower than ${pc}% of blocks`}
+  : pc <= 20 ? {t:"Deep radar dips", d:`deeper than ${100 - pc}% of blocks`}
+  : {t:"Typical radar dips", d:""};
+const heldShort = why => why.startsWith("no planting flood") ? "No planting flood in the last two seasons"
+  : /^only 0 /.test(why) ? "No completed seasons" : /^only 1 /.test(why) ? "Only 1 completed season" : why;
+/* What a lender should notice first about this block. */
+const standsOut = p => {
+  if (p.route !== "auto") return {t:"Held back", d:heldShort(p.route_reasons)};
+  if (p.record) return {t:"Season record incomplete", d:`no seasons found ${gapSpan(p.record)}`};
+  return dipFact(p.dip_pct);
+};
+const factHTML = f => `${esc(f.t)}${f.d ? ` <span class="sub">${esc(f.d)}</span>` : ""}`;
+
+/* ---------- to-do list: what needs a person, most urgent first; follows the decline cut-off ---------- */
+const TODO_GROUPS = [["held", "Held back", "Inspect. No decision yet."], ["record", "Declined, record incomplete", "Check before acting."], ["declined", "Declined", "Confirm."]];
+function todoGroup(p){
+  const d = decisionFor(p);
+  return d === "review" ? "held" : d !== "decline" ? null : p.record ? "record" : "declined";
+}
+function todoQueue(){
+  const byRank = state.portfolio.plots.filter(todoGroup).sort((a, b) => (a.risk_rank ?? 0) - (b.risk_rank ?? 0));
+  return TODO_GROUPS.flatMap(([g]) => byRank.filter(p => todoGroup(p) === g));
+}
+/* Kept in this browser only. It tracks the lender's place in the list and changes no decision. */
+const REVIEWED_KEY = "canopy.reviewed";
+function reviewed(){ try { return new Set(JSON.parse(localStorage.getItem(REVIEWED_KEY)) || []); } catch(e){ return new Set(); } }
+function setReviewed(name, on){
+  const r = reviewed();
+  on ? r.add(name) : r.delete(name);
+  try { localStorage.setItem(REVIEWED_KEY, JSON.stringify([...r])); } catch(e){}
+}
+function renderTodo(){
+  const q = todoQueue(), done = reviewed(), left = q.filter(p => !done.has(p.plot));
+  document.getElementById("todo-title").textContent = q.length === 0 ? "Nothing to review" : left.length ? `${left.length} block${left.length === 1 ? "" : "s"} to review` : "All reviewed";
+  document.getElementById("todo-go").innerHTML = left.length
+    ? `<a class="btn primary" href="#/field/${left[0].plot}">${left.length === q.length ? "Start" : "Continue"}: ${left[0].plot} ›</a>` : "";
+  document.getElementById("todo-list").innerHTML = TODO_GROUPS.map(([g, title, what]) => {
+    const rows = q.filter(p => todoGroup(p) === g);
+    if (!rows.length) return "";
+    const open = rows.filter(p => !done.has(p.plot)).length;
+    return `<h3 class="todo-h">${title} <span class="todo-n">${open}</span> <span class="sub">${what}</span></h3>` + rows.map(p => {
+      const f = standsOut(p), isDone = done.has(p.plot);
+      return `<a class="todo-row${isDone ? " done" : ""}" href="#/field/${p.plot}" data-plot="${p.plot}">
+        <span class="mono">${p.plot}</span>
+        <span class="todo-why">${esc(g === "held" ? f.d : factHTMLPlain(f))}</span>
+        <span class="sub">${isDone ? "Reviewed" : p.risk_rank != null ? `Rank ${p.risk_rank}` : ""}</span></a>`;
+    }).join("");
+  }).join("") + (done.size ? `<button type="button" class="linkish" id="todo-clear">Clear reviewed</button>` : "");
+  const clear = document.getElementById("todo-clear");
+  if (clear) clear.addEventListener("click", () => { try { localStorage.removeItem(REVIEWED_KEY); } catch(e){} renderTodo(); });
+  document.querySelectorAll(".todo-row").forEach(a => {
+    a.addEventListener("mouseenter", () => { const m = markerById[a.dataset.plot]; if (m) m.mk.openTooltip(); });
+    a.addEventListener("mouseleave", () => { const m = markerById[a.dataset.plot]; if (m) m.mk.closeTooltip(); });
+  });
+}
+const factHTMLPlain = f => f.t === "Season record incomplete" ? f.d[0].toUpperCase() + f.d.slice(1) : f.d ? `${f.t}, ${f.d}` : f.t;
+/* Previous / next through the to-do list, on the case file of a block that is in it. */
+function queueBar(name){
+  const q = todoQueue(), i = q.findIndex(p => p.plot === name);
+  if (i < 0) return "";
+  const group = TODO_GROUPS.find(([g]) => g === todoGroup(q[i])), prev = q[i - 1], next = q[i + 1], done = reviewed().has(name);
+  return `<nav class="queue-bar" aria-label="To-do list">
+    <span><b>To do ${i + 1} of ${q.length}</b> <span class="sub">${group[1]}. ${group[2]}</span></span>
+    <span class="queue-acts">
+      ${prev ? `<a class="btn" href="#/field/${prev.plot}">‹ Previous</a>` : ""}
+      ${next ? `<a class="btn" href="#/field/${next.plot}">Next ›</a>` : ""}
+      <button type="button" class="btn${done ? "" : " primary"}" id="q-done" data-next="${next ? next.plot : ""}">${done ? "Undo reviewed" : next ? "Mark reviewed, next" : "Mark reviewed, finish"}</button>
+    </span></nav>`;
+}
+function wireQueueBar(name){
+  const b = document.getElementById("q-done");
+  if (!b) return;
+  b.addEventListener("click", () => {
+    const was = reviewed().has(name);
+    setReviewed(name, !was);
+    if (was) { b.textContent = b.dataset.next ? "Mark reviewed, next" : "Mark reviewed, finish"; b.classList.add("primary"); return; }
+    location.hash = b.dataset.next ? "#/field/" + b.dataset.next : "#/";
+  });
+}
+const dipServed = () => state.portfolio && state.portfolio.served_model === "dip";
 const fmt = (v, dp) => v == null ? "–" : Number(v).toFixed(dp);
 const pct = (p, dp=1) => (p * 100).toFixed(dp) + "%";
 const sigmoid = x => 1 / (1 + Math.exp(-x));
@@ -51,7 +135,13 @@ const PAGE = 25;
 function loadPref(){ try { const v = parseFloat(sessionStorage.getItem("canopy.approval")); if (v >= 0.5 && v <= 1) state.approval = v; } catch(e){} }
 function savePref(){ try { sessionStorage.setItem("canopy.approval", String(state.approval)); } catch(e){} }
 
+/* The online version has no server: each answer was saved as a file by reports/export_site.py. */
 async function getJSON(url){
+  if (window.CANOPY_STATIC){
+    const saved = await fetch(url.replace(/^\/api\//, "/data/") + ".json");
+    if (!saved.ok) throw new Error("not included in the online version");
+    return saved.json();
+  }
   const r = await fetch(url);
   if (!r.ok) throw new Error((await r.text()) || r.statusText);
   return r.json();
@@ -64,7 +154,7 @@ function decisionFor(p){
   return p.risk_rank <= nDeclined() ? "decline" : "approve";
 }
 function decisionPill(d){
-  const t = {approve:"Approve", decline:"Decline", review:"Held back for review"}[d];
+  const t = {approve:"Approve", decline:"Decline", review:"Held back"}[d];
   return `<span class="pill ${d}">${t}</span>`;
 }
 
@@ -105,7 +195,10 @@ async function route(){
       state.portfolio = await getJSON("/api/portfolio");
       if (state.approval == null) state.approval = state.portfolio.default_approval_rate ?? 0.97;
     }
-    if (h === "#/plot"){
+    if (h === "#/map3d"){
+      document.querySelector('[data-view="map3d"]').setAttribute("aria-current", "page");
+      await renderMap3D();
+    } else if (h === "#/plot"){
       document.querySelector('[data-view="plot"]').setAttribute("aria-current", "page");
       await renderCheckPlot();
     } else if (hp){
@@ -132,33 +225,34 @@ async function route(){
   }
 }
 window.addEventListener("hashchange", route);
+/* Printing shows the whole case file: closed sections open for paper and close again afterwards. */
+window.addEventListener("beforeprint", () => document.querySelectorAll("details:not([open])").forEach(d => { d.dataset.printOpened = "1"; d.open = true; }));
+window.addEventListener("afterprint", () => document.querySelectorAll("details[data-print-opened]").forEach(d => { delete d.dataset.printOpened; d.open = false; }));
+if (window.CANOPY_STATIC) document.querySelector('[data-view="plot"]').hidden = true;
 
 /* ---------- portfolio ---------- */
 function renderPortfolio(){
   const P = state.portfolio;
   $app.innerHTML = `
     <div class="intro">
-      <span class="kicker">Portfolio</span>
-      <h1>${P.n_plots} rice blocks, ranked by risk of a bad next season</h1>
-      <p>Each dot is a block: a 250 m square of paddy. Click one for its case file.</p>
+      <h1 id="todo-title"></h1>
     </div>
-    <div class="figures">
-      <div class="fig"><span class="v">${P.n_plots}</span><span class="l">Blocks</span></div>
-      <div class="fig"><span class="v">${P.n_scored}</span><span class="l">Scored</span></div>
-      <div class="fig"><span class="v">${P.n_review}</span><span class="l">For review</span></div>
-      <div class="fig warn"><span class="v" id="fig-declined">–</span><span class="l">Declined</span></div>
-    </div>
-    <div class="split">
+    <div class="split todo-split">
+      <section class="card todo">
+        <div class="todo-top"><h2>To do</h2><span id="todo-go"></span></div>
+        <div class="todo-list" id="todo-list"></div>
+      </section>
       <section class="card">
         <h2>Where the blocks are</h2>
         <p class="sub">Darker = riskier. Outlined = declined.</p>
         <div class="map" id="pmap"></div>
         <div class="legend">
           <span><span class="ramp"><b style="background:var(--r1)"></b><b style="background:var(--r2)"></b><b style="background:var(--r3)"></b><b style="background:var(--r4)"></b><b style="background:var(--r5)"></b></span>lower → higher risk rank</span>
-          <span><i class="ring"></i>held back for review</span>
+          <span><i class="ring"></i>held back</span>
         </div>
       </section>
-      <section class="card policy">
+    </div>
+    <section class="card policy">
         <h2>Decline</h2>
         <div class="seg" role="group" aria-label="Which blocks to decline">
           ${POLICIES.map(([v, t]) => `<button type="button" class="segb" data-ap="${v}">${t}</button>`).join("")}
@@ -170,9 +264,8 @@ function renderPortfolio(){
             <input type="range" id="approval" min="50" max="100" step="1">
           </div>
         </details>
-        <details class="more"><summary>How this tested</summary><p class="note">${P.holdout_policy ? `Tested on past seasons (${P.holdout_policy.runs} runs each): declining the riskiest ${Math.round(P.holdout_policy.declined_share * 100)}% of scored blocks within a season caught about ${Object.values(P.holdout_policy.caught).map(v => Math.round(v * 100) + "%").join(" and ")} of bad seasons (2024 and 2025), against ${Math.round(P.holdout_policy.declined_share * 100)}% by chance. Under the placeholder loan economics that was ${Object.values(P.holdout_policy.profit_lift).every(v => v > 0) ? "profitable" : "not reliably profitable"}. ` : ""}A risk band, not a precise ordering: individual ranks move between re-runs.</p></details>
-      </section>
-    </div>
+        <details class="more"><summary>How this tested</summary><p class="note">${P.holdout_policy ? `Tested on past seasons${P.holdout_policy.runs > 1 ? ` (${P.holdout_policy.runs} runs each)` : ""}: declining the riskiest ${Math.round(P.holdout_policy.declined_share * 100)}% of scored blocks within a season caught about ${Object.values(P.holdout_policy.caught).map(v => Math.round(v * 100) + "%").join(" and ")} of bad seasons (2024 and 2025), against ${Math.round(P.holdout_policy.declined_share * 100)}% by chance. Under the placeholder loan economics that was ${Object.values(P.holdout_policy.profit_lift).every(v => v > 0) ? "profitable" : "not reliably profitable"}. ` : ""}A risk band, not a precise ordering: individual ranks move between re-runs. ${dipServed() ? "This is a fixed rule with no training. It tied the neural network in testing." : "The model ties a simple rule and has no independent support yet."} See <a href="#/how/mada_0086">How it's built</a>.</p></details>
+    </section>
     <section class="card">
       <h2>All blocks</h2>
       <div class="filters" role="group" aria-label="Filter blocks">
@@ -187,7 +280,7 @@ function renderPortfolio(){
           <th><button data-k="risk_rank">Risk rank</button></th>
           <th><button data-k="plot">Block</button></th>
           <th>Decision</th>
-          <th>Top reason</th>
+          <th>What stands out</th>
           <th><button data-k="risk_rank">Risk band</button></th>
         </tr></thead>
         <tbody id="rows"></tbody>
@@ -201,7 +294,7 @@ function renderPortfolio(){
   document.querySelectorAll("[data-ap]").forEach(b => b.addEventListener("click", () => {
     state.approval = +b.dataset.ap; slider.value = Math.round(state.approval * 100); savePref(); updatePolicy();
   }));
-  document.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => { state.filter = b.dataset.f; state.page = 0; renderRows(); }));
+  document.querySelectorAll(".chip[data-f]").forEach(b => b.addEventListener("click", () => { state.filter = b.dataset.f; state.page = 0; renderRows(); }));
   const q = document.getElementById("q");
   q.value = state.q;
   q.addEventListener("input", () => { state.q = q.value; state.page = 0; renderRows(); });
@@ -218,12 +311,12 @@ function renderPortfolio(){
 function updatePolicy(){
   const P = state.portfolio, nd = nDeclined();
   document.getElementById("approval-val").textContent = Math.round(state.approval * 100) + "%";
-  document.getElementById("fig-declined").textContent = nd;
   const scored = P.plots.filter(p => p.route === "auto");
   document.querySelectorAll("[data-ap]").forEach(b => b.setAttribute("aria-pressed", String(Math.abs(+b.dataset.ap - state.approval) < 1e-9)));
   drawPolicyBar(scored.length, nd);
   renderRows();
   restyleMap();
+  renderTodo();
 }
 
 function drawPolicyBar(n, nd){
@@ -242,8 +335,12 @@ function drawPolicyBar(n, nd){
 
 function renderRows(){
   const P = state.portfolio;
-  document.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.f === state.filter)));
   let rows = P.plots.map(p => ({...p, decision: decisionFor(p)}));
+  const count = f => f === "all" ? rows.length : rows.filter(p => p.decision === f).length;
+  document.querySelectorAll(".chip[data-f]").forEach(b => {
+    b.setAttribute("aria-pressed", String(b.dataset.f === state.filter));
+    b.textContent = `${{all:"All", decline:"Declined", approve:"Approved", review:"Held back"}[b.dataset.f]} ${count(b.dataset.f)}`;
+  });
   if (state.filter !== "all") rows = rows.filter(p => p.decision === state.filter);
   rows = rows.filter(p => matchesQuery(p.plot, state.q));
   const {key, dir} = state.sort;
@@ -257,9 +354,7 @@ function renderRows(){
   state.page = shown.page;
   drawPager("pager", rows.length, shown.page, pg => { state.page = pg; renderRows(); });
   document.getElementById("rows").innerHTML = shown.rows.map(p => {
-    const reason = p.route === "auto"
-      ? reasonHTML(p.top_driver, p.top_driver_shap)
-      : `<span class="sub">Held back for a person</span>`;
+    const reason = factHTML(standsOut(p));
     const sw = p.route === "auto" ? `<span class="swatch" style="background:${rankColour(p.risk_rank, P.n_scored)}"></span> ` : "";
     return `<tr tabindex="0" data-plot="${p.plot}">
       <td class="num">${p.risk_rank != null ? sw + p.risk_rank + " <span class='sub'>of " + P.n_scored + "</span>" : "–"}</td>
@@ -361,7 +456,9 @@ async function loadTimelapse(c){
   el.innerHTML = `<p class="loading">Fetching monthly photos for ${esc(c.plot)} from Earth Engine… this can take a few minutes the first time.</p>`;
   let m;
   try { m = await getJSON(`/api/plots/${encodeURIComponent(c.plot)}/imagery`); }
-  catch (e){ el.innerHTML = `<p class="error">Couldn't load the photos: ${esc(e.message)}</p><p class="note">This feature needs an internet connection and a working Earth Engine login (<code>earthengine authenticate</code>).</p>`; return; }
+  catch (e){
+    if (window.CANOPY_STATIC){ el.innerHTML = `<p class="note">Monthly photos for this block run only in the local version.</p>`; return; }
+    el.innerHTML = `<p class="error">Couldn't load the photos: ${esc(e.message)}</p><p class="note">This feature needs an internet connection and a working Earth Engine login (<code>earthengine authenticate</code>).</p>`; return; }
   const frames = m.frames.filter(f => f.url);
   const total = m.frames.length;
   if (!frames.length){ el.innerHTML = `<p class="sub">No month between 2021 and 2026 had a clear view of this block. That is the cloud problem the radar exists to solve.</p>`; return; }
@@ -427,102 +524,109 @@ async function renderCase(name){
 
   const answers = scored ? `
     <div class="answers">
-      <div class="answer"><span class="q">What is the score?</span>
-        <span class="a">Risk rank ${c.risk_rank} of ${c.n_scored}</span>
-        <span class="d">Risk band: ${bandText(c.risk_rank, c.n_scored)}. Riskier than ${Math.floor((c.n_scored - c.risk_rank) / c.n_scored * 100)}% of scored blocks.${bandRateText(band(c.risk_rank, c.n_scored).t)}</span></div>
-      <div class="answer"><span class="q">What drove it?</span>
-        <span class="reasons">${topShap.map(s => `<span>${reasonHTML(s.feature, s.logodds)}</span>`).join("")}</span></div>
-      <div class="answer"><span class="q">How confident?</span>
-        <span class="a">Enough satellite history to score</span>
-        <span class="d">${c.n_canonical_events} seasons on record; longest gap between readings ${c.longest_gap_days} days.</span></div>
+      <div class="answer"><span class="q">Score</span>
+        <span class="a">Rank ${c.risk_rank} of ${c.n_scored}</span>
+        <span class="d">${bandText(c.risk_rank, c.n_scored)}.${bandRateText(band(c.risk_rank, c.n_scored).t)}</span></div>
+      <div class="answer"><span class="q">Why</span>
+        <span class="reasons">${topShap.map(s => `<span>${reasonHTML(s.feature, s.logodds)}</span>`).join("")}${dipServed() ? "" : `<span><span class="tag">Measured</span> ${factHTML(dipFact(c.dip_pct))}</span>`}</span></div>
+      <div class="answer"><span class="q">How far to trust it</span>
+        <span class="a">Best at unplanted seasons</span>
+        <span class="d">Weak on poor harvests. Not checked against repayment. ${c.n_canonical_events} seasons on record.</span></div>
     </div>` : `
     <div class="answers">
-      <div class="answer"><span class="q">What is the score?</span><span class="a">No score</span>
-        <span class="d">The system does not score blocks with too little history, or blocks showing no planting in their last two seasons.</span></div>
-      <div class="answer"><span class="q">Why?</span><span class="a">Held back for a person</span>
+      <div class="answer"><span class="q">Score</span><span class="a">No score</span>
+        <span class="d">Too little history, or no planting in the last two seasons.</span></div>
+      <div class="answer"><span class="q">Why</span><span class="a">Held back</span>
         <span class="d">${esc(c.route_reasons)}.</span></div>
-      <div class="answer"><span class="q">What happens next?</span><span class="a">A person reviews it</span>
-        <span class="d">No risk figure is produced for this block anywhere, by design.</span></div>
+      <div class="answer"><span class="q">Next</span><span class="a">A person reviews it</span>
+        <span class="d">No risk figure is produced for this block.</span></div>
     </div>`;
+
+  const record = scored && c.record ? `
+    <div class="alert"><b>Season record incomplete.</b> No seasons found ${gapSpan(c.record)}. ${c.record.dips
+      ? "The radar still dips in that stretch, so seasons may have been missed."
+      : "The radar shows no dips there either, so it may not have been planted."}${d === "decline" ? " Check step 2 before acting on this decline." : ""}</div>` : "";
 
   $app.innerHTML = `
     <a class="back" href="#/">← Back to portfolio</a>
+    ${queueBar(name)}
     <div class="case-head">
       <div class="intro">
-        <span class="kicker">Case file${c.worked_example ? " · worked example" : ""}</span>
         <h1>Block <span class="mono">${esc(c.plot)}</span></h1>
-        <p>How this block went from satellite readings to a lending decision, one step at a time. Readings run to ${lastObs || "–"}.</p>
       </div>
       <div class="case-act">${decisionPill(d)}${scored ? `<a class="chip" href="#/phone/${encodeURIComponent(c.plot)}">Add phone answers</a>` : ""}</div>
     </div>
+    ${record}
     ${answers}
     ${await seasonBanner(name)}
     <section class="card step"><span class="n">1</span><div class="body">
       <h2>Where the block is</h2>
-      <p class="lede">The square marks the 250 m block the radar readings are averaged over.</p>
-      <div class="minimap" id="cmap"></div>
+            <div class="minimap" id="cmap"></div>
+      <p class="note" id="cmap-key" hidden>Outlined: traced plots, not every plot. Dashed: the block, which gets the approve or decline.</p>
       <p class="coords mono">${fmt(c.lat,5)}° N, ${fmt(c.lon,5)}° E</p>
-      ${landCheck(c)}
+      <details class="more"><summary>Is it rice?</summary>${landCheck(c)}</details>
     </div></section>
     <section class="card step"><span class="n">2</span><div class="body">
-      <h2>What the satellite saw</h2>
-      <p class="lede">Every dot is one Sentinel-1 radar reading. When the paddy is flooded for planting, the signal drops (water reflects radar away). As the rice grows, it climbs. Shaded spans are the seasons the system detected. The strip underneath shows how each regional season turned out for this block: these outcomes are what the model learned to predict.</p>
+      <h2>What the satellite saw <span class="sub">To ${lastObs || "–"}</span></h2>
       <div class="chart-wrap" id="radar"></div>
     </div></section>
-    <section class="card step"><span class="n">3</span><div class="body">
-      <h2>Look at the block yourself</h2>
-      <p class="lede">One satellite photo per month (Sentinel-2), so you can check the radar against what the block actually looked like. Use it to confirm the block is rice, and to see whether a "bad season" looks bad on the ground.</p>
+    <details class="card fold" id="step3"><summary><span class="n">3</span><span class="fold-t"><h2>Look at the block yourself</h2><span class="sub">Monthly satellite photos</span></span></summary><div class="body">
       <div id="tl"><button class="btn" id="tl-load" type="button">Load monthly photos</button>
-        <p class="note">Fetched from Google Earth Engine the first time (can take a few minutes), then saved on this computer.</p></div>
-    </div></section>
-    <section class="card step"><span class="n">4</span><div class="body">
-      <h2>What was measured</h2>
-      <p class="lede">The seasons above are turned into ${c.measurements.length} measurements. The bar shows the range across all ${c.n_scored} scored blocks; the tick is the middle block; the dot is this one.</p>
+        <p class="note">${window.CANOPY_STATIC ? "Saved for a few blocks in the online version." : "The first load can take a few minutes."}</p></div>
+    </div></details>
+    <details class="card fold" id="step4"><summary><span class="n">4</span><span class="fold-t"><h2>What was measured</h2><span class="sub">${c.measurements.length} measurements against all blocks</span></span></summary><div class="body">
+      <p class="note">Bar: all ${c.n_scored} scored blocks. Tick: the middle block. Dot: this one.</p>
       <div class="meas" id="meas"></div>
-    </div></section>
-    <section class="card step"><span class="n">5</span><div class="body">
-      ${scored ? `<h2>How the model weighed it</h2>
-      <p class="lede">The model is a neural network that reads this block's last two years of radar (step 2) directly, together with the measurements (step 4) and the number of earlier seasons left unplanted. To see what drove the score, each part is swapped in turn for a typical block's and the score worked out again. Each bar is how far the score would move if only that part were typical: orange parts raise this block's risk, teal parts lower it. Radar stretches are about three months each.</p>
+    </div></details>
+    <details class="card fold" id="step5"><summary><span class="n">5</span><span class="fold-t"><h2>${scored ? "How the model weighed it" : "Why it was not scored"}</h2><span class="sub">${scored ? "What moved this score" : "The rule that held it back"}</span></span></summary><div class="body">
+      ${scored && dipServed() ? `<p class="lede">The score is a fixed rule with no training: the lowest radar reading in each of the last four half-years, per viewing angle, averaged. Shallower dips rank as riskier. This block: ${esc(factHTMLPlain(dipFact(c.dip_pct)).toLowerCase())}.</p>
+      <p class="note">The bar is how far this block's dips sit from a typical block's. The other measurements in step 4 are shown for context; the rule does not use them.</p>
+      <div class="chart-wrap" id="wf"></div>`
+      : scored ? `<p class="lede">The model is a neural network that reads this block's last two years of radar (step 2) directly, together with the measurements (step 4) and the number of earlier seasons left unplanted. To see what drove the score, each part is swapped in turn for a typical block's and the score worked out again. Each bar is how far the score would move if only that part were typical: orange parts raise this block's risk, teal parts lower it. Radar stretches are about three months each.</p>
       <div class="chart-wrap" id="wf"></div>
       <p class="note">Unlike points on a scorecard, these bars do not add up to the score: each one answers "what if only this part were typical?". The ten largest are shown. Raw scores run high because bad seasons were weighted up in training, which is why blocks are compared by rank, not by the raw percentage. This block's raw score: ${pct(c.p_distress)} (uncalibrated).</p>`
-      : `<h2>Why the model did not score it</h2>
-      <div class="held"><p>${esc(c.route_reasons)}.</p>
+      : `<div class="held"><p>${esc(c.route_reasons)}.</p>
       <p class="sub">Scoring would mean judging this farmer on thin evidence. A farmer should not get a worse score just because the satellite saw their field less often, so the case goes to a person instead.</p></div>`}
-    </div></section>
-    <section class="card step"><span class="n">6</span><div class="body">
-      <h2>The written report</h2>
-      <p class="lede">Generated from fixed templates, not a language model. Every number and direction in it is checked against the model output by automated tests.</p>
+    </div></details>
+    <details class="card fold" id="step6"><summary><span class="n">6</span><span class="fold-t"><h2>The written report</h2><span class="sub">Generated from fixed templates</span></span></summary><div class="body">
       <div class="report">${esc(c.narrative_text)}</div>
-    </div></section>
-    <section class="card step"><span class="n">7</span><div class="body" id="plots">
-      <h2>The plots inside this block</h2>
+    </div></details>
+    <details class="card fold" id="step7"><summary><span class="n">7</span><span class="fold-t"><h2>The plots inside this block</h2><span class="sub">Field outlines and plot scores</span></span></summary><div class="body" id="plots">
       <p class="loading">Loading plots…</p>
-    </div></section>`;
+    </div></details>`;
 
-  drawCaseMap(c);
+  wireQueueBar(name);
+  const caseMap = drawCaseMap(c);
   drawRadar(c);
   document.getElementById("tl-load").addEventListener("click", () => loadTimelapse(c));
   drawMeasurements(c);
   if (scored) drawContributions(c);
-  renderPlots(c);
+  renderPlots(c, caseMap);
 }
 
 /* ---------- step 7: plots inside the box (field layer, 2026-10-16) ---------- */
 const plotNo = f => f.split("__")[1].slice(1);
-async function renderPlots(c){
+async function renderPlots(c, caseMap){
   const el = document.getElementById("plots");
   let r;
   try { r = await getJSON(`/api/plots/${encodeURIComponent(c.plot)}/fields`); }
   catch (e){ el.querySelector(".loading").outerHTML = `<p class="note">Plot scores are not available: ${esc(e.message)}</p>`; return; }
   const ev = r.evidence || {};
   const evText = ev["2024"] && ev["2025"]
-    ? `Tested on the 2024 and 2025 seasons: given a bad and a good plot in the same block and season, the plot score put the bad one first ${pct(ev["2024"].within_box_field, 0)} / ${pct(ev["2025"].within_box_field, 0)} of the time (50% is a coin toss, and the block score cannot tell them apart). Over all plots it also beat the block score in both years, ${ev["2024"].diff_lo > 0 && ev["2025"].diff_lo > 0 ? "by enough to rule out chance in both" : ev["2024"].diff_lo > 0 ? "by enough to rule out chance in 2024 but not in 2025" : "though not by enough to rule out chance"}. ${ev.weak_only && ev.weak_only["2024"] && ev.weak_only["2025"] ? (ev.weak_only["2024"].diff_lo > 0 && ev.weak_only["2025"].diff_lo > 0 ? "That lead also holds on weak harvests alone." : "Most of that lead comes from seasons the radar says were never planted. On weak harvests alone the plot score was only slightly ahead, not by enough to rule out chance, and whether every \"not planted\" season really was could not be checked on the ground.") : ""}`
+    ? `Tested on the 2024 and 2025 seasons, against radar-based labels: within a block, given a bad and a good plot, the plot score put the bad one first ${pct(ev["2024"].within_box_field, 0)} / ${pct(ev["2025"].within_box_field, 0)} of the time (50% is a coin toss, and the block score cannot tell them apart). Over all plots it ${ev.radar_beats_block ? "beat the block score in both years, by enough to rule out chance" : "did not clearly beat the block score in both years"} (${fmt(ev["2024"].auc_field, 2)} against ${fmt(ev["2024"].auc_area, 2)}, ${fmt(ev["2025"].auc_field, 2)} against ${fmt(ev["2025"].auc_area, 2)}). <b>Against labels from satellite greenness, which use no radar, ${ev.optical_signal_real ? "the signal held" : "it was no better than a coin toss"}</b> (${fmt(ev["2024"].optical_auc, 2)}, ${fmt(ev["2025"].optical_auc, 2)})${ev.optical_beats_block ? "" : " and did not beat the block score"}. So these scores show where the radar differs inside a block; they are not confirmed crop failures.`
     : "";
-  const lede = `<p class="lede">Each outline is a patch of paddy that was planted and harvested as one unit, traced automatically from two and a half years of Sentinel-2 satellite images; it is not a land survey, and neighbouring lots farmed on the same days can show as one (outlines of at least 0.2 ha). A second network scores each plot from its own radar, the same way the block is scored. <b>The decision above stays the block's</b>; this shows which plots inside the block look riskier.</p>`;
+  const lede = `<p class="note"><b>The decision stays the block's.</b> Outlines are traced from satellite images, not a land survey, and neighbours farmed on the same days can show as one.</p>`;
   if (!r.fields.length){
-    el.innerHTML = `<h2>The plots inside this block</h2>${lede}<p class="note">No plot outlines of at least 0.2 ha fall inside this block.</p>`;
+    const none = "No plot outlines here: tracing found no paddy patch of at least 0.2 ha centred in this block.";
+    el.innerHTML = `${lede}<p class="note">${none}</p>`;
+    if (caseMap){
+      const key = document.getElementById("cmap-key");
+      key.textContent = none;
+      key.hidden = false;
+    }
     return;
   }
+  if (caseMap) addPlotsToCaseMap(caseMap, r);
   const held = r.square_route !== "auto";
   const rows = r.fields.map(f => f.scored ? `<tr>
       <td class="num">${f.rank_in_square}</td>
@@ -533,7 +637,7 @@ async function renderPlots(c){
     </tr>` : `<tr class="muted-row">
       <td class="num">–</td><td>Plot ${esc(plotNo(f.field))}</td><td class="num">${fmt(f.area_ha, 2)} ha</td>
       <td colspan="2">No score: ${esc(f.reason)}</td></tr>`).join("");
-  el.innerHTML = `<h2>The plots inside this block</h2>${lede}
+  el.innerHTML = `${lede}
     ${held ? `<div class="held"><p>This block is held back for a person, so its plots get no score either.</p></div>` : ""}
     <div class="minimap" id="pmap2"></div>
     <div class="legend"><span><span class="ramp"><b style="background:var(--r1)"></b><b style="background:var(--r2)"></b><b style="background:var(--r3)"></b><b style="background:var(--r4)"></b><b style="background:var(--r5)"></b></span>plot risk rank among all ${r.n_scored_total} scored plots, lower to higher</span><span><i class="ring"></i>no score</span><span>Numbers: order within this block, 1 = riskiest</span></div>
@@ -541,7 +645,10 @@ async function renderPlots(c){
       <thead><tr><th>Order in block</th><th>Plot</th><th>Size</th><th>Rank among all plots</th><th>What drove it</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
     <p class="note">${evText} Plot scores, like block scores, are compared by rank; scores are from radar to ${esc(r.cutoff)}.</p>`;
-  drawPlotsMap(c, r);
+  /* Leaflet needs a visible container, so the map is drawn when the fold first opens. */
+  const fold = el.closest("details");
+  if (fold.open) drawPlotsMap(c, r);
+  else fold.addEventListener("toggle", () => drawPlotsMap(c, r), {once:true});
 }
 function drawPlotsMap(c, r){
   const m = newMap("pmap2", {zoomControl:true});
@@ -570,8 +677,24 @@ function drawCaseMap(c){
   if (!m) return;
   const dLat = 125 / 111320, dLon = 125 / (111320 * Math.cos(c.lat * Math.PI / 180));
   const box = [[c.lat - dLat, c.lon - dLon], [c.lat + dLat, c.lon + dLon]];
-  L.rectangle(box, {color:"#ffffff", weight:2, fill:false}).addTo(m);
+  const square = L.rectangle(box, {color:"#ffffff", weight:2, fill:false}).addTo(m);
   m.fitBounds(box, {padding:[90, 90], maxZoom:16});
+  return {map:m, square};
+}
+/* The plot outlines arrive after the map is drawn; the page may have moved on by then. */
+function addPlotsToCaseMap({map, square}, r){
+  if (!maps.includes(map)) return;
+  square.setStyle({weight:1.5, dashArray:"4 4"});
+  const outlines = r.fields.map(f => L.geoJSON(f.geometry, {style:{color:"#f6d28b", weight:1.5, fillOpacity:0}})
+    .bindTooltip(`Plot ${esc(plotNo(f.field))} · ${fmt(f.area_ha, 2)} ha`)
+    .on("click", () => {
+      const fold = document.getElementById("step7");
+      fold.open = true;
+      fold.scrollIntoView({behavior:"smooth"});
+    })
+    .addTo(map));
+  map.fitBounds(L.featureGroup([square, ...outlines]).getBounds(), {padding:[20, 20], maxZoom:17});
+  document.getElementById("cmap-key").hidden = false;
 }
 
 function drawRadar(c){
@@ -591,6 +714,7 @@ function drawRadar(c){
     const xx = x(`${yr}-01-01`);
     s += `<line class="axis" x1="${xx}" x2="${xx}" y1="${pad.t}" y2="${plotB}" stroke-dasharray="2 4"/><text x="${xx+4}" y="${plotB+16}">${yr}</text>`;
   }
+  if (c.record) s += `<rect class="gap-band" x="${x(c.record.from)}" y="${pad.t}" width="${x(c.record.to) - x(c.record.from)}" height="${plotB - pad.t}"><title>No seasons found ${gapSpan(c.record)}</title></rect>`;
   c.events.forEach((e, i) => {
     const a = x(e.transplant_date), b = x(new Date(new Date(e.transplant_date).getTime() + e.length_days * 864e5));
     s += `<rect x="${a}" y="${pad.t}" width="${Math.max(2, b - a)}" height="${plotB - pad.t}" fill="var(--accent-soft)"><title>Detected season ${i+1}: planted ${e.transplant_date}, ${Math.round(e.length_days)} days, ${e.status}</title></rect>`;
