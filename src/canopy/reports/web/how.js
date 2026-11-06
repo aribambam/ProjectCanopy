@@ -8,9 +8,9 @@
 const HOW_EXAMPLES = ["mada_0117", "mada_0086", "mada_0072"];
 function howFields(P){
   const by = Object.fromEntries(P.plots.map(p => [p.plot, p]));
-  const lbl = p => p.route === "auto" ? `rank ${p.risk_rank} of ${P.n_scored}` : "held back";
+  const lbl = p => p.route === "auto" ? `satellite rank ${p.sat_rank ?? p.risk_rank} of ${P.n_scored}` : "held back";
   const out = HOW_EXAMPLES.filter(n => by[n]).map(n => [n, `worked example · ${lbl(by[n])}`]);
-  const scored = P.plots.filter(p => p.route === "auto").sort((a, b) => a.risk_rank - b.risk_rank);
+  const scored = P.plots.filter(p => p.route === "auto").sort((a, b) => (a.sat_rank ?? a.risk_rank) - (b.sat_rank ?? b.risk_rank));
   if (scored.length){
     out.push([scored[0].plot, "riskiest block today"]);
     out.push([scored[scored.length - 1].plot, "lowest-risk block today"]);
@@ -32,6 +32,7 @@ async function renderHow(name){
   const K = d.constants, M = d.model, W = d.worked;
 
   $app.innerHTML = `
+    ${howTabs(name, "pipeline")}
     <div class="intro">
       <h1>Block <span class="mono">${esc(name)}</span></h1>
       <div class="filters" role="group" aria-label="Choose a field">

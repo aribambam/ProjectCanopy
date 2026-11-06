@@ -3571,3 +3571,71 @@ Holding gap blocks back and refilling the list: radar-bad 15.1% → 14.4% and 18
 ## 2026-11-03 — Dashboard: works without outside scripts, narrow screens, printing
 
 No score or decision changed. Leaflet 1.9.4, MapLibre GL 5.24.0 and IBM Plex now load from `web/vendor`. Tested with all outside requests blocked: every tab runs with no page errors, and only satellite imagery and 3D terrain are missing. Tabs scroll on one line on narrow screens, and the page no longer scrolls sideways at 390 px. Printing opens all sections of a case file. Phone: heading "Answers", and a note that "Most common" is not the average, which is why it can move a rank. How tab: a late-planting line read from `k2_quartiles.csv`. Static site rebuilt. Backup screenshots and a sample case PDF: `data/viva_backup` (not in git).
+
+## 2026-11-03 — Stage R: is the dip rule reading the detector or the crop? (`docs/preregistration-2026-11-03-dip.md`, rules d2f9ecd)
+
+Script `notebooks/r_dip_rule.py`; files `data/evaluation/r_auc.csv`, `r_paired.csv`, `r_top5.csv`, `r_counts.csv`; log `r_dip_rule.log`. Seen seasons only, no 2026 value read. It reproduced the recorded AUCs first (dip 0.709 / 0.695, CNN 0.737 / 0.694). One run, no errors. No model, label or decision changed.
+
+**Reading by the pre-set rule: MIXED.** R1 passes, R2 fails, R3 cannot tell.
+
+| | 2024 | 2025 |
+|---|---|---|
+| Line-sensitive rows (bad / normal) | 181 (51 / 130) | 167 (59 / 108) |
+| **R1** dip rule, line-robust rows | **0.681 [0.629, 0.735]** | **0.670 [0.610, 0.719]** |
+| R1 CNN, line-robust rows | 0.720 [0.670, 0.764] | 0.669 [0.595, 0.729] |
+| Fall from all rows: dip rule / CNN | 0.027 [0.016, 0.041] / 0.017 | 0.025 [0.009, 0.046] / 0.025 |
+| **R2** dip rule, weak harvest vs normal | **0.418 [0.339, 0.491]** | **0.541 [0.491, 0.586]** |
+| R2 CNN, weak harvest vs normal | 0.575 [0.496, 0.647] | 0.569 [0.508, 0.632] |
+| Dip rule − CNN, weak harvest | −0.157 [−0.207, −0.106] | −0.029 [−0.082, 0.024] |
+| Dip rule on −20.5 / −21.5 dB labels | 0.678 / 0.731 | 0.665 / 0.726 |
+| CNN on −20.5 / −21.5 dB labels | 0.717 / 0.757 | 0.665 / 0.724 |
+
+**R3, years pooled** (missed rows with an optical value: 152 look planted, 38 not green, of which 8 in 2024): dip rule 0.836 on misses that look planted against 0.744 on not-green misses, difference +0.092 [−0.004, 0.161], **cannot tell**. CNN 0.807 against 0.797, +0.010 [−0.098, 0.119].
+
+**Riskiest 5% per window:** 14–18% of the dip rule's list is line-sensitive, against 1.7–2.3% of all rows; the CNN's 13–17%. Of misses on the list with an optical value, 89–100% look planted for the dip rule and 80–100% for the CNN (9 to 28 rows per window).
+
+- **Fact.** The dip rule's radar lead is not only the half-decibel cases: on line-robust rows it keeps 0.68 / 0.67.
+- **Fact.** It does not rank weak harvests: below chance in 2024, interval touching 0.5 in 2025. Its skill is in missed seasons. The CNN ranks weak harvests a little (0.575 / 0.569), clearly better than the rule in 2024.
+- **Fact.** Both scores move with the line by similar amounts, and both put line-sensitive rows on their riskiest list about 7 to 9 times as often as the base rate.
+- **Inference.** Most misses on either list look planted on greenness, which fits detector misses, but box greenness mixes neighbouring fields and the not-green group is small, so this is not shown.
+- **What it changes:** nothing automatically. The served-model rule (`docs/preregistration-2026-11-01.md`) does not use stage R. Report wording: the dip rule predicts radar-missed seasons, not weak harvests, and a share of its riskiest blocks sit close to the detection line.
+
+## 2026-11-03 — Dashboard: Map tab with a 2D graph view and a 2D/3D switch
+
+No score or decision changed. The "3D map" tab is now "Map" (`#/map`), opening on a 2D view (`web/map2d.js`) with a 2D / 3D switch; `#/map3d` still opens the 3D view. The 2D view draws each block as a node at its real centre on a dark map of Kedah and Perlis, joined to its 3 nearest blocks within 3 km (blocks are about 1 km apart). From zoom 12.5 each block's plots appear, linked to it. Hovering a block lights its links and dims the rest. Colour and size follow the same five rank groups as the 3D view, with a ramp stepped for the dark background (`--d1`–`--d5`, checked for steady lightness on #0E1412); declined blocks carry a white ring, held-back blocks are hollow. State outline: Natural Earth 1:10m admin-1 (public domain), simplified, in `web/vendor/kedah_perlis.json`; geoBoundaries was not used because its OSM-derived outline is ODbL. Works with outside requests blocked. 81 tests pass; static site rebuilt.
+
+## 2026-11-05 — Dashboard: one decision from satellite + phone, with a simulated applicant per block
+
+**Asked:** one overview combining the satellite and phone parts; each case shows Part 1 (satellite) and Part 2 (phone); every
+applicant gets their own phone answers, assigned from the literature and tied to real data, with the decision shown transparently.
+
+**Answers (notebooks/mobile_applicants.py, src/canopy/mobile/applicants.py → data/mobile/applicants.json).** SIMULATED. One applicant per block (584).
+- Shares: Findex 2024, rural, bottom-40% income (FINDEX_MARGINALS). Cut by rank, so the draw matches them to within 0.001.
+- Nesting, from Findex (weighted, checked on the local profiles): no smartphone → activities 0, no data purchases, no mobile money (100%); never uses a phone → no smartphone (100%). Conditional shares inside each group are derived from the published shares alone.
+- Togetherness: one connectedness score drives all six answers. Loadings were fitted so the simulated weighted rank correlations match Findex's (RMSE 0.043). Loadings: smartphone 0.49, use 0.81, activities 0.54, data 0.46, mobile money 0.98, digital payment 0.76. Only these aggregates are stored. Largest pairwise gap in the kept draw: 0.165.
+- Link to the real record: connectedness = −r·z + noise. z is the block's standardised bad-season share over its labelled 2021–2025 seasons (2022-10-04 window excluded), pulled toward the mean with k = 2. r = 0.472 was chosen so that phone answers alone (mid fusion weights) sort past bad seasons at within-season AUC 0.68, the literature mid, averaged over 20 draws.
+- Draw kept: over draws 0–99 the AUC runs 0.637–0.724 (5–95%). The draw closest to 0.68 was kept (draw 35, AUC 0.680). Connectedness vs record: −0.42.
+- SIM in someone else's name: 17% (Findex con11), drawn with no link to the record and only for phone users. Draw 35: 103 of 540.
+- No Findex row or weight is served; `/api/mobile` adds answers and the SIM flag only.
+
+**Dashboard.**
+- Portfolio "Score with: Satellite + phone / Satellite only" switch (default with phone, remembered for the session), and a "Phone (simulated)" column.
+- `risk_rank` is the combined rank: logit(p) + Σ score_sd·w_mid·(answer − typical). The decline rule, to-do list, maps and colours all follow it; `sat_rank` keeps the satellite rank.
+- Case file: a "How the decision was made" chain (satellite rank → phone push → combined rank → rule), Part 1 = the existing steps 1–7, and Part 2 = the six answers with Findex shares and effects, the SIM check, "Why these answers" and "What this does not show".
+- Held-back blocks stay with a person; their answers are shown but not scored.
+- The Phone data tab was removed. The page lives on as "Try other answers" (`#/phone/<block>`), starting from the applicant's answers.
+
+**What it does at Top 5% (29 declines):** 568 of 574 ranks move. 13 of 29 declined blocks change (13 in, 13 out). Example: mada_0007 moves from satellite rank 96 to rank 14 (no phone). The mid weights move a block's score by about 0.9 SD of the satellite score, so phone answers often outweigh the satellite score near the cut-off. That is what the capacity study's fusion weights imply, not a measured fact.
+
+**Tests:** 82 pass (new: `test_simulated_applicants_follow_findex_and_its_nesting`). `data/site` rebuilt (44 MB). Uncommitted.
+
+## 2026-11-06 — Dashboard: the Portfolio as one page (layout C), How it's built as the experimental page
+
+Arielle picked layout C from a sampler of four (long page, map + side panel, workbench, one-at-a-time review).
+
+- **Two pages in the top bar.** Portfolio and How it's built. Map, Mid-season, Check a plot and the per-block tab are gone as tabs; their old addresses still work (#/map and #/map3d set the map view, #/season colours the map by this season, #/phone/<block> opens the What if page).
+- **Portfolio = workbench** (`web/workbench.js`). The dark 2D map (or the 3D map) spans the top with the to-review / declined / held-back counts over it; the decline rule and Score with sit in a strip under it; below, the queue (To do / All blocks) on the left and the overview or the open case on the right. Opening a case shrinks the map to a band, flies to the block and rings it (white column in 3D); Prev/Next and Mark reviewed walk the to-do list; Esc closes. The map, queue and rule persist between cases; only the right side is redrawn. Changing the rule restyles the map, recounts the queue and redraws the open case.
+- **Mid-season** is a "This season" colour option on the 2D map (still labelled archived example, experimental) with its explanation card in the overview. **Check a plot** opens in the right column (local only, as before).
+- **How it's built** has two pages: The pipeline (unchanged) and What if…, which replaces "Try other answers". What if adds a satellite part: make one part of the block's record typical, using the case file's step-5 figures (real model output, one part at a time, since the parts are not additive), combined with the block's phone answers. Its two boxes are Today and With these changes; it never changes the Portfolio.
+- `map2d.js` / `map3d.js` now build controllers (restyle, select, focus, resize, destroy) instead of whole pages. The map is no longer in the router's `maps` list, so it survives route changes inside the Portfolio. Wheel zoom on the 2D map needs Ctrl/⌘ (or a pinch) so the page scrolls normally; the 3D map uses MapLibre's cooperative gestures.
+- Checked in Chrome at 1440 and 390 px (no page errors, no horizontal scroll), the 3D view in headed Chrome, print (map, queue and strip hidden), the static site (no Check a plot button; case, season colour and What if load from saved files). 82 tests pass. Backup of the web folder before this change: scratchpad `bak_web_pre_C`.

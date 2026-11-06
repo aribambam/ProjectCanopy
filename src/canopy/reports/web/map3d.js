@@ -1,5 +1,5 @@
-/* "3D map": the scored blocks and plots as columns on satellite imagery and open terrain,
- * confined to the rice area. MapLibre GL (BSD-3) is loaded only when this tab opens. */
+/* The Portfolio map, 3D view: the scored blocks and plots as columns on satellite imagery and open terrain,
+ * confined to the rice area. MapLibre GL (BSD-3) is loaded only when the 3D view is first chosen. */
 
 const ML_BASE = "vendor/maplibre-gl";   /* 5.24.0, bundled so it works without the internet */
 const VIEW = {center:[100.36, 6.15], zoom:10.3, pitch:50, bearing:-15};
@@ -22,6 +22,12 @@ function loadMapLibre(){
     s.onerror = () => no(new Error("the 3D map library did not load; this tab needs an internet connection"));
     document.head.appendChild(s);
   });
+}
+
+/* Block ranks follow the Portfolio (with or without phone answers), not the satellite-only rank in /api/map3d. */
+function syncBlockRanks(D){
+  const by = Object.fromEntries(state.portfolio.plots.map(p => [p.plot, p.route === "auto" ? p.risk_rank : null]));
+  D.blocks.features.forEach(f => f.properties.rank = by[f.properties.plot] ?? null);
 }
 
 /* Colour and height per feature, from its rank among scored blocks or plots. */
@@ -55,7 +61,8 @@ function setLayer(which){
 
 /* A browser can drop the 3D graphics at any time. Without this the map is just a black box. */
 function showDrawProblem(show){
-  document.getElementById("m3-problem").hidden = !show;
+  const el = document.getElementById("m3-problem");
+  if (el) el.hidden = !show;
 }
 
 /* One drop can recover by itself. Repeated drops never do, so stop the map and leave the message up. */
@@ -66,47 +73,17 @@ function watchGraphics(map){
     showDrawProblem(true);
     if (++drops !== MAX_DROPS) return;
     m3.map = null;
-    maps = maps.filter(x => x !== map);
     setTimeout(() => { try { map.remove(); } catch (e) { /* its graphics are already gone */ } });
   });
 }
 
-async function renderMap3D(){
-  $app.innerHTML = `<p class="loading">Loading the 3D map…</p>`;
-  await loadMapLibre();
-  if (!m3.data) m3.data = await getJSON("/api/map3d");
+/* The Portfolio map, 3D view (2026-11-06): built into any element, with the same controller as the 2D view. */
+function buildMap3D(el){
   const D = m3.data;
-  $app.innerHTML = `
-    <section class="card map3d-card">
-      <div class="filters">
-        <div class="seg" role="group" aria-label="What to show">
-          <button type="button" class="segb" data-layer="blocks">Blocks</button>
-          <button type="button" class="segb" data-layer="plots">Plots</button>
-        </div>
-        <button type="button" class="btn" id="m3-reset">Reset view</button>
-      </div>
-      <div class="map3d-wrap">
-        <div id="map3d" class="map3d" role="application" aria-label="3D map of rice blocks. The Portfolio table lists the same blocks."></div>
-        <div id="m3-problem" class="map3d-problem" role="alert" hidden>
-          <b>The 3D map can't draw in this browser</b>
-          <p>Its graphics stopped working. Try restarting the browser, or open this page in Chrome.</p>
-          <div><button type="button" class="btn" id="m3-retry">Try again</button> <a class="btn" href="#/">See the Portfolio</a></div>
-        </div>
-      </div>
-      <div class="legend">
-        <span><span class="ramp"><b style="background:var(--r1)"></b><b style="background:var(--r2)"></b><b style="background:var(--r3)"></b><b style="background:var(--r4)"></b><b style="background:var(--r5)"></b></span>lower → higher risk rank</span>
-        <span>Height shows risk, not real height</span>
-        <span><i style="background:#c9ced0"></i>held back or no score</span>
-      </div>
-      <p class="note">Drag to move, right-drag to tilt, scroll to zoom. Click a block or plot for its case file.</p>
-    </section>`;
-
-  document.getElementById("m3-retry").addEventListener("click", route);
-
   let map;
   try {
     map = new maplibregl.Map({
-      container:"map3d", ...VIEW, maxPitch:75, minZoom:9.2, maxZoom:17.5,
+      container:el, ...VIEW, maxPitch:75, minZoom:9.2, maxZoom:17.5, cooperativeGestures:true,
       maxBounds:[[D.bounds[0], D.bounds[1]], [D.bounds[2], D.bounds[3]]],
       attributionControl:{compact:true},
       style:{version:8,
@@ -122,13 +99,15 @@ async function renderMap3D(){
   } catch (e) {
     m3.map = null;
     showDrawProblem(true);
-    return;
+    return null;
   }
   m3.map = map;
-  maps.push(map);
   watchGraphics(map);
-  map.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-right");
+  map.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "bottom-right");
 
+  let selected = null;
+  const colour = () => selected ? ["case", ["==", ["get", "plot"], selected], "#FFFFFF", ["get", "c"]] : ["get", "c"];
+  const ready = () => map.style && map.getLayer && map.getLayer("blocks");
   map.on("load", () => {
     map.addSource("outside", {type:"geojson", data:D.outside});
     map.addLayer({id:"outside", type:"fill", source:"outside", paint:{"fill-color":"#0e1613", "fill-opacity":.68}});
@@ -138,6 +117,7 @@ async function renderMap3D(){
       "fill-extrusion-color":["get", "c"], "fill-extrusion-height":["get", "h"], "fill-extrusion-opacity":.92}});
     map.addLayer(column("blocks"));
     map.addLayer(column("plots"));
+    map.setPaintProperty("blocks", "fill-extrusion-color", colour());
     setLayer(m3.layer);
 
     const tip = new maplibregl.Popup({closeButton:false, closeOnClick:false, offset:8, className:"m3-tip"});
@@ -157,8 +137,28 @@ async function renderMap3D(){
     const now = map.getZoom() >= PLOTS_FROM_ZOOM;
     if (now !== close) { close = now; setLayer(now ? "plots" : "blocks"); }
   });
-
-  document.querySelectorAll("[data-layer]").forEach(b => b.addEventListener("click", () => setLayer(b.dataset.layer)));
-  setLayer(m3.layer);
-  document.getElementById("m3-reset").addEventListener("click", () => { if (m3.map) m3.map.easeTo({...VIEW, duration:900}); });
+  const centre = name => {
+    const f = D.blocks.features.find(b => b.properties.plot === name);
+    if (!f) return null;
+    const c = m2Centre(f.geometry);
+    return [c[1], c[0]];
+  };
+  return {
+    kind:"3d", map,
+    fit: () => selected && centre(selected) ? map.flyTo({center:centre(selected), zoom:13.2, pitch:55, duration:900}) : map.easeTo({...VIEW, duration:900}),
+    restyle(){
+      syncBlockRanks(D);
+      if (ready()) map.getSource("blocks").setData(styled(D.blocks, "blocks", state.portfolio.n_scored));
+    },
+    select(name){
+      selected = name && centre(name) ? name : null;
+      const apply = () => map.setPaintProperty("blocks", "fill-extrusion-color", colour());
+      ready() ? apply() : map.once("load", apply);
+      if (selected) map.flyTo({center:centre(selected), zoom:Math.max(map.getZoom(), 13.2), pitch:55, duration:900});
+      else map.easeTo({...VIEW, duration:900});
+    },
+    focus(){},
+    resize(){ map.resize(); },
+    destroy(){ m3.map = null; try { map.remove(); } catch (e) { /* graphics already gone */ } },
+  };
 }

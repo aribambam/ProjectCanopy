@@ -1,9 +1,10 @@
 /* Project Canopy — lender view (dashboard v2).
- * Read-only. Two views: the portfolio, and a step-by-step case file per field
- * that walks from satellite observation to decision. Plain JS + inline SVG;
- * Leaflet only for the maps. */
+ * Read-only. Two pages: the Portfolio, one page with the map, the queue and each block's case file
+ * (workbench.js), and How it's built, the experimental page. Plain JS + inline SVG; Leaflet and MapLibre for maps. */
 
-const $app = document.getElementById("app");
+const $root = document.getElementById("app");
+/* Where a view draws: the Portfolio's right-hand column while it is open, otherwise the whole page. */
+let $app = $root;
 const SVGNS = "http://www.w3.org/2000/svg";
 
 /* ---------- plain-language vocabulary ---------- */
@@ -72,30 +73,6 @@ function setReviewed(name, on){
   on ? r.add(name) : r.delete(name);
   try { localStorage.setItem(REVIEWED_KEY, JSON.stringify([...r])); } catch(e){}
 }
-function renderTodo(){
-  const q = todoQueue(), done = reviewed(), left = q.filter(p => !done.has(p.plot));
-  document.getElementById("todo-title").textContent = q.length === 0 ? "Nothing to review" : left.length ? `${left.length} block${left.length === 1 ? "" : "s"} to review` : "All reviewed";
-  document.getElementById("todo-go").innerHTML = left.length
-    ? `<a class="btn primary" href="#/field/${left[0].plot}">${left.length === q.length ? "Start" : "Continue"}: ${left[0].plot} ›</a>` : "";
-  document.getElementById("todo-list").innerHTML = TODO_GROUPS.map(([g, title, what]) => {
-    const rows = q.filter(p => todoGroup(p) === g);
-    if (!rows.length) return "";
-    const open = rows.filter(p => !done.has(p.plot)).length;
-    return `<h3 class="todo-h">${title} <span class="todo-n">${open}</span> <span class="sub">${what}</span></h3>` + rows.map(p => {
-      const f = standsOut(p), isDone = done.has(p.plot);
-      return `<a class="todo-row${isDone ? " done" : ""}" href="#/field/${p.plot}" data-plot="${p.plot}">
-        <span class="mono">${p.plot}</span>
-        <span class="todo-why">${esc(g === "held" ? f.d : factHTMLPlain(f))}</span>
-        <span class="sub">${isDone ? "Reviewed" : p.risk_rank != null ? `Rank ${p.risk_rank}` : ""}</span></a>`;
-    }).join("");
-  }).join("") + (done.size ? `<button type="button" class="linkish" id="todo-clear">Clear reviewed</button>` : "");
-  const clear = document.getElementById("todo-clear");
-  if (clear) clear.addEventListener("click", () => { try { localStorage.removeItem(REVIEWED_KEY); } catch(e){} renderTodo(); });
-  document.querySelectorAll(".todo-row").forEach(a => {
-    a.addEventListener("mouseenter", () => { const m = markerById[a.dataset.plot]; if (m) m.mk.openTooltip(); });
-    a.addEventListener("mouseleave", () => { const m = markerById[a.dataset.plot]; if (m) m.mk.closeTooltip(); });
-  });
-}
 const factHTMLPlain = f => f.t === "Season record incomplete" ? f.d[0].toUpperCase() + f.d.slice(1) : f.d ? `${f.t}, ${f.d}` : f.t;
 /* Previous / next through the to-do list, on the case file of a block that is in it. */
 function queueBar(name){
@@ -130,10 +107,32 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":
 /* ---------- state ---------- */
 /* Decline presets: approval share and label. Top 5% is the share the hold-out test used. */
 const POLICIES = [[1, "None"], [0.95, "Top 5%"], [0.90, "Elevated"], [0.70, "Elevated + Moderate"]];
-const state = {portfolio:null, approval:null, filter:"all", sort:{key:"risk_rank", dir:1}, q:"", page:0};
+const state = {portfolio:null, approval:null, withPhone:true, filter:"all", sort:{key:"risk_rank", dir:1}, q:"", page:0};
 const PAGE = 25;
-function loadPref(){ try { const v = parseFloat(sessionStorage.getItem("canopy.approval")); if (v >= 0.5 && v <= 1) state.approval = v; } catch(e){} }
-function savePref(){ try { sessionStorage.setItem("canopy.approval", String(state.approval)); } catch(e){} }
+function loadPref(){ try {
+  const v = parseFloat(sessionStorage.getItem("canopy.approval")); if (v >= 0.5 && v <= 1) state.approval = v;
+  if (sessionStorage.getItem("canopy.phone") === "0") state.withPhone = false;
+} catch(e){} }
+function savePref(){ try { sessionStorage.setItem("canopy.approval", String(state.approval)); sessionStorage.setItem("canopy.phone", state.withPhone ? "1" : "0"); } catch(e){} }
+
+/* ---------- one decision from both parts (2026-11-05) ----------
+ * Part 1, satellite: the served model's score (sat_rank). Part 2, phone: each block's simulated applicant's
+ * answers push that score up or down (phone.js). risk_rank is the combined rank when phone data is on, and
+ * every view that ranks, colours or decides reads risk_rank. Held-back blocks get no score from either part. */
+const phoneOn = () => !!(state.withPhone && phone.data && phone.data.applicants);
+function applyPhone(){
+  const scored = state.portfolio.plots.filter(p => p.route === "auto");
+  scored.forEach(p => {
+    if (p.sat_rank == null) p.sat_rank = p.risk_rank;
+    const a = applicant(p.plot);
+    p.phone_shift = a && phone.data ? phoneShiftFor(a, PHONE_DECISION_LEVEL) : null;
+    p.L = logit(p.p_distress) + (phoneOn() && p.phone_shift != null ? p.phone_shift : 0);
+  });
+  [...scored].sort((a, b) => (b.L - a.L) || (a.sat_rank - b.sat_rank)).forEach((p, i) => p.risk_rank = i + 1);
+}
+const phoneTag = v => v == null ? "–" : phoneTypical(v) ? `<span class="sub">About typical</span>`
+  : `<span class="tag ${v > 0 ? "up" : "down"}">${v > 0 ? "Raises risk" : "Lowers risk"}</span>`;
+const movedText = m => m === 0 ? "Same rank" : `${Math.abs(m)} place${Math.abs(m) === 1 ? "" : "s"} ${m > 0 ? "riskier" : "safer"}`;
 
 /* The online version has no server: each answer was saved as a file by reports/export_site.py. */
 async function getJSON(url){
@@ -181,43 +180,41 @@ function rankColour(rank, n){
 }
 
 /* ---------- router ---------- */
-let maps = [];
+let maps = [];   /* maps inside a case or page; the Portfolio's big map is kept separately (wb.hero) */
+let routeTok = 0;
 function clearMaps(){ maps.forEach(m => m.remove()); maps = []; if (typeof draw !== "undefined") draw = null; }
+function setNav(view){
+  document.querySelectorAll(".tabs a").forEach(a => a.dataset.view === view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+}
 async function route(){
+  routeTok++;
   clearMaps();
   const h = location.hash || "#/";
   const m = h.match(/^#\/field\/(.+)$/);
-  const hw = h.match(/^#\/how\/(.+)$/);
+  const hw = h.match(/^#\/how\/([^/]+)(\/whatif)?$/);
   const hp = h.match(/^#\/phone(?:\/(.+))?$/);
-  document.querySelectorAll(".tabs a").forEach(a => a.removeAttribute("aria-current"));
   try {
     if (!state.portfolio){
       state.portfolio = await getJSON("/api/portfolio");
       if (state.approval == null) state.approval = state.portfolio.default_approval_rate ?? 0.97;
+      try { phone.data = await getJSON("/api/mobile"); } catch(e){ phone.data = null; }
+      applyPhone();
     }
-    if (h === "#/map3d"){
-      document.querySelector('[data-view="map3d"]').setAttribute("aria-current", "page");
-      await renderMap3D();
-    } else if (h === "#/plot"){
-      document.querySelector('[data-view="plot"]').setAttribute("aria-current", "page");
-      await renderCheckPlot();
-    } else if (hp){
-      document.querySelector('[data-view="phone"]').setAttribute("aria-current", "page");
-      await renderPhone(hp[1] ? decodeURIComponent(hp[1]) : null);
-    } else if (h === "#/season"){
-      document.querySelector('[data-view="season"]').setAttribute("aria-current", "page");
-      await renderSeason();
-    } else if (hw){
-      document.querySelector('[data-view="how"]').setAttribute("aria-current", "page");
-      await renderHow(decodeURIComponent(hw[1]));
-    } else if (m){
-      const tab = document.getElementById("tab-field");
-      tab.hidden = false; tab.href = h; tab.textContent = "Block " + decodeURIComponent(m[1]);
-      tab.setAttribute("aria-current", "page");
-      await renderCase(decodeURIComponent(m[1]));
+    /* Older addresses: the Map, Mid-season and Phone data tabs are now part of the two pages. */
+    if (h === "#/map" || h === "#/map3d" || h === "#/season"){
+      if (h === "#/season") wb.colour = "season"; else wb.view = h === "#/map" ? "2d" : "3d";
+      wbSavePref(); wbTeardown(); location.replace("#/"); return;
+    }
+    if (hp){ location.replace(`#/how/${encodeURIComponent(hp[1] || defaultWhatIf())}/whatif`); return; }
+    if (hw){
+      wbTeardown(); setNav("how");
+      const name = decodeURIComponent(hw[1]);
+      await (hw[2] ? renderWhatIf(name) : renderHow(name));
     } else {
-      document.querySelector('[data-view="portfolio"]').setAttribute("aria-current", "page");
-      renderPortfolio();
+      setNav("portfolio");
+      if (m) await workbench("case", decodeURIComponent(m[1]));
+      else if (h === "#/plot") await workbench("plot");
+      else await workbench("overview");
     }
     window.scrollTo(0, 0);
   } catch (e){
@@ -228,95 +225,22 @@ window.addEventListener("hashchange", route);
 /* Printing shows the whole case file: closed sections open for paper and close again afterwards. */
 window.addEventListener("beforeprint", () => document.querySelectorAll("details:not([open])").forEach(d => { d.dataset.printOpened = "1"; d.open = true; }));
 window.addEventListener("afterprint", () => document.querySelectorAll("details[data-print-opened]").forEach(d => { delete d.dataset.printOpened; d.open = false; }));
-if (window.CANOPY_STATIC) document.querySelector('[data-view="plot"]').hidden = true;
 
-/* ---------- portfolio ---------- */
-function renderPortfolio(){
-  const P = state.portfolio;
-  $app.innerHTML = `
-    <div class="intro">
-      <h1 id="todo-title"></h1>
-    </div>
-    <div class="split todo-split">
-      <section class="card todo">
-        <div class="todo-top"><h2>To do</h2><span id="todo-go"></span></div>
-        <div class="todo-list" id="todo-list"></div>
-      </section>
-      <section class="card">
-        <h2>Where the blocks are</h2>
-        <p class="sub">Darker = riskier. Outlined = declined.</p>
-        <div class="map" id="pmap"></div>
-        <div class="legend">
-          <span><span class="ramp"><b style="background:var(--r1)"></b><b style="background:var(--r2)"></b><b style="background:var(--r3)"></b><b style="background:var(--r4)"></b><b style="background:var(--r5)"></b></span>lower → higher risk rank</span>
-          <span><i class="ring"></i>held back</span>
-        </div>
-      </section>
-    </div>
-    <section class="card policy">
-        <h2>Decline</h2>
-        <div class="seg" role="group" aria-label="Which blocks to decline">
-          ${POLICIES.map(([v, t]) => `<button type="button" class="segb" data-ap="${v}">${t}</button>`).join("")}
-        </div>
-        <div id="hist"></div>
-        <details class="more"><summary>Custom cut-off</summary>
-          <div class="slider-row">
-            <label for="approval">Approve the safest <span class="val" id="approval-val"></span></label>
-            <input type="range" id="approval" min="50" max="100" step="1">
-          </div>
-        </details>
-        <details class="more"><summary>How this tested</summary><p class="note">${P.holdout_policy ? `Tested on past seasons${P.holdout_policy.runs > 1 ? ` (${P.holdout_policy.runs} runs each)` : ""}: declining the riskiest ${Math.round(P.holdout_policy.declined_share * 100)}% of scored blocks within a season caught about ${Object.values(P.holdout_policy.caught).map(v => Math.round(v * 100) + "%").join(" and ")} of bad seasons (2024 and 2025), against ${Math.round(P.holdout_policy.declined_share * 100)}% by chance. Under the placeholder loan economics that was ${Object.values(P.holdout_policy.profit_lift).every(v => v > 0) ? "profitable" : "not reliably profitable"}. ` : ""}A risk band, not a precise ordering: individual ranks move between re-runs. ${dipServed() ? "This is a fixed rule with no training. It tied the neural network in testing." : "The model ties a simple rule and has no independent support yet."} See <a href="#/how/mada_0086">How it's built</a>.</p></details>
-    </section>
-    <section class="card">
-      <h2>All blocks</h2>
-      <div class="filters" role="group" aria-label="Filter blocks">
-        <button class="chip" data-f="all">All ${P.n_plots}</button>
-        <button class="chip" data-f="decline">Declined</button>
-        <button class="chip" data-f="approve">Approved</button>
-        <button class="chip" data-f="review">Held back</button>
-        <input type="search" id="q" class="search" placeholder="Search block, e.g. mada_0241" aria-label="Search blocks" autocomplete="off">
-      </div>
-      <div class="tbl-wrap"><table>
-        <thead><tr>
-          <th><button data-k="risk_rank">Risk rank</button></th>
-          <th><button data-k="plot">Block</button></th>
-          <th>Decision</th>
-          <th>What stands out</th>
-          <th><button data-k="risk_rank">Risk band</button></th>
-        </tr></thead>
-        <tbody id="rows"></tbody>
-      </table></div>
-      <div class="pager" id="pager"></div>
-    </section>`;
-
-  const slider = document.getElementById("approval");
-  slider.value = Math.round(state.approval * 100);  // slider steps are whole percents
-  slider.addEventListener("input", () => { state.approval = slider.value / 100; savePref(); updatePolicy(); });
-  document.querySelectorAll("[data-ap]").forEach(b => b.addEventListener("click", () => {
-    state.approval = +b.dataset.ap; slider.value = Math.round(state.approval * 100); savePref(); updatePolicy();
-  }));
-  document.querySelectorAll(".chip[data-f]").forEach(b => b.addEventListener("click", () => { state.filter = b.dataset.f; state.page = 0; renderRows(); }));
-  const q = document.getElementById("q");
-  q.value = state.q;
-  q.addEventListener("input", () => { state.q = q.value; state.page = 0; renderRows(); });
-  document.querySelectorAll("th button").forEach(b => b.addEventListener("click", () => {
-    const k = b.dataset.k;
-    state.sort = {key:k, dir: state.sort.key === k ? -state.sort.dir : 1};
-    state.page = 0;
-    renderRows();
-  }));
-  drawPortfolioMap();
-  updatePolicy();
+/* ---------- decline rule ---------- */
+function updatePolicyButtons(){
+  document.querySelectorAll("[data-ap]").forEach(b => b.setAttribute("aria-pressed", String(Math.abs(+b.dataset.ap - state.approval) < 1e-9)));
+  document.querySelectorAll("[data-ph]").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.ph === "1") === phoneOn())));
 }
-
 function updatePolicy(){
   const P = state.portfolio, nd = nDeclined();
-  document.getElementById("approval-val").textContent = Math.round(state.approval * 100) + "%";
-  const scored = P.plots.filter(p => p.route === "auto");
-  document.querySelectorAll("[data-ap]").forEach(b => b.setAttribute("aria-pressed", String(Math.abs(+b.dataset.ap - state.approval) < 1e-9)));
-  drawPolicyBar(scored.length, nd);
-  renderRows();
-  restyleMap();
-  renderTodo();
+  updatePolicyButtons();
+  const val = document.getElementById("approval-val"), slider = document.getElementById("approval");
+  if (val) val.textContent = Math.round(state.approval * 100) + "%";
+  if (slider) slider.value = Math.round(state.approval * 100);
+  if (document.getElementById("hist")) drawPolicyBar(P.plots.filter(p => p.route === "auto").length, nd);
+  wbFigs();
+  wbQueue();
+  if (wb.hero) wb.hero.restyle();
 }
 
 function drawPolicyBar(n, nd){
@@ -329,45 +253,8 @@ function drawPolicyBar(n, nd){
     s += `<text x="${x((a + b) / 2 * n)}" y="44" text-anchor="middle">${t}</text>`);
   s += `<text x="${l}" y="60">rank 1 (riskiest)</text><text x="${W - r}" y="60" text-anchor="end">rank ${n}</text></svg>`;
   const rates = ["Elevated", "Moderate", "Low"].map(t => [t, bandRate(t)]).filter(([, k]) => k != null);
-  s += `<p class="note">Blocks in risk order; red is declined.${rates.length ? ` Bad-season rate in testing: ${rates.map(([t, k]) => `${t} ~${k}%`).join(", ")}.` : ""}</p>`;
+  s += `<p class="note">Blocks in risk order; red is declined.${rates.length ? ` Bad-season rate in testing${phoneOn() ? " (satellite alone)" : ""}: ${rates.map(([t, k]) => `${t} ~${k}%`).join(", ")}.` : ""}</p>`;
   document.getElementById("hist").innerHTML = s;
-}
-
-function renderRows(){
-  const P = state.portfolio;
-  let rows = P.plots.map(p => ({...p, decision: decisionFor(p)}));
-  const count = f => f === "all" ? rows.length : rows.filter(p => p.decision === f).length;
-  document.querySelectorAll(".chip[data-f]").forEach(b => {
-    b.setAttribute("aria-pressed", String(b.dataset.f === state.filter));
-    b.textContent = `${{all:"All", decline:"Declined", approve:"Approved", review:"Held back"}[b.dataset.f]} ${count(b.dataset.f)}`;
-  });
-  if (state.filter !== "all") rows = rows.filter(p => p.decision === state.filter);
-  rows = rows.filter(p => matchesQuery(p.plot, state.q));
-  const {key, dir} = state.sort;
-  rows.sort((a, b) => {
-    const av = a[key], bv = b[key];
-    if (av == null && bv == null) return a.plot.localeCompare(b.plot);
-    if (av == null) return 1; if (bv == null) return -1;
-    return (av > bv ? 1 : av < bv ? -1 : 0) * (key === "p_distress" ? -dir : dir);
-  });
-  const shown = pageSlice(rows, state.page);
-  state.page = shown.page;
-  drawPager("pager", rows.length, shown.page, pg => { state.page = pg; renderRows(); });
-  document.getElementById("rows").innerHTML = shown.rows.map(p => {
-    const reason = factHTML(standsOut(p));
-    const sw = p.route === "auto" ? `<span class="swatch" style="background:${rankColour(p.risk_rank, P.n_scored)}"></span> ` : "";
-    return `<tr tabindex="0" data-plot="${p.plot}">
-      <td class="num">${p.risk_rank != null ? sw + p.risk_rank + " <span class='sub'>of " + P.n_scored + "</span>" : "–"}</td>
-      <td class="mono">${p.plot}${p.worked_example ? ' <span class="sub">· worked example</span>' : ""}</td>
-      <td>${decisionPill(p.decision)}</td>
-      <td>${reason}</td>
-      <td>${p.risk_rank != null ? band(p.risk_rank, P.n_scored).t : "–"}</td></tr>`;
-  }).join("") || `<tr><td colspan="5" class="sub">No blocks match this filter.</td></tr>`;
-  document.querySelectorAll("#rows tr[data-plot]").forEach(tr => {
-    const go = () => location.hash = "#/field/" + tr.dataset.plot;
-    tr.addEventListener("click", go);
-    tr.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
-  });
 }
 
 /* ---------- table search and paging (portfolio and this-season lists) ---------- */
@@ -389,7 +276,6 @@ function drawPager(id, n, page, go){
 /* ---------- maps ---------- */
 const TILE_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 const TILE_ATTR = "Imagery © Esri, Maxar, Earthstar Geographics";
-let markerById = {};
 function newMap(id, opts){
   if (typeof L === "undefined"){
     document.getElementById(id).innerHTML = `<div class="map-fallback">The map needs an internet connection to load. Everything else on this page works offline.</div>`;
@@ -400,37 +286,6 @@ function newMap(id, opts){
   maps.push(m);
   return m;
 }
-function drawPortfolioMap(){
-  const P = state.portfolio;
-  const m = newMap("pmap");
-  if (!m) return;
-  markerById = {};
-  const pts = P.plots.filter(p => p.lat != null);
-  pts.forEach(p => {
-    const mk = L.circleMarker([p.lat, p.lon], {radius:6, weight:1.5}).addTo(m);
-    mk.bindTooltip(() => {
-      const d = decisionFor(p);
-      return p.route === "auto"
-        ? `<b>${p.plot}</b><br>Risk rank ${p.risk_rank} of ${P.n_scored} · ${band(p.risk_rank, P.n_scored).t}<br>${{approve:"Approve",decline:"Decline"}[d]}`
-        : `<b>${p.plot}</b><br>Held back for review`;
-    });
-    mk.on("click", () => location.hash = "#/field/" + p.plot);
-    markerById[p.plot] = {mk, p};
-  });
-  m.fitBounds(L.latLngBounds(pts.map(p => [p.lat, p.lon])), {padding:[16,16]});
-  restyleMap();
-}
-function restyleMap(){
-  const P = state.portfolio;
-  Object.values(markerById).forEach(({mk, p}) => {
-    if (p.route !== "auto"){ mk.setStyle({color:"#ffffff", fillOpacity:0, opacity:.9, weight:1.5, radius:5}); return; }
-    const d = decisionFor(p);
-    mk.setStyle({fillColor:rankColour(p.risk_rank, P.n_scored), fillOpacity:.95,
-      color: d === "decline" ? "#111" : "#ffffff", weight: d === "decline" ? 3 : 1, opacity:1, radius: d === "decline" ? 8 : 6});
-    if (d === "decline") mk.bringToFront();
-  });
-}
-
 /* ---------- case file ---------- */
 let radarX = null;
 
@@ -513,52 +368,109 @@ function seasonNote(c, date){
   if (h.excluded_from_training) return " · in a season left out of training";
   return h.distress ? ` · <span style="color:var(--bad)">recorded as a bad season (${h.reasons.map(r => REASONS[r] || r).join(", ")})</span>` : " · recorded as a normal season";
 }
+/* The decision as a chain: satellite rank, the phone answers' push, the combined rank, the rule. */
+function decisionChain(p, d){
+  const n = state.portfolio.n_scored, nd = nDeclined(), on = phoneOn();
+  const jump = (id, t) => `<button type="button" class="linkish jump" data-jump="${id}">${t} ↓</button>`;
+  const step = (q, a, dd) => `<li><span class="q">${q}</span><span class="a">${a}</span><span class="d">${dd}</span></li>`;
+  if (p.route !== "auto") return `<section class="card chain"><h2>How the decision was made</h2><ol class="chain-steps">
+    ${step("Satellite", "No score", `${esc(heldShort(p.route_reasons))}. ${jump("part1", "Part 1")}`)}
+    ${step("Phone <i>(simulated)</i>", "Not scored", `Answers shown for the reviewer. ${jump("part2", "Part 2")}`)}
+    ${step("Rule", decisionPill(d), "Held-back blocks go to a person. No risk figure is produced.")}
+  </ol></section>`;
+  return `<section class="card chain"><h2>How the decision was made</h2><ol class="chain-steps">
+    ${step("Satellite", `Rank ${p.sat_rank} <span class="sub">of ${n}</span>`, `${band(p.sat_rank, n).t}. ${jump("part1", "Part 1")}`)}
+    ${step("Phone <i>(simulated)</i>", on ? phoneTag(p.phone_shift) : `<span class="sub">Not used</span>`, `${on ? movedText(p.sat_rank - p.risk_rank) : "Switched off above"}. ${jump("part2", "Part 2")}`)}
+    ${on ? step("Combined", `Rank ${p.risk_rank} <span class="sub">of ${n}</span>`, band(p.risk_rank, n).t) : ""}
+    ${step("Rule", decisionPill(d), `Decline the riskiest ${Math.round((1 - state.approval) * 100)}% (${nd} blocks).`)}
+  </ol></section>`;
+}
+const phoneEffectLine = p => phoneTypical(p.phone_shift) ? `About typical answers: ${movedText(p.sat_rank - p.risk_rank).toLowerCase()}`
+  : `Together the answers ${p.phone_shift > 0 ? "raise" : "lower"} risk: ${movedText(p.sat_rank - p.risk_rank).toLowerCase()}`;
+
+/* Part 2: this applicant's six answers, what each did, and why the answers came out this way. */
+function phonePart(c, app, parts, scored){
+  if (!app) return `<section class="card"><p class="note">No simulated answers for this block. Run <code>notebooks/mobile_applicants.py</code>.</p></section>`;
+  const S = phone.data.shares, A = phone.data.applicant_draw || {}, used = phoneOn() && scored;
+  const maxV = Math.max(...parts.map(x => Math.abs(x.v)), 1e-9);
+  const seasons = c.history.filter(h => !h.excluded_from_training), bad = seasons.filter(h => h.distress).length;
+  const rows = parts.map(({q, v}) => `
+    <span class="ph-pn">${esc(q.q)}: <b>${esc(answerText(q, app))}</b></span>
+    <span class="sub">${Math.round((S[q.f][app[q.f]] || 0) * 100)}% give this</span>
+    ${!used ? "<span></span><span></span>" : phoneTypical(v) ? `<span class="sub">About typical</span><span class="ph-bar ph-none"></span>`
+      : `<span>${phoneTag(v)}</span><span class="ph-bar"><i style="width:${Math.abs(v) / maxV * 100}%;background:var(${v > 0 ? "--up" : "--down"})"></i></span>`}`).join("");
+  return `<section class="card phone-part">
+    <div class="ph-case${used ? "" : " no-effect"}">${rows}</div>
+    <div class="check"><span class="ck ${app.sim_other ? "warn" : "ok"}"></span><div>
+      <b>SIM ${app.sim_other ? "registered to someone else" : app.phone_use_frequency === 0 ? "none: no phone" : "in the applicant's own name"}</b>
+      ${app.sim_other ? `<span class="sub">The answers may describe another person. 17% of rural, low-income phone owners in Malaysia are in this position (Findex 2024). Worth asking about in a review; it does not change the decision.</span>` : ""}</div></div>
+    <p class="note">% = share of rural, low-income Malaysian adults giving that answer (Global Findex 2024).${scored ? ` <a href="#/how/${encodeURIComponent(c.plot)}/whatif">Try other answers</a>` : ""}</p>
+    <details class="more"><summary>Why these answers</summary><ol class="steps-mini">
+      <li><b>How common each answer is.</b> Answers are drawn in the shares that rural, low-income Malaysian adults gave in Global Findex 2024 (the % above). Across all ${Object.keys(phone.data.applicants).length} applicants the shares match Findex to within a percentage point.</li>
+      <li><b>Which answers go together.</b> One connectedness score drives all six answers, fitted so they go together as they do among Findex respondents. As in Findex, no smartphone means no phone activities, no data purchases and no mobile money.</li>
+      <li><b>The link to this block's record.</b> ${seasons.length ? `This block had ${bad} bad season${bad === 1 ? "" : "s"} out of ${seasons.length} on record (Part 1, step 2).` : ""} The connectedness score leans on that record, at a strength set so that, across all applicants, phone answers alone sort past bad seasons about as well as phone data predicted loan default in other countries' studies (AUC ${A.phone_only_auc_target ?? "0.68"}, the middle of 0.60–0.76). A worse record makes less connected answers more likely, not certain.</li>
+      <li><b>SIMs in someone else's name.</b> About 17% of rural, low-income phone owners (Findex 2024). Their answers are drawn with no link to the record.</li>
+      <li><b>Assumed:</b> that less connected answers go with more bad seasons. No Malaysian farmer data confirms it.</li>
+    </ol></details>
+    <details class="more"><summary>What this does not show</summary><ul class="steps-mini">
+      <li>No farmer's phone data has been scored. These answers are made up, in realistic proportions, to show how the system would decide.</li>
+      <li>Other countries' studies predicted loan default, not missed seasons, and none were of farmers.</li>
+      <li>Because the answers lean on the block's own record, they partly repeat what the satellite already saw.</li>
+      <li>Less connected answers raise risk. In Findex those come more often from older and less-schooled adults, so this would weigh more heavily on them.</li>
+    </ul></details>
+  </section>`;
+}
+
+/* Case files are read-only for a run, so each is fetched once. */
+const caseCache = {};
+async function getCase(name){
+  return caseCache[name] || (caseCache[name] = await getJSON(`/api/plots/${encodeURIComponent(name)}/case`));
+}
 async function renderCase(name){
-  $app.innerHTML = `<p class="loading">Loading block ${esc(name)}…</p>`;
-  const c = await getJSON(`/api/plots/${encodeURIComponent(name)}/case`);
+  const tok = routeTok;
+  if (!caseCache[name]) $app.innerHTML = `<p class="loading">Loading block ${esc(name)}…</p>`;
+  const c = await getCase(name);
+  if (tok !== routeTok) return;   /* the lender has already moved on */
   const P = state.portfolio;
   const scored = c.route === "auto";
-  const d = decisionFor(P.plots.find(p => p.plot === name));
+  const pp = P.plots.find(p => p.plot === name);
+  const d = decisionFor(pp);
+  const app = applicant(name), parts = app ? phonePartsFor(app) : [];
+  const topPhone = phoneOn() && scored ? [...parts].filter(x => !phoneTypical(x.v)).sort((a, b) => Math.abs(b.v) - Math.abs(a.v))[0] : null;
   const lastObs = c.radar.length ? c.radar.map(r => r.date).sort().pop() : null;
   const topShap = scored ? [...c.contributions].filter(s => !isConstant(c, s.feature)).sort((a,b) => Math.abs(b.logodds) - Math.abs(a.logodds)).slice(0, 2) : [];
 
   const answers = scored ? `
-    <div class="answers">
-      <div class="answer"><span class="q">Score</span>
-        <span class="a">Rank ${c.risk_rank} of ${c.n_scored}</span>
-        <span class="d">${bandText(c.risk_rank, c.n_scored)}.${bandRateText(band(c.risk_rank, c.n_scored).t)}</span></div>
+    ${decisionChain(pp, d)}
+    <div class="answers two">
       <div class="answer"><span class="q">Why</span>
-        <span class="reasons">${topShap.map(s => `<span>${reasonHTML(s.feature, s.logodds)}</span>`).join("")}${dipServed() ? "" : `<span><span class="tag">Measured</span> ${factHTML(dipFact(c.dip_pct))}</span>`}</span></div>
+        <span class="reasons">${topShap.map(s => `<span>${reasonHTML(s.feature, s.logodds)}</span>`).join("")}${dipServed() ? "" : `<span><span class="tag">Measured</span> ${factHTML(dipFact(c.dip_pct))}</span>`}${topPhone ? `<span>${phoneTag(topPhone.v)} ${esc(topPhone.q.q)}: ${esc(answerText(topPhone.q, app))} <span class="sub">phone, simulated</span></span>` : ""}</span></div>
       <div class="answer"><span class="q">How far to trust it</span>
         <span class="a">Best at unplanted seasons</span>
-        <span class="d">Weak on poor harvests. Not checked against repayment. ${c.n_canonical_events} seasons on record.</span></div>
+        <span class="d">Weak on poor harvests. Not checked against repayment. ${c.n_canonical_events} seasons on record.${phoneOn() ? " Phone answers are simulated." : ""}</span></div>
     </div>` : `
-    <div class="answers">
-      <div class="answer"><span class="q">Score</span><span class="a">No score</span>
-        <span class="d">Too little history, or no planting in the last two seasons.</span></div>
-      <div class="answer"><span class="q">Why</span><span class="a">Held back</span>
-        <span class="d">${esc(c.route_reasons)}.</span></div>
-      <div class="answer"><span class="q">Next</span><span class="a">A person reviews it</span>
-        <span class="d">No risk figure is produced for this block.</span></div>
-    </div>`;
+    ${decisionChain(pp, d)}`;
 
   const record = scored && c.record ? `
     <div class="alert"><b>Season record incomplete.</b> No seasons found ${gapSpan(c.record)}. ${c.record.dips
       ? "The radar still dips in that stretch, so seasons may have been missed."
       : "The radar shows no dips there either, so it may not have been planted."}${d === "decline" ? " Check step 2 before acting on this decline." : ""}</div>` : "";
 
+  const banner = await seasonBanner(name);
+  if (tok !== routeTok) return;
   $app.innerHTML = `
-    <a class="back" href="#/">← Back to portfolio</a>
-    ${queueBar(name)}
     <div class="case-head">
       <div class="intro">
-        <h1>Block <span class="mono">${esc(c.plot)}</span></h1>
+        <h1>Block <span class="mono">${esc(c.plot)}</span> ${decisionPill(d)}</h1>
       </div>
-      <div class="case-act">${decisionPill(d)}${scored ? `<a class="chip" href="#/phone/${encodeURIComponent(c.plot)}">Add phone answers</a>` : ""}</div>
+      <div class="case-act"><a class="btn" href="#/" title="Close (Esc)">✕ Close</a></div>
     </div>
+    ${queueBar(name)}
     ${record}
     ${answers}
-    ${await seasonBanner(name)}
+    ${banner}
+    <div class="part-h" id="part1"><h2><span class="part-n">Part 1</span> Satellite</h2>
+      <span class="sub">${scored ? `Rank ${c.risk_rank} of ${c.n_scored} on satellite alone · ${band(c.risk_rank, c.n_scored).t}.${bandRateText(band(c.risk_rank, c.n_scored).t)}` : "No satellite score: held back."}</span></div>
     <section class="card step"><span class="n">1</span><div class="body">
       <h2>Where the block is</h2>
             <div class="minimap" id="cmap"></div>
@@ -593,9 +505,13 @@ async function renderCase(name){
     </div></details>
     <details class="card fold" id="step7"><summary><span class="n">7</span><span class="fold-t"><h2>The plots inside this block</h2><span class="sub">Field outlines and plot scores</span></span></summary><div class="body" id="plots">
       <p class="loading">Loading plots…</p>
-    </div></details>`;
+    </div></details>
+    <div class="part-h" id="part2"><h2><span class="part-n">Part 2</span> Phone <span class="tag sim">Simulated</span></h2>
+      <span class="sub">${!app ? "No answers." : !scored ? "Shown for the reviewer. Not scored, because the block is held back." : phoneOn() ? `${phoneEffectLine(pp)}.` : "Not used: switched off above (Score with)."}</span></div>
+    ${phonePart(c, app, parts, scored)}`;
 
   wireQueueBar(name);
+  document.querySelectorAll("[data-jump]").forEach(b => b.addEventListener("click", () => document.getElementById(b.dataset.jump).scrollIntoView({behavior:"smooth"})));
   const caseMap = drawCaseMap(c);
   drawRadar(c);
   document.getElementById("tl-load").addEventListener("click", () => loadTimelapse(c));
@@ -807,4 +723,5 @@ function drawContributions(c){
 
 /* ---------- boot ---------- */
 loadPref();
+wbLoadPref();
 route();

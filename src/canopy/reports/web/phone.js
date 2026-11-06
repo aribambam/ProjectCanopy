@@ -1,5 +1,9 @@
-/* "Phone data": one block's satellite score plus the farmer's phone answers,
- * turned into one decision (2026-10-30).
+/* Phone answers (Part 2 of a case), and the What if page under How it's built (2026-11-06), where a lender changes
+ * one block's satellite reading or phone answers and sees where it would rank. Nothing there changes the Portfolio.
+ * Since 2026-11-05 every block has a simulated applicant with six answers
+ * (notebooks/mobile_applicants.py), and the Portfolio decision uses them.
+ * This page lets the lender change one applicant's answers and see the
+ * decision move (2026-10-30).
  * SIMULATED. No farmer's phone data exists. Each answer's weight comes from
  * notebooks/mobile_weights.py: the fusion model the capacity study fits on
  * the CNN's hold-out, at an assumed strength from other countries' studies.
@@ -24,32 +28,79 @@ const PHONE_PRESETS = {
   high:   {t:"Most connected", a:{smartphone:1, phone_use_frequency:4, phone_activity_breadth:8, data_topup_frequency:4, mobile_money_account:1, digital_payment:1}},
 };
 const PHONE_LEVELS = [["low", "Weak"], ["mid", "Middle"], ["high", "Strong"]];
-const phone = {data:null, block:null, ans:{...PHONE_PRESETS.common.a}, level:"mid"};
+const phone = {data:null, block:null, ans:{...PHONE_PRESETS.common.a}, level:"mid", swap:null, case:null};
+/* The applicants' answers were drawn at this assumed strength, so the Portfolio decision uses its weights. */
+const PHONE_DECISION_LEVEL = "mid";
+const applicant = name => phone.data && phone.data.applicants ? phone.data.applicants[name] || null : null;
+/* Each answer's push on the log-odds, measured from the typical answer. */
+function phonePartsFor(ans, level = PHONE_DECISION_LEVEL){
+  const D = phone.data, w = D.levels[level].weight_sd;
+  return PHONE_Q.map(q => ({q, v: D.score_sd * w[q.f] * (ans[q.f] - D.typical[q.f])}));
+}
+const phoneShiftFor = (ans, level) => phonePartsFor(ans, level).reduce((s, x) => s + x.v, 0);
+/* Small pushes read as typical: under a tenth of the spread of satellite scores. */
+const phoneTypical = v => Math.abs(v) < 0.1 * phone.data.score_sd;
+const answerText = (q, ans) => q.opts[ans[q.f]];
 
-async function renderPhone(name){
-  $app.innerHTML = `<p class="loading">Loading phone data…</p>`;
+/* A block just inside the approved side, where a change can tip the decision. */
+function defaultWhatIf(){
+  const scored = state.portfolio.plots.filter(p => p.route === "auto").sort((a, b) => a.risk_rank - b.risk_rank);
+  return scored[Math.min(nDeclined() + 2, scored.length - 1)].plot;
+}
+/* The pages under How it's built. */
+const howTabs = (name, which) => `<nav class="how-tabs" aria-label="How it's built">
+  <a href="#/how/${encodeURIComponent(name)}"${which === "pipeline" ? ' aria-current="page"' : ""}>The pipeline</a>
+  <a href="#/how/${encodeURIComponent(name)}/whatif"${which === "whatif" ? ' aria-current="page"' : ""}>What if…</a>
+  <span class="tag sim">Experimental</span></nav>`;
+/* The parts of the satellite score that can be made typical one at a time: step 5 of the case file. */
+const satParts = c => [...(c.contributions || [])].filter(s => !isConstant(c, s.feature))
+  .sort((a, b) => Math.abs(b.logodds) - Math.abs(a.logodds)).slice(0, 8);
+
+async function renderWhatIf(name){
+  $app.innerHTML = `<p class="loading">Loading…</p>`;
   if (!phone.data) phone.data = await getJSON("/api/mobile");
-  const P = state.portfolio;
+  const P = state.portfolio, was = phone.block;
   const scored = P.plots.filter(p => p.route === "auto").sort((a, b) => a.risk_rank - b.risk_rank);
   const held = name && P.plots.find(p => p.plot === name && p.route !== "auto");
-  if (name && scored.some(p => p.plot === name)) phone.block = name;
-  // Default: a block just inside the approved side, where phone answers can tip the decision.
-  if (!phone.block) phone.block = scored[Math.min(nDeclined() + 2, scored.length - 1)].plot;
+  phone.block = name && scored.some(p => p.plot === name) ? name : phone.block || defaultWhatIf();
+  if (phone.block !== was){ phone.swap = null; if (applicant(phone.block)) phone.ans = {...applicant(phone.block)}; }
+  phone.case = await getCase(phone.block);
+  const parts = satParts(phone.case);
 
   $app.innerHTML = `
-    <p class="ph-banner"><b>Simulated, not for lending decisions.</b> No farmer's phone data has been measured.</p>
-    ${held ? `<p class="callout">Block <span class="mono">${esc(name)}</span> is held back for a person, so it has no satellite score to add to. Showing <span class="mono">${esc(phone.block)}</span> instead.</p>` : ""}
+    ${howTabs(phone.block, "whatif")}
+    <div class="intro">
+      <h1>What if… <span class="mono">${esc(phone.block)}</span></h1>
+      <p>Change this block's satellite reading or its phone answers and see where it would rank. Nothing here changes the Portfolio.</p>
+    </div>
+    <p class="ph-banner"><b>Experimental.</b> Phone answers are simulated: no farmer's phone data has been measured.</p>
+    ${held ? `<p class="callout">Block <span class="mono">${esc(name)}</span> is held back for a person, so it has no score to change. Showing <span class="mono">${esc(phone.block)}</span> instead.</p>` : ""}
     <div class="split phone-split">
+      <div class="wi-left">
       <section class="card phone-form">
-        <h2>Answers</h2>
         <label class="sub" for="ph-block">Block</label>
         <select id="ph-block" class="select">${scored.map(p => `<option value="${p.plot}"${p.plot === phone.block ? " selected" : ""}>${p.plot} · rank ${p.risk_rank}</option>`).join("")}</select>
+        <p class="note"><a href="#/field/${esc(phone.block)}">Open this block's case file</a></p>
+      </section>
+      <section class="card phone-form wi-sat">
+        <h2>Satellite <span class="sub">Part 1</span></h2>
+        <p class="sub">Make one part of the radar record typical, as if this block had an ordinary reading there.</p>
+        <div class="wi-opts" role="radiogroup" aria-label="Part of the satellite record to make typical">
+          <label><input type="radio" name="swap" value=""${phone.swap ? "" : " checked"}> <span>As measured</span></label>
+          ${parts.map(s => `<label><input type="radio" name="swap" value="${esc(s.feature)}"${phone.swap === s.feature ? " checked" : ""}> <span>${esc(fname(s.feature))} typical</span> <span class="tag ${s.logodds > 0 ? "up" : "down"}">${s.logodds > 0 ? "raises risk today" : "lowers risk today"}</span></label>`).join("")}
+        </div>
+        <p class="note">Real model output, the same test as the case file's step 5. One part at a time: the parts do not add up, so two changes cannot be combined from these figures.</p>
+      </section>
+      <section class="card phone-form">
+        <h2>Phone answers <span class="sub">Part 2 · simulated</span></h2>
         <div class="seg ph-presets" role="group" aria-label="Fill in answers">
+          ${applicant(phone.block) ? `<button type="button" class="chip" data-preset="applicant">This applicant</button>` : ""}
           ${Object.entries(PHONE_PRESETS).map(([k, v]) => `<button type="button" class="chip" data-preset="${k}">${v.t}</button>`).join("")}
         </div>
         <div id="ph-qs"></div>
         <p class="note">% = share of rural, low-income Malaysian adults giving that answer (Global Findex 2024).</p>
       </section>
+      </div>
       <section class="card phone-result">
         <h2>Result</h2>
         <div id="ph-out"></div>
@@ -71,7 +122,7 @@ async function renderPhone(name){
           <li><b>Satellite score.</b> The block is scored from its radar history, as on the Portfolio.</li>
           <li><b>Phone overlay.</b> Each answer is compared with the typical answer. Each step away from it adds or takes off a fixed amount. More connected answers lower risk, which is an assumption.</li>
           <li><b>One score.</b> Satellite score + overlay. A farmer with exactly typical (average) answers keeps the satellite rank; "Most common" is the likeliest set of answers, not the average, so it can move the rank.</li>
-          <li><b>One decision.</b> The block is re-ranked against the others and the decline rule is applied. Other blocks have no phone answers, so they count as typical.</li>
+          <li><b>One decision.</b> The block is re-ranked against the others and the decline rule is applied. ${phoneOn() ? "Other blocks keep their own simulated applicants' answers." : "Phone data is switched off on the Portfolio, so other blocks count as typical."}</li>
         </ol>
         <p class="note">The weights come from a logistic regression fitted to the satellite score plus simulated phone answers, drawn from real Findex answer patterns. This is the same fusion as the capacity study (notebooks/mobile_weights.py).</p>
       </details>
@@ -87,8 +138,11 @@ async function renderPhone(name){
       </details>
     </section>`;
 
-  document.getElementById("ph-block").addEventListener("change", e => { phone.block = e.target.value; history.replaceState(null, "", "#/phone/" + phone.block); drawPhone(); });
-  document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => { phone.ans = {...PHONE_PRESETS[b.dataset.preset].a}; drawPhoneQs(); drawPhone(); }));
+  document.getElementById("ph-block").addEventListener("change", e => { location.hash = `#/how/${encodeURIComponent(e.target.value)}/whatif`; });
+  document.querySelectorAll('input[name="swap"]').forEach(r => r.addEventListener("change", () => { phone.swap = r.value || null; drawPhone(); }));
+  document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => {
+    phone.ans = {...(b.dataset.preset === "applicant" ? applicant(phone.block) : PHONE_PRESETS[b.dataset.preset].a)}; drawPhoneQs(); drawPhone();
+  }));
   document.querySelectorAll("[data-level]").forEach(b => b.addEventListener("click", () => { phone.level = b.dataset.level; drawPhone(); }));
   drawPhoneQs();
   drawPhone();
@@ -109,10 +163,11 @@ function drawPhoneQs(){
   }));
 }
 
-/* Each answer's push on the block's log-odds, from the typical answer. */
-function phoneParts(){
-  const D = phone.data, w = D.levels[phone.level].weight_sd;
-  return PHONE_Q.map(q => ({q, v: D.score_sd * w[q.f] * (phone.ans[q.f] - D.typical[q.f])}));
+const phoneParts = () => phonePartsFor(phone.ans, phone.level);
+/* Another block's score as the Portfolio sees it: with its own applicant's answers when phone data is on. */
+function otherL(p){
+  const a = phoneOn() && applicant(p.plot);
+  return logit(p.p_distress) + (a ? phoneShiftFor(a, phone.level) : 0);
 }
 
 function drawPhone(){
@@ -120,10 +175,13 @@ function drawPhone(){
   const scored = P.plots.filter(p => p.route === "auto");
   const b = scored.find(p => p.plot === phone.block);
   const parts = phoneParts(), shift = parts.reduce((s, x) => s + x.v, 0);
-  const L0 = logit(b.p_distress), L1 = L0 + shift;
-  const rank1 = 1 + scored.filter(p => p.plot !== b.plot && logit(p.p_distress) > L1).length;
+  const swap = phone.swap && phone.case ? (phone.case.contributions || []).find(x => x.feature === phone.swap) : null;
+  const own = phoneOn() && applicant(b.plot) ? phoneShiftFor(applicant(b.plot), phone.level) : 0;
+  const L0 = logit(b.p_distress) + own, L1 = logit(b.p_distress) - (swap ? swap.logodds : 0) + shift;
+  const rankOf = L => 1 + scored.filter(p => p.plot !== b.plot && otherL(p) > L).length;
+  const rank0 = rankOf(L0), rank1 = rankOf(L1);
   const dec = r => r <= nd ? "decline" : "approve";
-  const moved = b.risk_rank - rank1;
+  const moved = rank0 - rank1;
   document.querySelectorAll("[data-level]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.level === phone.level)));
 
   const box = (q, r, extra) => `<div class="answer"><span class="q">${q}</span>
@@ -131,35 +189,36 @@ function drawPhone(){
     <span class="d">${band(r, n).t} · ${decisionPill(dec(r))}</span>${extra || ""}</div>`;
   const change = moved === 0 ? "No change in rank"
     : `${Math.abs(moved)} place${Math.abs(moved) === 1 ? "" : "s"} ${moved > 0 ? "riskier" : "safer"}`;
-  const flipped = dec(rank1) !== dec(b.risk_rank);
+  const flipped = dec(rank1) !== dec(rank0);
   const maxV = Math.max(...parts.map(x => Math.abs(x.v)), 1e-9);
 
   document.getElementById("ph-out").innerHTML = `
     <div class="answers ph-two">
-      ${box("Satellite only", b.risk_rank)}
-      ${box("With phone (simulated)", rank1, `<span class="d ${flipped ? "ph-flip" : ""}">${flipped ? "The simulated weights would change the decision. " : ""}${change}.</span>`)}
+      ${box("Today", rank0, `<span class="d">${phoneOn() ? "Satellite + this applicant's answers" : "Satellite only"}</span>`)}
+      ${box("With these changes", rank1, `<span class="d ${flipped ? "ph-flip" : ""}">${flipped ? "The decision would change. " : ""}${change}.</span>`)}
     </div>
     <div id="ph-strip"></div>
     <h3 class="draw-h3">What moved it</h3>
+    <p class="sub">${swap ? `Satellite: ${esc(fname(swap.feature))} made typical ${swap.logodds > 0 ? "lowers" : "raises"} the satellite score.` : "Satellite: as measured."}</p>
     <div class="ph-parts">${parts.map(({q, v}) => `
-      <span class="ph-pn">${q.q}: <b>${q.opts[phone.ans[q.f]]}</b></span>
+      <span class="ph-pn">${q.q}: <b>${answerText(q, phone.ans)}</b></span>
       ${Math.abs(v) < 0.01 ? `<span class="sub">About typical</span><span class="ph-bar ph-none"></span>`
         : `<span>${`<span class="tag ${v > 0 ? "up" : "down"}">${v > 0 ? "Raises risk" : "Lowers risk"}</span>`}</span>
            <span class="ph-bar"><i style="width:${Math.abs(v) / maxV * 100}%;background:var(${v > 0 ? "--up" : "--down"})"></i></span>`}`).join("")}
     </div>
-    <p class="note">Decline rule: the riskiest ${Math.round((1 - state.approval) * 100)}% (${nd} blocks), as set on the <a href="#/">Portfolio</a>. <a href="#/field/${b.plot}">Open the block's case file</a>.</p>`;
-  drawPhoneStrip(scored, L0, L1, nd);
+    <p class="note">Decline rule: the riskiest ${Math.round((1 - state.approval) * 100)}% (${nd} blocks), as set on the <a href="#/">Portfolio</a>. Other blocks keep ${phoneOn() ? "their own simulated answers" : "satellite-only scores"}.</p>`;
+  drawPhoneStrip(scored.filter(p => p.plot !== b.plot), L0, L1, nd);
   drawPhoneGain();
 }
 
 /* Every scored block as a tick on one risk line (riskiest left, as on the
  * Portfolio bar), the decline cut-off, and this block before and after. */
 function drawPhoneStrip(scored, L0, L1, nd){
-  const Ls = scored.map(p => logit(p.p_distress)).sort((a, b) => b - a);
+  const Ls = [...scored.map(otherL), L0].sort((a, b) => b - a);
   const hi = Math.max(Ls[0], L0, L1), lo = Math.min(Ls[Ls.length - 1], L0, L1);
   const W = 520, H = 78, l = 6, r = 6, x = v => l + (hi - v) / (hi - lo) * (W - l - r);
   const cut = nd > 0 ? (Ls[nd - 1] + Ls[Math.min(nd, Ls.length - 1)]) / 2 : null;
-  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Risk line: this block moves from the satellite-only score to the combined score">`;
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Risk line: this block moves from today's score to the score with these changes">`;
   if (cut != null) s += `<rect x="${l}" y="18" width="${x(cut) - l}" height="26" fill="var(--bad)" opacity=".12"/>
     <line x1="${x(cut)}" x2="${x(cut)}" y1="14" y2="48" stroke="var(--ink)" stroke-width="1"/>
     <text x="${x(cut) - 4}" y="12" text-anchor="end">declined</text><text x="${x(cut) + 4}" y="12">approved</text>`;
@@ -170,7 +229,7 @@ function drawPhoneStrip(scored, L0, L1, nd){
   s += `<circle cx="${a}" cy="31" r="6" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/>
     <circle cx="${b}" cy="31" r="6" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>
     <text x="${l}" y="${H - 6}">riskiest</text><text x="${W - r}" y="${H - 6}" text-anchor="end">safest</text>
-    <text x="${W / 2}" y="${H - 6}" text-anchor="middle">○ satellite only · ● with phone</text></svg>`;
+    <text x="${W / 2}" y="${H - 6}" text-anchor="middle">○ today · ● with these changes</text></svg>`;
   document.getElementById("ph-strip").innerHTML = s;
 }
 
