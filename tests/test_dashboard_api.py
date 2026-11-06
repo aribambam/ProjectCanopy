@@ -14,6 +14,7 @@ import math
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -179,6 +180,34 @@ def test_phone_tab_weights_are_consistent():
     for f, shares in d["shares"].items():
         assert math.isclose(sum(shares.values()), 1, abs_tol=1e-3), f
     assert d["score_sd"] > 0
+
+
+def test_simulated_applicants_follow_findex_and_its_nesting():
+    """Each block's simulated applicant (2026-11-05, notebooks/mobile_applicants.py):
+    answers in range, Findex shares kept, nesting as in Findex (no smartphone ->
+    no activities, data or mobile money; never uses a phone -> no smartphone),
+    a SIM flag only for phone users, and no Findex column or record score served."""
+    from canopy.mobile.applicants import draw
+    from canopy.mobile.phone_features import FINDEX_FEATURES, FINDEX_MARGINALS
+    lam = dict.fromkeys(FINDEX_FEATURES, 0.6)
+    a = draw(np.linspace(-2, 2, 5000), 0.4, lam, seed=1)
+    for f in FINDEX_FEATURES:
+        for k, v in FINDEX_MARGINALS[f].items():
+            assert abs((a[f] == k).mean() - v) < 0.01, (f, k)
+    no_sp = a[a.smartphone == 0]
+    assert (no_sp[["phone_activity_breadth", "data_topup_frequency", "mobile_money_account"]] == 0).all().all()
+    assert (a.loc[a.phone_use_frequency == 0, "smartphone"] == 0).all()
+    assert not a.loc[a.phone_use_frequency == 0, "sim_other"].any()
+    # a worse record makes less connected answers more likely
+    assert np.corrcoef(a["connectedness"], np.linspace(-2, 2, 5000))[0, 1] < 0
+    if not Path("data/mobile/applicants.json").exists():
+        pytest.skip("applicants not built (run notebooks/mobile_applicants.py)")
+    d = client.get("/api/mobile").json()
+    P = client.get("/api/portfolio").json()
+    assert set(d["applicants"]) == {p["plot"] for p in P["plots"]}
+    for v in d["applicants"].values():
+        assert set(v) == set(FINDEX_FEATURES) | {"sim_other"}
+        assert all(v[f] in FINDEX_MARGINALS[f] for f in FINDEX_FEATURES)
 
 
 def test_block_facts_describe_the_radar_and_the_detected_seasons():

@@ -611,6 +611,7 @@ def map3d():
 
 
 MOBILE_WEIGHTS = MOBILE_DIR / "fusion_weights.json"
+MOBILE_APPLICANTS = MOBILE_DIR / "applicants.json"
 
 
 @app.get("/api/mobile")
@@ -626,11 +627,20 @@ def mobile():
         raise HTTPException(503, "Phone weights not found -- run `notebooks/mobile_weights.py` first.")
     df = _portfolio_frame()
     p = df.loc[df["route"] == "auto", "p_distress"].astype(float)
-    return {
+    out = {
         **json.loads(MOBILE_WEIGHTS.read_text()),
         "shares": {f: {str(int(k)): v for k, v in m.items()} for f, m in FINDEX_MARGINALS.items()},
         "score_sd": round(float(np.log(p / (1 - p)).std()), 4),
+        "applicants": None,
     }
+    # Each block's simulated applicant (notebooks/mobile_applicants.py): answers and the SIM flag only.
+    if MOBILE_APPLICANTS.exists():
+        a = json.loads(MOBILE_APPLICANTS.read_text())
+        keep = a["features"] + ["sim_other"]
+        out["applicants"] = {n: {k: v[k] for k in keep} for n, v in a["applicants"].items()}
+        out["applicant_draw"] = {k: a[k] for k in ("level", "phone_only_auc_target", "phone_only_auc_this_draw", "r_record",
+                                                   "connectedness_vs_record", "auc_5_95_over_draws", "loadings", "sim_not_own_share")}
+    return out
 
 
 if FIGURES_MADA_DIR.exists():
