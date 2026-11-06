@@ -3639,3 +3639,155 @@ Arielle picked layout C from a sampler of four (long page, map + side panel, wor
 - **How it's built** has two pages: The pipeline (unchanged) and What if…, which replaces "Try other answers". What if adds a satellite part: make one part of the block's record typical, using the case file's step-5 figures (real model output, one part at a time, since the parts are not additive), combined with the block's phone answers. Its two boxes are Today and With these changes; it never changes the Portfolio.
 - `map2d.js` / `map3d.js` now build controllers (restyle, select, focus, resize, destroy) instead of whole pages. The map is no longer in the router's `maps` list, so it survives route changes inside the Portfolio. Wheel zoom on the 2D map needs Ctrl/⌘ (or a pinch) so the page scrolls normally; the 3D map uses MapLibre's cooperative gestures.
 - Checked in Chrome at 1440 and 390 px (no page errors, no horizontal scroll), the 3D view in headed Chrome, print (map, queue and strip hidden), the static site (no Check a plot button; case, season colour and What if load from saved files). 82 tests pass. Backup of the web folder before this change: scratchpad `bak_web_pre_C`.
+
+## 2026-11-06 — Weekly refresh: Sundays at 3 am Malaysia time, new radar held for E4
+
+No model, label, score or decision changed. Code: `notebooks/refresh.py`, `canopy.data.refresh`, `scripts/install_schedule.sh`,
+`scripts/serve_dashboard.py`, `/api/refresh`; tests `tests/test_refresh.py`.
+
+- **What a run does.** Builds `data/live/snapshots/<date>/` (code linked; `timeseries`, `features`, `labels`, `training`,
+  `scores`, `scores_dip`, `models`, `figures` copied; other data linked; `data/e4` never linked), adds new Sentinel-1
+  readings for the 584 served blocks, runs `run_layer5`, `run_layer6`, `run_layer9` (with the faithfulness test), the dip
+  rule's serving step with its saved scale, and `run_monitoring` inside it, checks the result, then points
+  `data/live/current` at it, restarts the dashboard and rebuilds `data/site` (not deployed). Keeps the last 4 snapshots.
+- **Merge rule.** A held reading is never changed or moved (the archive is not stored in date order). A fetched reading is
+  added if its date, pass and orbit are new and it is at most 45 days before the block's last reading (late-ingested
+  scenes).
+- **E4 hold.** The preregistration amendment reads 2026 planting dates only after E4's labelled share passes or its last
+  check (7 Dec 2026) has gone by. Until then a run only pings Earth Engine and records "on hold". `--e4-settled` opens it
+  earlier, by hand, once the share has passed.
+- **Checks run today.** `--check-fetch`: 5 blocks, 2026-04-29 to 2026-06-28 (dates already held), 25 readings, largest
+  difference 1.8e-14 dB, none missing or extra; cutting the last 30 days and merging the re-fetch rebuilt every series
+  exactly. `--dry-run` on held radar: 584 blocks, 574 scored, routes unchanged, measurements identical, no file outside the
+  snapshot changed. Unit tests: hold dates, next run, merge. 85 tests pass.
+- **Finding: the served label file predates the C2 guard.** `data/labels/season_labels.csv` is from 9 Oct; the
+  merged-season guard was adopted on 1 Nov (C2). Rebuilding applies it and drops the 2 labels C2 counted on the 584
+  (mada_0177 2024-03-27, mada_0584 2023-10-11, both missed-season). Their scores fall 0.018 and 0.020; no other block's
+  score changes. The this-season model then trains on 5,005 rows instead of 5,007, which moves its scores slightly and
+  changes 26 statuses. The first live refresh will carry these; `--rebuild-only` would apply them now without new radar.
+- **Schedule.** launchd jobs `com.projectcanopy.refresh` (Sunday 03:00 local, the Mac is on +08:00; a Mac asleep then runs it
+  on waking) and `com.projectcanopy.dashboard` (keeps the dashboard up, restarted after a refresh). Jobs start Python
+  directly: macOS blocks a launchd-started shell from reading the Desktop folder. First held run 2026-11-06 11:59: on hold,
+  Earth Engine answered, next run 2026-11-08 03:00.
+
+## 2026-11-06 — Model monitoring: input stability, season back-tests, and a regime-change replay
+
+Exploratory; no served model, label rule or decision changed. Code: `canopy.evaluation.stability`, `notebooks/drift_replay.py`,
+`notebooks/refresh.py` (`--baseline`, and every run), `/api/stability`, the "Is the model still working?" card on the
+Portfolio; tests `tests/test_stability.py`. The student asked whether the model would fail under a sudden change on the ground.
+
+- **Input stability (before outcomes).** PSI per characteristic against a frozen baseline
+  (`data/refresh/stability_baseline.json`, built from `data/training/training_table.csv`: 3,345 block-seasons, 2021-10-06 to
+  2025-10-15 without 2022-10-04; radar level at each decision date; scores at launch). Bins: deciles merged until each holds
+  at least 5% of the baseline. Reading: < 0.10 stable, 0.10–0.25 watch, > 0.25 shifted, the usual credit-scoring rule of thumb,
+  written into the code before the replay ran.
+- **Season back-test (after outcomes).** Scores live at a season's decision date, banded as on the dashboard; passed if
+  within-season AUC ≥ 0.60 and the Elevated band's bad rate is above the Low band's (failed if not); watch if bands are out of
+  order or Elevated falls below the tested interval. The weekly refresh saves each run's scores
+  (`data/refresh/score_history/`) and back-tests a season once 80% of scored blocks have its label.
+- **Replay** (`drift_replay.py`; 584 blocks on the 2017 extension, own labels, seen seasons only). Trained on the six windows
+  before 2021 (2,869 rows, 85 bad) against trained as the hold-out folds are; same 2024–2025 rows, paired block bootstrap
+  (1,000):
+
+  | Mean within-season AUC, 2024–25 | Trained 2021 on | Trained 2018–2020 | Difference [95%] |
+  |---|---|---|---|
+  | Bagged fixed XGBoost | 0.690 | 0.404 | −0.286 [−0.406, −0.154] |
+  | Fixed logistic | 0.741 | 0.599 | −0.143 [−0.212, −0.070] |
+
+  Back-test, old-regime model, 9 later seasons: failed 7 (XGBoost) and 6 (logistic). Same-regime model on the 4 test seasons:
+  XGBoost 3 passed and 1 failed (2024-10-17, AUC 0.594), logistic 3 passed and 1 watch.
+  Input check on the four averages: old regime "shifted" in 8 of 9 later seasons, from the first (2021-03-19, PSI 0.39);
+  same regime never above "watch" (largest 0.21).
+- **Changed after the first replay run, so the replay does not test these choices independently.** Only four characteristics
+  raise the alarm: season length, peak growth, growth speed and days off the schedule (the averages). Shown but not alarmed:
+  - **record length** (seasons per year, both spreads, regularity, flood count): their median moves season by season in the
+    training table, e.g. seasons per year 1.22 (2022-10-04 rows) → 1.69 (2025-10-15) → 1.83 at serving. In the first run
+    seasons per year read 3.9–4.5 "shifted" in the same regime. Spreads over more seasons come out wider, counts grow, and
+    the partial seasons at the record's edges weigh less as it lengthens;
+  - **radar level** (12-month median and 5th percentile VH, ascending): shared by all blocks in a year; 0.13–0.92 in the same
+    regime with the model working;
+  - **score**: depends on the model's scale; gave the tree model false alarms (0.36 in the same regime).
+- **Finding for the report: five of the served model's nine measurements drift with record length,** and today's blocks
+  sit above most training rows on seasons per year (median 1.83 against 1.59 pooled). The model extrapolates there, more each
+  season. Not fixed here; a fix (a fixed trailing window, or dividing by record length) would be a model change needing its own
+  pre-registered test.
+- **Today (radar to 28 Jun 2026):** inputs "watch" (days off the schedule 0.11, season length 0.11; growth 0.07, peak 0.05).
+  Back-tests of the four held-out seasons (served model's fold scores, served rows): AUC 0.728 / 0.771 / 0.763 / 0.668, all
+  passed; no expected rates used, since they come from these seasons.
+- **Alarm.** A shifted alarmed input or a failed live back-test writes an alarm to the refresh status, shown on the dashboard
+  and in the Mac notification, with the pre-set response "send declines to a person until the model is retrained". It does
+  not change decisions by itself.
+
+## 2026-11-06 — Why 2018–2020 behaved differently: the mix of bad seasons, not a change in the relationship
+
+Exploratory, seen seasons only, changes no model, rule or decision. `notebooks/old_regime_check.py`
+(`data/evaluation/old_regime_check.{csv,log}`), on the 2017 extension of the 584 blocks (own labels) and the production
+archive. For typical peak growth and growth speed, per window: AUC with "lower = riskier" (above 0.5 is the 2021-onwards
+direction), split by kind of bad season, half of the area, and length of history.
+
+- **Split by kind, the direction never reverses.** Missed seasons against normal: 0.87–0.95 in 2018–2020 and 0.79–0.94 in
+  2021–2025 (peak growth). Weak harvests against normal: below 0.5 in every era, 0.17–0.44 in 2018–2020 and 0.34–0.50 in
+  2021–2025, also on the production archive (0.34–0.47). So stronger past growth goes with weak harvests in all years.
+- **What changed is the mix.** Missed seasons were 22 of 85 bad seasons in 2018–2020 (26%) and 122 of 236 in 2021–2025
+  (52%). Across the 11 windows with at least 10 bad seasons, the all-bad AUC follows the missed share: rank correlation 0.93
+  (peak growth) and 0.96 (growth speed). Windows whose bad seasons were almost all weak harvests (2018-09-19: 0 of 7 missed;
+  2020-10-02: 3 of 21) read below 0.5; windows mostly missed (2025-04-03: 13 of 14) read 0.85.
+- **Not record length:** at matched history (about 2.1 years) the 2017-extension window 2019-03-06 reads 0.609 and the
+  production window 2023-03-21 0.602 (peak growth).
+- **Not place:** north and south halves show the same pattern (e.g. 2020-10-02: 0.32 and 0.32).
+- **Not timing:** the regional windows alternate 168 and 180–210 days apart in both eras.
+- **This also explains the replay** (drift_replay, same day): a model trained on 2018–2020 learned mostly from weak harvests,
+  so it learned "strong past growth = risky", which is backwards for the missed seasons that dominate later. The 9 Oct
+  reading ("older vintages from a different regime") is replaced by this one.
+- **Open:** why missed seasons were rarer before 2021, real (fields left unplanted after floods or drought, land leaving
+  paddy) or the detector (stage R: most missed labels on the riskiest lists look planted on greenness). Not separated.
+- **Inference, not tested:** weak harvests are measured against the block's own usual peak, so a block with strong, variable
+  peaks has more room to fall 3 dB below its median, which would make stronger past growth go with weak harvests.
+- **What it means for the model:** its skill is in missed seasons (consistent with A1's weak-harvest AUC 0.56 and stage R).
+  A season whose failures are mostly weak harvests, with fields still planted, would read as a loss of accuracy. The
+  back-test should report missed and weak-harvest seasons separately.
+
+## 2026-11-06 — Weak harvests: two exploratory checks (seen seasons only; no model, rule or decision changed)
+
+`notebooks/weak_harvest_checks.py` (`two`, `nowcast`); `data/evaluation/weak_two_{auc,paired}.csv`, `weak_nowcast.csv`,
+`weak_harvest_checks.log`. Within-season AUC weighted by bad seasons, 2024 / 2025.
+
+**a) Modelling the two kinds separately.** The served training table (30,498 rows, 584 + 4,756 boxes, inputs at the
+decision date as A1; 887 missed, 635 weak), the 9 measurements + prior_missed, no curve. A binary model against a
+three-class model (normal / missed / weak), same learner and settings, no class weights. Graded on the served hold-out rows,
+all on the training-only boxes (9,142 and 8,896; 251 / 176 missed, 93 / 187 weak; greenness-bad 93 of 5,655 and 96 of
+7,959). Paired plot bootstrap, 500.
+
+| Score | Radar: weak | Radar: missed | Radar: all | **Greenness** |
+|---|---|---|---|---|
+| Logistic, one model | 0.502 / 0.480 | 0.786 / 0.815 | 0.709 / 0.643 | 0.533 / 0.627 |
+| Logistic, two kinds | 0.563 / 0.584 | 0.760 / 0.771 | 0.707 / 0.674 | 0.507 / 0.548 |
+| Logistic, weak part only | 0.688 / 0.638 | 0.452 / 0.353 | 0.516 / 0.500 | **0.452 / 0.388** |
+| XGBoost, one model | 0.570 / 0.521 | 0.759 / 0.792 | 0.708 / 0.652 | 0.559 / 0.572 |
+| XGBoost, two kinds | 0.603 / 0.498 | 0.734 / 0.795 | 0.699 / 0.642 | 0.565 / 0.598 |
+| XGBoost, weak part only | 0.677 / 0.563 | 0.534 / 0.682 | 0.572 / 0.620 | **0.521 / 0.503** |
+
+- The weak part ranks the radar's weak-harvest labels much better (logistic +0.12 to +0.25 and +0.09 to +0.22 over one
+  model, intervals above zero), **but on the greenness key it does worse, not better** (logistic 2025 −0.32 to −0.16;
+  XGBoost 2025 −0.13 to −0.02). Two kinds: small gains on radar weak harvests, small losses on missed seasons; on greenness
+  mixed (logistic 2025 −0.11 to −0.04, XGBoost 2025 +0.001 to +0.051).
+- **Reading (inference):** the "strong past growth → weak harvest" pattern follows how the weak-harvest label is built
+  (shortfall against the block's own usual peak), not crop failure seen on the ground. Modelling it separately fits the
+  label's quirk, so option a is not pursued. The greenness key is itself noisy (E1, K): this is the evidence we have, not
+  proof. It points to fixing the label (compare with neighbouring blocks in the same season) before modelling it.
+
+**c) The mid-season score, re-tested** (584 blocks, production label rule, history at the checkpoint + this season's radar;
+1,131 / 1,103 test rows, 18–20 weak harvests per year):
+
+| | All bad | Missed | Weak |
+|---|---|---|---|
+| Day 90, logistic | 0.798 / 0.935 | 0.859 / 0.990 | 0.705 / 0.852 |
+| Day 90, bagged XGBoost | 0.789 / 0.925 | 0.848 / 0.985 | 0.697 / 0.835 |
+| Day 120, logistic | 0.879 / 0.945 | 0.916 / 0.988 | 0.823 / 0.881 |
+| Day 120, bagged XGBoost | 0.897 / 0.934 | 0.961 / 0.991 | 0.798 / 0.849 |
+
+- In line with the 4 Oct figures (day 90 weak 0.75 / 0.74 logistic, on the older label rule).
+- **Caveat:** graded on the radar label only. By day 90–120 the score sees this season's crop rising, which is what the
+  weak-harvest label is made of, so part of this is observation, not prediction. It cannot be checked on greenness here:
+  E1's greenness label exists only for the hold-out boxes (the 4,756 training-only boxes), not the 584; that needs the
+  mid-season score run on those boxes. With 18–20 weak harvests per year the uncertainty is wide; no interval computed.
