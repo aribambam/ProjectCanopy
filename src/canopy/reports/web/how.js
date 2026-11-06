@@ -28,6 +28,7 @@ async function renderHow(name){
   $app.innerHTML = `<p class="loading">Running the pipeline on ${esc(name)}…</p>`;
   const d = await getJSON(`/api/plots/${encodeURIComponent(name)}/pipeline`);
   if (!state.portfolio) state.portfolio = await getJSON("/api/portfolio");
+  await loadSeason().catch(() => null);
   how.data = d; how.track = 0;
   const K = d.constants, M = d.model, W = d.worked;
 
@@ -118,6 +119,7 @@ async function renderHow(name){
       ${M.served_model === "dip" ? `<p class="lede">Today's score is the rule applied to each block's radar up to ${esc(W.last_obs)}. The score and the written report are in this block's case file.</p>` : `<p class="lede">For today's scores the model is refit on all ${Number(M.served_rows).toLocaleString()} labelled seasons (train and test together, ${M.served ? M.served.n_boxes.toLocaleString() : ""} blocks), and each block's radar curve and measurements are taken from its record up to ${esc(W.last_obs)}. The score, the breakdown of what moved it, and the written report are in this block's case file.</p>`}
       <p><a class="btn primary" href="#/field/${name}">Open the case file for ${esc(name)} →</a></p>
     </div></section>
+    ${midSeasonCard()}
     ${testsCard(M.tests)}`;
 
   document.getElementById("s1-load").addEventListener("click", () => loadS1View(name));
@@ -332,6 +334,43 @@ async function loadS1View(name){
         ${f.pixels.flat().map(x => `<i style="background:${shade(x)}" title="${x == null ? "no data" : x.toFixed(1) + " dB"}"></i>`).join("")}</div>
       <p class="s1-mean">average of ${f.n_pixels} pixels = <span class="mono">${f.mean_db.toFixed(1)} dB</span></p></div>`; }).join("")}</div>
     <p class="note">These two averages are the same numbers the pipeline stored for those dates (checked when the view is built). One average per pass, 2021–2026, makes the curve in step 1.</p>`;
+}
+
+/* Step 9: the mid-season score (Monitor phase). Figures read from /api/monitoring (meta + the 6 Nov re-test). */
+const EARLY_READS = [
+  ["flood_seen", "Planting flood seen yet?"], ["days_to_flood", "Days from season start to the flood"],
+  ["min_vh_db", "Darkest reading (the flood)"], ["rise_since_min_db", "How far the crop signal has risen since"],
+  ["rise_rate_db_per_day", "How fast it is rising"], ["last_vh_db", "Latest reading"],
+];
+function midSeasonCard(){
+  const S = season.data;
+  if (!S) return "";
+  const M = S.meta, T = S.tested || [], yrs = [...new Set(T.map(x => x.fold))].sort();
+  const cell = (days, y, k) => { const r = T.find(x => x.days === days && x.fold === y); return r && r[k] != null ? r[k].toFixed(2) : "–"; };
+  const rows = [90, 120].flatMap(days => [["all", "All bad seasons"], ["missed", "Unplanted seasons"], ["weak", "Weak harvests"]]
+    .map(([k, t]) => `<tr><td>Day ${days} · ${t}</td>${yrs.map(y => `<td class="num">${cell(days, y, k)}</td>`).join("")}</tr>`)).join("");
+  const wk = T.map(x => x.weak_bad), nWeak = T.length ? (Math.min(...wk) === Math.max(...wk) ? `${Math.min(...wk)}` : `${Math.min(...wk)}–${Math.max(...wk)}`) : null;
+  return `<section class="card step"><span class="n">9</span><div class="body">
+      <h2>Watch the season after the loan</h2>
+      <p class="lede">A second score, for loans already out. Around day ${M.days} of the season it re-reads the block with this season's radar added, and ranks it. The Monitor view uses it for the second tranche and for calls to farmers. <b>It never changes the credit decision.</b></p>
+      <div class="loan-time" aria-label="Loan timeline">
+        <div><b>About 90 days before planting</b><span>Credit decision: the score in steps 0–8</span></div>
+        <div><b>Planting</b><span>First tranche paid</span></div>
+        <div class="on"><b>Day 90–120</b><span>Mid-season score: hold or release the second tranche</span></div>
+        <div><b>Harvest</b><span>Repayment; the season joins the block's record</span></div>
+      </div>
+      <details class="more"><summary>What it reads</summary>
+        <p class="note">The ${M.features.length - EARLY_READS.length} history measurements from step 5, plus six readings from this season's radar so far:</p>
+        <ul class="note">${EARLY_READS.map(([, t]) => `<li>${t}</li>`).join("")}</ul>
+        <p class="note">Bagged XGBoost (${M.model.bags} bags of ${M.model.n_estimators} trees, depth ${M.model.max_depth}), trained on ${M.trained_on_rows.toLocaleString()} past block-seasons (${M.trained_on_bad} bad), each cut at day ${M.days} of its own season. The riskiest ${Math.round(M.bands[0].top_share * 100)}% are shown as Falling behind, the next ${Math.round((M.bands[1].top_share - M.bands[0].top_share) * 100)}% as Watch. Those bands are a display choice, not tuned.</p></details>
+      ${T.length ? `<details class="more"><summary>How it was tested</summary><div class="tbl-wrap"><table>
+        <thead><tr><th>Within-season AUC (0.5 = coin toss)</th>${yrs.map(y => `<th>${y}</th>`).join("")}</tr></thead>
+        <tbody>${rows}</tbody></table></div>
+        <p class="note">Trained on earlier seasons and tested on 2024 and 2025, on the ${state.portfolio ? state.portfolio.n_plots : 584} blocks, against the radar labels. Read with care: by mid-season the radar already shows whether the crop is rising, and the labels are made of the same radar, so part of this is observation, not prediction. There are only ${nWeak} weak harvests per test season, and the score has not been checked against Sentinel-2 greenness.</p></details>` : ""}
+      <details class="more"><summary>Why it cannot go into the credit score</summary>
+        <p class="note">The credit decision is made before planting. This score reads radar from the season itself, which does not exist yet at that point. Putting it into the credit model would let the model see the answer it is meant to predict, and its test results would look better than any real decision could be. So it works like a bank's behavioural score: it manages loans already out. A bad season it flags becomes part of the block's record, which the credit score reads at the next application.</p></details>
+      <p><a class="btn" href="#/season">Open the Monitor view →</a></p>
+    </div></section>`;
 }
 
 /* What the tests found: read from the saved results (pipeline_view._test_results), never typed in. */

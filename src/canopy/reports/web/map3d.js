@@ -42,6 +42,17 @@ function styled(fc, kind, n){
   })};
 }
 
+/* Monitor: blocks with a loan coloured by this season's status, raised by its risk; the rest flat and grey. */
+const SEASON_HEIGHT = {"Falling behind":1, "No planting flood yet":.55, "Watch":.3, "On track":.07};
+function styledSeason(fc){
+  return {...fc, features: fc.features.map(f => {
+    const row = state.portfolio.plots.find(x => x.plot === f.properties.plot), s = row && hasLoan(row) && seasonOf(f.properties.plot);
+    return {...f, properties:{...f.properties, c: s ? M2_SEASON[s.status][0] : "#56625D",
+      h: (s ? SEASON_HEIGHT[s.status] : .02) * MAX_HEIGHT.blocks}};
+  })};
+}
+const blockData = D => monitoring() ? styledSeason(D.blocks) : styled(D.blocks, "blocks", state.portfolio.n_scored);
+
 const blockTip = p => {
   if (p.rank == null) return `<b>${esc(p.plot)}</b><br>Held back`;
   const d = {approve:"Approve", decline:"Decline"}[decisionFor(state.portfolio.plots.find(x => x.plot === p.plot))];
@@ -111,7 +122,7 @@ function buildMap3D(el){
   map.on("load", () => {
     map.addSource("outside", {type:"geojson", data:D.outside});
     map.addLayer({id:"outside", type:"fill", source:"outside", paint:{"fill-color":"#0e1613", "fill-opacity":.68}});
-    map.addSource("blocks", {type:"geojson", data:styled(D.blocks, "blocks", state.portfolio.n_scored)});
+    map.addSource("blocks", {type:"geojson", data:blockData(D)});
     map.addSource("plots", {type:"geojson", data:styled(D.plots, "plots", D.n_scored_plots)});
     const column = id => ({id, type:"fill-extrusion", source:id, paint:{
       "fill-extrusion-color":["get", "c"], "fill-extrusion-height":["get", "h"], "fill-extrusion-opacity":.92}});
@@ -124,7 +135,8 @@ function buildMap3D(el){
     [["blocks", blockTip, p => p.plot], ["plots", plotTip, p => p.box]].forEach(([id, text, target]) => {
       map.on("mousemove", id, e => {
         map.getCanvas().style.cursor = "pointer";
-        tip.setLngLat(e.lngLat).setHTML(text(e.features[0].properties)).addTo(map);
+        const pr = e.features[0].properties;
+        tip.setLngLat(e.lngLat).setHTML(id === "blocks" && monitoring() ? seasonTip(pr.plot) : text(pr)).addTo(map);
       });
       map.on("mouseleave", id, () => { map.getCanvas().style.cursor = ""; tip.remove(); });
       map.on("click", id, e => { location.hash = "#/field/" + target(e.features[0].properties); });
@@ -148,7 +160,7 @@ function buildMap3D(el){
     fit: () => selected && centre(selected) ? map.flyTo({center:centre(selected), zoom:13.2, pitch:55, duration:900}) : map.easeTo({...VIEW, duration:900}),
     restyle(){
       syncBlockRanks(D);
-      if (ready()) map.getSource("blocks").setData(styled(D.blocks, "blocks", state.portfolio.n_scored));
+      if (ready()) map.getSource("blocks").setData(blockData(D));
     },
     select(name){
       selected = name && centre(name) ? name : null;

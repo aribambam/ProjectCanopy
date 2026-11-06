@@ -3806,3 +3806,36 @@ is unchanged. Shown in the dashboard's back-test table. The four held-out season
 
 The lowest overall season is the only one where weak harvests outnumber missed seasons; missed seasons were still ranked at
 0.806 there. All four read "missed seasons ranked, weak harvests not".
+
+## 2026-11-06 — Dashboard: two phases of a loan, Decide and Monitor (layout A)
+
+Chosen by the student from a sampler of three (phase switch, case timeline, two desks). No model, score or credit decision
+changed. `web/monitor.js`, switch in `workbench.js`, Part 3 in every case file.
+
+- **A switch under the top bar:** *Decide · before planting* (the Portfolio as before) and *Monitor · this season*. The
+  credit decision never changes in Monitor; only approved blocks have a loan.
+- **Monitor:** the map shows approved loans by this season's status (no loan: a faint ring; 3D raises blocks by status);
+  counts of loans out, second tranches held, falling behind, no planting flood yet; a rule strip *Hold second tranche for:
+  falling behind / + no flood yet / + watch* (default falling behind; a display choice, not tested on repayment); a watch
+  list (held tranches, then "call the farmer" for no planting flood yet) with previous / next / reviewed, and All loans.
+  With today's settings: 545 loans, 25 held, 19 calls, 110 kept watching, 391 released.
+- **Part 3 · This season** in every case (first in Monitor, last in Decide): status, mid-season rank, second-tranche action,
+  the 6 Nov re-test (weak harvests 0.70 / 0.84 at day 90 on the radar labels) with its caveats, and why it cannot enter the
+  credit decision. Replaces the old mid-season banner; the map's "This season" colour option is gone (it is the Monitor phase).
+- **E4.** The season shown is the archived day-100 example of the season opened 2026-03-20. Its per-block planting timing
+  (flood day, crop rise) is a 2026 planting date, which the E4 amendment reads only after E4 settles; it had been shown in
+  the case banner since 9 Oct, before the amendment. It is now held back while the refresh status is on hold, and appears
+  once E4 settles. The statuses, shown since 9 Oct, stay. While building the sampler one block's flood day (mada_0023) was
+  printed in a terminal check; no analysis used it.
+- `/api/monitoring` also returns the 6 Nov re-test (`data/evaluation/weak_nowcast.csv`, bagged XGBoost).
+
+### 2026-11-06 — How it's built, step 9: the mid-season score
+
+How it's built gains a step 9, "Watch the season after the loan". It covers four things:
+
+- **The loan timeline:** decision, planting, day 90–120, harvest.
+- **What the score reads:** the 9 history measurements plus 6 readings from this season's radar.
+- **The re-test table:** days 90 and 120; all bad seasons, unplanted seasons and weak harvests; 2024 and 2025.
+- **Why it cannot enter the credit score:** it reads the season's own radar, which does not exist at decision time.
+
+All figures come from `/api/monitoring` (the meta and `data/evaluation/weak_nowcast.csv`); none are typed in. No per-block 2026 value is shown.

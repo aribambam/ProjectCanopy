@@ -546,3 +546,25 @@ body.wb-on .foot{max-width:1480px}
 .mon-tbl tbody tr{cursor:default}
 .mon-tbl .wb-dot{vertical-align:0}
 @media (max-width:760px){ .mon-rows{grid-template-columns:minmax(0,1fr)} }
+/* the two phases of a loan (layout A, 2026-11-06) */
+.phase-band{display:flex; justify-content:center; padding:8px 16px; background:var(--surface); border-bottom:1px solid var(--line)}
+.phase-seg{display:inline-flex; background:var(--sunk); border-radius:10px; padding:3px; gap:3px}
+.phase-seg button{border:0; background:transparent; border-radius:8px; padding:6px 16px; font:400 13.5px var(--sans); color:var(--soft); cursor:pointer}
+.phase-seg button b{font-weight:600; color:var(--ink); margin-right:4px}
+.phase-seg button[aria-pressed="true"]{background:var(--surface); color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.phase-seg button[aria-pressed="true"] b{color:var(--accent)}
+.phase-seg button:focus-visible{outline:2px solid var(--accent)}
+.wb-ctl[hidden]{display:none}
+.mon-rows3{grid-template-columns:repeat(4,minmax(0,1fr))}
+.part3 .answers{grid-template-columns:repeat(3,minmax(0,1fr))}
+.part3{display:flex; flex-direction:column; gap:10px}
+.part-h.at-approval{margin-top:24px}
+@media (max-width:760px){ .mon-rows3, .part3 .answers{grid-template-columns:minmax(0,1fr)} .phase-seg button{padding:6px 10px} }
+@media print{ .phase-band{display:none!important} }
+
+/* How it's built, step 9: the loan timeline */
+.loan-time{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:12px 0 10px}
+.loan-time > div{border:1px solid var(--line); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:3px; font-size:13.5px}
+.loan-time > div span{color:var(--soft)}
+.loan-time > div.on{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent)}
+@media (max-width:720px){ .loan-time{grid-template-columns:1fr 1fr} }

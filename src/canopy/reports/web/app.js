@@ -204,7 +204,7 @@ async function route(){
     }
     /* Older addresses: the Map, Mid-season and Phone data tabs are now part of the two pages. */
     if (h === "#/map" || h === "#/map3d" || h === "#/season"){
-      if (h === "#/season") wb.colour = "season"; else wb.view = h === "#/map" ? "2d" : "3d";
+      if (h === "#/season") wb.phase = "monitor"; else wb.view = h === "#/map" ? "2d" : "3d";
       wbSavePref(); wbTeardown(); location.replace("#/"); return;
     }
     if (hp){ location.replace(`#/how/${encodeURIComponent(hp[1] || defaultWhatIf())}/whatif`); return; }
@@ -458,19 +458,19 @@ async function renderCase(name){
       ? "The radar still dips in that stretch, so seasons may have been missed."
       : "The radar shows no dips there either, so it may not have been planted."}${d === "decline" ? " Check step 2 before acting on this decline." : ""}</div>` : "";
 
-  const banner = await seasonBanner(name);
+  if (!season.data){ try { await loadSeason(); } catch(e){} }
   if (tok !== routeTok) return;
+  const mon = monitoring();
   $app.innerHTML = `
     <div class="case-head">
       <div class="intro">
-        <h1>Block <span class="mono">${esc(c.plot)}</span> ${decisionPill(d)}</h1>
+        <h1>Block <span class="mono">${esc(c.plot)}</span> ${mon ? actionPill(actionFor(pp)) : decisionPill(d)}</h1>
       </div>
       <div class="case-act"><a class="btn" href="#/" title="Close (Esc)">✕ Close</a></div>
     </div>
-    ${queueBar(name)}
+    ${mon ? monQueueBar(name) + monitorChain(pp) + part3(pp) + `<div class="part-h at-approval"><h2>At approval</h2><span class="sub">How the loan was decided before planting. Unchanged by this season.</span></div>` : queueBar(name)}
     ${record}
     ${answers}
-    ${banner}
     <div class="part-h" id="part1"><h2><span class="part-n">Part 1</span> Satellite</h2>
       <span class="sub">${scored ? `Rank ${c.risk_rank} of ${c.n_scored} on satellite alone · ${band(c.risk_rank, c.n_scored).t}.${bandRateText(band(c.risk_rank, c.n_scored).t)}` : "No satellite score: held back."}</span></div>
     <section class="card step"><span class="n">1</span><div class="body">
@@ -510,9 +510,10 @@ async function renderCase(name){
     </div></details>
     <div class="part-h" id="part2"><h2><span class="part-n">Part 2</span> Phone <span class="tag sim">Simulated</span></h2>
       <span class="sub">${!app ? "No answers." : !scored ? "Shown for the reviewer. Not scored, because the block is held back." : phoneOn() ? `${phoneEffectLine(pp)}.` : "Not used: switched off above (Score with)."}</span></div>
-    ${phonePart(c, app, parts, scored)}`;
+    ${phonePart(c, app, parts, scored)}
+    ${mon ? "" : part3(pp)}`;
 
-  wireQueueBar(name);
+  mon ? wireMonQueueBar(name) : wireQueueBar(name);
   document.querySelectorAll("[data-jump]").forEach(b => b.addEventListener("click", () => document.getElementById(b.dataset.jump).scrollIntoView({behavior:"smooth"})));
   const caseMap = drawCaseMap(c);
   drawRadar(c);

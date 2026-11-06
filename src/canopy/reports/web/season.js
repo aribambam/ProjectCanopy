@@ -1,5 +1,5 @@
-/* "This season": the mid-season monitoring score for the season under way. Since 2026-11-06 it is a colour
- * option on the Portfolio map (workbench.js) and a banner in each case, not a page of its own.
+/* "This season": the mid-season monitoring score for the season under way. Since 2026-11-06 it drives the Monitor
+ * phase of the Portfolio (monitor.js) and Part 3 of each case, not a page of its own.
  * Credit analogy: the pre-season score is an application score; this one is
  * a behavioural score -- it also sees how the current season is going. */
 
@@ -24,15 +24,4 @@ function seasonSignal(p){
   if (p.days_to_flood != null) parts.push(p.days_to_flood <= 0 ? "Flooded at season start" : `Flooded on day ${Math.round(p.days_to_flood)}`);
   if (p.rise_since_min_db != null) parts.push(`crop signal up ${p.rise_since_min_db.toFixed(1)} dB`);
   return parts.join("; ");
-}
-
-/* small banner for the case file */
-async function seasonBanner(name){
-  try {
-    const d = await loadSeason();
-    const p = d.plots.find(x => x.plot === name);
-    if (!p) return "";
-    const st = SEASON_STATUS[p.status];
-    return `<div class="analogy-box"><b>${d.meta.live ? "This season" : "Mid-season example"} (day ${d.meta.days})</b><span><span class="pill" style="background:color-mix(in srgb, var(${st.color}) 16%, transparent); color:var(${st.color})">${esc(p.status)}</span> ${p.flood_seen >= 0.5 && p.route === "auto" ? seasonSignal(p) + ". " : ""}<a href="#/season">Show on the map</a></span></div>`;
-  } catch (e) { return ""; }
 }

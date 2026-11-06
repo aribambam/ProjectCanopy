@@ -390,7 +390,16 @@ def monitoring():
                                                 "rise_since_min_db", "flood_seen", "min_vh_db")}
                     | {"score": None if pd.isna(r["score"]) else round(float(r["score"]), 4),
                        "rank": None if pd.isna(r["rank"]) else int(r["rank"])})
-    return {"meta": json.loads(meta_path.read_text()) if meta_path.exists() else {}, "plots": rows}
+    # Re-test of 6 Nov (notebooks/weak_harvest_checks.py nowcast): the monitoring model's family on the 584 blocks,
+    # within-season AUC on the radar labels, test seasons 2024 and 2025.
+    tested_path = Path("data/evaluation/weak_nowcast.csv")
+    tested = None
+    if tested_path.exists():
+        t = pd.read_csv(tested_path, dtype={"fold": str})
+        t = t[t["model"] == "xgb_bagged"]
+        tested = [{"days": int(r["days"]), "fold": str(r["fold"]), "all": float(r["all"]), "missed": float(r["missed"]),
+                   "weak": float(r["weak"]), "weak_bad": int(r["weak_bad"])} for _, r in t.iterrows()]
+    return {"meta": json.loads(meta_path.read_text()) if meta_path.exists() else {}, "plots": rows, "tested": tested}
 
 
 @app.get("/api/plots/{name}/s1view")

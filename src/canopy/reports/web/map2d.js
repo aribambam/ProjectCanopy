@@ -51,11 +51,10 @@ function buildMap2D(el){
 
   const nodeStyle = bp => {
     const row = byName[bp.plot];
-    if (wb.colour === "season"){
-      const st = season.data && season.data.plots.find(x => x.plot === bp.plot);
-      const s = st && M2_SEASON[st.status];
+    if (monitoring()){       /* Monitor: approved loans by this season's status; no loan, a faint ring */
+      const st = row && hasLoan(row) && seasonOf(bp.plot), s = st && M2_SEASON[st.status];
       return s ? {radius:s[1], fillColor:s[0], fillOpacity:1, color:"#0E1412", weight:1, opacity:1}
-        : {radius:4, color:"#C9CED0", weight:1.5, fillOpacity:0, opacity:.9};
+        : {radius:3, color:"#56625D", weight:1, fillOpacity:0, opacity:.7};
     }
     const declined = row && decisionFor(row) === "decline", g = m2Group(bp.rank, n);
     return g == null ? {radius:4, color:"#C9CED0", weight:1.5, fillOpacity:0, opacity:.9}
@@ -76,7 +75,7 @@ function buildMap2D(el){
     });
     it.base = nodeStyle(bp);
     it.node = L.circleMarker(c, it.base).addTo(blockDots);
-    it.node.bindTooltip(() => wb.colour === "season" ? seasonTip(bp.plot) : blockTip(bp), {sticky:true});
+    it.node.bindTooltip(() => monitoring() ? seasonTip(bp.plot) : blockTip(bp), {sticky:true});
     it.node.on("click", () => pick(bp.plot));
     it.node.on("mouseover", () => m2Focus(items, it));
     it.node.on("mouseout", () => m2Focus(items, null));
@@ -133,8 +132,9 @@ function buildMap2D(el){
   };
 }
 const seasonTip = name => {
-  const p = season.data && season.data.plots.find(x => x.plot === name);
-  return p ? `<b>${esc(name)}</b><br>${esc(p.status)}${p.rank != null ? `<br>rank ${p.rank} this season` : ""}` : `<b>${esc(name)}</b>`;
+  const row = state.portfolio.plots.find(x => x.plot === name), p = seasonOf(name);
+  if (!row || !hasLoan(row)) return `<b>${esc(name)}</b><br>No loan (${decisionFor(row) === "decline" ? "declined" : "held back"})`;
+  return p ? `<b>${esc(name)}</b><br>${esc(p.status)}${p.rank != null ? ` · rank ${p.rank} this season` : ""}<br>${ACTIONS[actionFor(row)][0]}` : `<b>${esc(name)}</b>`;
 };
 
 /* Hovering a block lights its links and plots and dims the rest, as a graph view does. */

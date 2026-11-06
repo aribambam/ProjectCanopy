@@ -1,17 +1,21 @@
-/* The Portfolio as one page (layout C, 2026-11-06).
+/* The Portfolio as one page (layout C, 2026-11-06), in two phases (layout A, same day): Decide, before planting,
+ * and Monitor, during the season (monitor.js).
  * The map spans the top; the decline rule sits under it; below, the queue on the left and, on the right, either the
  * overview or the open case. Opening a case shrinks the map to a band and flies to the block. The address still
  * changes (#/field/<block>, #/plot), so a case can be linked, printed and reached with the browser's back button.
  * The map, the queue and the rule stay put between cases; only the right-hand side is redrawn. */
 
-const wb = {hero:null, view:"2d", colour:"risk", tall:null, qtab:"todo", sel:null, kind:null};
+const wb = {hero:null, view:"2d", phase:"decide", tranche:1, tall:null, qtab:"todo", mtab:"watch", mfilter:"all", mq:"", mpage:0, sel:null, kind:null};
 function wbLoadPref(){ try {
   const s = JSON.parse(sessionStorage.getItem("canopy.wb")) || {};
   if (s.view === "2d" || s.view === "3d") wb.view = s.view;
-  if (s.colour === "risk" || s.colour === "season") wb.colour = s.colour;
+  if (s.phase === "decide" || s.phase === "monitor") wb.phase = s.phase;
+  if ([1, 2, 3].includes(s.tranche)) wb.tranche = s.tranche;
   if (s.qtab === "todo" || s.qtab === "all") wb.qtab = s.qtab;
+  if (s.mtab === "watch" || s.mtab === "all") wb.mtab = s.mtab;
 } catch(e){} }
-function wbSavePref(){ try { sessionStorage.setItem("canopy.wb", JSON.stringify({view:wb.view, colour:wb.colour, qtab:wb.qtab})); } catch(e){} }
+function wbSavePref(){ try { sessionStorage.setItem("canopy.wb", JSON.stringify({view:wb.view, phase:wb.phase, tranche:wb.tranche, qtab:wb.qtab, mtab:wb.mtab})); } catch(e){} }
+const monitoring = () => wb.phase === "monitor" && !!season.data;
 const wbBuilt = () => !!document.getElementById("wb-main");
 
 /* kind: "overview" | "case" | "plot" */
@@ -24,7 +28,20 @@ async function workbench(kind, name){
   wbQueue(); wbFigs();
   if (kind === "case") await renderCase(name);
   else if (kind === "plot") await renderCheckPlot();
+  else if (monitoring()) monOverview();
   else wbOverview();
+}
+
+/* Decide before planting, or Monitor during the season. The credit decision never changes in Monitor. */
+async function wbSetPhase(phase){
+  if (phase === "monitor"){
+    try { await loadSeason(); } catch(e){ return; }
+  }
+  wb.phase = phase; wbSavePref();
+  wbControls(); wbLegend(); wbFigs(); wbQueue();
+  if (wb.hero) wb.hero.restyle();
+  if (wb.kind === "case" && wb.sel) renderCase(wb.sel);
+  else if (wb.kind === "overview") monitoring() ? monOverview() : wbOverview();
 }
 
 function wbTeardown(){
@@ -38,7 +55,12 @@ function wbTeardown(){
 async function wbShell(){
   document.body.classList.add("wb-on");
   const hasPhone = phone.data && phone.data.applicants;
+  if (wb.phase === "monitor"){ try { await loadSeason(); } catch(e){ wb.phase = "decide"; } }
   $root.innerHTML = `
+    <div class="phase-band"><div class="phase-seg" role="group" aria-label="Phase of the loan">
+      <button type="button" data-phase="decide"><b>Decide</b> before planting</button>
+      <button type="button" data-phase="monitor"><b>Monitor</b> this season</button>
+    </div></div>
     <section class="hero" id="hero" aria-label="Map of the blocks">
       <div class="hero-map" id="hero-map"></div>
       <div id="m3-problem" class="map3d-problem" role="alert" hidden>
@@ -49,7 +71,6 @@ async function wbShell(){
       <div class="hero-ov hero-figs" id="hero-figs"></div>
       <div class="hero-ov hero-ctl">
         <div class="hseg" role="group" aria-label="Map view"><button type="button" data-hv="2d">2D</button><button type="button" data-hv="3d">3D</button></div>
-        <div class="hseg" role="group" aria-label="Colour blocks by" id="hc-colour"><button type="button" data-colour="risk">Risk</button><button type="button" data-colour="season">This season</button></div>
         <div class="hseg" role="group" aria-label="What to show" id="hc-layer"><button type="button" data-layer="blocks">Blocks</button><button type="button" data-layer="plots">Plots</button></div>
         <button type="button" class="hbtn" id="hero-reset">Reset view</button>
         <button type="button" class="hbtn" id="hero-size" hidden></button>
@@ -58,11 +79,15 @@ async function wbShell(){
     </section>
     <div class="wb-wrap">
       <div class="wb-strip">
-        <div class="wb-ctl"><span class="wb-l">Decline</span>
+        <div class="wb-ctl wb-mon-only"><span class="wb-l">Hold second tranche for</span>
+          <div class="seg" role="group" aria-label="Which loans have their second tranche held">
+            ${TRANCHE_RULES.map(([v, t]) => `<button type="button" class="segb" data-tr="${v}">${t}</button>`).join("")}
+          </div><span class="sub" id="wb-season-note"></span></div>
+        <div class="wb-ctl wb-dec-only"><span class="wb-l">Decline</span>
           <div class="seg" role="group" aria-label="Which blocks to decline">
             ${POLICIES.map(([v, t]) => `<button type="button" class="segb" data-ap="${v}">${t}</button>`).join("")}
           </div></div>
-        ${hasPhone ? `<div class="wb-ctl"><span class="wb-l">Score with</span>
+        ${hasPhone ? `<div class="wb-ctl wb-dec-only"><span class="wb-l">Score with</span>
           <div class="seg" role="group" aria-label="What the score uses">
             <button type="button" class="segb" data-ph="1">Satellite + phone</button>
             <button type="button" class="segb" data-ph="0">Satellite only</button>
@@ -82,15 +107,12 @@ async function wbShell(){
     if (wb.view === b.dataset.hv) return;
     wb.view = b.dataset.hv; wbSavePref(); await wbHero();
   }));
-  document.querySelectorAll("[data-colour]").forEach(b => b.addEventListener("click", async () => {
-    if (wb.colour === b.dataset.colour) return;
-    if (b.dataset.colour === "season"){
-      try { await loadSeason(); } catch(e){ b.disabled = true; b.title = "This season's scores are not available"; return; }
-    }
-    wb.colour = b.dataset.colour; wbSavePref();
+  document.querySelectorAll("[data-phase]").forEach(b => b.addEventListener("click", () => { if (wb.phase !== b.dataset.phase) wbSetPhase(b.dataset.phase); }));
+  document.querySelectorAll("[data-tr]").forEach(b => b.addEventListener("click", () => {
+    wb.tranche = +b.dataset.tr; wbSavePref(); wbControls(); wbFigs(); wbQueue();
     if (wb.hero) wb.hero.restyle();
-    wbControls(); wbLegend();
-    if (wb.kind === "overview") wbOverview();
+    if (wb.kind === "case" && wb.sel){ const y = window.scrollY; renderCase(wb.sel).then(() => window.scrollTo(0, y)); }
+    else if (wb.kind === "overview") monOverview();
   }));
   document.querySelectorAll("#hc-layer [data-layer]").forEach(b => b.addEventListener("click", () => setLayer(b.dataset.layer)));
   document.getElementById("hero-reset").addEventListener("click", () => wb.hero && wb.hero.fit());
@@ -128,7 +150,6 @@ async function wbHero(){
   try {
     if (!m3.data) m3.data = await getJSON("/api/map3d");
     syncBlockRanks(m3.data);
-    if (wb.colour === "season"){ try { await loadSeason(); } catch(e){ wb.colour = "risk"; } }
     if (wb.view === "3d"){
       await loadMapLibre();
       wb.hero = buildMap3D(el);
@@ -146,8 +167,13 @@ async function wbHero(){
 
 function wbControls(){
   document.querySelectorAll("[data-hv]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.hv === wb.view)));
-  document.querySelectorAll("[data-colour]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.colour === wb.colour)));
-  document.getElementById("hc-colour").hidden = wb.view === "3d";
+  document.querySelectorAll("[data-phase]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.phase === wb.phase)));
+  document.querySelectorAll("[data-tr]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.tr === wb.tranche)));
+  document.querySelectorAll(".wb-mon-only").forEach(e => e.hidden = !monitoring());
+  document.querySelectorAll(".wb-dec-only").forEach(e => e.hidden = monitoring());
+  document.body.classList.toggle("phase-monitor", monitoring());
+  const note = document.getElementById("wb-season-note");
+  if (note && season.data) note.textContent = seasonDayNote();
   document.getElementById("hc-layer").hidden = wb.view !== "3d";
   document.querySelectorAll("#hc-layer [data-layer]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.layer === m3.layer)));
 }
@@ -156,15 +182,15 @@ function wbLegend(){
   const el = document.getElementById("hero-legend");
   if (!el) return;
   const ramp = v => `<span class="ramp">${[1, 2, 3, 4, 5].map(k => `<b style="background:var(--${v}${k})"></b>`).join("")}</span>`;
-  if (wb.view === "3d"){
-    el.innerHTML = `<span>${ramp("r")}lower → higher risk</span><span>Height shows risk</span><span><i style="background:#c9ced0"></i>held back</span>`;
+  if (monitoring()){
+    const counts = {};
+    state.portfolio.plots.filter(hasLoan).forEach(p => { const s = seasonOf(p.plot); if (s) counts[s.status] = (counts[s.status] || 0) + 1; });
+    el.innerHTML = Object.entries(M2_SEASON).map(([s, [c]]) => `<span><i style="background:${c}"></i>${esc(s)} ${counts[s] || 0}</span>`).join("")
+      + `<span><i class="hollow"></i>no loan</span>${wb.view === "3d" ? "<span>Height shows this season's risk</span>" : ""}<span class="faint">${season.data.meta.live ? "Live" : "Archived example"}, day ${season.data.meta.days}</span>`;
     return;
   }
-  if (wb.colour === "season" && season.data){
-    const counts = {};
-    season.data.plots.forEach(p => counts[p.status] = (counts[p.status] || 0) + 1);
-    el.innerHTML = Object.entries(M2_SEASON).map(([s, [c]]) => `<span><i style="background:${c}"></i>${esc(s)} ${counts[s] || 0}</span>`).join("")
-      + `<span><i class="hollow"></i>held back</span><span class="faint">${season.data.meta.live ? "Live" : "Archived example"}, day ${season.data.meta.days}</span>`;
+  if (wb.view === "3d"){
+    el.innerHTML = `<span>${ramp("r")}lower → higher risk</span><span>Height shows risk</span><span><i style="background:#c9ced0"></i>held back</span>`;
     return;
   }
   el.innerHTML = `<span>${ramp("d")}lower → higher risk</span><span><i class="ringed"></i>declined</span><span><i class="hollow"></i>held back</span><span class="faint">Ctrl/⌘ + scroll to zoom · plots appear close in</span>`;
@@ -173,6 +199,7 @@ function wbLegend(){
 function wbFigs(){
   const el = document.getElementById("hero-figs");
   if (!el) return;
+  if (monitoring()){ monFigs(el); return; }
   const P = state.portfolio, done = reviewed(), left = todoQueue().filter(p => !done.has(p.plot)).length;
   const held = P.plots.filter(p => p.route !== "auto").length;
   el.innerHTML = `
@@ -200,6 +227,7 @@ function wbPolicyChanged(){
 function wbQueue(){
   const el = document.getElementById("wb-queue");
   if (!el) return;
+  if (monitoring()){ el.innerHTML = monQueueHTML(); monQueueWire(); wbQueueScroll(); return; }
   const P = state.portfolio, q = todoQueue(), done = reviewed(), left = q.filter(p => !done.has(p.plot));
   el.innerHTML = `
     <div class="q-tabs" role="group" aria-label="Which list">
@@ -300,7 +328,6 @@ function wbOverview(){
       </div>
       ${left.length ? `<a class="btn primary" href="#/field/${left[0].plot}">${left.length === q.length ? "Start" : "Continue"}: ${left[0].plot} ›</a>` : ""}
     </section>
-    ${wb.colour === "season" ? wbSeasonCard() : ""}
     ${wbMonitorCard()}
     <section class="card policy">
       <h2>Decline</h2>
@@ -386,7 +413,7 @@ function wbMonitorCard(){
 }
 
 /* The mid-season score, shown when the map is coloured by it: an archived example, or live once a refresh has run. */
-const seasonLabel = () => season.data && season.data.meta.live ? "Experimental, not re-tested" : "Archived example, experimental";
+const seasonLabel = () => season.data && season.data.meta.live ? "Live, experimental" : "Archived example, experimental";
 function wbSeasonCard(){
   const d = season.data;
   if (!d) return "";
@@ -394,10 +421,10 @@ function wbSeasonCard(){
   d.plots.forEach(p => counts[p.status] = (counts[p.status] || 0) + 1);
   return `<section class="card wb-season">
     <h2>This season <span class="tag sim">${seasonLabel()}</span></h2>
-    <p class="sub">Day ${M.days} of the season opened ${esc(M.season_start)}. An earlier model; accuracy not re-tested.</p>
+    <p class="sub">${seasonDayNote()}. The mid-season score: a behavioural score, read from the season's own radar.</p>
     <div class="wb-season-list">${Object.keys(SEASON_STATUS).filter(s => counts[s]).map(s =>
       `<p><b>${esc(s)}</b> <span class="num">${counts[s]}</span> <span class="sub">${esc(SEASON_STATUS[s].help)}</span></p>`).join("")}</div>
-    <details class="more"><summary>What is this?</summary><p class="note">In credit terms, the Portfolio is an application score: it only knows a block's history. This is a behavioural score: it also sees how the season is going. It is an early warning, not a credit decision. Bagged XGBoost, trained on ${M.trained_on_rows.toLocaleString()} past block-seasons scored at day ${M.days}, and not re-tested on the current hold-out, so no accuracy figure is shown. The 10% / 20% bands are a display choice, not tuned.</p></details>
+    <details class="more"><summary>What is this?</summary><p class="note">In credit terms, Decide is an application score: it only knows a block's history. This is a behavioural score: it also sees how the season is going, so it manages loans already out and never enters the credit decision. Bagged XGBoost, trained on ${M.trained_on_rows.toLocaleString()} past block-seasons scored at day ${M.days}. How far to trust it is in each case's Part 3. The 10% / 20% bands are a display choice, not tuned.</p></details>
   </section>`;
 }
 
