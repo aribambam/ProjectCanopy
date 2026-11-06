@@ -366,7 +366,8 @@ def stability():
             out["inputs"] = ST.check(Path("."), cols, SERVED_SCORES_DIR / "scores.csv", json.loads(ST.BASELINE.read_text()))
         for f in sorted(ST.BACKTESTS.glob("*.json")):
             b = json.loads(f.read_text())
-            out["backtests"].append({k: b.get(k) for k in ("window", "source", "auc", "verdict", "n", "bad", "bands_in_order")}
+            out["backtests"].append({k: b.get(k) for k in ("window", "source", "auc", "verdict", "n", "bad", "bands_in_order",
+                                                          "kinds", "reading")}
                                     | {"rates": {k: v["rate"] for k, v in b["bands"].items()}, "kind": f.stem.split("_")[0]})
         rp = Path("data/evaluation/drift_replay_summary.json")
         out["replay"] = json.loads(rp.read_text()) if rp.exists() else None

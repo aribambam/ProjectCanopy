@@ -138,11 +138,18 @@ def _wilson(k: int, n: int, z: float = 1.96) -> tuple:
     return (max(0.0, c - h), min(1.0, c + h))
 
 
-def backtest(prob, y, expected: dict = None) -> dict:
+def _auc(y, s):
+    return float(roc_auc_score(y, s)) if 0 < y.sum() < len(y) else None
+
+
+def backtest(prob, y, expected: dict = None, flags=None) -> dict:
     """One season: the scores live at its decision date (prob) against its outcomes (y, 1 = bad).
     expected: {band: (rate, lo, hi)} from testing. Verdict: 'failed' if the season's ranking is below
     BACKTEST_MIN_AUC or the Elevated band did no worse than the Low band; 'watch' if the bands are out of order or the
-    Elevated band's rate fell below the tested interval; otherwise 'passed'."""
+    Elevated band's rate fell below the tested interval; otherwise 'passed'.
+    flags (the label's kind per row, "missed_season" or another bad kind): also reports the two kinds apart, each against
+    normal seasons, and their mix (split back-test, 2026-11-06). The model is strong on missed seasons and weak on weak
+    harvests, so a season of mostly weak harvests reads low without the model having broken; the split shows which."""
     prob, y = np.asarray(prob, float), np.asarray(y, int)
     b = bands(prob)
     out = {"n": int(len(y)), "bad": int(y.sum()), "bad_rate": float(y.mean()),
@@ -157,6 +164,18 @@ def backtest(prob, y, expected: dict = None) -> dict:
     in_order = r["Elevated"] > r["Moderate"] > r["Low"]
     below = bool(expected) and r["Elevated"] < expected["Elevated"][1]
     out["bands_in_order"] = bool(in_order)
+    if flags is not None:
+        f = np.asarray(flags, dtype=object)
+        missed, normal = (y == 1) & (f == "missed_season"), y == 0
+        weak = (y == 1) & ~missed
+        out["kinds"] = {"missed": int(missed.sum()), "weak": int(weak.sum()),
+                        "missed_share": float(missed.sum() / max(y.sum(), 1)),
+                        "auc_missed": _auc(missed[missed | normal].astype(int), prob[missed | normal]),
+                        "auc_weak": _auc(weak[weak | normal].astype(int), prob[weak | normal])}
+        k = out["kinds"]
+        out["reading"] = ("missed seasons ranked, weak harvests not" if (k["auc_missed"] or 0) >= BACKTEST_MIN_AUC
+                          and (k["auc_weak"] or 0) < BACKTEST_MIN_AUC else
+                          "both kinds ranked" if (k["auc_missed"] or 0) >= BACKTEST_MIN_AUC else "missed seasons not ranked")
     out["verdict"] = ("failed" if (out["auc"] is not None and out["auc"] < BACKTEST_MIN_AUC) or r["Elevated"] <= r["Low"]
                       else "watch" if not in_order or below else "passed")
     return out
@@ -258,5 +277,5 @@ def run_backtest(window: str, labels: pd.DataFrame, score_file: Path, expected: 
     s = pd.read_csv(score_file)
     s = s[s["route"] == "auto"].set_index("plot")["p_distress"]
     lab = labels[(labels["window_id"] == window) & labels["plot"].isin(s.index)]
-    bt = backtest(s.reindex(lab["plot"]).to_numpy(), lab["label"].to_numpy(), expected)
+    bt = backtest(s.reindex(lab["plot"]).to_numpy(), lab["label"].to_numpy(), expected, lab["criteria_flags"].to_numpy())
     return {"window": window, "source": f"live scores of {score_file.stem}", **bt}

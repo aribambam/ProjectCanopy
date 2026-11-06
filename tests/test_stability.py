@@ -36,3 +36,16 @@ def test_backtest_passes_a_working_ranking_and_fails_a_reversed_one():
     y = (rng.random(3000) < 0.02 + 0.15 * risk ** 3).astype(int)
     assert ST.backtest(risk, y)["verdict"] == "passed"
     assert ST.backtest(1 - risk, y)["verdict"] == "failed"
+
+
+def test_split_backtest_reports_each_kind_against_normal_seasons():
+    rng = np.random.default_rng(3)
+    risk = rng.random(4000)
+    missed = rng.random(4000) < 0.15 * risk ** 3                 # the score ranks missed seasons...
+    weak = ~missed & (rng.random(4000) < 0.03)                   # ...and weak harvests not at all
+    y = (missed | weak).astype(int)
+    flags = np.where(missed, "missed_season", np.where(weak, "amplitude_shortfall", "none"))
+    bt = ST.backtest(risk, y, flags=flags)
+    assert bt["kinds"]["missed"] == int(missed.sum()) and bt["kinds"]["weak"] == int(weak.sum())
+    assert bt["kinds"]["auc_missed"] > 0.7 and abs(bt["kinds"]["auc_weak"] - 0.5) < 0.08
+    assert bt["reading"] == "missed seasons ranked, weak harvests not"

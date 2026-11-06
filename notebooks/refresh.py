@@ -222,11 +222,12 @@ def holdout_backtests(log):
     p = pd.read_csv(REPO / f"data/evaluation/deep_holdout_predictions{sfx}.csv", dtype={"fold": str})
     p = p[(p["variant"] == variant) & (p["sigma_db"] == 0) & (p["seed"] == 0) & p["served"]]
     for w, g in p.groupby("window_id"):
-        bt = ST.backtest(g["prob"], g["y"])
+        bt = ST.backtest(g["prob"], g["y"], flags=g["flag"])
         ST.save_json(REPO / ST.BACKTESTS / f"holdout_{w}.json",
                      {"window": w, "source": f"held-out test, {variant}{sfx}", **bt})
-        log(f"back-test {w}: AUC {bt['auc']:.3f}, Elevated {bt['bands']['Elevated']['rate']:.3f}, "
-            f"Low {bt['bands']['Low']['rate']:.3f}, {bt['verdict']}")
+        k = bt["kinds"]
+        log(f"back-test {w}: AUC {bt['auc']:.3f} (missed {k['auc_missed']:.3f}, weak {k['auc_weak']:.3f}; "
+            f"{k['missed']} missed, {k['weak']} weak), {bt['verdict']}: {bt['reading']}")
 
 
 def monitor(root: Path, log) -> dict:

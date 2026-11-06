@@ -3791,3 +3791,18 @@ all on the training-only boxes (9,142 and 8,896; 251 / 176 missed, 93 / 187 weak
   weak-harvest label is made of, so part of this is observation, not prediction. It cannot be checked on greenness here:
   E1's greenness label exists only for the hold-out boxes (the 4,756 training-only boxes), not the 584; that needs the
   mid-season score run on those boxes. With 18–20 weak harvests per year the uncertainty is wide; no interval computed.
+
+## 2026-11-06 — Split back-test: missed seasons and weak harvests reported apart
+
+`stability.backtest(..., flags=)` adds each kind's AUC against normal seasons, their counts, and a reading; the verdict rule
+is unchanged. Shown in the dashboard's back-test table. The four held-out seasons (served model's fold scores, served rows):
+
+| Season | AUC, all | Missed | Weak | Missed / weak |
+|---|---|---|---|---|
+| 2024-03-27 | 0.728 | 0.788 | 0.576 | 194 / 78 |
+| 2024-10-17 | 0.771 | 0.825 | 0.567 | 57 / 15 |
+| 2025-04-03 | 0.763 | 0.855 | 0.514 | 73 / 27 |
+| 2025-10-15 | 0.668 | 0.806 | 0.579 | 103 / 160 |
+
+The lowest overall season is the only one where weak harvests outnumber missed seasons; missed seasons were still ranked at
+0.806 there. All four read "missed seasons ranked, weak harvests not".

@@ -372,11 +372,13 @@ function wbMonitorCard(){
       <p class="note">PSI below 0.10 is stable, 0.10–0.25 watch, above 0.25 shifted (the usual credit-scoring reading). Only the four averages raise the alarm. Five inputs move as the record gets longer, with nothing changing on the ground, so they are shown, not counted; the model now sees seasons per year above most of its training values. Radar level is shared by every block in a year and moves with the weather. The score is compared with launch. The alarm's pre-set response: send declines to a person until the model is retrained.</p>
     </details>
     ${bts.length ? `<details class="more"><summary>Back-test details</summary>
-      <div class="tbl-wrap"><table class="mon-tbl"><thead><tr><th>Season</th><th>AUC</th><th>Bad rate: Elevated</th><th>Moderate</th><th>Low</th><th>Result</th></tr></thead><tbody>
-      ${bts.map(b => `<tr><td class="mono">${esc(b.window)}</td><td class="num">${b.auc != null ? b.auc.toFixed(2) : "–"}</td>
-        ${["Elevated", "Moderate", "Low"].map(k => `<td class="num">${b.rates[k] != null ? Math.round(b.rates[k] * 1000) / 10 + "%" : "–"}</td>`).join("")}
-        <td><i class="wb-dot ${monDot(b.verdict)}"></i> ${MON_WORD[b.verdict] || esc(b.verdict)}</td></tr>`).join("")}</tbody></table></div>
-      <p class="note">A season passes if its ranking holds (AUC at least 0.60) and the Elevated band does worse than the Low band.</p></details>` : ""}
+      <div class="tbl-wrap"><table class="mon-tbl"><thead><tr><th>Season</th><th>AUC, all</th><th>Unplanted</th><th>Weak harvests</th><th>Mix</th><th>Bad rate: Elevated</th><th>Low</th><th>Result</th></tr></thead><tbody>
+      ${bts.map(b => { const k = b.kinds || {}, f2 = v => v != null ? v.toFixed(2) : "–", p1 = v => v != null ? Math.round(v * 1000) / 10 + "%" : "–";
+        return `<tr><td class="mono">${esc(b.window)}</td><td class="num">${f2(b.auc)}</td><td class="num">${f2(k.auc_missed)}</td><td class="num">${f2(k.auc_weak)}</td>
+        <td class="sub">${k.missed != null ? `${k.missed} unplanted, ${k.weak} weak` : "–"}</td>
+        <td class="num">${p1(b.rates.Elevated)}</td><td class="num">${p1(b.rates.Low)}</td>
+        <td><i class="wb-dot ${monDot(b.verdict)}"></i> ${MON_WORD[b.verdict] || esc(b.verdict)}</td></tr>`; }).join("")}</tbody></table></div>
+      <p class="note">A season passes if its ranking holds (AUC at least 0.60) and the Elevated band does worse than the Low band. The two kinds are shown apart, each against normal seasons: the model ranks unplanted seasons well and weak harvests barely, so a season of mostly weak harvests can read low without the model having broken.</p></details>` : ""}
     ${M ? `<details class="more"><summary>What a regime change looks like (replay)</summary>
       <p class="note">On past seasons only: a model trained on 2018–2020 and scored on 2024–2025, against one trained on 2021 onwards. It lost ${Math.abs(M.xgb_bagged.difference).toFixed(2)} AUC as a tree model (${M.xgb_bagged.in_regime_auc.toFixed(2)} → ${M.xgb_bagged.old_regime_auc.toFixed(2)}) and ${Math.abs(M.logreg_fixed.difference).toFixed(2)} as a logistic model (${M.logreg_fixed.in_regime_auc.toFixed(2)} → ${M.logreg_fixed.old_regime_auc.toFixed(2)}).
       The input check read "shifted" in ${R.psi_old_regime.logreg_fixed.shifted} of ${Object.values(R.psi_old_regime.logreg_fixed).reduce((a, b) => a + b, 0)} later seasons, starting with the first, before any outcome was known; in normal years it never did. The back-test failed ${R.backtest_old_regime.xgb_bagged.failed} and ${R.backtest_old_regime.logreg_fixed.failed} of 9 seasons. The choice of which inputs raise the alarm was made after this replay, so the replay does not test that choice independently.</p></details>` : ""}
