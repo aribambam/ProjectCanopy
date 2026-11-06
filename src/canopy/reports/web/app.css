@@ -449,7 +449,7 @@ body.wb-on .foot{max-width:1480px}
 .hero-legend .ramp b{width:13px; height:10px; border-radius:2px; display:inline-block}
 .hero-legend .faint{color:#6F7B76}
 .wb-wrap{width:100%; max-width:1480px; margin:0 auto; padding:16px 24px 32px; display:flex; flex-direction:column; gap:16px}
-.wb-strip{display:flex; flex-wrap:wrap; align-items:center; gap:10px 28px; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:10px 16px}
+.wb-strip{display:flex; flex-wrap:wrap; align-items:center; gap:10px 18px; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:10px 16px}
 .wb-ctl{display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px}
 .wb-l{font-size:12px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--soft)}
 .wb-strip .segb{padding:5px 11px; font-size:13.5px}
@@ -526,3 +526,23 @@ body.wb-on .foot{max-width:1480px}
   .hero, .wb-queue, .wb-strip, .how-tabs{display:none!important}
   .wb{display:block}
 }
+/* how recent the radar is (weekly refresh, 2026-11-06) */
+.wb-data{margin-left:auto; font-size:13px; color:var(--soft); display:inline-flex; align-items:center; gap:7px; white-space:nowrap}
+.wb-data + .wb-check{margin-left:0}
+.wb-dot{width:8px; height:8px; border-radius:50%; display:inline-block; background:var(--good)}
+.wb-dot.hold{background:var(--r2)}
+.wb-dot.bad{background:var(--bad)}
+.wb-data-long{margin-top:4px}
+@media (max-width:560px){ .wb-data{margin-left:0} }
+/* model monitoring card (2026-11-06) */
+.wb-sep{width:1px; height:14px; background:var(--line); margin:0 4px}
+.wb-dot.watch{background:var(--r2)}
+.mon-rows{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:10px 0 8px}
+.mon-row{display:flex; flex-direction:column; gap:4px; border:1px solid var(--line); border-radius:10px; padding:12px 14px}
+.mon-row .q{font-size:12px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--soft)}
+.mon-row .a{font-size:16px; font-weight:600; display:flex; align-items:center; gap:8px}
+.mon-row .d{font-size:13px; color:var(--soft)}
+.mon-tbl td, .mon-tbl th{padding:6px 8px; font-size:13px}
+.mon-tbl tbody tr{cursor:default}
+.mon-tbl .wb-dot{vertical-align:0}
+@media (max-width:760px){ .mon-rows{grid-template-columns:minmax(0,1fr)} }

@@ -19,6 +19,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 
+from canopy.data import refresh as RF
 from canopy.reports.block_facts import BLOCK_FACTS
 from canopy.reports.served import MOBILE_DIR, SERVED_META_FILE, SERVED_MODEL, SERVED_SCORES_DIR, SERVED_VARIANT
 
@@ -329,6 +330,48 @@ def pipeline(name: str):
     if not re.fullmatch(r"mada_\d{4}", name) or not (Path("data/timeseries") / f"{name}.parquet").exists():
         raise HTTPException(404, f"plot {name} not found")
     return pipeline_for(name)
+
+
+_RADAR_TO = {}
+
+
+@app.get("/api/refresh")
+def refresh_status():
+    """How recent the served radar is and what the weekly refresh last did (notebooks/refresh.py). The server runs
+    inside data/live/current after a refresh, so data/ here is that snapshot's."""
+    if "v" not in _RADAR_TO:
+        _RADAR_TO["v"] = RF.radar_to(Path("data/timeseries"))
+    s = json.loads(RF.STATUS.read_text()) if RF.STATUS.exists() else {}
+    allowed, why = RF.new_radar_allowed()
+    return {"radar_to": _RADAR_TO["v"], "schedule": "Sunday at 3 am, Malaysia time",
+            "next_run": RF.next_run().isoformat(timespec="minutes"), "on_hold": not allowed, "hold_reason": why,
+            "state": s.get("state"), "ran_at": s.get("ran_at"), "message": s.get("message"), "notice": s.get("notice"),
+            "alarm": s.get("alarm"),
+            "live": Path.cwd().parent.name == "snapshots"}
+
+
+_STABILITY = {}
+
+
+@app.get("/api/stability")
+def stability():
+    """Is the model still working? Today's inputs against the frozen training baseline (PSI), the season back-tests
+    done so far, and the regime-change replay (canopy.evaluation.stability, notebooks/refresh.py, drift_replay.py)."""
+    from canopy.evaluation import stability as ST
+    if "v" not in _STABILITY:
+        out = {"inputs": None, "backtests": [], "replay": None}
+        if ST.BASELINE.exists():
+            cols = json.loads(SERVED_META_FILE.read_text()).get("feature_columns") or json.loads(
+                Path("data/models/cnn_served.meta.json").read_text())["feature_columns"]
+            out["inputs"] = ST.check(Path("."), cols, SERVED_SCORES_DIR / "scores.csv", json.loads(ST.BASELINE.read_text()))
+        for f in sorted(ST.BACKTESTS.glob("*.json")):
+            b = json.loads(f.read_text())
+            out["backtests"].append({k: b.get(k) for k in ("window", "source", "auc", "verdict", "n", "bad", "bands_in_order")}
+                                    | {"rates": {k: v["rate"] for k, v in b["bands"].items()}, "kind": f.stem.split("_")[0]})
+        rp = Path("data/evaluation/drift_replay_summary.json")
+        out["replay"] = json.loads(rp.read_text()) if rp.exists() else None
+        _STABILITY["v"] = ST._clean(out)
+    return _STABILITY["v"]
 
 
 @app.get("/api/monitoring")

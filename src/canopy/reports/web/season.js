@@ -33,6 +33,6 @@ async function seasonBanner(name){
     const p = d.plots.find(x => x.plot === name);
     if (!p) return "";
     const st = SEASON_STATUS[p.status];
-    return `<div class="analogy-box"><b>Mid-season example (day ${d.meta.days})</b><span><span class="pill" style="background:color-mix(in srgb, var(${st.color}) 16%, transparent); color:var(${st.color})">${esc(p.status)}</span> ${p.flood_seen >= 0.5 && p.route === "auto" ? seasonSignal(p) + ". " : ""}<a href="#/season">Show on the map</a></span></div>`;
+    return `<div class="analogy-box"><b>${d.meta.live ? "This season" : "Mid-season example"} (day ${d.meta.days})</b><span><span class="pill" style="background:color-mix(in srgb, var(${st.color}) 16%, transparent); color:var(${st.color})">${esc(p.status)}</span> ${p.flood_seen >= 0.5 && p.route === "auto" ? seasonSignal(p) + ". " : ""}<a href="#/season">Show on the map</a></span></div>`;
   } catch (e) { return ""; }
 }

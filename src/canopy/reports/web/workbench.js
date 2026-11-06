@@ -66,7 +66,8 @@ async function wbShell(){
           <div class="seg" role="group" aria-label="What the score uses">
             <button type="button" class="segb" data-ph="1">Satellite + phone</button>
             <button type="button" class="segb" data-ph="0">Satellite only</button>
-          </div><span class="tag sim">Phone answers simulated</span></div>` : ""}
+          </div><span class="tag sim">Simulated</span></div>` : ""}
+        <span class="wb-data" id="wb-data">${wbDataShort()}${wbMonShort()}</span>
         ${window.CANOPY_STATIC ? "" : `<a class="btn wb-check" href="#/plot">Check a new plot</a>`}
       </div>
       <div class="wb">
@@ -163,7 +164,7 @@ function wbLegend(){
     const counts = {};
     season.data.plots.forEach(p => counts[p.status] = (counts[p.status] || 0) + 1);
     el.innerHTML = Object.entries(M2_SEASON).map(([s, [c]]) => `<span><i style="background:${c}"></i>${esc(s)} ${counts[s] || 0}</span>`).join("")
-      + `<span><i class="hollow"></i>held back</span><span class="faint">Archived example, day ${season.data.meta.days}</span>`;
+      + `<span><i class="hollow"></i>held back</span><span class="faint">${season.data.meta.live ? "Live" : "Archived example"}, day ${season.data.meta.days}</span>`;
     return;
   }
   el.innerHTML = `<span>${ramp("d")}lower → higher risk</span><span><i class="ringed"></i>declined</span><span><i class="hollow"></i>held back</span><span class="faint">Ctrl/⌘ + scroll to zoom · plots appear close in</span>`;
@@ -295,10 +296,12 @@ function wbOverview(){
       <div>
         <h1>${q.length === 0 ? "Nothing to review" : left.length ? `${left.length} block${left.length === 1 ? "" : "s"} to review` : "All reviewed"}</h1>
         <p class="sub">Pick a block from the list or the map. Its case opens here: how the decision was made, then Part 1 (satellite) and Part 2 (phone, simulated).</p>
+        ${wbDataLong()}
       </div>
       ${left.length ? `<a class="btn primary" href="#/field/${left[0].plot}">${left.length === q.length ? "Start" : "Continue"}: ${left[0].plot} ›</a>` : ""}
     </section>
     ${wb.colour === "season" ? wbSeasonCard() : ""}
+    ${wbMonitorCard()}
     <section class="card policy">
       <h2>Decline</h2>
       <div id="hist"></div>
@@ -316,14 +319,79 @@ function wbOverview(){
   updatePolicy();
 }
 
-/* The archived mid-season example, shown when the map is coloured by it. */
+/* How recent the radar is, and the weekly refresh (notebooks/refresh.py). */
+const wbDate = iso => { const d = new Date(iso); return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
+function wbDataShort(){
+  const R = state.refresh;
+  if (!R) return "";
+  const dot = R.state === "failed" ? "bad" : R.on_hold ? "hold" : "ok";
+  return `<i class="wb-dot ${dot}" aria-hidden="true"></i>Radar to ${wbDate(R.radar_to)}`;
+}
+function wbDataLong(){
+  const R = state.refresh;
+  if (!R) return "";
+  const when = R.ran_at ? ` Last run ${wbDate(R.ran_at)}${R.state === "failed" ? ": <b>failed</b>, the scores shown are from the run before" : R.state === "held" ? ", on hold" : ""}.` : "";
+  return `<p class="note wb-data-long">Radar to ${wbDate(R.radar_to)}. ${window.CANOPY_STATIC ? "A saved copy: it does not refresh."
+    : `Refreshes every ${esc(R.schedule)}${R.on_hold ? `; ${esc(R.hold_reason)}` : ""}.${when}`}${R.notice ? ` ${esc(R.notice)}` : ""}</p>`;
+}
+
+/* ---------- is the model still working? (canopy.evaluation.stability, 2026-11-06) ---------- */
+const MON_NAMES = {radar_median_vh:"Radar level, last 12 months", radar_p5_vh:"Flood dips, last 12 months", score:"Score (against launch)"};
+const monName = c => MON_NAMES[c] || (FEATURES[c] || {name:c}).name;
+const MON_WORD = {stable:"Stable", watch:"Watch", shifted:"Shifted", passed:"Passed", failed:"Failed"};
+const monDot = v => v === "shifted" || v === "failed" ? "bad" : v === "watch" ? "hold" : "ok";
+function wbMonShort(){
+  const S = state.stability, I = S && S.inputs;
+  if (!I) return "";
+  const alarm = state.refresh && state.refresh.alarm;
+  return `<span class="wb-sep" aria-hidden="true"></span><i class="wb-dot ${alarm ? "bad" : monDot(I.verdict)}" aria-hidden="true"></i>${alarm ? "Model alarm" : `Inputs: ${MON_WORD[I.verdict].toLowerCase()}`}`;
+}
+function wbMonitorCard(){
+  const S = state.stability;
+  if (!S || !S.inputs) return "";
+  const I = S.inputs, alarm = state.refresh && state.refresh.alarm;
+  const bts = S.backtests || [], live = bts.filter(b => b.kind === "live"), shown = live.length ? live : bts;
+  const passed = shown.filter(b => b.verdict === "passed").length;
+  const rows = I.table.map(r => `<tr><td>${esc(monName(r.characteristic))}</td><td class="num">${r.psi.toFixed(2)}</td>
+    <td><i class="wb-dot ${monDot(r.verdict)}"></i> ${MON_WORD[r.verdict]}</td>
+    <td class="sub">${r.alarmed ? "Raises the alarm" : r.why_not_alarmed === "record length" ? "Moves with record length" : "Context"}</td>
+    <td class="num">${r.baseline_median}</td><td class="num">${r.current_median}</td></tr>`).join("");
+  const R = S.replay, M = R && R.models;
+  const pct = (a, b) => `${a} of ${a + b}`;
+  return `<section class="card wb-mon">
+    <h2>Is the model still working?</h2>
+    ${alarm ? `<div class="alert"><b>Alarm.</b> ${esc(alarm)}</div>` : ""}
+    <div class="mon-rows">
+      <div class="mon-row"><span class="q">Before outcomes</span><span class="a"><i class="wb-dot ${monDot(I.verdict)}"></i>Inputs ${MON_WORD[I.verdict].toLowerCase()}</span>
+        <span class="d">Today's blocks against the training seasons. Largest change: ${esc(monName(I.worst))} (PSI ${I.worst_psi.toFixed(2)}).</span></div>
+      <div class="mon-row"><span class="q">After outcomes</span><span class="a"><i class="wb-dot ${passed === shown.length ? "ok" : "bad"}"></i>Back-tests: ${passed} of ${shown.length} passed</span>
+        <span class="d">${live.length ? "Seasons scored live, once their outcomes came in." : "The held-out seasons of 2024 and 2025. A live season is added once its outcomes are in."}</span></div>
+    </div>
+    <details class="more"><summary>All inputs</summary>
+      <div class="tbl-wrap"><table class="mon-tbl"><thead><tr><th>Input</th><th>PSI</th><th>Reading</th><th>Role</th><th>Training</th><th>Today</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="note">PSI below 0.10 is stable, 0.10–0.25 watch, above 0.25 shifted (the usual credit-scoring reading). Only the four averages raise the alarm. Five inputs move as the record gets longer, with nothing changing on the ground, so they are shown, not counted; the model now sees seasons per year above most of its training values. Radar level is shared by every block in a year and moves with the weather. The score is compared with launch. The alarm's pre-set response: send declines to a person until the model is retrained.</p>
+    </details>
+    ${bts.length ? `<details class="more"><summary>Back-test details</summary>
+      <div class="tbl-wrap"><table class="mon-tbl"><thead><tr><th>Season</th><th>AUC</th><th>Bad rate: Elevated</th><th>Moderate</th><th>Low</th><th>Result</th></tr></thead><tbody>
+      ${bts.map(b => `<tr><td class="mono">${esc(b.window)}</td><td class="num">${b.auc != null ? b.auc.toFixed(2) : "–"}</td>
+        ${["Elevated", "Moderate", "Low"].map(k => `<td class="num">${b.rates[k] != null ? Math.round(b.rates[k] * 1000) / 10 + "%" : "–"}</td>`).join("")}
+        <td><i class="wb-dot ${monDot(b.verdict)}"></i> ${MON_WORD[b.verdict] || esc(b.verdict)}</td></tr>`).join("")}</tbody></table></div>
+      <p class="note">A season passes if its ranking holds (AUC at least 0.60) and the Elevated band does worse than the Low band.</p></details>` : ""}
+    ${M ? `<details class="more"><summary>What a regime change looks like (replay)</summary>
+      <p class="note">On past seasons only: a model trained on 2018–2020 and scored on 2024–2025, against one trained on 2021 onwards. It lost ${Math.abs(M.xgb_bagged.difference).toFixed(2)} AUC as a tree model (${M.xgb_bagged.in_regime_auc.toFixed(2)} → ${M.xgb_bagged.old_regime_auc.toFixed(2)}) and ${Math.abs(M.logreg_fixed.difference).toFixed(2)} as a logistic model (${M.logreg_fixed.in_regime_auc.toFixed(2)} → ${M.logreg_fixed.old_regime_auc.toFixed(2)}).
+      The input check read "shifted" in ${R.psi_old_regime.logreg_fixed.shifted} of ${Object.values(R.psi_old_regime.logreg_fixed).reduce((a, b) => a + b, 0)} later seasons, starting with the first, before any outcome was known; in normal years it never did. The back-test failed ${R.backtest_old_regime.xgb_bagged.failed} and ${R.backtest_old_regime.logreg_fixed.failed} of 9 seasons. The choice of which inputs raise the alarm was made after this replay, so the replay does not test that choice independently.</p></details>` : ""}
+  </section>`;
+}
+
+/* The mid-season score, shown when the map is coloured by it: an archived example, or live once a refresh has run. */
+const seasonLabel = () => season.data && season.data.meta.live ? "Experimental, not re-tested" : "Archived example, experimental";
 function wbSeasonCard(){
   const d = season.data;
   if (!d) return "";
   const M = d.meta, counts = {};
   d.plots.forEach(p => counts[p.status] = (counts[p.status] || 0) + 1);
   return `<section class="card wb-season">
-    <h2>This season <span class="tag sim">Archived example, experimental</span></h2>
+    <h2>This season <span class="tag sim">${seasonLabel()}</span></h2>
     <p class="sub">Day ${M.days} of the season opened ${esc(M.season_start)}. An earlier model; accuracy not re-tested.</p>
     <div class="wb-season-list">${Object.keys(SEASON_STATUS).filter(s => counts[s]).map(s =>
       `<p><b>${esc(s)}</b> <span class="num">${counts[s]}</span> <span class="sub">${esc(SEASON_STATUS[s].help)}</span></p>`).join("")}</div>

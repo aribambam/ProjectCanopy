@@ -18,5 +18,5 @@ venv/
 # macOS
 .DS_Store
 
-# Claude Code local state / worktrees
+# local editor state
 .claude/

@@ -198,6 +198,8 @@ async function route(){
       state.portfolio = await getJSON("/api/portfolio");
       if (state.approval == null) state.approval = state.portfolio.default_approval_rate ?? 0.97;
       try { phone.data = await getJSON("/api/mobile"); } catch(e){ phone.data = null; }
+      try { state.refresh = await getJSON("/api/refresh"); } catch(e){ state.refresh = null; }
+      try { state.stability = await getJSON("/api/stability"); } catch(e){ state.stability = null; }
       applyPhone();
     }
     /* Older addresses: the Map, Mid-season and Phone data tabs are now part of the two pages. */

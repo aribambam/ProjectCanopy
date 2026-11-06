@@ -22,7 +22,7 @@ from canopy.reports.api import WEB_DIR, app
 
 SITE = Path("data/site")
 PER_BLOCK = ("case", "pipeline", "fields")
-WHOLE = ("portfolio", "map3d", "mobile", "monitoring")
+WHOLE = ("portfolio", "map3d", "mobile", "monitoring", "refresh", "stability")
 RADAR_VIEWS = ("mada_0086", "mada_0080")        # the How tab's default block and the riskiest block
 NO_SEARCH = {"headers": [{"source": "/(.*)", "headers": [{"key": "X-Robots-Tag", "value": "noindex, nofollow"}]}]}
 BANNED_IN_DATA = ("economy", "wpid", "wgt", "pubid")       # Findex microdata columns must never appear

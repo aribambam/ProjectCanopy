@@ -162,6 +162,28 @@ time. See `docs/execution-notes.md` (Task 9) for the full results,
 including two investigated red flags in the scoring/routing pipeline
 (one directly analogous to Task 7's).
 
+## Weekly refresh (2026-11-06)
+
+```
+scripts/install_schedule.sh          # launchd: refresh every Sunday at 3 am (Malaysia time) + dashboard on :8001
+PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/refresh.py --status
+scripts/install_schedule.sh --remove # take both jobs off
+```
+
+`notebooks/refresh.py` adds the new Sentinel-1 readings for the 584 served blocks and re-runs seasons, labels, scores,
+routing, written reports (with the faithfulness test), the dip rule's files and the this-season score. It works in a dated
+copy, `data/live/snapshots/<date>/`, and only points `data/live/current` at it after its checks pass (all blocks scored,
+radar not older, no file outside the copy changed); the research files and `data/e4` are never touched. The dashboard
+serves `data/live/current` when it exists. **New radar waits for E4**: until E4 settles (7 Dec 2026 at the latest, or
+`refresh.py --e4-settled "note"`), a run only checks that Earth Engine answers. `--dry-run` runs everything on the
+radar already held and compares with today's files; `--check-fetch` re-fetches held readings and compares;
+`--rebuild-only` re-runs the pipeline on held radar and goes live. Not refreshed: the plot layer's own radar, the models
+(a notice says when a new season can be labelled) and the phone applicants. Logs: `data/refresh/logs/`.
+
+Monitoring (`canopy.evaluation.stability`): every run compares today's inputs with a frozen training baseline (PSI) and
+back-tests any season whose outcomes have come in; `refresh.py --baseline` freezes the baseline. The replay
+`notebooks/drift_replay.py` trains on 2018–2020 and scores 2021–2025 to show what a regime change does.
+
 ## Running the decision-economics layer (post-build)
 
 ```
