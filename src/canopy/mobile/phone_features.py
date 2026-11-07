@@ -93,7 +93,7 @@ def load_profiles(path: str = PROFILES_PATH) -> pd.DataFrame:
     return pd.read_csv(path)
 
 
-def generate_joint(label, r: float, seed: int, profiles: pd.DataFrame, sim_share: float = 0.0) -> pd.DataFrame:
+def generate_joint(label, r: float, seed: int, profiles: pd.DataFrame, sim_share: float = 0.0, return_latent: bool = False):
     """Each row gets ALL SIX answers of one real Findex respondent, so the
     features overlap exactly as they do in Malaysia (no smartphone usually
     means no data and few activities). Respondents are drawn in proportion to
@@ -114,4 +114,7 @@ def generate_joint(label, r: float, seed: int, profiles: pd.DataFrame, sim_share
     other = rng.random(len(label)) < sim_share
     g[other] = rng.standard_normal(int(other.sum()))
     idx = np.searchsorted(cum, norm.cdf(g), side="right").clip(max=len(prof) - 1)
-    return prof.loc[idx, FINDEX_FEATURES].reset_index(drop=True)
+    out = prof.loc[idx, FINDEX_FEATURES].reset_index(drop=True)
+    # return_latent: also the connectedness deviate g (higher = more connected), so other simulated phone
+    # data (canopy.mobile.telco) can follow the same person. Same draws either way.
+    return (out, g) if return_latent else out

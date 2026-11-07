@@ -1,5 +1,8 @@
 """Simulated phone answers for every applicant on the dashboard (2026-11-05).
 
+SUPERSEDED on 2026-11-07 by notebooks/mobile_farmers.py, which builds the applicants with the prepaid
+history and calibrates on all 14 inputs. Kept for its helpers (fit_loadings, rank_corr) and the record.
+
 A SIMULATION. No farmer's phone data exists. Each block stands in for one
 applicant; canopy.mobile.applicants documents the five parts of the draw.
 This script fits the two numbers that draw needs, checks the result, and

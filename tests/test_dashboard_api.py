@@ -166,15 +166,20 @@ def test_seed_average_matches_runs_and_headline():
 
 
 def test_phone_tab_weights_are_consistent():
-    """Phone data tab (2026-10-30): simulated overlay weights. More connected
-    answers lower risk at every strength (the assumed direction); stronger
-    assumed phone data never adds less; each answer's Findex shares sum to 1."""
+    """Phone data tab (2026-10-30; prepaid inputs 2026-11-07): simulated overlay weights. Every weight
+    runs in its assumed direction (more connected answers and steadier reloads lower risk; low-balance
+    days and a long gap since the last reload raise it); stronger assumed phone data never adds less;
+    each answer's Findex shares sum to 1; phone data alone hits each assumed level."""
+    from canopy.mobile.telco import DIRECTION
     if not Path("data/mobile/fusion_weights.json").exists():
         pytest.skip("phone weights not built (run notebooks/mobile_weights.py)")
     d = client.get("/api/mobile").json()
     levels = [d["levels"][k] for k in ("low", "mid", "high")]
     for lv in levels:
-        assert all(w <= 0 for w in lv["weight_sd"].values())
+        for f, w in lv["weight_sd"].items():
+            assert (w >= 0) if DIRECTION.get(f, -1) > 0 else (w <= 0), f
+        if "phone_only_auc_achieved" in lv:
+            assert abs(lv["phone_only_auc_achieved"] - lv["phone_only_auc"]) < 0.01
     for a, b in zip(levels, levels[1:]):
         assert all(b["gain"][y] >= a["gain"][y] for y in a["gain"])
     for f, shares in d["shares"].items():
@@ -183,7 +188,7 @@ def test_phone_tab_weights_are_consistent():
 
 
 def test_simulated_applicants_follow_findex_and_its_nesting():
-    """Each block's simulated applicant (2026-11-05, notebooks/mobile_applicants.py):
+    """Each block's simulated applicant (2026-11-05; notebooks/mobile_farmers.py since 2026-11-07):
     answers in range, Findex shares kept, nesting as in Findex (no smartphone ->
     no activities, data or mobile money; never uses a phone -> no smartphone),
     a SIM flag only for phone users, and no Findex column or record score served."""
@@ -205,9 +210,15 @@ def test_simulated_applicants_follow_findex_and_its_nesting():
     d = client.get("/api/mobile").json()
     P = client.get("/api/portfolio").json()
     assert set(d["applicants"]) == {p["plot"] for p in P["plots"]}
+    from canopy.mobile.telco import FEATURES as TELCO
     for v in d["applicants"].values():
-        assert set(v) == set(FINDEX_FEATURES) | {"sim_other"}
+        assert set(v) == set(FINDEX_FEATURES) | set(TELCO) | {"sim_other", "farmer_id", "has_phone_history"}
         assert all(v[f] in FINDEX_MARGINALS[f] for f in FINDEX_FEATURES)
+        if not v["has_phone_history"]:
+            assert all(v[f] is None for f in TELCO)
+        if v["phone_use_frequency"] == 0:
+            assert not v["has_phone_history"]
+    assert len({v["farmer_id"] for v in d["applicants"].values()}) == len(d["applicants"])
 
 
 def test_block_facts_describe_the_radar_and_the_detected_seasons():

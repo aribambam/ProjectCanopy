@@ -3839,3 +3839,82 @@ How it's built gains a step 9, "Watch the season after the loan". It covers four
 - **Why it cannot enter the credit score:** it reads the season's own radar, which does not exist at decision time.
 
 All figures come from `/api/monitoring` (the meta and `data/evaluation/weak_nowcast.csv`); none are typed in. No per-block 2026 value is shown.
+
+### 2026-11-07 — Phone layer P1: farmer register, land holdings, simulated prepaid history
+
+Built from the literature and dataset search in `reports/Simulated phone data for credit scoring.md`, which sits outside the repo. It is SIMULATED throughout.
+
+**Farmer register and land holdings (`canopy.mobile.farmers`).**
+- Each applicant is now a person, FMR-0001 to FMR-0584, holding one block.
+- A holdings table records each holder's block with held-from and held-to dates.
+- Assumed, with no source: 5% of blocks changed holder once in 2022–2025, giving 29 former holders and 613 farmers.
+- The current holders keep exactly the six answers the dashboard uses. The draw is reproduced from its seed, and an assert checks every row.
+
+**Monthly prepaid history (`canopy.mobile.telco`).** It has 12,993 farmer-months.
+- **Shapes:** from Kaggle "Delinquency Telecom" (209,593 airtime micro-loans, Indonesia, 2016). Its dictionary image was read on 7 Nov.
+  - Only derived statistics are kept, in `data/mobile/telco_calibration.json`.
+  - The raw file stays in the ignored `data/external/`.
+- **Level:** RM28 a month, from CelcomDigi prepaid revenue per SIM, Q4 2024.
+- **Harvest:** reloads rise in the 2 harvest months, more after a normal season than after a bad one. The sizes are assumed.
+  - Seasons from 2026 on use the average lift.
+  - No 2026 outcome is read.
+- **Link to risk:** connectedness moves each trait, with assumed loadings.
+- Delinquency Telecom's own strength is **not** used: there, top-ups predict repaying the airtime advance almost mechanically, at AUC about 0.80.
+
+**Features.** Eight features per application (as of 1 Nov 2026, from the last 12 months) go in `data/mobile/phone_features.csv`.
+
+**Checks against Delinquency Telecom (Spearman, simulated / real):**
+
+| Check | Simulated | Real |
+|---|---|---|
+| Value vs count | 0.80 | 0.83 |
+| Value vs median size | 0.71 | 0.62 |
+| Count vs size | 0.19 | 0.22 |
+| One month vs the last three | 0.89 | 0.91 |
+| Share of months with no top-up | 9% | 13% |
+
+- Each feature's rank correlation with the block's past bad-season share is at most 0.15. That is within the strongest single-feature link in Björkegren & Grissen (0.16).
+
+**Known limits:**
+- SIM tenure is borrowed from a network whose longest tenure is 6.7 years. As a result, 190 of 584 applicants have under 12 months of phone history.
+- Days since the last top-up run longer than in Delinquency Telecom. Its rows are loan events, taken soon after a top-up (this is an inference).
+
+**Not used by the Portfolio decision yet.** That needs `mobile_weights.py` refitted on all 14 features, and the strength dial recalibrated so the phone-only AUC stays at 0.60 / 0.68 / 0.76.
+
+**Records workbook.** Run `notebooks/mobile_farmers.py --excel PATH`. It was written to `~/Desktop/Project Canopy/Canopy Farmer Records (simulated).xlsx`, outside the repo.
+
+### 2026-11-07 — Phone layer: 14 inputs in the Portfolio decision
+
+**Shared simulator.**
+- `canopy.mobile.telco` now runs on whole arrays. The applicants and the weight fit use the same simulator and settings.
+- The settings were fitted once on a standard population and stored in `telco_calibration.json`:
+  - month-to-month spread 0, fitted to Delinquency Telecom's persistence, 0.88 against 0.91;
+  - count–size correlation 0.2, fitted to its Spearman, 0.21 against 0.22;
+  - size unit set so the mean is RM28.
+
+**Weights (`notebooks/mobile_weights.py`).**
+- The fit uses six Findex answers (real profiles) and eight prepaid features. Each is simulated for every one of the 18,038 served hold-out rows, over the 12 months before that row's decision date.
+- Harvest months use the box's earlier labels. These are in `data/mobile/holdout_past_labels.csv`, built by `notebooks/holdout_past_labels.py`; seasons from 2026 on are dropped unread.
+- r is now set so the phone-only AUC hits the band. It is cross-fitted across the two test years and uses the headline metric. The search and the fit use the same draws.
+
+| Level | Phone-only AUC | r | Gain 2024 | Gain 2025 |
+|---|---|---|---|---|
+| Low | 0.600 | 0.074 | +0.009 | +0.020 |
+| Mid | 0.681 | 0.132 | +0.039 | +0.058 |
+| High | 0.760 | 0.195 | +0.084 | +0.108 |
+
+- Gains are now cross-fitted on the headline metric, rather than the capacity study's per-tile-half figures.
+
+**Applicants (`notebooks/mobile_farmers.py`, which supersedes `mobile_applicants.py`).**
+- r_record is 0.473, against 0.472 before. Draw 35 was kept; its phone-only AUC is 0.679 against a target of 0.68.
+
+**Finding: the prepaid features get small weights.**
+- At middle strength they carry about 3% of the phone push across applicants: an SD of 0.03 against 0.89 for the six answers, in SDs of the satellite score.
+- They follow the same connectedness score as the answers but read it less cleanly. On their own they sort bad seasons at AUC 0.57; with their loading raised from 0.45 to 0.8, 0.60.
+- This is a property of the one-score design, not evidence about real phone data. Giving them their own signal would need a second trait, such as cash-flow steadiness. That is open.
+
+**Effect on decisions.** With the default rule (approve 95%, decline 29), 26 declines are unchanged and 3 swap. The rank correlation of the combined score before and after is 0.998.
+
+**Dashboard.** Part 2 of the case file and the What-if page show the prepaid history, read-only. The What-if presets set only the six answers, so their prepaid history counts as typical. `/api/mobile` serves the farmer ID and the prepaid features.
+
+**Tests.** The phone weights must run in each input's assumed direction. A block with no phone history must have every prepaid feature blank. 94 pass.

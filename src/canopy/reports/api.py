@@ -669,8 +669,8 @@ MOBILE_APPLICANTS = MOBILE_DIR / "applicants.json"
 
 @app.get("/api/mobile")
 def mobile():
-    """Phone data tab: simulated weights for the six phone answers
-    (notebooks/mobile_weights.py), the Findex share of each answer, and the
+    """Phone data tab: simulated weights for the six phone answers and, since
+    2026-11-07, the eight prepaid features (notebooks/mobile_weights.py), the Findex share of each answer, and the
     spread of the served CNN log-odds, so the page can move one block's score
     by its answers and re-rank it. No farmer's phone data exists; every
     number here comes from the simulation."""
@@ -686,13 +686,14 @@ def mobile():
         "score_sd": round(float(np.log(p / (1 - p)).std()), 4),
         "applicants": None,
     }
-    # Each block's simulated applicant (notebooks/mobile_applicants.py): answers and the SIM flag only.
+    # Each block's simulated applicant (notebooks/mobile_farmers.py): farmer ID, answers, SIM flag, prepaid features.
     if MOBILE_APPLICANTS.exists():
         a = json.loads(MOBILE_APPLICANTS.read_text())
-        keep = a["features"] + ["sim_other"]
-        out["applicants"] = {n: {k: v[k] for k in keep} for n, v in a["applicants"].items()}
-        out["applicant_draw"] = {k: a[k] for k in ("level", "phone_only_auc_target", "phone_only_auc_this_draw", "r_record",
-                                                   "connectedness_vs_record", "auc_5_95_over_draws", "loadings", "sim_not_own_share")}
+        keep = a["features"] + a.get("telco_features", []) + ["sim_other", "farmer_id", "has_phone_history"]
+        out["applicants"] = {n: {k: v[k] for k in keep if k in v} for n, v in a["applicants"].items()}
+        out["applicant_draw"] = {k: a.get(k) for k in ("level", "phone_only_auc_target", "phone_only_auc_this_draw", "r_record",
+                                                       "connectedness_vs_record", "auc_5_95_over_draws", "loadings", "sim_not_own_share",
+                                                       "inputs", "as_of")}
     return out
 
 
