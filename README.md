@@ -6,6 +6,24 @@ Final-year project. Goal: make smallholder farms financially legible to lenders 
 mobile-wallet data made urban consumers legible — using free satellite archives
 (Sentinel-1 radar + Sentinel-2 optical) fused with mobile behavioral features.
 
+**What this is.** A working demonstration of a credit-scoring system for paddy smallholders in the
+MADA scheme: real satellite data (Part 1) plus simulated phone data (Part 2), showing how the model
+would decide if a lender had both. It is not validated for lending and makes no claim to score real
+farmers: no repayment data and no real phone data were available to the project.
+
+## Current state (8 Nov 2026)
+
+| Part | What is served | Where |
+|------|----------------|-------|
+| Satellite score | 1D CNN on each 250 m block's radar history (`cnn_seq_feat`), inputs cut 90 days before the season. Fresh hold-out within-season AUC 0.737 / 0.694 (2024 / 2025); it ties an untrained dip-depth rule. The pre-registered E4 test on the 2026 season decides which is served (`docs/preregistration-2026-11-01.md`); `CANOPY_SERVED_MODEL=dip` serves the rule. | `notebooks/run_layer9.py`, `notebooks/run_dip_serving.py` |
+| Phone part (simulated) | Each block's current holder (farmer register + land holdings) has 6 Findex 2024 answers and 8 features from a simulated 12-month prepaid history. Weights are fitted in the same simulated world the applicants come from; no smartphone = no push. | `notebooks/mobile_weights.py`, then `notebooks/mobile_farmers.py` |
+| Decision | Satellite log-odds + phone push, re-rank the 574 scored blocks, decline the riskiest 5% (29); an officer confirms each decline. Ten blocks with too little radar history are held back for a person. | `src/canopy/reports/decide.py` (tested; the dashboard mirrors it) |
+| Dashboard | Portfolio (Decide and Monitor phases) and How it's built | `notebooks/run_dashboard.py`, or launchd on :8001 |
+
+Every result, decision and correction is dated in `docs/execution-notes.md`; pre-registered tests are in
+`docs/preregistration-*.md`. Sections below that describe older steps (Tasks 7, 8 and the economics layer)
+are kept for the record and marked where they are superseded.
+
 ## Architecture
 
 | Layer | What it does | Status |
@@ -20,8 +38,8 @@ Kelantan and Johor are discussed as extensions, not implemented.
 ## Running the Layer 1 pipeline
 
 ```
-.venv/bin/python notebooks/run_layer1.py             # extraction + season detection
-.venv/bin/python notebooks/run_layer1.py --features   # also runs Task 4 credit features
+PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/run_layer1.py             # extraction + season detection
+PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/run_layer1.py --features   # also runs Task 4 credit features
 ```
 
 The base command extracts dual-orbit Sentinel-1 series per plot
@@ -37,9 +55,9 @@ and the Mastermind review history behind current thresholds.
 ## Running the Task 5 scale-up (584 plots)
 
 ```
-.venv/bin/python notebooks/sample_mada_plots.py     # regenerate config/plots_mada.csv (rarely needed, fixed seed)
-.venv/bin/python notebooks/run_bulk_extraction.py   # server-side bulk extraction, resumable
-.venv/bin/python notebooks/run_layer5.py            # season detection + features over the pool
+PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/sample_mada_plots.py     # regenerate config/plots_mada.csv (rarely needed, fixed seed)
+PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/run_bulk_extraction.py   # server-side bulk extraction, resumable
+PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/run_layer5.py            # season detection + features over the pool
 ```
 
 `plots_mada.csv` holds 584 auto-sampled, *unverified* candidate plots (300 from Task 5, plus the other 284 qualifying grid points added 2026-10-03)
@@ -57,7 +75,7 @@ sampling methodology and distribution report.
 ## Running the Task 6 proxy labels
 
 ```
-.venv/bin/python notebooks/run_layer6.py
+PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/run_layer6.py
 ```
 
 Builds regional season windows from the plot pool's pooled transplant
@@ -75,7 +93,7 @@ by extending the archive to 2021).
 ## Running the Task 7 credit-risk models
 
 ```
-.venv/bin/python notebooks/run_layer7.py
+PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/run_layer7.py
 ```
 
 Trains LogReg / XGBoost / feedforward NN on `data/training/training_table.csv`
@@ -91,10 +109,12 @@ SHAP summary figure to `data/models/shap_summary.png`. See
 `docs/execution-notes.md` (Task 7) for the full results, including an
 investigated red flag in feature attribution.
 
-## Running the Task 8 mobile-analytics sensitivity study
+## Running the Task 8 mobile-analytics sensitivity study (superseded)
+
+*Superseded on 5–8 Nov 2026 by the simulated applicants and phone weights below; kept for the record.*
 
 ```
-.venv/bin/python notebooks/run_layer8.py
+PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/run_layer8.py
 ```
 
 **Makes no empirical claim that mobile behavioral signal exists** — it
@@ -109,14 +129,31 @@ WOULD be worth if it existed at that strength. Outputs:
 `docs/execution-notes.md` (Task 8) for the full results and the
 conditional-simulation disclosure this task is built around.
 
+## The phone part: simulated applicants and weights (since 2026-11-07)
+
+```
+PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/holdout_past_labels.py   # past labels of the hold-out boxes (no 2026 season)
+PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/mobile_weights.py        # the fusion weights (~1 min)
+PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/mobile_farmers.py --excel "<path>.xlsx"   # applicants + records workbook
+```
+
+Everything here is SIMULATED and labelled so on the dashboard. `mobile_weights.py` makes training rows exactly like
+the applicants: each simulated farmer has a hidden reliability that shapes their seasons and their phone use, and the
+link is set so phone data alone sorts known bad seasons at an assumed strength (AUC 0.60 or 0.68, from other countries'
+studies; 0.76 is out of reach with these inputs). The fusion logistic regression then learns each input's weight next
+to the satellite score. `mobile_farmers.py` builds the farmer register, land holdings (5% of blocks change holder,
+assumed), a monthly prepaid panel (shapes from Kaggle "Delinquency Telecom", level RM28/month), and the applicants as of
+1 Nov 2026, with each scored block's decline frequency over 100 draws. Raw Kaggle and Findex files stay local
+(`data/external/`, gitignored; Findex microdata is never redistributed).
+
 ## Model selection after Task 7 (2026-10-11/12)
 
 ```
-.venv/bin/python notebooks/model_bakeoff.py      # 6 learners x 2 feature sets on the 584 boxes
-.venv/bin/python notebooks/sample_dense_plots.py  # 4,756 training-only boxes (333 m grid)
-.venv/bin/python notebooks/extract_dense.py       # their radar series
-.venv/bin/python notebooks/deep_bakeoff.py        # CNN vs logistic regression, pre-set adoption rule
-.venv/bin/python notebooks/deep_holdout.py --serving   # fresh cross-fitted hold-out, everything cut 90 days ahead (69 tiles)
+PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/model_bakeoff.py      # 6 learners x 2 feature sets on the 584 boxes
+PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/sample_dense_plots.py  # 4,756 training-only boxes (333 m grid)
+PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/extract_dense.py       # their radar series
+PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/deep_bakeoff.py        # CNN vs logistic regression, pre-set adoption rule
+PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/deep_holdout.py --serving   # fresh cross-fitted hold-out, everything cut 90 days ahead (69 tiles)
 ```
 
 Every script fixes its settings and decision rule in its header before any
@@ -138,8 +175,8 @@ sampling doubt. Full tables in
 ## Running the Task 9 reports + dashboard (Layer 3, thin demo)
 
 ```
-.venv/bin/python notebooks/run_layer9.py     # score all 584 plots, route, generate narratives, run faithfulness test
-.venv/bin/python notebooks/run_dashboard.py   # serve the dashboard at http://127.0.0.1:8000/
+PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/run_layer9.py     # score all 584 plots, route, generate narratives, run faithfulness test
+PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/run_dashboard.py   # serve the dashboard at http://127.0.0.1:8000/
 ```
 
 Deliberately the thinnest layer — legible to a loan officer, not a
@@ -184,10 +221,14 @@ Monitoring (`canopy.evaluation.stability`): every run compares today's inputs wi
 back-tests any season whose outcomes have come in; `refresh.py --baseline` freezes the baseline. The replay
 `notebooks/drift_replay.py` trains on 2018–2020 and scores 2021–2025 to show what a regime change does.
 
-## Running the decision-economics layer (post-build)
+## Running the decision-economics layer (post-build; XGBoost era)
+
+*Describes the Task 7 XGBoost predictions. The served model's economics are on the dashboard: the hold-out profit
+change at the 5% cut, the share of declined blocks that farmed normally, and the loss above which declining pays
+(`api._headline_policy`, `api._false_declines`; terms in `src/canopy/models/economics.py`).*
 
 ```
-.venv/bin/python notebooks/run_economics.py
+PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/run_economics.py
 ```
 
 Re-expresses the Task 7 headline (11-feature) temporal-holdout predictions
@@ -227,7 +268,10 @@ data/         # local artifacts — gitignored, never commit raw imagery
 
 ## Setup
 
-1. Python 3.11+, then `pip install -r requirements.txt`
+1. Python 3.11. The environment lives outside the (cloud-synced) project folder: `python3.11 -m venv ~/.venvs/canopy`,
+   then `~/.venvs/canopy/bin/pip install -r requirements-lock.txt` (exact versions behind the reported results;
+   `requirements.txt` gives the loose ranges). The `.venv` file in the repo only records that path.
+   Commands run from the repo root as `PYTHONPATH=src ~/.venvs/canopy/bin/python ...`.
 2. Register for Google Earth Engine (free academic tier):
    <https://code.earthengine.google.com/register> — choose *Unpaid usage / Academia & research*
 3. Authenticate locally: `earthengine authenticate`
