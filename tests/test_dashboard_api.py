@@ -174,7 +174,10 @@ def test_phone_tab_weights_are_consistent():
     if not Path("data/mobile/fusion_weights.json").exists():
         pytest.skip("phone weights not built (run notebooks/mobile_weights.py)")
     d = client.get("/api/mobile").json()
-    levels = [d["levels"][k] for k in ("low", "mid", "high")]
+    # one-world design (8 Nov): a level the simulation cannot reach is marked, not faked
+    levels = [d["levels"][k] for k in ("low", "mid", "high") if d["levels"][k].get("reachable", True)]
+    assert "mid" in d["levels"] and d["levels"]["mid"].get("reachable", True)
+    assert d.get("no_smartphone") == "no_push"
     for lv in levels:
         for f, w in lv["weight_sd"].items():
             assert (w >= 0) if DIRECTION.get(f, -1) > 0 else (w <= 0), f
@@ -212,13 +215,19 @@ def test_simulated_applicants_follow_findex_and_its_nesting():
     assert set(d["applicants"]) == {p["plot"] for p in P["plots"]}
     from canopy.mobile.telco import FEATURES as TELCO
     for v in d["applicants"].values():
-        assert set(v) == set(FINDEX_FEATURES) | set(TELCO) | {"sim_other", "farmer_id", "has_phone_history", "held_since"}
+        assert set(v) == set(FINDEX_FEATURES) | set(TELCO) | {"sim_other", "farmer_id", "has_phone_history", "held_since",
+                                                                      "declined_share_draws"}
         assert all(v[f] in FINDEX_MARGINALS[f] for f in FINDEX_FEATURES)
         if not v["has_phone_history"]:
             assert all(v[f] is None for f in TELCO)
         if v["phone_use_frequency"] == 0:
             assert not v["has_phone_history"]
     assert len({v["farmer_id"] for v in d["applicants"].values()}) == len(d["applicants"])
+    # draw stability: a share for every scored block, none for held-back blocks
+    auto = {p["plot"] for p in P["plots"] if p["route"] == "auto"}
+    for n, v in d["applicants"].items():
+        assert (v["declined_share_draws"] is not None) == (n in auto)
+        assert v["declined_share_draws"] is None or 0 <= v["declined_share_draws"] <= 1
 
 
 def test_block_facts_describe_the_radar_and_the_detected_seasons():

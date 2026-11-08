@@ -689,11 +689,12 @@ def mobile():
     # Each block's simulated applicant (notebooks/mobile_farmers.py): farmer ID, answers, SIM flag, prepaid features.
     if MOBILE_APPLICANTS.exists():
         a = json.loads(MOBILE_APPLICANTS.read_text())
-        keep = a["features"] + a.get("telco_features", []) + ["sim_other", "farmer_id", "has_phone_history", "held_since"]
+        keep = a["features"] + a.get("telco_features", []) + ["sim_other", "farmer_id", "has_phone_history", "held_since",
+                                                                            "declined_share_draws"]
         out["applicants"] = {n: {k: v[k] for k in keep if k in v} for n, v in a["applicants"].items()}
         out["applicant_draw"] = {k: a.get(k) for k in ("level", "phone_only_auc_target", "phone_only_auc_this_draw", "r_record",
                                                        "connectedness_vs_record", "auc_5_95_over_draws", "loadings", "sim_not_own_share",
-                                                       "inputs", "as_of")}
+                                                       "inputs", "as_of", "draw_stability", "no_smartphone")}
     return out
 
 

@@ -42,16 +42,20 @@ const TELCO_Q = [
 const telcoOn = () => !!(phone.data && phone.data.telco);
 const telcoT = (f, x) => { const t = phone.data.telco.transform[f]; return t === "log1p" ? Math.log1p(Math.max(0, x)) : t === "cap3" ? Math.min(x, 3) : x; };
 const PHONE_LEVELS = [["low", "Weak"], ["mid", "Middle"], ["high", "Strong"]];
+/* Levels the simulation can reach (8 Nov: "strong" is out of reach with six coarse answers + prepaid history). */
+const phoneLevels = () => PHONE_LEVELS.filter(([k]) => phone.data && phone.data.levels[k] && phone.data.levels[k].weight_sd);
+/* No smartphone = no information (8 Nov, thin-file practice): such an applicant gets no phone push. */
+const noPhoneData = ans => phone.data && phone.data.no_smartphone === "no_push" && Number(ans.smartphone) !== 1;
 const phone = {data:null, block:null, ans:{...PHONE_PRESETS.common.a}, level:"mid", swap:null, case:null};
 /* The applicants' answers were drawn at this assumed strength, so the Portfolio decision uses its weights. */
 const PHONE_DECISION_LEVEL = "mid";
 const applicant = name => phone.data && phone.data.applicants ? phone.data.applicants[name] || null : null;
 /* Each answer's push on the log-odds, measured from the typical answer. */
 function phonePartsFor(ans, level = PHONE_DECISION_LEVEL){
-  const D = phone.data, w = D.levels[level].weight_sd;
-  const survey = PHONE_Q.map(q => ({q, v: D.score_sd * w[q.f] * (ans[q.f] - D.typical[q.f])}));
+  const D = phone.data, w = D.levels[level].weight_sd, none = noPhoneData(ans);
+  const survey = PHONE_Q.map(q => ({q, v: none ? 0 : D.score_sd * w[q.f] * (ans[q.f] - D.typical[q.f])}));
   /* A missing prepaid feature (no phone, or not set) counts as typical: no push. */
-  const telco = telcoOn() ? TELCO_Q.map(q => ({q, v: ans[q.f] == null || w[q.f] == null ? 0 : D.score_sd * w[q.f] * (telcoT(q.f, ans[q.f]) - D.typical[q.f])})) : [];
+  const telco = telcoOn() ? TELCO_Q.map(q => ({q, v: none || ans[q.f] == null || w[q.f] == null ? 0 : D.score_sd * w[q.f] * (telcoT(q.f, ans[q.f]) - D.typical[q.f])})) : [];
   return survey.concat(telco);
 }
 const phoneShiftFor = (ans, level) => phonePartsFor(ans, level).reduce((s, x) => s + x.v, 0);
@@ -125,9 +129,9 @@ async function renderWhatIf(name){
         <div class="ph-level">
           <span class="sub">How strong is phone data? <i>(assumed)</i></span>
           <div class="seg" role="group" aria-label="Assumed strength of phone data">
-            ${PHONE_LEVELS.map(([k, t]) => `<button type="button" class="segb" data-level="${k}">${t}</button>`).join("")}
+            ${phoneLevels().map(([k, t]) => `<button type="button" class="segb" data-level="${k}">${t}</button>`).join("")}
           </div>
-          <p class="note">Weak, middle and strong match phone data's results in other countries' studies (AUC 0.60, 0.68, 0.76). Their tests on later time periods (0.59–0.64) point to the weak end. It has never been measured for Malaysian farmers.</p>
+          <p class="note">Weak and middle match phone data's results in other countries' studies (AUC 0.60 and 0.68). Strong (0.76) is out of reach here: six survey answers and a prepaid history top out near 0.69. Other studies' tests on later time periods (0.59–0.64) point to the weak end. It has never been measured for Malaysian farmers.</p>
         </div>
       </section>
     </div>
@@ -138,11 +142,11 @@ async function renderWhatIf(name){
       <details class="more"><summary>How the two scores combine</summary>
         <ol class="steps-mini">
           <li><b>Satellite score.</b> The block is scored from its radar history, as on the Portfolio.</li>
-          <li><b>Phone overlay.</b> Each answer, and each part of the prepaid history, is compared with the typical value. Each step away from it adds or takes off a fixed amount. More connected answers and steadier reloads lower risk, which is an assumption.</li>
+          <li><b>Phone overlay.</b> Each answer, and each part of the prepaid history, is compared with the typical smartphone user's value. Each step away from it adds or takes off a fixed amount. More connected answers and steadier reloads lower risk, which is an assumption. No smartphone means no phone information: the satellite score decides alone, as for a thin credit file.</li>
           <li><b>One score.</b> Satellite score + overlay. A farmer with exactly typical (average) answers keeps the satellite rank; "Most common" is the likeliest set of answers, not the average, so it can move the rank.</li>
           <li><b>One decision.</b> The block is re-ranked against the others and the decline rule is applied. ${phoneOn() ? "Other blocks keep their own simulated applicants' answers." : "Phone data is switched off on the Portfolio, so other blocks count as typical."}</li>
         </ol>
-        <p class="note">The weights come from a logistic regression fitted to the satellite score plus simulated phone data: answers drawn from real Findex answer patterns, and a 12-month prepaid history shaped on a real telco's records (notebooks/mobile_weights.py).</p>
+        <p class="note">The weights come from a logistic regression fitted to the satellite score plus simulated phone data, made the same way as the applicants: each simulated farmer has a hidden reliability that shapes their seasons and their phone use. Answers follow real Findex answer patterns; the 12-month prepaid history is shaped on a real telco's records (notebooks/mobile_weights.py).</p>
       </details>
       <details class="more"><summary>What this does not show</summary>
         <ul class="steps-mini">
@@ -263,7 +267,7 @@ function drawPhoneStrip(scored, L0, L1, nd){
 
 function drawPhoneGain(){
   const D = phone.data, base = D.cnn_auc, yrs = Object.keys(base);
-  document.getElementById("ph-gain").innerHTML = PHONE_LEVELS.map(([k, t]) => {
+  document.getElementById("ph-gain").innerHTML = phoneLevels().map(([k, t]) => {
     const g = D.levels[k].gain, lo = Math.min(...yrs.map(y => g[y])), hi = Math.max(...yrs.map(y => g[y]));
     return `<div class="fig${k === phone.level ? " ph-on" : ""}"><span class="v">+${lo.toFixed(2)}${hi.toFixed(2) !== lo.toFixed(2) ? `–${hi.toFixed(2)}` : ""}</span>
       <span class="l">${t} phone data</span></div>`;

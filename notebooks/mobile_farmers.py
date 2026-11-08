@@ -31,6 +31,7 @@ import pandas as pd
 
 from canopy.mobile import farmers as FM
 from canopy.mobile import telco as T
+from canopy.reports import decide as D
 from canopy.evaluation import robustness as R
 from canopy.mobile.applicants import draw, record_anchor
 from canopy.mobile.phone_features import FINDEX_FEATURES as F, FINDEX_MARGINALS, SIM_NOT_OWN_SHARE, load_profiles
@@ -42,7 +43,9 @@ APPLICANTS = MOBILE_DIR / "applicants.json"
 WEIGHTS = MOBILE_DIR / "fusion_weights.json"
 LEVEL = "mid"
 CAL_SEEDS = range(1, 21)
-PICK_FROM = range(100)
+PICK_FROM = range(100)       # draws whose phone-only AUC is reported (5-95%); none is picked for it
+DRAW_SEED = 1                # the applicants' draw, fixed in advance (8 Nov; until then the draw closest to the target was kept)
+STABILITY_DRAWS = 100
 DT_CSV = "data/external/delinquency_telecom/sample_data_intw.csv"
 AS_OF = pd.Timestamp("2026-11-01")
 MONTHS = pd.date_range(FM.RECORD_START, AS_OF - pd.DateOffset(months=1), freq="MS")
@@ -88,6 +91,7 @@ def main():
         loadings, rmse = fit_loadings(rank_corr(prof, prof["wgt"].to_numpy()))
 
     blocks = df["plot"].tolist()
+    auto_set = set(df.loc[df["route"] == "auto", "plot"])
     labels = pd.read_csv(LABELS_PATH)
     win = windows_table(labels)
     farmers, holdings = FM.build(blocks, win)
@@ -140,9 +144,9 @@ def main():
         return ans, sim_start, arr, feats
 
     def shift(ans, feats):
-        x = pd.concat([ans[F].astype(float).reset_index(drop=True), T.transform(feats).reset_index(drop=True)], axis=1)
-        x[T.FEATURES] = x[T.FEATURES].fillna(pd.Series({c: W["typical"][c] for c in T.FEATURES}))
-        return score_sd * ((x[cols].to_numpy() - typical) @ w)
+        # the Portfolio's own rule (canopy.reports.decide): no smartphone = no push
+        x = pd.concat([ans[F].reset_index(drop=True), feats[T.FEATURES].reset_index(drop=True)], axis=1)
+        return D.phone_shift(x, W, score_sd, LEVEL).to_numpy()
 
     # The phone-only check pairs each season with the CURRENT holder's phone data, so it keeps only the seasons
     # they held the block for (drops the previous holder's seasons on the 29 taken-over blocks).
@@ -160,13 +164,41 @@ def main():
         sh = shift(ans.iloc[:n_cur], feats.iloc[:n_cur])
         return R._within(R._window_aucs(lab_ok["label"].to_numpy(), sh[li], lab_ok["window_id"].to_numpy()), weighted=True)
 
+    # One world (8 Nov): the strength r is the one the weights were fitted at (mobile_weights.py, past seasons as
+    # the anchor, as here). No draw is picked for its AUC any more: the draw is fixed (DRAW_SEED) and its
+    # stability is reported over STABILITY_DRAWS draws instead.
     target = lv["phone_only_auc"]
-    mean_auc = lambda r: np.mean([phone_auc(r, s) for s in CAL_SEEDS])
-    r = brentq(lambda x: mean_auc(x) - target, 0.0, 0.99, xtol=1e-3)
+    r = lv["r"]
     tries = {s: phone_auc(r, s) for s in PICK_FROM}
-    seed = min(tries, key=lambda s: abs(tries[s] - target))
+    seed = DRAW_SEED
     spread = np.quantile(list(tries.values()), [0.05, 0.95])
-    print(f"r = {r:.3f}; draws 0-99 phone-only AUC 5-95% {spread[0]:.3f}-{spread[1]:.3f}; kept draw {seed} ({tries[seed]:.3f})")
+    print(f"r = {r:.3f} (from the weights); draws 0-99 phone-only AUC on past seasons 5-95% {spread[0]:.3f}-{spread[1]:.3f}; "
+          f"kept draw {seed} ({tries[seed]:.3f})")
+
+    # How much the decision depends on the luck of the draw: decline the riskiest 5% in each of 100 draws.
+    port = df[["plot", "route", "p_distress"]].reset_index(drop=True)
+    sat_dec = set(D.decide(port)["plot"][D.decide(port)["decision"] == "decline"])
+    counts, overlaps, sat_overlaps, kept = pd.Series(0, index=blocks), [], [], None
+    for s in range(1, STABILITY_DRAWS + 1):
+        a_s, _, _, f_s = build_draw(r, s)
+        d_s = D.decide(port, pd.Series(shift(a_s.iloc[:n_cur], f_s.iloc[:n_cur]), index=blocks))
+        dec = set(d_s.loc[d_s["decision"] == "decline", "plot"])
+        counts[list(dec)] += 1
+        sat_overlaps.append(len(dec & sat_dec))
+        if s == seed:
+            kept = dec
+        overlaps.append(dec)
+    share_declined = counts / STABILITY_DRAWS
+    n_dec = len(sat_dec)
+    stability = {
+        "draws": STABILITY_DRAWS, "declines_per_draw": n_dec,
+        "kept_draw_vs_others_mean_overlap": round(float(np.mean([len(kept & o) for o in overlaps if o is not kept])), 2),
+        "satellite_only_overlap_mean": round(float(np.mean(sat_overlaps)), 2),
+        "blocks_ever_declined": int((counts > 0).sum()),
+        "blocks_declined_in_half_or_more": int((share_declined >= 0.5).sum()),
+        "blocks_declined_in_90pct_or_more": int((share_declined >= 0.9).sum()),
+    }
+    print("draw stability:", stability)
     ans, sim_start, arr, feats = build_draw(r, seed)
 
     farmers = farmers.merge(ans, on="farmer_id")
@@ -210,6 +242,7 @@ def main():
         "phone_only_auc": {"target": target, "this_draw": round(float(tries[seed]), 4), "r_record": round(float(r), 4),
                            "draws_5_95": [round(float(x), 4) for x in spread]},
         "takeovers": takeover,
+        "draw_stability": stability,
         "rows": {"farmers": len(farmers), "holdings": len(holdings), "phone_monthly": len(mo), "applications": len(apps),
                  "farmers_without_phone": int((farmers["phone_use_frequency"] == 0).sum()),
                  "applications_under_12_months_history": int((apps["sim_tenure_months"] < 12).sum())},
@@ -225,12 +258,13 @@ def main():
         "note": "SIMULATED applicants, one per block (notebooks/mobile_farmers.py). No farmer's phone data exists.",
         "level": LEVEL, "phone_only_auc_target": target, "phone_only_auc_this_draw": round(float(tries[seed]), 4),
         "r_record": round(float(r), 4), "connectedness_vs_record": round(float(np.corrcoef(cur_ans["connectedness"], z)[0, 1]), 4),
-        "seed": int(seed), "auc_5_95_over_draws": [round(float(x), 4) for x in spread], "inputs": len(cols),
+        "seed": int(seed), "draw_stability": stability, "no_smartphone": W.get("no_smartphone"), "auc_5_95_over_draws": [round(float(x), 4) for x in spread], "inputs": len(cols),
         "loadings": loadings, "loadings_fit_rmse": rmse, "features": F, "telco_features": T.FEATURES,
         "sim_not_own_share": SIM_NOT_OWN_SHARE, "shares_this_draw": shares, "largest_share_gap": round(gap, 4), "as_of": str(AS_OF.date()),
         "applicants": {b: {"farmer_id": cur_ids[i], **{f: int(cur_ans.at[i, f]) for f in F}, "sim_other": bool(cur_ans.at[i, "sim_other"]),
                            "record_z": round(float(z[i]), 3), "has_phone_history": int(fe.at[i, "has_phone_history"]),
                            "held_since": (str(since[b].date()) if since[b] > FM.RECORD_START else None),
+                           "declined_share_draws": (round(float(share_declined[b]), 2) if b in auto_set else None),
                            **{k: (None if pd.isna(fe.at[i, k]) else float(fe.at[i, k])) for k in T.FEATURES}}
                        for i, b in enumerate(blocks)},
     }, indent=1))

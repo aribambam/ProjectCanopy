@@ -3930,3 +3930,45 @@ Built from the literature and dataset search in `reports/Simulated phone data fo
   - The spread of the phone push is 0.755 log-odds, against 0.843 for the satellite score.
 - **Display:** `applicants.json` gains `held_since` for the 29, and `/api/mobile` serves it. The case page counts only the seasons since then and says so.
 - **Rebuilt:** Records workbook and Master Excel "Mobile data sample" tab (12,750 phone-months). 94 tests pass.
+
+## 8 Nov 2026: Phoenix Encounter, and the phone layer rebuilt as one simulated world
+
+**Phoenix Encounter (method: Woodward, Padmanabhan, Hasija & Charan 2020).**
+- An 11-agent review: an ashes ledger of every claim, seven attackers (examiner, Agrobank credit officer, remote-sensing reviewer, methodologist, a simpler rival, farmer advocate, reproducer), two fact-checkers and a chair.
+- 54 findings. Of 52 critical or major ones, 31 were confirmed, 21 partly confirmed and 0 refuted.
+- Outputs are outside the repo, in `4.0 Project Canopy/Phoenix Encounter (2026-11-08)/`: blueprint, ledger, attacks and checks.
+
+**Arielle's decisions.** Canopy is a demonstrator of a credit-scoring system: real satellite data plus simulated phone data, showing what would happen if a lender had both. It is not validated for lending, and it does not claim to be.
+- The credit decision stays, and the phone layer stays in it.
+- Responsible-lending features come in as credit practice.
+- No smartphone = no information (no push).
+- Freeze about 12 Nov.
+- A data backup is on OneDrive (derived data plus E4 sealed, SHA-256 list).
+
+**Why the phone fix.** These are problems inside the simulation, not the lack of ground truth.
+1. The weights were fitted on phone data tied to each row's current outcome. The applicants were tied to their past record, so the weights came from a different world from the one they were applied in.
+2. The decision depended on the luck of one picked draw: draw 35 → 96 kept 13 of 29 declines.
+3. No smartphone always pushed towards decline.
+
+**What changed.**
+- `mobile_weights.py` now makes training rows with the applicants' own generator (`applicants.draw` + `telco`).
+- **Farmer-type world:** each farmer has a hidden reliability that shapes all their seasons and their phone use. Connectedness follows the shrunk bad share of the seasons known about that farmer.
+  - For a training row: the seasons ended before the decision date, plus the season predicted.
+  - For an applicant: the seasons known by 1 Nov.
+- **First try, reported:** with past seasons only, phone data sorted the current season at AUC 0.50–0.51, and the fused gain was −0.01/−0.002 at the weak level and −0.008/−0.001 at the middle. Phone data that only mirrors the radar record adds nothing, because the satellite model already reads it.
+- **The dial is now phone-only AUC on the known seasons.**
+  - Weak: r 0.424, achieved 0.600, current season 0.588, gain +0.012/+0.016.
+  - Middle: r 0.933, achieved 0.680, current season 0.661, gain +0.032/+0.045, shift SD 0.584 (was 0.918).
+  - Strong (0.76): not reachable. r = 0.99 gives 0.689, so it is marked `reachable: false`, and the dashboard shows only Weak and Middle.
+  - Prepaid features now carry real weight (tenure, value, peak month). Survey: use and digital payment.
+- **No smartphone = no push**, in the fit and the decision. Typical values are those of smartphone users.
+- `mobile_farmers.py` takes r from the weights (no brentq). The draw is fixed in advance (`DRAW_SEED = 1`); no draw is picked for its AUC.
+  - 100-draw stability: mean overlap between draws 14.7 of 29.
+  - Overlap with satellite only: mean 17.3.
+  - 249 blocks declined at least once; 16 in at least 50% of draws; 10 in at least 90%.
+  - Each scored applicant gets `declined_share_draws`, shown on the case page.
+- **New `src/canopy/reports/decide.py`:** the Portfolio rule in Python (satellite log-odds + phone push, re-rank, decline n − round(0.95n)).
+  - `tests/test_decide.py` has 4 tests.
+  - In Chrome, the dashboard's 29 declines are identical to `decide.py`'s.
+  - With phone on, 18 of 29 declines match satellite only.
+- 98 tests pass. Before-files are in the session scratchpad.
