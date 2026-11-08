@@ -12,7 +12,8 @@ mobile_applicants.py, whose helpers it reuses):
 Strength: as before, connectedness follows the block's season record at a strength r chosen so that phone
 data ALONE (now all 14 inputs, through the fusion weights of mobile_weights.py) sorts past bad seasons at
 the assumed middle level (AUC 0.68), averaged over 20 draws; of draws 0-99 the one closest is kept.
-Former holders get their own draw, anchored on the seasons they held the land for.
+Every farmer is anchored on the seasons they held the land for (current holders who took a block over included,
+since 7 Nov); the phone-only check uses only the current holder's seasons.
 
 Run:  PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/mobile_weights.py    (first: the weights)
       PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/mobile_farmers.py [--calibrate [CSV]] [--excel XLSX]
@@ -93,13 +94,15 @@ def main():
     cur_ids = [FM.farmer_id(i + 1) for i in range(len(blocks))]
     former = farmers.loc[farmers["status"] == "Former holder", "farmer_id"].tolist()
     ids = cur_ids + former
-    z = record_anchor(labels, blocks, EXCLUDED_WINDOWS)
-    if former:
-        full = pd.DataFrame({"farmer_id": blocks, "block_id": blocks, "held_from": FM.RECORD_START, "held_to": pd.NaT})
-        raw = FM.own_record_anchor(labels, full, blocks, EXCLUDED_WINDOWS, ref=(0.0, 1.0))
-        zf = FM.own_record_anchor(labels, holdings, former, EXCLUDED_WINDOWS, ref=(raw.mean(), raw.std()))
-    else:
-        zf = np.zeros(0)
+    # Each farmer is anchored on the seasons THEY held the block for (7 Nov fix: the 29 current holders who
+    # took a block over were anchored on its whole record, previous holder's seasons included). Everyone is
+    # put on the scale of the blocks' full records, so for the other blocks z is exactly record_anchor's.
+    full = pd.DataFrame({"farmer_id": blocks, "block_id": blocks, "held_from": FM.RECORD_START, "held_to": pd.NaT})
+    raw = FM.own_record_anchor(labels, full, blocks, EXCLUDED_WINDOWS, ref=(0.0, 1.0))
+    ref = (raw.mean(), raw.std(ddof=1))
+    z = FM.own_record_anchor(labels, holdings, cur_ids, EXCLUDED_WINDOWS, ref=ref)
+    assert np.allclose(raw - raw.mean(), (raw.std(ddof=1)) * record_anchor(labels, blocks, EXCLUDED_WINDOWS))
+    zf = FM.own_record_anchor(labels, holdings, former, EXCLUDED_WINDOWS, ref=ref) if former else np.zeros(0)
 
     # harvest months and lifts per farmer (seasons they held the land for; no 2026 outcome is read)
     lab = labels.set_index(["plot", "window_id"])["label"]
@@ -141,7 +144,14 @@ def main():
         x[T.FEATURES] = x[T.FEATURES].fillna(pd.Series({c: W["typical"][c] for c in T.FEATURES}))
         return score_sd * ((x[cols].to_numpy() - typical) @ w)
 
+    # The phone-only check pairs each season with the CURRENT holder's phone data, so it keeps only the seasons
+    # they held the block for (drops the previous holder's seasons on the 29 taken-over blocks).
+    since = holdings[holdings["held_to"].isna()].set_index("block_id")["held_from"]
     lab_ok = labels[~labels["window_id"].isin(EXCLUDED_WINDOWS) & labels["plot"].isin(blocks)]
+    n_all = len(lab_ok)
+    lab_ok = lab_ok[pd.to_datetime(lab_ok["window_start"]).to_numpy() >= lab_ok["plot"].map(since).to_numpy()]
+    takeover = {"blocks": int((since > FM.RECORD_START).sum()), "seasons_dropped_from_check": int(n_all - len(lab_ok)),
+                "anchor_shift_sd": round(float(np.std(z - record_anchor(labels, blocks, EXCLUDED_WINDOWS))), 4)}
     pos = {b: i for i, b in enumerate(blocks)}
     li = lab_ok["plot"].map(pos).to_numpy()
 
@@ -199,6 +209,7 @@ def main():
         "feature_rank_corr_with_record": {k: round(float(pd.Series(apps[k]).corr(pd.Series(z), method="spearman")), 3) for k in T.FEATURES},
         "phone_only_auc": {"target": target, "this_draw": round(float(tries[seed]), 4), "r_record": round(float(r), 4),
                            "draws_5_95": [round(float(x), 4) for x in spread]},
+        "takeovers": takeover,
         "rows": {"farmers": len(farmers), "holdings": len(holdings), "phone_monthly": len(mo), "applications": len(apps),
                  "farmers_without_phone": int((farmers["phone_use_frequency"] == 0).sum()),
                  "applications_under_12_months_history": int((apps["sim_tenure_months"] < 12).sum())},
@@ -219,6 +230,7 @@ def main():
         "sim_not_own_share": SIM_NOT_OWN_SHARE, "shares_this_draw": shares, "largest_share_gap": round(gap, 4), "as_of": str(AS_OF.date()),
         "applicants": {b: {"farmer_id": cur_ids[i], **{f: int(cur_ans.at[i, f]) for f in F}, "sim_other": bool(cur_ans.at[i, "sim_other"]),
                            "record_z": round(float(z[i]), 3), "has_phone_history": int(fe.at[i, "has_phone_history"]),
+                           "held_since": (str(since[b].date()) if since[b] > FM.RECORD_START else None),
                            **{k: (None if pd.isna(fe.at[i, k]) else float(fe.at[i, k])) for k in T.FEATURES}}
                        for i, b in enumerate(blocks)},
     }, indent=1))

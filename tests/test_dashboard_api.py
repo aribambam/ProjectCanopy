@@ -212,7 +212,7 @@ def test_simulated_applicants_follow_findex_and_its_nesting():
     assert set(d["applicants"]) == {p["plot"] for p in P["plots"]}
     from canopy.mobile.telco import FEATURES as TELCO
     for v in d["applicants"].values():
-        assert set(v) == set(FINDEX_FEATURES) | set(TELCO) | {"sim_other", "farmer_id", "has_phone_history"}
+        assert set(v) == set(FINDEX_FEATURES) | set(TELCO) | {"sim_other", "farmer_id", "has_phone_history", "held_since"}
         assert all(v[f] in FINDEX_MARGINALS[f] for f in FINDEX_FEATURES)
         if not v["has_phone_history"]:
             assert all(v[f] is None for f in TELCO)

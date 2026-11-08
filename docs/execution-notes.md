@@ -3918,3 +3918,15 @@ Built from the literature and dataset search in `reports/Simulated phone data fo
 **Dashboard.** Part 2 of the case file and the What-if page show the prepaid history, read-only. The What-if presets set only the six answers, so their prepaid history counts as typical. `/api/mobile` serves the farmer ID and the prepaid features.
 
 **Tests.** The phone weights must run in each input's assumed direction. A block with no phone history must have every prepaid feature blank. 94 pass.
+
+## 7 Nov 2026: taken-over blocks anchored on their current holder's own seasons
+
+- **Problem:** 29 blocks changed holder (TRANSFER_SHARE 5%, assumed). Their current holders' connectedness leaned on the block's whole record, including seasons the previous holder farmed.
+- **Fix (`notebooks/mobile_farmers.py`):** every farmer is anchored with `own_record_anchor` over the seasons they held the block, on the scale of the blocks' full records. For the other 555 blocks the anchor is unchanged (asserted; max change 0.0). On the 29, the mean absolute change is 0.235 SD (max 1.18).
+- **The phone-only check** now pairs each season only with the farmer who held the block then. It drops the previous holders' 124 seasons.
+- **Re-calibration:** r_record 0.473 → 0.475. The kept draw moved from 35 to 96 (phone-only AUC 0.680; 5–95% over draws 0.640–0.723), so every applicant's simulated data was redrawn.
+  - Declines at 95% approval: 13 of 29 are the same as in the previous draw.
+  - With phone on, 19 of 29 match satellite only (17 before).
+  - The spread of the phone push is 0.755 log-odds, against 0.843 for the satellite score.
+- **Display:** `applicants.json` gains `held_since` for the 29, and `/api/mobile` serves it. The case page counts only the seasons since then and says so.
+- **Rebuilt:** Records workbook and Master Excel "Mobile data sample" tab (12,750 phone-months). 94 tests pass.

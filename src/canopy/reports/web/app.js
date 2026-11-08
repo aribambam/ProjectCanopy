@@ -395,7 +395,9 @@ function phonePart(c, app, parts, scored){
   if (!app) return `<section class="card"><p class="note">No simulated answers for this block. Run <code>notebooks/mobile_farmers.py</code>.</p></section>`;
   const S = phone.data.shares, A = phone.data.applicant_draw || {}, used = phoneOn() && scored;
   const maxV = Math.max(...parts.map(x => Math.abs(x.v)), 1e-9);
-  const seasons = c.history.filter(h => !h.excluded_from_training), bad = seasons.filter(h => h.distress).length;
+  /* A farmer who took the block over is linked only to the seasons they farmed (held_since). */
+  const seasons = c.history.filter(h => !h.excluded_from_training && (!app.held_since || h.window_start >= app.held_since)),
+        bad = seasons.filter(h => h.distress).length;
   const rows = parts.map(({q, v}, i) => `${q.fmt && !(parts[i - 1] || {}).q?.fmt ? `<span class="ph-sep">Prepaid history, last 12 months <span class="sub">simulated</span></span>` : ""}
     <span class="ph-pn">${esc(q.q)}: <b>${esc(answerText(q, app))}</b></span>
     <span class="sub">${q.fmt ? "" : `${Math.round((S[q.f][app[q.f]] || 0) * 100)}% give this`}</span>
@@ -410,7 +412,7 @@ function phonePart(c, app, parts, scored){
     <details class="more"><summary>Why these answers</summary><ol class="steps-mini">
       <li><b>How common each answer is.</b> Answers are drawn in the shares that rural, low-income Malaysian adults gave in Global Findex 2024 (the % above). Across all ${Object.keys(phone.data.applicants).length} applicants the shares match Findex to within a percentage point.</li>
       <li><b>Which answers go together.</b> One connectedness score drives all six answers, fitted so they go together as they do among Findex respondents. As in Findex, no smartphone means no phone activities, no data purchases and no mobile money.</li>
-      <li><b>The link to this block's record.</b> ${seasons.length ? `This block had ${bad} bad season${bad === 1 ? "" : "s"} out of ${seasons.length} on record (Part 1, step 2).` : ""} The connectedness score leans on that record, at a strength set so that, across all applicants, phone answers alone sort past bad seasons about as well as phone data predicted loan default in other countries' studies (AUC ${A.phone_only_auc_target ?? "0.68"}, the middle of 0.60–0.76). A worse record makes less connected answers more likely, not certain.</li>
+      <li><b>The link to this block's record.</b> ${app.held_since ? `${esc(app.farmer_id)} took this block over on ${app.held_since}, so only the seasons since then count: ${bad} bad out of ${seasons.length}. The earlier seasons belong to the previous holder.` : seasons.length ? `This block had ${bad} bad season${bad === 1 ? "" : "s"} out of ${seasons.length} on record (Part 1, step 2).` : ""} The connectedness score leans on that record, at a strength set so that, across all applicants, phone answers alone sort past bad seasons about as well as phone data predicted loan default in other countries' studies (AUC ${A.phone_only_auc_target ?? "0.68"}, the middle of 0.60–0.76). A worse record makes less connected answers more likely, not certain.</li>
       ${telcoOn() ? `<li><b>The prepaid history.</b> Twelve months of reloads, simulated for the same person: how spread out they are and how they go together follow a real telco's records (a Kaggle dataset of 209,593 Indonesian airtime loans, 2016), scaled to Malaysian prepaid spending of about RM28 a month (CelcomDigi, 2024). Reloads rise in the two harvest months, less after a bad season. The same connectedness score moves them a little.</li>` : ""}
       <li><b>SIMs in someone else's name.</b> About 17% of rural, low-income phone owners (Findex 2024). Their answers are drawn with no link to the record.</li>
       <li><b>Assumed:</b> that less connected answers go with more bad seasons. No Malaysian farmer data confirms it.</li>
