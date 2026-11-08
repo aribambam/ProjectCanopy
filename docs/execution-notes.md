@@ -3972,3 +3972,13 @@ Built from the literature and dataset search in `reports/Simulated phone data fo
   - In Chrome, the dashboard's 29 declines are identical to `decide.py`'s.
   - With phone on, 18 of 29 declines match satellite only.
 - 98 tests pass. Before-files are in the session scratchpad.
+
+## 8 Nov 2026: responsible-lending features (Phoenix triage, built as credit practice)
+- **Cost of the cut, beside the cut.** `/api/portfolio` `holdout_policy` gains `false_decline`, `base_bad`, `breakeven_loss` and `terms` (`api._false_declines`). These come from the fresh hold-out predictions: served model, first training, no jitter, riskiest 5% within each season.
+  - 2024: 84.9% of declined blocks had a normal season (base bad rate 3.8%).
+  - 2025: 81.2% had a normal season (base bad rate 4.1%).
+  - So 15–19% of declines were bad seasons, about 4–5× the base rate.
+- **Economics with their assumptions.** RM3,000 loan, 6% margin, 40% lost in a bad season (`models.economics`, placeholder terms). Profit changed by +2% / +4%. Declining pays only if a bad season costs more than about 34% (2024) / 26% (2025) of the loan. This replaces the bare "profitable".
+- **Officer review of every decline.** It appears as a "Review" step in the case's decision chain and in the to-do group text. The farmer can ask for a review within 14 days.
+- **Monitor: call first.** A flagged loan is "Call, then hold tranche": an officer calls first, and the second tranche is held only if the call confirms trouble.
+- The decision rule itself is unchanged (`decide.py` and the JS agree). 98 tests pass. No console errors, and there is no sideways scroll at 390 px.

@@ -331,6 +331,10 @@ function wbOverview(){
     ${wbMonitorCard()}
     <section class="card policy">
       <h2>Decline</h2>
+      ${P.holdout_policy && P.holdout_policy.false_decline ? (() => { const H = P.holdout_policy, f = Object.values(H.false_decline), b = Object.values(H.base_bad);
+        const hit = f.map(v => Math.round((1 - v) * 100)), base = b.map(v => Math.round(v * 100));
+        const rng = a => Math.min(...a) === Math.max(...a) ? `${a[0]}%` : `${Math.min(...a)}–${Math.max(...a)}%`;
+        return `<p class="sub cut-cost">In testing, ${rng(hit)} of declined blocks had a bad season, against ${rng(base)} of all blocks. The rest would have farmed normally, so <b>an officer confirms every decline</b> before the farmer is told.</p>`; })() : ""}
       <div id="hist"></div>
       <details class="more"><summary>Custom cut-off</summary>
         <div class="slider-row">
@@ -338,7 +342,7 @@ function wbOverview(){
           <input type="range" id="approval" min="50" max="100" step="1">
         </div>
       </details>
-      <details class="more"><summary>How this tested</summary><p class="note">${P.holdout_policy ? `Tested on past seasons${P.holdout_policy.runs > 1 ? ` (${P.holdout_policy.runs} runs each)` : ""}: declining the riskiest ${Math.round(P.holdout_policy.declined_share * 100)}% of scored blocks within a season caught about ${Object.values(P.holdout_policy.caught).map(v => Math.round(v * 100) + "%").join(" and ")} of bad seasons (2024 and 2025), against ${Math.round(P.holdout_policy.declined_share * 100)}% by chance. Under the placeholder loan economics that was ${Object.values(P.holdout_policy.profit_lift).every(v => v > 0) ? "profitable" : "not reliably profitable"}. ` : ""}A risk band, not a precise ordering: individual ranks move between re-runs. ${dipServed() ? "This is a fixed rule with no training. It tied the neural network in testing." : "The model ties a simple rule and has no independent support yet."}${phoneOn() ? ` These test figures are for the satellite score alone; phone answers are simulated and have never been tested on farmers.` : ""} See <a href="#/how/mada_0086">How it's built</a>.</p></details>
+      <details class="more"><summary>How this tested</summary><p class="note">${P.holdout_policy ? `Tested on past seasons${P.holdout_policy.runs > 1 ? ` (${P.holdout_policy.runs} runs each)` : ""}: declining the riskiest ${Math.round(P.holdout_policy.declined_share * 100)}% of scored blocks within a season caught about ${Object.values(P.holdout_policy.caught).map(v => Math.round(v * 100) + "%").join(" and ")} of bad seasons (2024 and 2025), against ${Math.round(P.holdout_policy.declined_share * 100)}% by chance. ${P.holdout_policy.terms ? `Under placeholder loan terms (RM${P.holdout_policy.terms.principal_rm.toLocaleString()} loan, ${Math.round(P.holdout_policy.terms.margin * 100)}% margin, ${Math.round(P.holdout_policy.terms.loss_in_bad_season * 100)}% of the loan lost in a bad season; not a real lender's), profit changed by ${Object.values(P.holdout_policy.profit_lift).map(v => (v > 0 ? "+" : "") + Math.round(v * 100) + "%").join(" and ")}. Declining pays only if a bad season costs more than about ${Object.values(P.holdout_policy.breakeven_loss).map(v => Math.round(v * 100) + "%").sort().join("–")} of the loan. ` : ""}` : ""}A risk band, not a precise ordering: individual ranks move between re-runs. ${dipServed() ? "This is a fixed rule with no training. It tied the neural network in testing." : "The model ties a simple rule and has no independent support yet."}${phoneOn() ? ` These test figures are for the satellite score alone; phone answers are simulated and have never been tested on farmers.` : ""} See <a href="#/how/mada_0086">How it's built</a>.</p></details>
     </section>`;
   const slider = document.getElementById("approval");
   slider.value = Math.round(state.approval * 100);

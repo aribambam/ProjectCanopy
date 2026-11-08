@@ -56,7 +56,7 @@ const standsOut = p => {
 const factHTML = f => `${esc(f.t)}${f.d ? ` <span class="sub">${esc(f.d)}</span>` : ""}`;
 
 /* ---------- to-do list: what needs a person, most urgent first; follows the decline cut-off ---------- */
-const TODO_GROUPS = [["held", "Held back", "Inspect. No decision yet."], ["record", "Declined, record incomplete", "Check before acting."], ["declined", "Declined", "Confirm."]];
+const TODO_GROUPS = [["held", "Held back", "Inspect. No decision yet."], ["record", "Declined, record incomplete", "Check before acting."], ["declined", "Declined", "An officer confirms before the farmer is told."]];
 function todoGroup(p){
   const d = decisionFor(p);
   return d === "review" ? "held" : d !== "decline" ? null : p.record ? "record" : "declined";
@@ -385,6 +385,7 @@ function decisionChain(p, d){
     ${step("Phone <i>(simulated)</i>", on ? phoneTag(p.phone_shift) : `<span class="sub">Not used</span>`, `${on ? movedText(p.sat_rank - p.risk_rank) : "Switched off above"}. ${jump("part2", "Part 2")}`)}
     ${on ? step("Combined", `Rank ${p.risk_rank} <span class="sub">of ${n}</span>`, band(p.risk_rank, n).t) : ""}
     ${step("Rule", decisionPill(d), `Decline the riskiest ${Math.round((1 - state.approval) * 100)}% (${nd} blocks).`)}
+    ${d === "decline" ? step("Review", `<span class="sub">Officer</span>`, "Confirmed by an officer before the farmer is told. The farmer can ask for a review within 14 days.") : ""}
   </ol></section>`;
 }
 const phoneEffectLine = p => phoneTypical(p.phone_shift) ? `About typical answers: ${movedText(p.sat_rank - p.risk_rank).toLowerCase()}`

@@ -9,7 +9,7 @@
 const TRANCHE_RULES = [[1, "Falling behind"], [2, "+ No flood yet"], [3, "+ Watch"]];
 const HOLD_FOR = {1:["Falling behind"], 2:["Falling behind", "No planting flood yet"], 3:["Falling behind", "No planting flood yet", "Watch"]};
 const WATCHED = ["Falling behind", "No planting flood yet", "Watch"];
-const ACTIONS = {hold:["Hold second tranche", "decline"], call:["Call the farmer", "review"], watch:["Keep watching", "review"],
+const ACTIONS = {hold:["Call, then hold tranche", "decline"], call:["Call the farmer", "review"], watch:["Keep watching", "review"],
                  release:["Release", "approve"], none:["No loan", "review"]};
 const MON_KEY = "canopy.reviewed.monitor";
 
@@ -51,7 +51,7 @@ function monFigs(el){
   const loans = state.portfolio.plots.filter(hasLoan), count = st => loans.filter(p => (seasonOf(p.plot) || {}).status === st).length;
   el.innerHTML = `
     <button type="button" data-mgo="all"><b>${loans.length}</b><span>loans out</span></button>
-    <button type="button" data-mgo="watch"><b>${loans.filter(p => actionFor(p) === "hold").length}</b><span>second tranche held</span></button>
+    <button type="button" data-mgo="watch"><b>${loans.filter(p => actionFor(p) === "hold").length}</b><span>to call before holding</span></button>
     <button type="button" data-mgo="Falling behind"><b>${count("Falling behind")}</b><span>falling behind</span></button>
     <button type="button" data-mgo="No planting flood yet"><b>${count("No planting flood yet")}</b><span>no planting flood yet</span></button>`;
   el.querySelectorAll("[data-mgo]").forEach(b => b.addEventListener("click", () => {
@@ -72,7 +72,7 @@ function monQueueHTML(){
     </div>
     <input type="search" id="mq" class="search q-search" placeholder="Search, e.g. mada_0241" aria-label="Search loans" autocomplete="off">
     <div class="q-list" id="q-list"></div><div class="pager" id="pager"></div>`;
-  const groups = [["hold", "Hold second tranche", "Decided by the rule above."], ["call", "Call the farmer", "No planting flood yet, not held."]];
+  const groups = [["hold", "Call, then hold tranche", "The rule above flags it. An officer calls first; the second tranche is held only if the call confirms trouble."], ["call", "Call the farmer", "No planting flood yet, not held."]];
   return tabs + `
     <div class="q-head"><span class="sub">${q.length ? left.length ? "Approved loans that need a person this season." : "All reviewed." : "Nothing to act on."}</span>
       ${left.length ? `<a class="btn primary" href="#/field/${left[0].plot}">${left.length === q.length ? "Start" : "Continue"} ›</a>` : ""}</div>
@@ -190,7 +190,7 @@ function monOverview(){
   $app.innerHTML = `
     <section class="card wb-hello">
       <div>
-        <h1>${by("hold")} second tranche${by("hold") === 1 ? "" : "s"} to hold</h1>
+        <h1>${by("hold")} farmer${by("hold") === 1 ? "" : "s"} to call before holding</h1>
         <p class="sub">${loans.length} approved loans during the season. The credit decision is fixed; this decides the second tranche and who to call. ${seasonDayNote()}.</p>
         ${wbDataLong()}
       </div>

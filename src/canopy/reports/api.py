@@ -158,10 +158,37 @@ def _headline_policy():
     if (h["sigma_db"] > 0).any():          # the dip rule has no jittered runs
         h = h[h["sigma_db"] > 0]
     g = h.groupby("fold")
-    return {"declined_share": HEADLINE_DECLINE_SHARE,
-            "caught": g["caught_5_served"].mean().to_dict(),
-            "profit_lift": g["profit_lift_5_served"].mean().to_dict(),
-            "runs": int(g.size().min()), "source": f"fresh hold-out, {path.name}"}
+    out = {"declined_share": HEADLINE_DECLINE_SHARE,
+           "caught": g["caught_5_served"].mean().to_dict(),
+           "profit_lift": g["profit_lift_5_served"].mean().to_dict(),
+           "runs": int(g.size().min()), "source": f"fresh hold-out, {path.name}"}
+    out.update(_false_declines(path.name.replace("deep_holdout_runs", "deep_holdout_predictions")))
+    return out
+
+
+def _false_declines(pred_name: str) -> dict:
+    """Of the blocks declined at the 5% cut on the fresh hold-out (first training, no jitter, within each season), the
+    share that went on to have a NORMAL season, the base bad-season rate, and the loss in a bad season (share of the loan)
+    above which declining pays under the placeholder loan terms (models.economics). Credit practice: show the cost of
+    the cut beside the cut (Phoenix review, 8 Nov)."""
+    from canopy.models.economics import LGD_DISTRESS, MARGIN, PRINCIPAL_RM
+    path = Path("data/evaluation") / pred_name
+    if not path.exists():
+        return {}
+    p = pd.read_csv(path, dtype={"fold": str})
+    p = p[(p["variant"] == HEADLINE_VARIANT) & p["served"] & (p["seed"] == 0) & (p["sigma_db"] == 0)]
+    fd, base, be = {}, {}, {}
+    for fold, d in p.groupby("fold"):
+        k_tot = bad_top = 0
+        for _, w in d.groupby("window_id"):
+            k = int(np.ceil(HEADLINE_DECLINE_SHARE * len(w)))
+            k_tot += k
+            bad_top += int(w.nlargest(k, "prob")["y"].sum())
+        prec = bad_top / k_tot
+        fd[fold], base[fold] = round(1 - prec, 3), round(float(d["y"].mean()), 3)
+        be[fold] = round((1 - prec) * MARGIN / prec, 3) if prec else None
+    return {"false_decline": fd, "base_bad": base, "breakeven_loss": be,
+            "terms": {"principal_rm": PRINCIPAL_RM, "margin": MARGIN, "loss_in_bad_season": LGD_DISTRESS}}
 
 
 def _band_bad_rates():
