@@ -13,6 +13,9 @@ import json
 from pathlib import Path
 
 import re
+import threading
+import uuid
+from datetime import datetime, timezone
 
 import numpy as np
 import pandas as pd
@@ -723,6 +726,57 @@ def mobile():
                                                        "connectedness_vs_record", "auc_5_95_over_draws", "loadings", "sim_not_own_share",
                                                        "inputs", "as_of", "draw_stability", "no_smartphone")}
     return out
+
+
+# ---------- case notes (2026-11-10) ----------
+# Officers write their own note on a case. Notes are append-only: a changed note is saved as a new entry, so the
+# earlier ones stay as the archive. Kept under data/ (git-ignored); there are no logins in this prototype, so the
+# officer's name is typed in.
+NOTES_FILE = Path("data/notes/case_notes.json")
+_NOTES_LOCK = threading.Lock()
+_NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
+
+
+def _notes_read() -> list:
+    return json.loads(NOTES_FILE.read_text()) if NOTES_FILE.exists() else []
+
+
+def _notes_write(notes: list) -> None:
+    NOTES_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = NOTES_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(notes, indent=1, ensure_ascii=False))
+    tmp.replace(NOTES_FILE)
+
+
+def _officer(value) -> str:
+    name = " ".join(str(value or "").split())
+    if not 1 <= len(name) <= 60:
+        raise HTTPException(422, "Enter your name (up to 60 characters).")
+    return name
+
+
+@app.get("/api/plots/{name}/notes")
+def case_notes(name: str):
+    if not _NAME_RE.match(name):
+        raise HTTPException(404, "Unknown block.")
+    return {"notes": sorted((n for n in _notes_read() if n["plot"] == name), key=lambda n: n["saved_at"], reverse=True)}
+
+
+@app.post("/api/plots/{name}/notes")
+def add_case_note(name: str, body: dict):
+    if not _NAME_RE.match(name):
+        raise HTTPException(404, "Unknown block.")
+    author, text = _officer(body.get("author")), str(body.get("text") or "").strip()
+    if not 1 <= len(text) <= 5000:
+        raise HTTPException(422, "Write a note (up to 5,000 characters).")
+    note = {"id": uuid.uuid4().hex[:12], "plot": name, "author": author, "text": text,
+            "saved_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    with _NOTES_LOCK:
+        notes = _notes_read()
+        notes.append(note)
+        _notes_write(notes)
+    return note
+
 
 
 if FIGURES_MADA_DIR.exists():

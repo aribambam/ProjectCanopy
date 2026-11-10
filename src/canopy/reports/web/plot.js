@@ -26,24 +26,24 @@ async function postJSON(url, body){
 
 async function renderCheckPlot(){
   if (window.CANOPY_STATIC){
-    $app.innerHTML = `<p class="note">Check a plot reads live radar, so it runs only in the local version.</p>`;
+    $app.innerHTML = `<p class="note">Available in the local version.</p>`;
     return;
   }
   $app.innerHTML = `
-  <section class="split draw-split">
+  <section class="split draw-split no-result">
     <div class="card">
       <h2>Outline the plot</h2>
-      <p class="sub">Coloured squares are the scored blocks. Field outlines (Fields of The World) appear once you zoom in close.</p>
+
       <div class="draw-tools" role="toolbar" aria-label="Drawing tools">
         <button class="btn" id="d-draw">Draw outline</button>
         <button class="btn" id="d-finish" disabled>Finish</button>
         <button class="btn ghost" id="d-clear" disabled>Clear</button>
         <button class="btn ghost" id="d-example">Try an example</button>
       </div>
-      <p class="note" id="d-hint">Click "Draw outline", then click each corner of the plot. Click the first corner again, or "Finish", to close it.</p>
+      <p class="note" id="d-hint">Draw outline, click each corner, then Finish.</p>
       <div id="dmap" class="map draw-map"></div>
     </div>
-    <div class="card" id="d-result" aria-live="polite">${emptyResult()}</div>
+    <div class="card" id="d-result" aria-live="polite"></div>
   </section>`;
   setupDrawMap();
   document.getElementById("d-draw").addEventListener("click", startDrawing);
@@ -52,14 +52,13 @@ async function renderCheckPlot(){
   document.getElementById("d-example").addEventListener("click", loadExample);
 }
 
-function emptyResult(){
-  return `<h2>What you'll see</h2>
-    <ol class="steps-mini">
-      <li><b>Planting history:</b> for each season since 2021, did this plot flood for planting and then grow back? Read from the plot's own radar.</li>
-      <li><b>Block score:</b> the model's risk score for the 250 m block the plot sits in. It describes the neighbourhood (several farms), not this farmer.</li>
-      <li><b>Plots under 0.2 ha</b> are too small to read on their own, so they only get the block score.</li>
-    </ol>
-    <p class="note">Nothing is drawn yet. Try the example to see a finished check.</p>`;
+/* The result card stays hidden until a plot is checked; the map takes the full width meanwhile. */
+function setResult(html){
+  const $r = document.getElementById("d-result");
+  $r.innerHTML = html;
+  $r.closest(".draw-split").classList.toggle("no-result", !html);
+  if (draw && draw.map) draw.map.invalidateSize();
+  return $r;
 }
 
 /* ---------- map ---------- */
@@ -117,7 +116,7 @@ function startDrawing(){
   clearDrawing();
   draw.mode = "drawing";
   draw.map.getContainer().classList.add("drawing");
-  document.getElementById("d-hint").textContent = "Click each corner of the plot. Click the first corner again, or Finish, to close it. Esc cancels.";
+  document.getElementById("d-hint").textContent = "Click each corner, then Finish. Esc cancels.";
   setTools();
 }
 function addVertex(ll){
@@ -145,8 +144,8 @@ function clearDrawing(){
   if (draw.line){ draw.line.remove(); draw.line = null; }
   if (draw.poly){ draw.poly.remove(); draw.poly = null; }
   draw.picked = null;
-  document.getElementById("d-hint").textContent = 'Click "Draw outline", then click each corner of the plot. Click the first corner again, or "Finish", to close it.';
-  document.getElementById("d-result").innerHTML = emptyResult();
+  document.getElementById("d-hint").textContent = 'Draw outline, click each corner, then Finish.';
+  setResult("");
   setTools();
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && draw && draw.mode === "drawing") clearDrawing(); });
@@ -179,8 +178,7 @@ async function useOutline(geometry, source){
   draw.poly = L.geoJSON(geometry, {style: {color: "#3DB3A1", weight: 3, fillOpacity: .15}}).addTo(draw.map);
   draw.picked = geometry;
   setTools();
-  const $r = document.getElementById("d-result");
-  $r.innerHTML = `<h2>Checking the plot…</h2><p class="sub">${esc(source)}. Pulling this plot's own radar record from Earth Engine. The first check of a plot takes about 10 seconds; after that it's instant.</p>`;
+  const $r = setResult(`<h2>Checking the plot…</h2><p class="sub">${esc(source)}</p>`);
   let res;
   try { res = await postJSON("/api/drawn-plot", {geometry}); }
   catch(e){ $r.innerHTML = `<h2>Couldn't check this plot</h2><p class="error">${esc(e.message)}</p>`; return; }
@@ -189,10 +187,10 @@ async function useOutline(geometry, source){
 }
 
 function blockAnswer(b){
-  if (!b.inside) return {a: "No scored block here", d: `The nearest scored block (${esc(b.plot)}) is ${b.distance_m.toLocaleString()} m away, so it says nothing about this plot's neighbourhood.`};
-  if (b.route !== "auto") return {a: "Block held back", d: `Block ${esc(b.plot)} isn't scored: ${esc(b.route_reasons || "thin record")}.`};
+  if (!b.inside) return {a: "No scored block here", d: `Nearest: ${esc(b.plot)}, ${b.distance_m.toLocaleString()} m`};
+  if (b.route !== "auto") return {a: "Block held back", d: esc(b.plot)};
   return {a: `${esc(b.risk_level)} · rank ${b.risk_rank} of ${b.n_scored}`,
-          d: `Block ${esc(b.plot)}, the 250 m square this plot sits in (${Math.round(b.overlap_share * 100)}% of the plot is inside it). It describes the neighbourhood, not this farmer.`};
+          d: `${esc(b.plot)} · ${Math.round(b.overlap_share * 100)}% overlap`};
 }
 
 function strip(hist, label){
@@ -207,9 +205,9 @@ function renderResult(res, source){
   const b = res.block, ba = blockAnswer(b);
   const s = res.summary;
   const plantAns = res.too_small
-    ? {a: "Too small to read", d: `At ${res.area_ha.toFixed(2)} ha the plot's radar is too noisy to call on its own (needs ${res.min_plot_ha} ha).${b.inside ? " Only the block reading is available." : ""}`}
+    ? {a: "Too small to read", d: `Minimum ${res.min_plot_ha} ha`}
     : {a: `Planted ${s.planted} of ${s.decided} seasons`,
-       d: `From this plot's own radar since 2021${s.pending ? `; ${s.pending} recent season${s.pending > 1 ? "s" : ""} too early to say` : ""}${s.no_data ? `; ${s.no_data} with too few readings` : ""}.`};
+       d: `Since 2021${s.pending ? ` · ${s.pending} pending` : ""}${s.no_data ? ` · ${s.no_data} no data` : ""}`};
   const blockHist = b.inside ? strip(b.history, "Its block") : "";
   const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   const wins = res.history || b.history;
@@ -221,18 +219,16 @@ function renderResult(res, source){
       <div class="answer"><span class="q">This plot</span><span class="a">${plantAns.a}</span><span class="d">${plantAns.d}</span></div>
       <div class="answer"><span class="q">Its block</span><span class="a">${ba.a}</span><span class="d">${ba.d}</span></div>
     </div>
-    ${res.history || b.inside ? `<h3 class="draw-h3">Season by season</h3>` : ""}
-    ${res.history ? strip(res.history, "This plot") : `<p class="note">${b.inside ? "This plot is too small for its own history; its block's is shown instead." : "No reading is available here: the plot is too small for its own history and sits outside every scored block."}</p>`}
+    ${res.history || b.inside ? `<h3 class="draw-h3">Season history</h3>` : ""}
+    ${res.history ? strip(res.history, "This plot") : (b.inside ? "" : `<p class="note">No data.</p>`)}
     ${blockHist}
     ${res.history || b.inside ? `<div class="hist"><span class="hist-l">Season</span><div class="hist-row hist-ticks" style="grid-template-columns:repeat(${ticks.length},minmax(0,1fr))">${ticks.map(t => `<span>${t}</span>`).join("")}</div></div>
     <div class="legend">${Object.values(STATUS).slice(0, 3).map(v => `<span><i style="background:${v.c}"></i>${v.t}</span>`).join("")}</div>` : ""}
     ${res.series ? `<div id="d-chart"></div>` : ""}
-    <details class="draw-how"><summary>How reliable is this?</summary>
-      <p>"Planted" means the plot's radar dropped to ${res.rule.dip_db} dB or lower around the planting window (the flood before planting), then climbed back at least ${res.rule.rise_db} dB within ${res.rule.regrow_days} days (the crop growing). The rule was chosen on half of 1,530 test fields and checked once on the other half against Sentinel-2 standing water.</p>
-      <p>On plots of 0.2 ha or more it agrees with Sentinel-2 about as well as the block's own reading does, and it is this plot's own record. It does not measure how good the crop was, and it has never been checked against loan repayment.</p>
-      <p>Outlines from Fields of The World are AI-predicted, not surveyed parcels. Check the outline matches the farmer's plot on the satellite image.</p>
+    <details class="draw-how"><summary>Method</summary>
+      <p>Planted: radar at or below ${res.rule.dip_db} dB in the planting window, then a rise of at least ${res.rule.rise_db} dB within ${res.rule.regrow_days} days.</p>
     </details>
-    ${b.inside ? `<p><a href="#/field/${encodeURIComponent(b.plot)}">Open the block's full case file →</a></p>` : ""}`;
+    ${b.inside ? `<p><a href="#/field/${encodeURIComponent(b.plot)}">Open block case file →</a></p>` : ""}`;
   if (res.series) drawPlotChart(res);
 }
 
@@ -259,6 +255,6 @@ function drawPlotChart(res){
   s += `<text x="${pad.l + 4}" y="${H - pad.b - 4}" style="fill:var(--bad)">- - flood level (${res.rule.dip_db} dB)</text>`;
   if (box.length) s += `<polyline fill="none" stroke="var(--faint)" stroke-width="1.2" stroke-dasharray="3 3" points="${box.map(r => `${x(r.date).toFixed(1)},${y(r.vh).toFixed(1)}`).join(" ")}"/>`;
   s += `<polyline fill="none" stroke="var(--ink)" stroke-width="1.5" points="${plot.map(r => `${x(r.date).toFixed(1)},${y(r.vh).toFixed(1)}`).join(" ")}"/>`;
-  s += `</svg><p class="note">Solid line: this plot's radar (ascending pass, every 12 days). Dashed: the whole 250 m block, for comparison. Shaded bands are the regional planting seasons, coloured by this plot's result.</p>`;
+  s += `</svg><p class="note">Solid: plot · Dashed: 250 m block · Bands: planting seasons</p>`;
   document.getElementById("d-chart").innerHTML = s;
 }

@@ -45,8 +45,9 @@ const dipFact = pc => pc == null ? {t:"Radar dips", d:""}
   : pc >= 80 ? {t:"Shallow radar dips", d:`shallower than ${pc}% of blocks`}
   : pc <= 20 ? {t:"Deep radar dips", d:`deeper than ${100 - pc}% of blocks`}
   : {t:"Typical radar dips", d:""};
-const heldShort = why => why.startsWith("no planting flood") ? "No planting flood in the last two seasons"
-  : /^only 0 /.test(why) ? "No completed seasons" : /^only 1 /.test(why) ? "Only 1 completed season" : why;
+const heldShort = why => why.startsWith("no planting flood") ? "no planting in the last two seasons"
+  : /^only 0 /.test(why) ? "no completed seasons" : /^only 1 /.test(why) ? "only 1 completed season"
+  : why.startsWith("its square is held back") ? "block held back" : why;
 /* What a lender should notice first about this block. */
 const standsOut = p => {
   if (p.route !== "auto") return {t:"Held back", d:heldShort(p.route_reasons)};
@@ -80,7 +81,7 @@ function queueBar(name){
   if (i < 0) return "";
   const group = TODO_GROUPS.find(([g]) => g === todoGroup(q[i])), prev = q[i - 1], next = q[i + 1], done = reviewed().has(name);
   return `<nav class="queue-bar" aria-label="To-do list">
-    <span><b>To do ${i + 1} of ${q.length}</b> <span class="sub">${group[1]}. ${group[2]}</span></span>
+    <span><b>To do ${i + 1} of ${q.length}</b> <span class="sub">${group[1]}</span></span>
     <span class="queue-acts">
       ${prev ? `<a class="btn" href="#/field/${prev.plot}">‹ Previous</a>` : ""}
       ${next ? `<a class="btn" href="#/field/${next.plot}">Next ›</a>` : ""}
@@ -255,7 +256,7 @@ function drawPolicyBar(n, nd){
     s += `<text x="${x((a + b) / 2 * n)}" y="44" text-anchor="middle">${t}</text>`);
   s += `<text x="${l}" y="60">rank 1 (riskiest)</text><text x="${W - r}" y="60" text-anchor="end">rank ${n}</text></svg>`;
   const rates = ["Elevated", "Moderate", "Low"].map(t => [t, bandRate(t)]).filter(([, k]) => k != null);
-  s += `<p class="note">Blocks in risk order; red is declined.${rates.length ? ` Bad-season rate in testing${phoneOn() ? " (satellite alone)" : ""}: ${rates.map(([t, k]) => `${t} ~${k}%`).join(", ")}.` : ""}</p>`;
+  if (rates.length) s += `<p class="note">Bad-season rate: ${rates.map(([t, k]) => `${t} ~${k}%`).join(", ")}</p>`;
   document.getElementById("hist").innerHTML = s;
 }
 
@@ -298,27 +299,24 @@ function landCheck(c){
   return `<div class="checks">
     <div class="check"><span class="ck ${c.cropland_pct >= 95 ? "ok" : "warn"}"></span><div>
       <b>Land-cover map: ${crop} cropland</b>
-      <span class="sub">Share of the block that ESA WorldCover (2021) classes as cropland. Blocks needed at least 95% to be sampled. This map says "cropland", not "rice", and can miss small roads or houses.</span></div></div>
+      <span class="sub">ESA WorldCover 2021</span></div></div>
     <div class="check"><span class="ck ${rice ? "ok" : "warn"}"></span><div>
       <b>Radar: ${seasons} rice season${seasons === 1 ? "" : "s"} detected since 2021</b>
-      <span class="sub">${rice ? "The flood, grow, harvest pattern that only flooded paddy produces. Houses, roads and orchards never show it." : "Too few flood, grow, harvest cycles to be confident this block is active paddy. Blocks like this are never scored."}</span></div></div>
-    <div class="check"><span class="ck warn"></span><div>
-      <b>Parcel boundary: not available</b>
-      <span class="sub">The block is a 250 m square around a sampled point, not one farmer's plot. It may take in parts of several farms, a road or a house, and nothing links it to a specific farmer. Official parcel boundaries aren't available, so the project traces its own plot outlines (step 7).</span></div></div>
+</div></div>
   </div>`;
 }
 
 async function loadTimelapse(c){
   const el = document.getElementById("tl");
-  el.innerHTML = `<p class="loading">Fetching monthly photos for ${esc(c.plot)} from Earth Engine… this can take a few minutes the first time.</p>`;
+  el.innerHTML = `<p class="loading">Loading imagery…</p>`;
   let m;
   try { m = await getJSON(`/api/plots/${encodeURIComponent(c.plot)}/imagery`); }
   catch (e){
     if (window.CANOPY_STATIC){ el.innerHTML = `<p class="note">Monthly photos for this block run only in the local version.</p>`; return; }
-    el.innerHTML = `<p class="error">Couldn't load the photos: ${esc(e.message)}</p><p class="note">This feature needs an internet connection and a working Earth Engine login (<code>earthengine authenticate</code>).</p>`; return; }
+    el.innerHTML = `<p class="error">Couldn't load the photos: ${esc(e.message)}</p>`; return; }
   const frames = m.frames.filter(f => f.url);
   const total = m.frames.length;
-  if (!frames.length){ el.innerHTML = `<p class="sub">No month between 2021 and 2026 had a clear view of this block. That is the cloud problem the radar exists to solve.</p>`; return; }
+  if (!frames.length){ el.innerHTML = `<p class="sub">No cloud-free images.</p>`; return; }
   el.innerHTML = `
     <div class="tl">
       <figure class="tl-frame"><img id="tl-img" alt="" width="320" height="320"><figcaption id="tl-cap"></figcaption></figure>
@@ -328,16 +326,15 @@ async function loadTimelapse(c){
           <button class="btn" id="tl-play" type="button">Play</button>
           <button class="btn" id="tl-next" type="button" aria-label="Next photo">›</button>
         </div>
-        <label class="sub" for="tl-range">Clear photos: ${frames.length} of ${total} months</label>
+        <label class="sub" for="tl-range">${frames.length} of ${total} months cloud-free</label>
         <input type="range" id="tl-range" min="0" max="${frames.length - 1}" value="0">
         <div class="tl-guide">
-          <b>What to look for</b>
-          <span><i style="background:#3b4a5a"></i>Dark, blue-grey or shiny: flooded for planting (radar dip)</span>
-          <span><i style="background:#5f8f3e"></i>Green: rice growing (radar climbing)</span>
-          <span><i style="background:#a08a5e"></i>Yellow-brown: ripe, harvested or fallow (radar falling)</span>
-          <span><i style="background:#9a9a9a"></i>Roofs, roads or trees inside the block: the block is not all rice</span>
+          <b>Key</b>
+          <span><i style="background:#3b4a5a"></i>Flooded</span>
+          <span><i style="background:#5f8f3e"></i>Growing</span>
+          <span><i style="background:#a08a5e"></i>Ripe, harvested or fallow</span>
+          <span><i style="background:#9a9a9a"></i>Non-crop</span>
         </div>
-        <p class="note">The black line on the radar chart above marks the photo's date. Months with no clear view (under ${Math.round(m.clear_min*100)}% cloud-free over the block) are skipped.</p>
       </div>
     </div>
     <div class="tl-strip" id="tl-strip">${frames.map((f, i) => `<button type="button" data-i="${i}" aria-label="${f.date}"><img src="${f.url}" alt="" loading="lazy" width="56" height="56"><span>${f.month}</span></button>`).join("")}</div>`;
@@ -375,17 +372,14 @@ function decisionChain(p, d){
   const n = state.portfolio.n_scored, nd = nDeclined(), on = phoneOn();
   const jump = (id, t) => `<button type="button" class="linkish jump" data-jump="${id}">${t} ↓</button>`;
   const step = (q, a, dd) => `<li><span class="q">${q}</span><span class="a">${a}</span><span class="d">${dd}</span></li>`;
-  if (p.route !== "auto") return `<section class="card chain"><h2>How the decision was made</h2><ol class="chain-steps">
-    ${step("Satellite", "No score", `${esc(heldShort(p.route_reasons))}. ${jump("part1", "Part 1")}`)}
-    ${step("Phone <i>(simulated)</i>", "Not scored", `Answers shown for the reviewer. ${jump("part2", "Part 2")}`)}
-    ${step("Rule", decisionPill(d), "Held-back blocks go to a person. No risk figure is produced.")}
+  if (p.route !== "auto") return `<section class="card chain"><h2>Decision</h2><ol class="chain-steps">
+    ${step("Satellite rank", "–", "")}
+    ${step("Decision", decisionPill(d), "")}
   </ol></section>`;
-  return `<section class="card chain"><h2>How the decision was made</h2><ol class="chain-steps">
-    ${step("Satellite", `Rank ${p.sat_rank} <span class="sub">of ${n}</span>`, `${band(p.sat_rank, n).t}. ${jump("part1", "Part 1")}`)}
-    ${step("Phone <i>(simulated)</i>", on ? phoneTag(p.phone_shift) : `<span class="sub">Not used</span>`, `${on ? movedText(p.sat_rank - p.risk_rank) : "Switched off above"}. ${jump("part2", "Part 2")}`)}
-    ${on ? step("Combined", `Rank ${p.risk_rank} <span class="sub">of ${n}</span>`, band(p.risk_rank, n).t) : ""}
-    ${step("Rule", decisionPill(d), `Decline the riskiest ${Math.round((1 - state.approval) * 100)}% (${nd} blocks).`)}
-    ${d === "decline" ? step("Review", `<span class="sub">Officer</span>`, "Confirmed by an officer before the farmer is told. The farmer can ask for a review within 14 days.") : ""}
+  return `<section class="card chain"><h2>Decision</h2><ol class="chain-steps">
+    ${step("Satellite rank", `${p.sat_rank} <span class="sub">of ${n}</span>`, "")}
+    ${on ? step("Final rank", `${p.risk_rank} <span class="sub">of ${n}</span>`, "") : ""}
+    ${step("Decision", decisionPill(d), "")}
   </ol></section>`;
 }
 const phoneEffectLine = p => phoneTypical(p.phone_shift) ? `About typical answers: ${movedText(p.sat_rank - p.risk_rank).toLowerCase()}`
@@ -393,42 +387,34 @@ const phoneEffectLine = p => phoneTypical(p.phone_shift) ? `About typical answer
 
 /* Part 2: this applicant's six answers and prepaid history, what each did, and why they came out this way. */
 function phonePart(c, app, parts, scored){
-  if (!app) return `<section class="card"><p class="note">No simulated answers for this block. Run <code>notebooks/mobile_farmers.py</code>.</p></section>`;
+  if (!app) return `<section class="card"><p class="note">No mobile data for this block.</p></section>`;
   const S = phone.data.shares, A = phone.data.applicant_draw || {}, used = phoneOn() && scored;
   const maxV = Math.max(...parts.map(x => Math.abs(x.v)), 1e-9);
   /* A farmer who took the block over is linked only to the seasons they farmed (held_since). */
   const seasons = c.history.filter(h => !h.excluded_from_training && (!app.held_since || h.window_start >= app.held_since)),
         bad = seasons.filter(h => h.distress).length;
-  const rows = parts.map(({q, v}, i) => `${q.fmt && !(parts[i - 1] || {}).q?.fmt ? `<span class="ph-sep">Prepaid history, last 12 months <span class="sub">simulated</span></span>` : ""}
+  const rows = parts.map(({q, v}, i) => `${q.fmt && !(parts[i - 1] || {}).q?.fmt ? `<span class="ph-sep">Prepaid history, last 12 months</span>` : ""}
     <span class="ph-pn">${esc(q.q)}: <b>${esc(answerText(q, app))}</b></span>
-    <span class="sub">${q.fmt ? "" : `${Math.round((S[q.f][app[q.f]] || 0) * 100)}% give this`}</span>
+    <span class="sub">${q.fmt ? "" : `${Math.round((S[q.f][app[q.f]] || 0) * 100)}%`}</span>
     ${!used ? "<span></span><span></span>" : phoneTypical(v) ? `<span class="sub">About typical</span><span class="ph-bar ph-none"></span>`
       : `<span>${phoneTag(v)}</span><span class="ph-bar"><i style="width:${Math.abs(v) / maxV * 100}%;background:var(${v > 0 ? "--up" : "--down"})"></i></span>`}`).join("");
   return `<section class="card phone-part">
     <div class="ph-case${used ? "" : " no-effect"}">${rows}</div>
     <div class="check"><span class="ck ${app.sim_other ? "warn" : "ok"}"></span><div>
       <b>SIM ${app.sim_other ? "registered to someone else" : app.phone_use_frequency === 0 ? "none: no phone" : "in the applicant's own name"}</b>
-      ${app.sim_other ? `<span class="sub">The answers may describe another person. 17% of rural, low-income phone owners in Malaysia are in this position (Findex 2024). Worth asking about in a review; it does not change the decision.</span>` : ""}</div></div>
-    ${noPhoneData(app) ? `<div class="check"><span class="ck ok"></span><div><b>No smartphone: no phone data used</b>
-      <span class="sub">Treated like a thin credit file. The decision rests on the satellite score alone; not owning a smartphone does not count against the farmer.</span></div></div>` : ""}
+</div></div>
+    ${noPhoneData(app) ? `<div class="check"><span class="ck ok"></span><div><b>No smartphone: satellite score only</b></div></div>` : ""}
     ${scored && app.declined_share_draws != null && phoneOn() ? `<div class="check"><span class="ck ${app.declined_share_draws >= 0.9 || app.declined_share_draws <= 0.1 ? "ok" : "warn"}"></span><div>
-      <b>Declined in ${Math.round(app.declined_share_draws * 100)}% of ${(A.draw_stability || {}).draws || 100} simulated phone histories</b>
-      <span class="sub">The same block with other made-up phone data for its farmer. ${app.declined_share_draws >= 0.9 ? "The decision holds whatever the phone data says." : app.declined_share_draws <= 0.1 ? "Rarely declined: the satellite score keeps it clear of the cut." : "Close to the cut: the phone data tips it. Worth an officer's look."}</span></div></div>` : ""}
-    <p class="note">% = share of rural, low-income Malaysian adults giving that answer (Global Findex 2024).${scored ? ` <a href="#/how/${encodeURIComponent(c.plot)}/whatif">Try other answers</a>` : ""}</p>
-    <details class="more"><summary>Why these answers</summary><ol class="steps-mini">
+      <b>Declined in ${Math.round(app.declined_share_draws * 100)}% of ${(A.draw_stability || {}).draws || 100} mobile scenarios</b>
+</div></div>` : ""}
+    <p class="note">% = share of rural, low-income adults (Findex 2024).${scored ? ` <a href="#/how/${encodeURIComponent(c.plot)}/whatif">Try other answers</a>` : ""}</p>
+    <details class="more"><summary>Data sources</summary><ol class="steps-mini">
       <li><b>How common each answer is.</b> Answers are drawn in the shares that rural, low-income Malaysian adults gave in Global Findex 2024 (the % above). Across all ${Object.keys(phone.data.applicants).length} applicants the shares match Findex to within a percentage point.</li>
       <li><b>Which answers go together.</b> One connectedness score drives all six answers, fitted so they go together as they do among Findex respondents. As in Findex, no smartphone means no phone activities, no data purchases and no mobile money.</li>
       <li><b>The link to this block's record.</b> ${app.held_since ? `${esc(app.farmer_id)} took this block over on ${app.held_since}, so only the seasons since then count: ${bad} bad out of ${seasons.length}. The earlier seasons belong to the previous holder.` : seasons.length ? `This block had ${bad} bad season${bad === 1 ? "" : "s"} out of ${seasons.length} on record (Part 1, step 2).` : ""} Each simulated farmer has a hidden reliability that shapes both their seasons and their phone use; the connectedness score is its best guess from the seasons known by ${A.as_of || "the decision date"}. The link is set so that phone data alone sorts known bad seasons about as well as phone data predicted loan default in other countries' studies (AUC ${A.phone_only_auc_target ?? "0.68"}). A worse record makes less connected answers more likely, not certain.</li>
       ${telcoOn() ? `<li><b>The prepaid history.</b> Twelve months of reloads, simulated for the same person: how spread out they are and how they go together follow a real telco's records (a Kaggle dataset of 209,593 Indonesian airtime loans, 2016), scaled to Malaysian prepaid spending of about RM28 a month (CelcomDigi, 2024). Reloads rise in the two harvest months, less after a bad season. The same connectedness score moves them a little.</li>` : ""}
       <li><b>SIMs in someone else's name.</b> About 17% of rural, low-income phone owners (Findex 2024). Their answers are drawn with no link to the record.</li>
-      <li><b>Assumed:</b> that less connected answers go with more bad seasons. No Malaysian farmer data confirms it.</li>
     </ol></details>
-    <details class="more"><summary>What this does not show</summary><ul class="steps-mini">
-      <li>No farmer's phone data has been scored. These answers are made up, in realistic proportions, to show how the system would decide.</li>
-      <li>Other countries' studies predicted loan default, not missed seasons, and none were of farmers.</li>
-      <li>Because the answers lean on the block's own record, they partly repeat what the satellite already saw.</li>
-      <li>Less connected answers raise risk. In Findex those come more often from older and less-schooled adults, so this would weigh more heavily on them.</li>
-    </ul></details>
   </section>`;
 }
 
@@ -453,19 +439,14 @@ async function renderCase(name){
 
   const answers = scored ? `
     ${decisionChain(pp, d)}
-    <div class="answers two">
-      <div class="answer"><span class="q">Why</span>
-        <span class="reasons">${topShap.map(s => `<span>${reasonHTML(s.feature, s.logodds)}</span>`).join("")}${dipServed() ? "" : `<span><span class="tag">Measured</span> ${factHTML(dipFact(c.dip_pct))}</span>`}${topPhone ? `<span>${phoneTag(topPhone.v)} ${esc(topPhone.q.q)}: ${esc(answerText(topPhone.q, app))} <span class="sub">phone, simulated</span></span>` : ""}</span></div>
-      <div class="answer"><span class="q">How far to trust it</span>
-        <span class="a">Best at unplanted seasons</span>
-        <span class="d">Weak on poor harvests. Not checked against repayment. ${c.n_canonical_events} seasons on record.${phoneOn() ? " Phone answers are simulated." : ""}</span></div>
+    <div class="answers">
+      <div class="answer"><span class="q">Key drivers</span>
+        <span class="reasons">${topShap.map(s => `<span>${reasonHTML(s.feature, s.logodds)}</span>`).join("")}${dipServed() ? "" : `<span><span class="tag">Measured</span> ${factHTML(dipFact(c.dip_pct))}</span>`}${topPhone ? `<span>${phoneTag(topPhone.v)} ${esc(topPhone.q.q)}: ${esc(answerText(topPhone.q, app))} <span class="sub">mobile</span></span>` : ""}</span></div>
     </div>` : `
     ${decisionChain(pp, d)}`;
 
   const record = scored && c.record ? `
-    <div class="alert"><b>Season record incomplete.</b> No seasons found ${gapSpan(c.record)}. ${c.record.dips
-      ? "The radar still dips in that stretch, so seasons may have been missed."
-      : "The radar shows no dips there either, so it may not have been planted."}${d === "decline" ? " Check step 2 before acting on this decline." : ""}</div>` : "";
+    <div class="alert"><b>Season record incomplete.</b> No seasons found ${gapSpan(c.record)}.</div>` : "";
 
   if (!season.data){ try { await loadSeason(); } catch(e){} }
   if (tok !== routeTok) return;
@@ -477,48 +458,42 @@ async function renderCase(name){
       </div>
       <div class="case-act"><a class="btn" href="#/" title="Close (Esc)">✕ Close</a></div>
     </div>
-    ${mon ? monQueueBar(name) + monitorChain(pp) + part3(pp) + `<div class="part-h at-approval"><h2>At approval</h2><span class="sub">How the loan was decided before planting. Unchanged by this season.</span></div>` : queueBar(name)}
+    ${mon ? monQueueBar(name) + monitorChain(pp) + `<div class="part-h at-approval"><h2>At approval</h2></div>` : queueBar(name)}
     ${record}
     ${answers}
-    <div class="part-h" id="part1"><h2><span class="part-n">Part 1</span> Satellite</h2>
-      <span class="sub">${scored ? `Rank ${c.risk_rank} of ${c.n_scored} on satellite alone · ${band(c.risk_rank, c.n_scored).t}.${bandRateText(band(c.risk_rank, c.n_scored).t)}` : "No satellite score: held back."}</span></div>
+    <div class="part-h" id="part1"><h2>Satellite</h2>
+      <span class="sub">${scored ? `Rank ${c.risk_rank} of ${c.n_scored} · ${band(c.risk_rank, c.n_scored).t}` : "Not scored"}</span></div>
     <section class="card step"><span class="n">1</span><div class="body">
-      <h2>Where the block is</h2>
+      <h2>Location</h2>
             <div class="minimap" id="cmap"></div>
-      <p class="note" id="cmap-key" hidden>Outlined: traced plots, not every plot. Dashed: the block, which gets the approve or decline.</p>
+      <p class="note" id="cmap-key" hidden>Dashed: block · Outlined: fields</p>
       <p class="coords mono">${fmt(c.lat,5)}° N, ${fmt(c.lon,5)}° E</p>
-      <details class="more"><summary>Is it rice?</summary>${landCheck(c)}</details>
+      <details class="more"><summary>Land cover</summary>${landCheck(c)}</details>
     </div></section>
     <section class="card step"><span class="n">2</span><div class="body">
-      <h2>What the satellite saw <span class="sub">To ${lastObs || "–"}</span></h2>
+      <h2>Radar time series <span class="sub">to ${lastObs || "–"}</span></h2>
       <div class="chart-wrap" id="radar"></div>
     </div></section>
-    <details class="card fold" id="step3"><summary><span class="n">3</span><span class="fold-t"><h2>Look at the block yourself</h2><span class="sub">Monthly satellite photos</span></span></summary><div class="body">
+    <details class="card fold" id="step3"><summary><span class="n">3</span><span class="fold-t"><h2>Imagery</h2><span class="sub">Sentinel-2, monthly</span></span></summary><div class="body">
       <div id="tl"><button class="btn" id="tl-load" type="button">Load monthly photos</button>
-        <p class="note">${window.CANOPY_STATIC ? "Saved for a few blocks in the online version." : "The first load can take a few minutes."}</p></div>
+        </div>
     </div></details>
-    <details class="card fold" id="step4"><summary><span class="n">4</span><span class="fold-t"><h2>What was measured</h2><span class="sub">${c.measurements.length} measurements against all blocks</span></span></summary><div class="body">
-      <p class="note">Bar: all ${c.n_scored} scored blocks. Tick: the middle block. Dot: this one.</p>
+    <details class="card fold" id="step4"><summary><span class="n">4</span><span class="fold-t"><h2>Measurements</h2><span class="sub">${c.measurements.length} indicators</span></span></summary><div class="body">
+      <p class="note">Bar: all blocks · Tick: median · Dot: this block</p>
       <div class="meas" id="meas"></div>
     </div></details>
-    <details class="card fold" id="step5"><summary><span class="n">5</span><span class="fold-t"><h2>${scored ? "How the model weighed it" : "Why it was not scored"}</h2><span class="sub">${scored ? "What moved this score" : "The rule that held it back"}</span></span></summary><div class="body">
-      ${scored && dipServed() ? `<p class="lede">The score is a fixed rule with no training: the lowest radar reading in each of the last four half-years, per viewing angle, averaged. Shallower dips rank as riskier. This block: ${esc(factHTMLPlain(dipFact(c.dip_pct)).toLowerCase())}.</p>
-      <p class="note">The bar is how far this block's dips sit from a typical block's. The other measurements in step 4 are shown for context; the rule does not use them.</p>
-      <div class="chart-wrap" id="wf"></div>`
-      : scored ? `<p class="lede">The model is a neural network that reads this block's last two years of radar (step 2) directly, together with the measurements (step 4) and the number of earlier seasons left unplanted. To see what drove the score, each part is swapped in turn for a typical block's and the score worked out again. Each bar is how far the score would move if only that part were typical: orange parts raise this block's risk, teal parts lower it. Radar stretches are about three months each.</p>
+    ${scored ? `<details class="card fold" id="step5"><summary><span class="n">5</span><span class="fold-t"><h2>Score drivers</h2></span></summary><div class="body">
+      ${dipServed() ? "" : `<p class="note">Effect of each input on the score, with the others held at typical values.</p>`}
       <div class="chart-wrap" id="wf"></div>
-      <p class="note">Unlike points on a scorecard, these bars do not add up to the score: each one answers "what if only this part were typical?". The ten largest are shown. Raw scores run high because bad seasons were weighted up in training, which is why blocks are compared by rank, not by the raw percentage. This block's raw score: ${pct(c.p_distress)} (uncalibrated).</p>`
-      : `<div class="held"><p>${esc(c.route_reasons)}.</p>
-      <p class="sub">Scoring would mean judging this farmer on thin evidence. A farmer should not get a worse score just because the satellite saw their field less often, so the case goes to a person instead.</p></div>`}
+    </div></details>` : ""}
+    <details class="card fold" id="step6" open><summary><span class="n">${scored ? 6 : 5}</span><span class="fold-t"><h2>Case notes</h2></span></summary><div class="body" id="notes">
+      <p class="loading">Loading notes…</p>
     </div></details>
-    <details class="card fold" id="step6"><summary><span class="n">6</span><span class="fold-t"><h2>The written report</h2><span class="sub">Generated from fixed templates</span></span></summary><div class="body">
-      <div class="report">${esc(c.narrative_text)}</div>
-    </div></details>
-    <details class="card fold" id="step7"><summary><span class="n">7</span><span class="fold-t"><h2>The plots inside this block</h2><span class="sub">Field outlines and plot scores</span></span></summary><div class="body" id="plots">
+    <details class="card fold" id="step7"><summary><span class="n">${scored ? 7 : 6}</span><span class="fold-t"><h2>Field scores</h2></span></summary><div class="body" id="plots">
       <p class="loading">Loading plots…</p>
     </div></details>
-    <div class="part-h" id="part2"><h2><span class="part-n">Part 2</span> Phone <span class="tag sim">Simulated</span></h2>
-      <span class="sub">${!app ? "No answers." : !scored ? "Shown for the reviewer. Not scored, because the block is held back." : phoneOn() ? `${phoneEffectLine(pp)}.` : "Not used: switched off above (Score with)."}</span></div>
+    <div class="part-h" id="part2"><h2>Mobile</h2>
+      <span class="sub">${!app || !scored ? "" : phoneOn() ? movedText(pp.sat_rank - pp.risk_rank) : "Not used"}</span></div>
     ${phonePart(c, app, parts, scored)}
     ${mon ? "" : part3(pp)}`;
 
@@ -530,6 +505,59 @@ async function renderCase(name){
   drawMeasurements(c);
   if (scored) drawContributions(c);
   renderPlots(c, caseMap);
+  renderNotes(c.plot);
+}
+
+/* ---------- case notes: the officer's own write-up ----------
+ * Saved on the server (api.py, data/notes/); the saved online copy keeps them in this browser instead.
+ * Append-only: saving again adds a new note, so earlier ones stay as the archive. */
+const OFFICER_KEY = "canopy.officer", LOCAL_NOTES = "canopy.notes";
+const officer = () => { try { return localStorage.getItem(OFFICER_KEY) || ""; } catch(e){ return ""; } };
+const localNotes = () => { try { return JSON.parse(localStorage.getItem(LOCAL_NOTES)) || []; } catch(e){ return []; } };
+const noteTime = iso => { const d = new Date(iso); return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+const notesApi = {
+  async list(plot){
+    if (window.CANOPY_STATIC) return localNotes().filter(n => n.plot === plot).sort((a, b) => b.saved_at.localeCompare(a.saved_at));
+    return (await getJSON(`/api/plots/${encodeURIComponent(plot)}/notes`)).notes;
+  },
+  async post(url, body){
+    const r = await fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.detail || `Error ${r.status}`);
+    return j;
+  },
+  async add(plot, author, text){
+    if (!window.CANOPY_STATIC) return this.post(`/api/plots/${encodeURIComponent(plot)}/notes`, {author, text});
+    const all = localNotes();
+    all.push({id:Math.random().toString(36).slice(2, 14), plot, author, text, saved_at:new Date().toISOString()});
+    localStorage.setItem(LOCAL_NOTES, JSON.stringify(all));
+  },
+};
+async function renderNotes(plot){
+  const el = document.getElementById("notes");
+  if (!el) return;
+  let notes;
+  try { notes = await notesApi.list(plot); }
+  catch(e){ el.innerHTML = `<p class="error">Couldn't load notes: ${esc(e.message)}</p>`; return; }
+  if (!document.getElementById("notes")) return;
+  const me = officer();
+  el.innerHTML = `
+    <div class="note-form">
+      <label class="note-name"><span>Officer</span><input type="text" id="note-author" maxlength="60" autocomplete="name" value="${esc(me)}" placeholder="Your name"></label>
+      <textarea id="note-text" rows="4" maxlength="5000" placeholder="Summary, findings and recommendation for ${esc(plot)}"></textarea>
+      <div class="note-acts"><span class="error" id="note-err" role="alert"></span><button type="button" class="btn primary" id="note-save">Save note</button></div>
+    </div>
+    ${notes.length ? `<ol class="note-list">${notes.map(n => `<li class="note-item">
+      <div class="note-meta"><b>${esc(n.author)}</b> <span class="sub">${noteTime(n.saved_at)}</span></div>
+      <p class="note-body">${esc(n.text)}</p></li>`).join("")}</ol>` : `<p class="sub">No notes yet.</p>`}`;
+  const name = document.getElementById("note-author"), err = document.getElementById("note-err");
+  const who = () => { const v = name.value.trim(); try { localStorage.setItem(OFFICER_KEY, v); } catch(e){} return v; };
+  document.getElementById("note-save").addEventListener("click", async () => {
+    const text = document.getElementById("note-text").value.trim(), author = who();
+    if (!author){ err.textContent = "Enter your name."; name.focus(); return; }
+    if (!text){ err.textContent = "Write a note first."; return; }
+    try { await notesApi.add(plot, author, text); renderNotes(plot); } catch(e){ err.textContent = e.message; }
+  });
 }
 
 /* ---------- step 7: plots inside the box (field layer, 2026-10-16) ---------- */
@@ -539,13 +567,9 @@ async function renderPlots(c, caseMap){
   let r;
   try { r = await getJSON(`/api/plots/${encodeURIComponent(c.plot)}/fields`); }
   catch (e){ el.querySelector(".loading").outerHTML = `<p class="note">Plot scores are not available: ${esc(e.message)}</p>`; return; }
-  const ev = r.evidence || {};
-  const evText = ev["2024"] && ev["2025"]
-    ? `Tested on the 2024 and 2025 seasons, against radar-based labels: within a block, given a bad and a good plot, the plot score put the bad one first ${pct(ev["2024"].within_box_field, 0)} / ${pct(ev["2025"].within_box_field, 0)} of the time (50% is a coin toss, and the block score cannot tell them apart). Over all plots it ${ev.radar_beats_block ? "beat the block score in both years, by enough to rule out chance" : "did not clearly beat the block score in both years"} (${fmt(ev["2024"].auc_field, 2)} against ${fmt(ev["2024"].auc_area, 2)}, ${fmt(ev["2025"].auc_field, 2)} against ${fmt(ev["2025"].auc_area, 2)}). <b>Against labels from satellite greenness, which use no radar, ${ev.optical_signal_real ? "the signal held" : "it was no better than a coin toss"}</b> (${fmt(ev["2024"].optical_auc, 2)}, ${fmt(ev["2025"].optical_auc, 2)})${ev.optical_beats_block ? "" : " and did not beat the block score"}. So these scores show where the radar differs inside a block; they are not confirmed crop failures.`
-    : "";
-  const lede = `<p class="note"><b>The decision stays the block's.</b> Outlines are traced from satellite images, not a land survey, and neighbours farmed on the same days can show as one.</p>`;
+  const lede = "";
   if (!r.fields.length){
-    const none = "No plot outlines here: tracing found no paddy patch of at least 0.2 ha centred in this block.";
+    const none = "No field outlines for this block.";
     el.innerHTML = `${lede}<p class="note">${none}</p>`;
     if (caseMap){
       const key = document.getElementById("cmap-key");
@@ -558,21 +582,21 @@ async function renderPlots(c, caseMap){
   const held = r.square_route !== "auto";
   const rows = r.fields.map(f => f.scored ? `<tr>
       <td class="num">${f.rank_in_square}</td>
-      <td>Plot ${esc(plotNo(f.field))}</td>
+      <td>Field ${esc(plotNo(f.field))}</td>
       <td class="num">${fmt(f.area_ha, 2)} ha</td>
       <td class="num">${f.field_rank} of ${r.n_scored_total}</td>
       <td>${f.drivers.map(d => `${esc(fname(d.feature))} <span class="${d.logodds > 0 ? "dir-up" : "dir-down"}">${d.logodds > 0 ? "raises" : "lowers"}</span>`).join("; ")}</td>
     </tr>` : `<tr class="muted-row">
       <td class="num">–</td><td>Plot ${esc(plotNo(f.field))}</td><td class="num">${fmt(f.area_ha, 2)} ha</td>
-      <td colspan="2">No score: ${esc(f.reason)}</td></tr>`).join("");
+      <td colspan="2">Not scored: ${esc(heldShort(f.reason))}</td></tr>`).join("");
   el.innerHTML = `${lede}
-    ${held ? `<div class="held"><p>This block is held back for a person, so its plots get no score either.</p></div>` : ""}
+    ${held ? `<div class="held"><p>Block held back: fields not scored.</p></div>` : ""}
     <div class="minimap" id="pmap2"></div>
-    <div class="legend"><span><span class="ramp"><b style="background:var(--r1)"></b><b style="background:var(--r2)"></b><b style="background:var(--r3)"></b><b style="background:var(--r4)"></b><b style="background:var(--r5)"></b></span>plot risk rank among all ${r.n_scored_total} scored plots, lower to higher</span><span><i class="ring"></i>no score</span><span>Numbers: order within this block, 1 = riskiest</span></div>
+    <div class="legend"><span><span class="ramp"><b style="background:var(--r1)"></b><b style="background:var(--r2)"></b><b style="background:var(--r3)"></b><b style="background:var(--r4)"></b><b style="background:var(--r5)"></b></span>lower → higher risk</span><span><i class="ring"></i>not scored</span><span>1 = riskiest in block</span></div>
     <div class="tbl-wrap"><table>
-      <thead><tr><th>Order in block</th><th>Plot</th><th>Size</th><th>Rank among all plots</th><th>What drove it</th></tr></thead>
+      <thead><tr><th>#</th><th>Field</th><th>Area</th><th>Rank</th><th>Drivers</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-    <p class="note">${evText} Plot scores, like block scores, are compared by rank; scores are from radar to ${esc(r.cutoff)}.</p>`;
+`;
   /* Leaflet needs a visible container, so the map is drawn when the fold first opens. */
   const fold = el.closest("details");
   if (fold.open) drawPlotsMap(c, r);
@@ -591,8 +615,8 @@ function drawPlotsMap(c, r){
     const lyr = L.geoJSON(f.geometry, {style}).addTo(m);
     if (f.scored) lyr.bindTooltip(String(f.rank_in_square), {permanent:true, direction:"center", className:"plot-num"});
     lyr.bindPopup(f.scored
-      ? `<b>Plot ${esc(plotNo(f.field))}</b><br>${fmt(f.area_ha, 2)} ha<br>Order in block ${f.rank_in_square} of ${r.n_scored_in_square}<br>Rank ${f.field_rank} of ${r.n_scored_total} plots`
-      : `<b>Plot ${esc(plotNo(f.field))}</b><br>No score: ${esc(f.reason)}`);
+      ? `<b>Field ${esc(plotNo(f.field))}</b><br>${fmt(f.area_ha, 2)} ha<br>Order in block ${f.rank_in_square} of ${r.n_scored_in_square}<br>Rank ${f.field_rank} of ${r.n_scored_total} plots`
+      : `<b>Field ${esc(plotNo(f.field))}</b><br>Not scored: ${esc(heldShort(f.reason))}`);
   });
   m.fitBounds(box, {padding:[40, 40], maxZoom:17});
 }
@@ -637,7 +661,7 @@ function drawRadar(c){
   for (let v = Math.ceil(lo); v <= hi; v += 2){
     s += `<line class="grid" x1="${pad.l}" x2="${W-pad.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${pad.l-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
   }
-  s += `<text x="14" y="${(pad.t+plotB)/2}" transform="rotate(-90 14 ${(pad.t+plotB)/2})" text-anchor="middle">radar signal (dB)</text>`;
+  s += `<text x="14" y="${(pad.t+plotB)/2}" transform="rotate(-90 14 ${(pad.t+plotB)/2})" text-anchor="middle">VH backscatter (dB)</text>`;
   for (let yr = 2021; yr <= 2026; yr++){
     const xx = x(`${yr}-01-01`);
     s += `<line class="axis" x1="${xx}" x2="${xx}" y1="${pad.t}" y2="${plotB}" stroke-dasharray="2 4"/><text x="${xx+4}" y="${plotB+16}">${yr}</text>`;
@@ -660,14 +684,14 @@ function drawRadar(c){
   radarX = x;
   // outcome strip
   const sy = plotB + 30, sh = 18;
-  s += `<text x="${pad.l-8}" y="${sy+13}" text-anchor="end">outcome</text>`;
+  s += `<text x="${pad.l-8}" y="${sy+13}" text-anchor="end">Outcome</text>`;
   c.history.forEach(h => {
     const a = x(h.window_start), b = x(h.window_end);
     const fill = h.excluded_from_training ? "var(--muted)" : h.distress ? "var(--bad)" : "var(--good)";
     const what = h.distress ? "Bad season: " + h.reasons.map(r => REASONS[r] || r).join(", ") : "Normal season";
-    s += `<rect x="${a}" y="${sy}" width="${Math.max(3, b - a)}" height="${sh}" rx="3" fill="${fill}" ${h.excluded_from_training ? 'opacity=".6"' : ""}><title>${h.window_start} to ${h.window_end}: ${what}${h.excluded_from_training ? " (window left out of training: sparse satellite coverage)" : ""}</title></rect>`;
+    s += `<rect x="${a}" y="${sy}" width="${Math.max(3, b - a)}" height="${sh}" rx="3" fill="${fill}" ${h.excluded_from_training ? 'opacity=".6"' : ""}><title>${h.window_start} to ${h.window_end}: ${what}${h.excluded_from_training ? " (excluded)" : ""}</title></rect>`;
     if (h.distress) s += h.excluded_from_training
-      ? `<text x="${(a+b)/2}" y="${sy+sh+14}" text-anchor="middle">bad, unused</text>`
+      ? `<text x="${(a+b)/2}" y="${sy+sh+14}" text-anchor="middle">excluded</text>`
       : `<text x="${(a+b)/2}" y="${sy+sh+14}" text-anchor="middle" style="fill:var(--bad)">bad</text>`;
   });
   // legend
@@ -677,14 +701,14 @@ function drawRadar(c){
   s += `<rect x="${pad.l+250}" y="${ly-10}" width="14" height="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width=".5"/><text x="${pad.l+270}" y="${ly}">detected season</text>`;
   s += `<rect x="${pad.l+390}" y="${ly-10}" width="14" height="10" rx="2" fill="var(--good)"/><text x="${pad.l+410}" y="${ly}">normal season</text>`;
   s += `<rect x="${pad.l+520}" y="${ly-10}" width="14" height="10" rx="2" fill="var(--bad)"/><text x="${pad.l+540}" y="${ly}">bad season</text>`;
-  s += `<rect x="${pad.l+630}" y="${ly-10}" width="14" height="10" rx="2" fill="var(--muted)"/><text x="${pad.l+650}" y="${ly}">not used in training</text>`;
-  s += `</svg><p class="note">The two passes view the block from different angles, so they are kept as separate lines and never averaged. Hover over any dot, span or outcome for details.</p>`;
+  s += `<rect x="${pad.l+630}" y="${ly-10}" width="14" height="10" rx="2" fill="var(--muted)"/><text x="${pad.l+650}" y="${ly}">excluded</text>`;
+  s += `</svg>`;
   document.getElementById("radar").innerHTML = s;
 }
 
 function drawMeasurements(c){
   const W = 200, H = 22;
-  let s = `<span class="hd">Measurement</span><span class="hd">This block</span><span class="hd">Compared with all blocks</span><span class="hd">What it means</span>`;
+  let s = `<span class="hd">Measurement</span><span class="hd">This block</span><span class="hd">vs all blocks</span>`;
   c.measurements.forEach((m, i) => {
     const f = FEATURES[m.feature] || {name:m.feature, unit:"", dp:2, mean:""};
     let strip;
@@ -700,7 +724,7 @@ function drawMeasurements(c){
         <title>Range ${fmt(m.pool_min,f.dp)} to ${fmt(m.pool_max,f.dp)}, middle ${fmt(m.pool_median,f.dp)}</title></svg>`;
     }
     if (i) s += `<span class="row-sep"></span>`;
-    s += `<span class="nm">${esc(f.name)}</span><span class="vl">${fmt(m.value, f.dp)}${f.unit ? " " + f.unit : ""}</span><span>${strip}</span><span class="mn">${esc(f.mean)}</span>`;
+    s += `<span class="nm" title="${esc(f.mean)}">${esc(f.name)}</span><span class="vl">${fmt(m.value, f.dp)}${f.unit ? " " + f.unit : ""}</span><span>${strip}</span>`;
   });
   document.getElementById("meas").innerHTML = s;
 }
@@ -729,7 +753,7 @@ function drawContributions(c){
       <text x="${x(Math.max(0, r.pts)) + 6}" y="${yy+19}">${r.pts >= 0 ? "+" : "−"}${Math.abs(r.pts).toFixed(1)} pts</text>`;
   });
   s += `<line x1="${x0}" x2="${x0}" y1="${top-6}" y2="${H-8}" stroke="var(--faint)"/></svg>`;
-  if (rows.some(r => isConstant(c, r.feature))) s += `<p class="note">* Same value for every block today, so it cannot explain why one block differs from another.</p>`;
+  if (rows.some(r => isConstant(c, r.feature))) s += `<p class="note">* Same for every block.</p>`;
   document.getElementById("wf").innerHTML = s;
 }
 

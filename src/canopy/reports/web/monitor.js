@@ -72,18 +72,18 @@ function monQueueHTML(){
     </div>
     <input type="search" id="mq" class="search q-search" placeholder="Search, e.g. mada_0241" aria-label="Search loans" autocomplete="off">
     <div class="q-list" id="q-list"></div><div class="pager" id="pager"></div>`;
-  const groups = [["hold", "Call, then hold tranche", "The rule above flags it. An officer calls first; the second tranche is held only if the call confirms trouble."], ["call", "Call the farmer", "No planting flood yet, not held."]];
+  const groups = [["hold", "Call, then hold tranche"], ["call", "Call the farmer"]];
   return tabs + `
-    <div class="q-head"><span class="sub">${q.length ? left.length ? "Approved loans that need a person this season." : "All reviewed." : "Nothing to act on."}</span>
+    <div class="q-head"><span class="sub">${q.length ? left.length ? "" : "All reviewed." : "Nothing to act on."}</span>
       ${left.length ? `<a class="btn primary" href="#/field/${left[0].plot}">${left.length === q.length ? "Start" : "Continue"} ›</a>` : ""}</div>
-    <div class="q-list" id="q-list">${groups.map(([a, title, what]) => {
+    <div class="q-list" id="q-list">${groups.map(([a, title]) => {
       const rows = q.filter(p => actionFor(p) === a);
       if (!rows.length) return "";
-      return `<h3 class="todo-h">${title} <span class="todo-n">${rows.filter(p => !done.has(p.plot)).length}</span> <span class="sub">${what}</span></h3>` + rows.map(p => {
+      return `<h3 class="todo-h">${title} <span class="todo-n">${rows.filter(p => !done.has(p.plot)).length}</span></h3>` + rows.map(p => {
         const s = seasonOf(p.plot), isDone = done.has(p.plot);
         return `<a class="todo-row${isDone ? " done" : ""}" href="#/field/${p.plot}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
           <span class="mono">${p.plot}</span><span class="sub">${isDone ? "Reviewed" : s.rank != null ? `Rank ${s.rank}` : ""}</span>
-          <span class="todo-why">${esc(s.status)}</span></a>`;
+</a>`;
       }).join("");
     }).join("")}
     ${done.size ? `<button type="button" class="linkish" id="mon-clear">Clear reviewed</button>` : ""}</div>`;
@@ -127,7 +127,7 @@ function monQueueBar(name){
   if (i < 0) return "";
   const prev = q[i - 1], next = q[i + 1], done = monReviewed().has(name), a = actionFor(q[i]);
   return `<nav class="queue-bar" aria-label="Watch list">
-    <span><b>Watch list ${i + 1} of ${q.length}</b> <span class="sub">${ACTIONS[a][0]}.</span></span>
+    <span><b>Watch list ${i + 1} of ${q.length}</b> <span class="sub">${ACTIONS[a][0]}</span></span>
     <span class="queue-acts">
       ${prev ? `<a class="btn" href="#/field/${prev.plot}">‹ Previous</a>` : ""}
       ${next ? `<a class="btn" href="#/field/${next.plot}">Next ›</a>` : ""}
@@ -148,17 +148,16 @@ function wireMonQueueBar(name){
 /* The case's opening chain in Monitor: at approval, this season, its rank, the second tranche. */
 function monitorChain(p){
   const s = seasonOf(p.plot), d = decisionFor(p), n = state.portfolio.n_scored, step = (q, a, dd) => `<li><span class="q">${q}</span><span class="a">${a}</span><span class="d">${dd}</span></li>`;
-  const jump = `<button type="button" class="linkish jump" data-jump="part3">Part 3 ↓</button>`;
   if (!hasLoan(p)) return `<section class="card chain"><h2>This season</h2><ol class="chain-steps">
-    ${step("At approval", decisionPill(d), d === "decline" ? `Rank ${p.risk_rank} of ${n}: declined before planting.` : "Held back for a person: no decision yet.")}
-    ${step("Loan", "None", "Nothing to monitor. The season's reading is shown for reference.")}
+    ${step("At approval", decisionPill(d), "")}
+    ${step("Loan", "None", "")}
   </ol></section>`;
   const a = actionFor(p);
-  return `<section class="card chain"><h2>How the season decision was made</h2><ol class="chain-steps">
-    ${step("At approval", `Rank ${p.risk_rank} <span class="sub">of ${n}</span>`, `${decisionPill(d)} before planting.`)}
-    ${step(`This season, day ${season.data.meta.days}`, s ? statusPill(s.status) : "–", s ? `${esc(SEASON_STATUS[s.status].help)} ${jump}` : "")}
-    ${step("Mid-season rank", s && s.rank != null ? `${s.rank} <span class="sub">of ${monScored()}</span>` : "–", "Riskiest first, this season's own radar.")}
-    ${step("Second tranche", actionPill(a), `Rule: hold for ${HOLD_FOR[wb.tranche].map(x => x.toLowerCase()).join(", ")}.`)}
+  return `<section class="card chain"><h2>Season decision</h2><ol class="chain-steps">
+    ${step("Approval rank", `${p.risk_rank} <span class="sub">of ${n}</span>`, "")}
+    ${step(`Status, day ${season.data.meta.days}`, s ? statusPill(s.status) : "–", "")}
+    ${step("Mid-season rank", s && s.rank != null ? `${s.rank} <span class="sub">of ${monScored()}</span>` : "–", "")}
+    ${step("Second tranche", actionPill(a), "")}
   </ol></section>`;
 }
 
@@ -169,17 +168,15 @@ function part3(p){
   if (!s) return "";
   const t = (days, k) => T.filter(x => x.days === days).map(x => x[k].toFixed(2)).join(" / ");
   const a = actionFor(p);
-  return `<div class="part-h" id="part3"><h2><span class="part-n">Part 3</span> This season <span class="tag sim">${seasonLabel()}</span></h2>
-      <span class="sub">${seasonDayNote()}. It watches the loan; it never changes the credit decision.</span></div>
+  return `<div class="part-h" id="part3"><h2>This season</h2>
+      <span class="sub">${seasonDayNote()}</span></div>
     <section class="card part3">
       <div class="answers">
-        <div class="answer"><span class="q">Status</span><span class="a">${statusPill(s.status)}</span><span class="d">${esc(SEASON_STATUS[s.status].help)}</span></div>
-        <div class="answer"><span class="q">Mid-season rank</span><span class="a">${s.rank != null ? `${s.rank} <span class="sub">of ${monScored()}</span>` : "–"}</span><span class="d">From this season's radar so far and the block's history.</span></div>
-        <div class="answer"><span class="q">Second tranche</span><span class="a">${actionPill(a)}</span><span class="d">${a === "none" ? "No loan: declined or held back before planting." : `Rule: hold for ${HOLD_FOR[wb.tranche].map(x => x.toLowerCase()).join(", ")}.`}</span></div>
+        <div class="answer"><span class="q">Status</span><span class="a">${statusPill(s.status)}</span><span class="d"></span></div>
+        <div class="answer"><span class="q">Mid-season rank</span><span class="a">${s.rank != null ? `${s.rank} <span class="sub">of ${monScored()}</span>` : "–"}</span><span class="d"></span></div>
+        <div class="answer"><span class="q">Second tranche</span><span class="a">${actionPill(a)}</span><span class="d"></span></div>
       </div>
-      <p class="note">${timingHeld() ? "Planting timing for this 2026 season (flood day, crop rise) is held back until E4 settles, 7 Dec at the latest, as the pre-registration requires." : esc(seasonSignal(s).replace(/<[^>]+>/g, "")) || "No planting flood seen yet."}</p>
-      <details class="more"><summary>How far to trust it</summary><p class="note">${T.length ? `Re-tested on the 2024 and 2025 seasons (584 blocks, radar labels, within-season AUC 2024 / 2025): at day 90, all bad seasons ${t(90, "all")}, unplanted ${t(90, "missed")}, weak harvests ${t(90, "weak")}; at day 120, weak harvests ${t(120, "weak")}. Before planting the score reaches about 0.56 on weak harvests. ` : ""}Part of this is observation rather than prediction: by mid-season the radar already shows whether the crop is rising, which is what the labels are made of. Only ${T.length ? Math.min(...T.map(x => x.weak_bad)) : "about 20"} weak harvests per test season, so the figures are rough, and they have not been checked against greenness. Bagged XGBoost trained on ${M.trained_on_rows.toLocaleString()} past block-seasons scored at day ${M.days}. The 10% / 20% status bands are a display choice, not tuned.</p></details>
-      <details class="more"><summary>Why it cannot change the credit decision</summary><p class="note">The loan is decided about 90 days before planting. This score reads the season's own radar, which does not exist yet at that point, so using it in the credit decision would use information from after the decision. It manages loans already out: the second tranche, a call to the farmer, early restructuring or an insurance claim. A bad season it flags becomes part of the block's record for its next application.</p></details>
+      ${timingHeld() ? "" : `<p class="note">${esc(seasonSignal(s).replace(/<[^>]+>/g, "")) || "No planting flood seen yet."}</p>`}
     </section>`;
 }
 
@@ -191,7 +188,7 @@ function monOverview(){
     <section class="card wb-hello">
       <div>
         <h1>${by("hold")} farmer${by("hold") === 1 ? "" : "s"} to call before holding</h1>
-        <p class="sub">${loans.length} approved loans during the season. The credit decision is fixed; this decides the second tranche and who to call. ${seasonDayNote()}.</p>
+        <p class="sub">${loans.length} active loans · ${seasonDayNote()}</p>
         ${wbDataLong()}
       </div>
       ${left.length ? `<a class="btn primary" href="#/field/${left[0].plot}">${left.length === q.length ? "Start" : "Continue"}: ${left[0].plot} ›</a>` : ""}
@@ -199,9 +196,8 @@ function monOverview(){
     <section class="card wb-season">
       <h2>Second tranche</h2>
       <div class="mon-rows mon-rows3">
-        ${["hold", "call", "watch", "release"].map(a => `<div class="mon-row"><span class="q">${ACTIONS[a][0]}</span><span class="a">${by(a)}</span><span class="d">${a === "hold" ? `Status: ${HOLD_FOR[wb.tranche].map(x => x.toLowerCase()).join(", ")}.` : a === "call" ? "No planting flood yet, not held: ask why." : a === "watch" ? "Watch status, not held: released, kept in view." : "On track: released."}</span></div>`).join("")}
+        ${["hold", "call", "watch", "release"].map(a => `<div class="mon-row"><span class="q">${ACTIONS[a][0]}</span><span class="a">${by(a)}</span><span class="d"></span></div>`).join("")}
       </div>
-      <p class="note">Change the rule in the strip under the map. The rule is a display choice: it has not been tested against repayment.</p>
     </section>
     ${wbSeasonCard()}`;
 }

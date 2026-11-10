@@ -70,9 +70,8 @@ function defaultWhatIf(){
 }
 /* The pages under How it's built. */
 const howTabs = (name, which) => `<nav class="how-tabs" aria-label="How it's built">
-  <a href="#/how/${encodeURIComponent(name)}"${which === "pipeline" ? ' aria-current="page"' : ""}>The pipeline</a>
-  <a href="#/how/${encodeURIComponent(name)}/whatif"${which === "whatif" ? ' aria-current="page"' : ""}>What if…</a>
-  <span class="tag sim">Experimental</span></nav>`;
+  <a href="#/how/${encodeURIComponent(name)}"${which === "pipeline" ? ' aria-current="page"' : ""}>Pipeline</a>
+  <a href="#/how/${encodeURIComponent(name)}/whatif"${which === "whatif" ? ' aria-current="page"' : ""}>Scenario analysis</a></nav>`;
 /* The parts of the satellite score that can be made typical one at a time: step 5 of the case file. */
 const satParts = c => [...(c.contributions || [])].filter(s => !isConstant(c, s.feature))
   .sort((a, b) => Math.abs(b.logodds) - Math.abs(a.logodds)).slice(0, 8);
@@ -91,35 +90,32 @@ async function renderWhatIf(name){
   $app.innerHTML = `
     ${howTabs(phone.block, "whatif")}
     <div class="intro">
-      <h1>What if… <span class="mono">${esc(phone.block)}</span></h1>
-      <p>Change this block's satellite reading or its phone answers and see where it would rank. Nothing here changes the Portfolio.</p>
+      <h1>Scenario analysis <span class="mono">${esc(phone.block)}</span></h1>
     </div>
-    <p class="ph-banner"><b>Experimental.</b> Phone answers are simulated: no farmer's phone data has been measured.</p>
-    ${held ? `<p class="callout">Block <span class="mono">${esc(name)}</span> is held back for a person, so it has no score to change. Showing <span class="mono">${esc(phone.block)}</span> instead.</p>` : ""}
+    ${held ? `<p class="callout">${esc(name)} is held back. Showing ${esc(phone.block)}.</p>` : ""}
     <div class="split phone-split">
       <div class="wi-left">
       <section class="card phone-form">
         <label class="sub" for="ph-block">Block</label>
         <select id="ph-block" class="select">${scored.map(p => `<option value="${p.plot}"${p.plot === phone.block ? " selected" : ""}>${p.plot} · rank ${p.risk_rank}</option>`).join("")}</select>
-        <p class="note"><a href="#/field/${esc(phone.block)}">Open this block's case file</a></p>
+        <p class="note"><a href="#/field/${esc(phone.block)}">Open case file</a></p>
       </section>
       <section class="card phone-form wi-sat">
-        <h2>Satellite <span class="sub">Part 1</span></h2>
-        <p class="sub">Make one part of the radar record typical, as if this block had an ordinary reading there.</p>
+        <h2>Satellite</h2>
+        <p class="sub">Set one input to typical.</p>
         <div class="wi-opts" role="radiogroup" aria-label="Part of the satellite record to make typical">
           <label><input type="radio" name="swap" value=""${phone.swap ? "" : " checked"}> <span>As measured</span></label>
-          ${parts.map(s => `<label><input type="radio" name="swap" value="${esc(s.feature)}"${phone.swap === s.feature ? " checked" : ""}> <span>${esc(fname(s.feature))} typical</span> <span class="tag ${s.logodds > 0 ? "up" : "down"}">${s.logodds > 0 ? "raises risk today" : "lowers risk today"}</span></label>`).join("")}
+          ${parts.map(s => `<label><input type="radio" name="swap" value="${esc(s.feature)}"${phone.swap === s.feature ? " checked" : ""}> <span>${esc(fname(s.feature))} typical</span> <span class="tag ${s.logodds > 0 ? "up" : "down"}">${s.logodds > 0 ? "raises risk" : "lowers risk"}</span></label>`).join("")}
         </div>
-        <p class="note">Real model output, the same test as the case file's step 5. One part at a time: the parts do not add up, so two changes cannot be combined from these figures.</p>
       </section>
       <section class="card phone-form">
-        <h2>Phone answers <span class="sub">Part 2 · simulated</span></h2>
+        <h2>Mobile</h2>
         <div class="seg ph-presets" role="group" aria-label="Fill in answers">
           ${applicant(phone.block) ? `<button type="button" class="chip" data-preset="applicant">This applicant</button>` : ""}
           ${Object.entries(PHONE_PRESETS).map(([k, v]) => `<button type="button" class="chip" data-preset="${k}">${v.t}</button>`).join("")}
         </div>
         <div id="ph-qs"></div>
-        <p class="note">% = share of rural, low-income Malaysian adults giving that answer (Global Findex 2024).</p>
+        <p class="note">% = share of rural, low-income adults (Findex 2024).</p>
         <div id="ph-telco"></div>
       </section>
       </div>
@@ -127,36 +123,23 @@ async function renderWhatIf(name){
         <h2>Result</h2>
         <div id="ph-out"></div>
         <div class="ph-level">
-          <span class="sub">How strong is phone data? <i>(assumed)</i></span>
+          <span class="sub">Mobile signal strength</span>
           <div class="seg" role="group" aria-label="Assumed strength of phone data">
             ${phoneLevels().map(([k, t]) => `<button type="button" class="segb" data-level="${k}">${t}</button>`).join("")}
           </div>
-          <p class="note">Weak and middle match phone data's results in other countries' studies (AUC 0.60 and 0.68). Strong (0.76) is out of reach here: six survey answers and a prepaid history top out near 0.69. Other studies' tests on later time periods (0.59–0.64) point to the weak end. It has never been measured for Malaysian farmers.</p>
+          <p class="note">Weak: AUC 0.60 · Middle: AUC 0.68</p>
         </div>
       </section>
     </div>
     <section class="card">
-      <h2>What phone data adds overall</h2>
-      <p class="sub">How much better the score would rank bad seasons, simulated on the past block-seasons the product would score.</p>
+      <h2>AUC gain from mobile data</h2>
       <div class="figures ph-gain" id="ph-gain"></div>
-      <details class="more"><summary>How the two scores combine</summary>
+      <details class="more"><summary>Method</summary>
         <ol class="steps-mini">
-          <li><b>Satellite score.</b> The block is scored from its radar history, as on the Portfolio.</li>
-          <li><b>Phone overlay.</b> Each answer, and each part of the prepaid history, is compared with the typical smartphone user's value. Each step away from it adds or takes off a fixed amount. More connected answers and steadier reloads lower risk, which is an assumption. No smartphone means no phone information: the satellite score decides alone, as for a thin credit file.</li>
-          <li><b>One score.</b> Satellite score + overlay. A farmer with exactly typical (average) answers keeps the satellite rank; "Most common" is the likeliest set of answers, not the average, so it can move the rank.</li>
-          <li><b>One decision.</b> The block is re-ranked against the others and the decline rule is applied. ${phoneOn() ? "Other blocks keep their own simulated applicants' answers." : "Phone data is switched off on the Portfolio, so other blocks count as typical."}</li>
+          <li><b>Satellite score</b> from the block's radar history.</li>
+          <li><b>Mobile adjustment:</b> each input's distance from the typical value × its logistic-regression weight. No smartphone: no adjustment.</li>
+          <li><b>Final score</b> = satellite score + adjustment; blocks are re-ranked and the decline rule applied.</li>
         </ol>
-        <p class="note">The weights come from a logistic regression fitted to the satellite score plus simulated phone data, made the same way as the applicants: each simulated farmer has a hidden reliability that shapes their seasons and their phone use. Answers follow real Findex answer patterns; the 12-month prepaid history is shaped on a real telco's records (notebooks/mobile_weights.py).</p>
-      </details>
-      <details class="more"><summary>What this does not show</summary>
-        <ul class="steps-mini">
-          <li>No farmer's phone data has been scored. The weights are what a model <i>would</i> learn if phone data worked as well as it does elsewhere.</li>
-          <li>Other countries' studies predicted loan default, not missed seasons, and none were of farmers.</li>
-          <li>The answer patterns are rural, low-income Malaysian adults, not padi farmers.</li>
-          <li>17% of rural, low-income phone owners have a SIM in someone else's name, so the answers may describe another person.</li>
-          <li>The simulation assumes the phone answers tell the model something the satellite score doesn't already. If they overlap, the real gain would be smaller.</li>
-          <li>Less connected answers raise risk. In Findex those come more often from older and less-schooled adults, so an overlay like this would weigh more heavily on them.</li>
-        </ul>
       </details>
     </section>`;
 
@@ -174,9 +157,9 @@ function drawPhoneTelco(){
   const el = document.getElementById("ph-telco");
   if (!el || !telcoOn()) return;
   const set = TELCO_Q.some(q => phone.ans[q.f] != null);
-  el.innerHTML = `<h3 class="draw-h3">Prepaid history, last 12 months <span class="sub">simulated</span></h3>
+  el.innerHTML = `<h3 class="draw-h3">Prepaid history, last 12 months</h3>
     ${set ? `<dl class="ph-telco">${TELCO_Q.map(q => `<dt>${q.q}</dt><dd>${esc(answerText(q, phone.ans))}</dd>`).join("")}</dl>`
-      : `<p class="sub">Typical: the presets set only the six answers. Choose "This applicant" for their history.</p>`}`;
+      : `<p class="sub">Typical values. Select "This applicant" for their history.</p>`}`;
 }
 
 function drawPhoneQs(){
@@ -226,19 +209,19 @@ function drawPhone(){
 
   document.getElementById("ph-out").innerHTML = `
     <div class="answers ph-two">
-      ${box("Today", rank0, `<span class="d">${phoneOn() ? "Satellite + this applicant's answers" : "Satellite only"}</span>`)}
-      ${box("With these changes", rank1, `<span class="d ${flipped ? "ph-flip" : ""}">${flipped ? "The decision would change. " : ""}${change}.</span>`)}
+      ${box("Current", rank0)}
+      ${box("Scenario", rank1, `<span class="d ${flipped ? "ph-flip" : ""}">${flipped ? "Decision changes · " : ""}${change}</span>`)}
     </div>
     <div id="ph-strip"></div>
-    <h3 class="draw-h3">What moved it</h3>
-    <p class="sub">${swap ? `Satellite: ${esc(fname(swap.feature))} made typical ${swap.logodds > 0 ? "lowers" : "raises"} the satellite score.` : "Satellite: as measured."}</p>
+    <h3 class="draw-h3">Drivers</h3>
+    ${swap ? `<p class="sub">Satellite: ${esc(fname(swap.feature))} set to typical</p>` : ""}
     <div class="ph-parts">${parts.map(({q, v}) => `
       <span class="ph-pn">${q.q}: <b>${answerText(q, phone.ans)}</b></span>
       ${Math.abs(v) < 0.01 ? `<span class="sub">About typical</span><span class="ph-bar ph-none"></span>`
         : `<span>${`<span class="tag ${v > 0 ? "up" : "down"}">${v > 0 ? "Raises risk" : "Lowers risk"}</span>`}</span>
            <span class="ph-bar"><i style="width:${Math.abs(v) / maxV * 100}%;background:var(${v > 0 ? "--up" : "--down"})"></i></span>`}`).join("")}
     </div>
-    <p class="note">Decline rule: the riskiest ${Math.round((1 - state.approval) * 100)}% (${nd} blocks), as set on the <a href="#/">Portfolio</a>. Other blocks keep ${phoneOn() ? "their own simulated answers" : "satellite-only scores"}.</p>`;
+    <p class="note">Decline rule: riskiest ${Math.round((1 - state.approval) * 100)}% (${nd} blocks)</p>`;
   drawPhoneStrip(scored.filter(p => p.plot !== b.plot), L0, L1, nd);
   drawPhoneGain();
 }
@@ -261,7 +244,7 @@ function drawPhoneStrip(scored, L0, L1, nd){
   s += `<circle cx="${a}" cy="31" r="6" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/>
     <circle cx="${b}" cy="31" r="6" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>
     <text x="${l}" y="${H - 6}">riskiest</text><text x="${W - r}" y="${H - 6}" text-anchor="end">safest</text>
-    <text x="${W / 2}" y="${H - 6}" text-anchor="middle">○ today · ● with these changes</text></svg>`;
+    <text x="${W / 2}" y="${H - 6}" text-anchor="middle">○ current · ● scenario</text></svg>`;
   document.getElementById("ph-strip").innerHTML = s;
 }
 
@@ -270,6 +253,6 @@ function drawPhoneGain(){
   document.getElementById("ph-gain").innerHTML = phoneLevels().map(([k, t]) => {
     const g = D.levels[k].gain, lo = Math.min(...yrs.map(y => g[y])), hi = Math.max(...yrs.map(y => g[y]));
     return `<div class="fig${k === phone.level ? " ph-on" : ""}"><span class="v">+${lo.toFixed(2)}${hi.toFixed(2) !== lo.toFixed(2) ? `–${hi.toFixed(2)}` : ""}</span>
-      <span class="l">${t} phone data</span></div>`;
-  }).join("") + `<div class="fig"><span class="v">${Math.min(...yrs.map(y => base[y])).toFixed(2)}–${Math.max(...yrs.map(y => base[y])).toFixed(2)}</span><span class="l">Satellite alone (headline AUC)</span></div>`;
+      <span class="l">${t} mobile signal</span></div>`;
+  }).join("") + `<div class="fig"><span class="v">${Math.min(...yrs.map(y => base[y])).toFixed(2)}–${Math.max(...yrs.map(y => base[y])).toFixed(2)}</span><span class="l">Satellite only (AUC)</span></div>`;
 }

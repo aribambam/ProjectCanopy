@@ -193,7 +193,7 @@ function wbLegend(){
     el.innerHTML = `<span>${ramp("r")}lower → higher risk</span><span>Height shows risk</span><span><i style="background:#c9ced0"></i>held back</span>`;
     return;
   }
-  el.innerHTML = `<span>${ramp("d")}lower → higher risk</span><span><i class="ringed"></i>declined</span><span><i class="hollow"></i>held back</span><span class="faint">Ctrl/⌘ + scroll to zoom · plots appear close in</span>`;
+  el.innerHTML = `<span>${ramp("d")}lower → higher risk</span><span><i class="ringed"></i>declined</span><span><i class="hollow"></i>held back</span><span class="faint">Ctrl/⌘ + scroll to zoom</span>`;
 }
 
 function wbFigs(){
@@ -236,19 +236,18 @@ function wbQueue(){
     </div>
     ${wb.qtab === "todo" ? `
       <div class="q-head">
-        <span class="sub">${q.length === 0 ? "Nothing to review." : left.length ? "Blocks that need a person, most urgent first." : "All reviewed."}</span>
+        <span class="sub">${q.length === 0 ? "Nothing to review." : left.length ? "" : "All reviewed."}</span>
         ${left.length ? `<a class="btn primary" href="#/field/${left[0].plot}">${left.length === q.length ? "Start" : "Continue"} ›</a>` : ""}
       </div>
-      <div class="q-list" id="q-list">${TODO_GROUPS.map(([g, title, what]) => {
+      <div class="q-list" id="q-list">${TODO_GROUPS.map(([g, title]) => {
         const rows = q.filter(p => todoGroup(p) === g);
         if (!rows.length) return "";
         const open = rows.filter(p => !done.has(p.plot)).length;
-        return `<h3 class="todo-h">${title} <span class="todo-n">${open}</span> <span class="sub">${what}</span></h3>` + rows.map(p => {
-          const f = standsOut(p), isDone = done.has(p.plot);
+        return `<h3 class="todo-h">${title} <span class="todo-n">${open}</span></h3>` + rows.map(p => {
+          const isDone = done.has(p.plot);
           return `<a class="todo-row${isDone ? " done" : ""}" href="#/field/${p.plot}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
             <span class="mono">${p.plot}</span>
-            <span class="sub">${isDone ? "Reviewed" : p.risk_rank != null ? `Rank ${p.risk_rank}` : ""}</span>
-            <span class="todo-why">${esc(g === "held" ? f.d : factHTMLPlain(f))}</span></a>`;
+            <span class="sub">${isDone ? "Reviewed" : p.risk_rank != null ? `Rank ${p.risk_rank}` : ""}</span></a>`;
         }).join("");
       }).join("")}
       ${done.size ? `<button type="button" class="linkish" id="todo-clear">Clear reviewed</button>` : ""}</div>` : `
@@ -291,14 +290,9 @@ function wbQueueList(follow){
   const shown = pageSlice(rows, state.page);
   state.page = shown.page;
   drawPager("pager", rows.length, shown.page, pg => { state.page = pg; wbQueueList(); });
-  document.getElementById("q-list").innerHTML = shown.rows.map(({p, d}) => {
-    const ph = phoneOn() && p.route === "auto" && p.phone_shift != null && !phoneTypical(p.phone_shift)
-      ? ` · phone ${p.phone_shift > 0 ? "raises" : "lowers"} risk` : "";
-    return `<a class="q-row" href="#/field/${p.plot}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
+  document.getElementById("q-list").innerHTML = shown.rows.map(({p, d}) => `<a class="q-row" href="#/field/${p.plot}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
       <span class="q-rank num">${p.risk_rank != null ? `<span class="swatch" style="background:${rankColour(p.risk_rank, n)}"></span>${p.risk_rank}` : "–"}</span>
-      <span class="mono">${p.plot}</span>${decisionPill(d)}
-      <span class="q-why">${factHTML(standsOut(p))}${ph}</span></a>`;
-  }).join("") || `<p class="sub">No blocks match.</p>`;
+      <span class="mono">${p.plot}</span>${decisionPill(d)}</a>`).join("") || `<p class="sub">No blocks match.</p>`;
   wbQueueHover();
 }
 
@@ -323,7 +317,6 @@ function wbOverview(){
     <section class="card wb-hello">
       <div>
         <h1>${q.length === 0 ? "Nothing to review" : left.length ? `${left.length} block${left.length === 1 ? "" : "s"} to review` : "All reviewed"}</h1>
-        <p class="sub">Pick a block from the list or the map. Its case opens here: how the decision was made, then Part 1 (satellite) and Part 2 (phone, simulated).</p>
         ${wbDataLong()}
       </div>
       ${left.length ? `<a class="btn primary" href="#/field/${left[0].plot}">${left.length === q.length ? "Start" : "Continue"}: ${left[0].plot} ›</a>` : ""}
@@ -331,10 +324,6 @@ function wbOverview(){
     ${wbMonitorCard()}
     <section class="card policy">
       <h2>Decline</h2>
-      ${P.holdout_policy && P.holdout_policy.false_decline ? (() => { const H = P.holdout_policy, f = Object.values(H.false_decline), b = Object.values(H.base_bad);
-        const hit = f.map(v => Math.round((1 - v) * 100)), base = b.map(v => Math.round(v * 100));
-        const rng = a => Math.min(...a) === Math.max(...a) ? `${a[0]}%` : `${Math.min(...a)}–${Math.max(...a)}%`;
-        return `<p class="sub cut-cost">In testing, ${rng(hit)} of declined blocks had a bad season, against ${rng(base)} of all blocks. The rest would have farmed normally, so <b>an officer confirms every decline</b> before the farmer is told.</p>`; })() : ""}
       <div id="hist"></div>
       <details class="more"><summary>Custom cut-off</summary>
         <div class="slider-row">
@@ -342,7 +331,7 @@ function wbOverview(){
           <input type="range" id="approval" min="50" max="100" step="1">
         </div>
       </details>
-      <details class="more"><summary>How this tested</summary><p class="note">${P.holdout_policy ? `Tested on past seasons${P.holdout_policy.runs > 1 ? ` (${P.holdout_policy.runs} runs each)` : ""}: declining the riskiest ${Math.round(P.holdout_policy.declined_share * 100)}% of scored blocks within a season caught about ${Object.values(P.holdout_policy.caught).map(v => Math.round(v * 100) + "%").join(" and ")} of bad seasons (2024 and 2025), against ${Math.round(P.holdout_policy.declined_share * 100)}% by chance. ${P.holdout_policy.terms ? `Under placeholder loan terms (RM${P.holdout_policy.terms.principal_rm.toLocaleString()} loan, ${Math.round(P.holdout_policy.terms.margin * 100)}% margin, ${Math.round(P.holdout_policy.terms.loss_in_bad_season * 100)}% of the loan lost in a bad season; not a real lender's), profit changed by ${Object.values(P.holdout_policy.profit_lift).map(v => (v > 0 ? "+" : "") + Math.round(v * 100) + "%").join(" and ")}. Declining pays only if a bad season costs more than about ${Object.values(P.holdout_policy.breakeven_loss).map(v => Math.round(v * 100) + "%").sort().join("–")} of the loan. ` : ""}` : ""}A risk band, not a precise ordering: individual ranks move between re-runs. ${dipServed() ? "This is a fixed rule with no training. It tied the neural network in testing." : "The model ties a simple rule and has no independent support yet."}${phoneOn() ? ` These test figures are for the satellite score alone; phone answers are simulated and have never been tested on farmers.` : ""} See <a href="#/how/mada_0086">How it's built</a>.</p></details>
+      <details class="more"><summary>Back-test</summary><p class="note">${P.holdout_policy ? `Declining the riskiest ${Math.round(P.holdout_policy.declined_share * 100)}% caught ${Object.values(P.holdout_policy.caught).map(v => Math.round(v * 100) + "%").join(" / ")} of bad seasons (2024 / 2025).${P.holdout_policy.terms ? ` Profit change, illustrative terms: ${Object.values(P.holdout_policy.profit_lift).map(v => (v > 0 ? "+" : "") + Math.round(v * 100) + "%").join(" / ")}.` : ""}` : ""}</p></details>
     </section>`;
   const slider = document.getElementById("approval");
   slider.value = Math.round(state.approval * 100);
@@ -361,9 +350,7 @@ function wbDataShort(){
 function wbDataLong(){
   const R = state.refresh;
   if (!R) return "";
-  const when = R.ran_at ? ` Last run ${wbDate(R.ran_at)}${R.state === "failed" ? ": <b>failed</b>, the scores shown are from the run before" : R.state === "held" ? ", on hold" : ""}.` : "";
-  return `<p class="note wb-data-long">Radar to ${wbDate(R.radar_to)}. ${window.CANOPY_STATIC ? "A saved copy: it does not refresh."
-    : `Refreshes every ${esc(R.schedule)}${R.on_hold ? `; ${esc(R.hold_reason)}` : ""}.${when}`}${R.notice ? ` ${esc(R.notice)}` : ""}</p>`;
+  return `<p class="note wb-data-long">Radar to ${wbDate(R.radar_to)}${R.ran_at && !window.CANOPY_STATIC ? ` · last refresh ${wbDate(R.ran_at)}${R.state === "failed" ? " (failed)" : ""}` : ""}</p>`;
 }
 
 /* ---------- is the model still working? (canopy.evaluation.stability, 2026-11-06) ---------- */
@@ -385,22 +372,22 @@ function wbMonitorCard(){
   const passed = shown.filter(b => b.verdict === "passed").length;
   const rows = I.table.map(r => `<tr><td>${esc(monName(r.characteristic))}</td><td class="num">${r.psi.toFixed(2)}</td>
     <td><i class="wb-dot ${monDot(r.verdict)}"></i> ${MON_WORD[r.verdict]}</td>
-    <td class="sub">${r.alarmed ? "Raises the alarm" : r.why_not_alarmed === "record length" ? "Moves with record length" : "Context"}</td>
+    <td class="sub">${r.alarmed ? "Alarm" : "Context"}</td>
     <td class="num">${r.baseline_median}</td><td class="num">${r.current_median}</td></tr>`).join("");
   const R = S.replay, M = R && R.models;
   const pct = (a, b) => `${a} of ${a + b}`;
   return `<section class="card wb-mon">
-    <h2>Is the model still working?</h2>
+    <h2>Model monitoring</h2>
     ${alarm ? `<div class="alert"><b>Alarm.</b> ${esc(alarm)}</div>` : ""}
     <div class="mon-rows">
-      <div class="mon-row"><span class="q">Before outcomes</span><span class="a"><i class="wb-dot ${monDot(I.verdict)}"></i>Inputs ${MON_WORD[I.verdict].toLowerCase()}</span>
-        <span class="d">Today's blocks against the training seasons. Largest change: ${esc(monName(I.worst))} (PSI ${I.worst_psi.toFixed(2)}).</span></div>
-      <div class="mon-row"><span class="q">After outcomes</span><span class="a"><i class="wb-dot ${passed === shown.length ? "ok" : "bad"}"></i>Back-tests: ${passed} of ${shown.length} passed</span>
-        <span class="d">${live.length ? "Seasons scored live, once their outcomes came in." : "The held-out seasons of 2024 and 2025. A live season is added once its outcomes are in."}</span></div>
+      <div class="mon-row"><span class="q">Input stability</span><span class="a"><i class="wb-dot ${monDot(I.verdict)}"></i>Inputs ${MON_WORD[I.verdict].toLowerCase()}</span>
+        <span class="d">Largest shift: ${esc(monName(I.worst))} (PSI ${I.worst_psi.toFixed(2)})</span></div>
+      <div class="mon-row"><span class="q">Performance</span><span class="a"><i class="wb-dot ${passed === shown.length ? "ok" : "bad"}"></i>Back-tests: ${passed} of ${shown.length} passed</span>
+        <span class="d">${live.length ? "Live seasons" : "2024 and 2025 hold-out seasons"}</span></div>
     </div>
     <details class="more"><summary>All inputs</summary>
       <div class="tbl-wrap"><table class="mon-tbl"><thead><tr><th>Input</th><th>PSI</th><th>Reading</th><th>Role</th><th>Training</th><th>Today</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="note">PSI below 0.10 is stable, 0.10–0.25 watch, above 0.25 shifted (the usual credit-scoring reading). Only the four averages raise the alarm. Five inputs move as the record gets longer, with nothing changing on the ground, so they are shown, not counted; the model now sees seasons per year above most of its training values. Radar level is shared by every block in a year and moves with the weather. The score is compared with launch. The alarm's pre-set response: send declines to a person until the model is retrained.</p>
+      <p class="note">PSI: below 0.10 stable, 0.10–0.25 watch, above 0.25 shifted.</p>
     </details>
     ${bts.length ? `<details class="more"><summary>Back-test details</summary>
       <div class="tbl-wrap"><table class="mon-tbl"><thead><tr><th>Season</th><th>AUC, all</th><th>Unplanted</th><th>Weak harvests</th><th>Mix</th><th>Bad rate: Elevated</th><th>Low</th><th>Result</th></tr></thead><tbody>
@@ -409,15 +396,15 @@ function wbMonitorCard(){
         <td class="sub">${k.missed != null ? `${k.missed} unplanted, ${k.weak} weak` : "–"}</td>
         <td class="num">${p1(b.rates.Elevated)}</td><td class="num">${p1(b.rates.Low)}</td>
         <td><i class="wb-dot ${monDot(b.verdict)}"></i> ${MON_WORD[b.verdict] || esc(b.verdict)}</td></tr>`; }).join("")}</tbody></table></div>
-      <p class="note">A season passes if its ranking holds (AUC at least 0.60) and the Elevated band does worse than the Low band. The two kinds are shown apart, each against normal seasons: the model ranks unplanted seasons well and weak harvests barely, so a season of mostly weak harvests can read low without the model having broken.</p></details>` : ""}
-    ${M ? `<details class="more"><summary>What a regime change looks like (replay)</summary>
+      <p class="note">Pass: AUC ≥ 0.60 and the Elevated band has a higher bad rate than Low.</p></details>` : ""}
+    ${M ? `<details class="more"><summary>Regime-change replay</summary>
       <p class="note">On past seasons only: a model trained on 2018–2020 and scored on 2024–2025, against one trained on 2021 onwards. It lost ${Math.abs(M.xgb_bagged.difference).toFixed(2)} AUC as a tree model (${M.xgb_bagged.in_regime_auc.toFixed(2)} → ${M.xgb_bagged.old_regime_auc.toFixed(2)}) and ${Math.abs(M.logreg_fixed.difference).toFixed(2)} as a logistic model (${M.logreg_fixed.in_regime_auc.toFixed(2)} → ${M.logreg_fixed.old_regime_auc.toFixed(2)}).
-      The input check read "shifted" in ${R.psi_old_regime.logreg_fixed.shifted} of ${Object.values(R.psi_old_regime.logreg_fixed).reduce((a, b) => a + b, 0)} later seasons, starting with the first, before any outcome was known; in normal years it never did. The back-test failed ${R.backtest_old_regime.xgb_bagged.failed} and ${R.backtest_old_regime.logreg_fixed.failed} of 9 seasons. The choice of which inputs raise the alarm was made after this replay, so the replay does not test that choice independently.</p></details>` : ""}
+      The input check read "shifted" in ${R.psi_old_regime.logreg_fixed.shifted} of ${Object.values(R.psi_old_regime.logreg_fixed).reduce((a, b) => a + b, 0)} later seasons, starting with the first, before any outcome was known; in normal years it never did. The back-test failed ${R.backtest_old_regime.xgb_bagged.failed} and ${R.backtest_old_regime.logreg_fixed.failed} of 9 seasons.</p></details>` : ""}
   </section>`;
 }
 
 /* The mid-season score, shown when the map is coloured by it: an archived example, or live once a refresh has run. */
-const seasonLabel = () => season.data && season.data.meta.live ? "Live, experimental" : "Archived example, experimental";
+const seasonLabel = () => season.data && season.data.meta.live ? "Live" : "Archived";
 function wbSeasonCard(){
   const d = season.data;
   if (!d) return "";
@@ -425,11 +412,10 @@ function wbSeasonCard(){
   d.plots.forEach(p => counts[p.status] = (counts[p.status] || 0) + 1);
   return `<section class="card wb-season">
     <h2>This season <span class="tag sim">${seasonLabel()}</span></h2>
-    <p class="sub">${seasonDayNote()}. The mid-season score: a behavioural score, read from the season's own radar.</p>
+    <p class="sub">${seasonDayNote()}</p>
     <div class="wb-season-list">${Object.keys(SEASON_STATUS).filter(s => counts[s]).map(s =>
       `<p><b>${esc(s)}</b> <span class="num">${counts[s]}</span> <span class="sub">${esc(SEASON_STATUS[s].help)}</span></p>`).join("")}</div>
-    <details class="more"><summary>What is this?</summary><p class="note">In credit terms, Decide is an application score: it only knows a block's history. This is a behavioural score: it also sees how the season is going, so it manages loans already out and never enters the credit decision. Bagged XGBoost, trained on ${M.trained_on_rows.toLocaleString()} past block-seasons scored at day ${M.days}. How far to trust it is in each case's Part 3. The 10% / 20% bands are a display choice, not tuned.</p></details>
-  </section>`;
+      </section>`;
 }
 
 /* Escape closes the open case. */
