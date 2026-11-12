@@ -3,7 +3,7 @@
  * works offline. The same data as the 3D view (/api/map3d). */
 
 const M2_GROUPS = [[.05, "--d5"], [.2, "--d4"], [.5, "--d3"], [.8, "--d2"], [1, "--d1"]];   /* same rank groups as the 3D view */
-const M2_NONE = "#56625D";
+const M2_NONE = "#5C5C66";
 const M2_RADIUS = {"--d1":3, "--d2":3.5, "--d3":4, "--d4":5, "--d5":6.5};   /* riskier blocks are larger as well as brighter */
 const M2_NEIGHBOURS = 3, M2_NEAR_KM = 3;   /* blocks are about 1 km apart; 3 nearest within 3 km */
 const M2_PLOTS_FROM_ZOOM = 12.5;           /* closer than this, plots are far enough from their block to see */
@@ -28,7 +28,7 @@ function m2Centre(geom){
 }
 
 /* Season status colours for the dark map ("This season" layer). */
-const M2_SEASON = {"Falling behind":["#FF8A6E", 6.5], "Watch":["#E7B95F", 5], "No planting flood yet":["#C9CED0", 3.5], "On track":["#3DB3A1", 3.5]};
+const M2_SEASON = {"Falling behind":["#CBA4F0", 6.5], "Watch":["#E7B95F", 5], "No planting flood yet":["#C9C9D0", 3.5], "On track":["#7FB98F", 3.5]};
 
 /* The Portfolio's map (2026-11-06): built into any element and kept alive while the lender moves between cases.
  * Returns a small controller: restyle after the decline rule changes, select a block, light one up from the list. */
@@ -40,26 +40,26 @@ function buildMap2D(el){
   map.attributionControl.setPrefix(false).addAttribution("State outline: Natural Earth");
   /* The map spans the page, so plain scrolling scrolls the page; Ctrl/⌘ + scroll (or a pinch) zooms. */
   el.addEventListener("wheel", e => (e.ctrlKey || e.metaKey) ? map.scrollWheelZoom.enable() : map.scrollWheelZoom.disable(), {capture:true});
-  if (m2.outline) L.geoJSON(m2.outline, {interactive:false, style:{color:"#3A4843", weight:1, fillColor:"#141C19", fillOpacity:1}}).addTo(map);
+  if (m2.outline) L.geoJSON(m2.outline, {interactive:false, style:{color:"#38383F", weight:1, fillColor:"#19191D", fillOpacity:1}}).addTo(map);
 
   const byBlock = {};
   D.plots.features.forEach(f => (byBlock[f.properties.box] = byBlock[f.properties.box] || []).push(f));
   const edges = L.layerGroup().addTo(map), spokes = L.layerGroup(), plotDots = L.layerGroup(), blockDots = L.layerGroup().addTo(map), ring = L.layerGroup().addTo(map);
   const items = [], at = {};
-  const edgeStyle = {color:"#9DB0A8", weight:.8, opacity:.45, interactive:false};
+  const edgeStyle = {color:"#A8A8B2", weight:.8, opacity:.45, interactive:false};
   const pick = name => location.hash = "#/field/" + name;
 
   const nodeStyle = bp => {
     const row = byName[bp.plot];
     if (monitoring()){       /* Monitor: approved loans by this season's status; no loan, a faint ring */
       const st = row && hasLoan(row) && seasonOf(bp.plot), s = st && M2_SEASON[st.status];
-      return s ? {radius:s[1], fillColor:s[0], fillOpacity:1, color:"#0E1412", weight:1, opacity:1}
-        : {radius:3, color:"#56625D", weight:1, fillOpacity:0, opacity:.7};
+      return s ? {radius:s[1], fillColor:s[0], fillOpacity:1, color:"#111114", weight:1, opacity:1}
+        : {radius:3, color:"#5C5C66", weight:1, fillOpacity:0, opacity:.7};
     }
     const declined = row && decisionFor(row) === "decline", g = m2Group(bp.rank, n);
-    return g == null ? {radius:4, color:"#C9CED0", weight:1.5, fillOpacity:0, opacity:.9}
+    return g == null ? {radius:4, color:"#C9C9D0", weight:1.5, fillOpacity:0, opacity:.9}
       : {radius:M2_RADIUS[g] + (declined ? 1 : 0), fillColor:m2Colour(bp.rank, n), fillOpacity:1,
-         color: declined ? "#FFFFFF" : "#0E1412", weight: declined ? 2 : 1, opacity:1};
+         color: declined ? "#FFFFFF" : "#111114", weight: declined ? 2 : 1, opacity:1};
   };
 
   D.blocks.features.forEach(b => {
@@ -121,7 +121,7 @@ function buildMap2D(el){
       ring.clearLayers();
       if (!selected){ fit(); return; }
       const c = at[selected].c;
-      L.circleMarker(c, {radius:20, color:"#E4EBE8", weight:1, opacity:.45, fill:false, interactive:false}).addTo(ring);
+      L.circleMarker(c, {radius:20, color:"#E8E8EC", weight:1, opacity:.45, fill:false, interactive:false}).addTo(ring);
       L.circleMarker(c, {radius:13, color:"#FFFFFF", weight:2.5, fill:false, interactive:false}).addTo(ring);
       at[selected].node.bringToFront();
       map.flyTo(c, Math.max(map.getZoom(), 12.5), {duration:.6});
@@ -144,9 +144,9 @@ function m2Focus(items, on){
     const near = lit.has(it);
     it.node.setStyle(near ? {fillOpacity:it.base.fillOpacity, opacity:it.base.opacity} : {fillOpacity:it.base.fillOpacity && .15, opacity:.15});
     it.dots.forEach(d => d.setStyle({fillOpacity: !on || it === on ? .95 : .12}));
-    it.spokes.forEach(l => l.setStyle(!on ? {opacity:.5, color:"#9DB0A8"} : it === on ? {opacity:.95, color:"#E4EBE8"} : {opacity:.05}));
+    it.spokes.forEach(l => l.setStyle(!on ? {opacity:.5, color:"#A8A8B2"} : it === on ? {opacity:.95, color:"#E8E8EC"} : {opacity:.05}));
   });
-  items.forEach(it => it.edges.forEach(l => l.setStyle(!on ? {opacity:.45, color:"#9DB0A8", weight:.8}
-    : on.edges.includes(l) ? {opacity:.95, color:"#E4EBE8", weight:1.2} : {opacity:.06})));
+  items.forEach(it => it.edges.forEach(l => l.setStyle(!on ? {opacity:.45, color:"#A8A8B2", weight:.8}
+    : on.edges.includes(l) ? {opacity:.95, color:"#E8E8EC", weight:1.2} : {opacity:.06})));
   if (on) on.node.bringToFront();
 }

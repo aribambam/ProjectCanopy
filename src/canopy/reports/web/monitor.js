@@ -47,25 +47,11 @@ function monQueue(){
   });
 }
 
-function monFigs(el){
-  const loans = state.portfolio.plots.filter(hasLoan), count = st => loans.filter(p => (seasonOf(p.plot) || {}).status === st).length;
-  el.innerHTML = `
-    <button type="button" data-mgo="all"><b>${loans.length}</b><span>loans out</span></button>
-    <button type="button" data-mgo="watch"><b>${loans.filter(p => actionFor(p) === "hold").length}</b><span>to call before holding</span></button>
-    <button type="button" data-mgo="Falling behind"><b>${count("Falling behind")}</b><span>falling behind</span></button>
-    <button type="button" data-mgo="No planting flood yet"><b>${count("No planting flood yet")}</b><span>no planting flood yet</span></button>`;
-  el.querySelectorAll("[data-mgo]").forEach(b => b.addEventListener("click", () => {
-    const g = b.dataset.mgo;
-    if (g === "watch") wb.mtab = "watch"; else { wb.mtab = "all"; wb.mfilter = g; wb.mpage = 0; wb.mq = ""; }
-    wbSavePref(); wbQueue();
-  }));
-}
-
 function monQueueHTML(){
   const q = monQueue(), done = monReviewed(), left = q.filter(p => !done.has(p.plot)), loans = state.portfolio.plots.filter(hasLoan);
-  const tabs = `<div class="q-tabs" role="group" aria-label="Which list">
+  const tabs = `<div class="q-top"><div class="q-tabs" role="group" aria-label="Which list">
       <button type="button" data-mt="watch" aria-pressed="${wb.mtab === "watch"}">Watch list <span class="q-count">${left.length}</span></button>
-      <button type="button" data-mt="all" aria-pressed="${wb.mtab === "all"}">All loans <span class="q-count">${loans.length}</span></button></div>`;
+      <button type="button" data-mt="all" aria-pressed="${wb.mtab === "all"}">All loans <span class="q-count">${loans.length}</span></button></div>${wbPinBtn("list")}</div>`;
   if (wb.mtab === "all") return tabs + `
     <div class="filters q-filters" role="group" aria-label="Filter loans">
       ${["all", ...WATCHED, "On track"].map(f => `<button type="button" class="chip" data-mf="${esc(f)}"></button>`).join("")}
@@ -81,7 +67,7 @@ function monQueueHTML(){
       if (!rows.length) return "";
       return `<h3 class="todo-h">${title} <span class="todo-n">${rows.filter(p => !done.has(p.plot)).length}</span></h3>` + rows.map(p => {
         const s = seasonOf(p.plot), isDone = done.has(p.plot);
-        return `<a class="todo-row${isDone ? " done" : ""}" href="#/field/${p.plot}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
+        return `<a class="todo-row ${kindCls(s && s.status)}${isDone ? " done" : ""}" href="#/field/${p.plot}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
           <span class="mono">${p.plot}</span><span class="sub">${isDone ? "Reviewed" : s.rank != null ? `Rank ${s.rank}` : ""}</span>
 </a>`;
       }).join("");
@@ -92,7 +78,7 @@ function monQueueHTML(){
 function monQueueWire(){
   document.querySelectorAll("[data-mt]").forEach(b => b.addEventListener("click", () => { wb.mtab = b.dataset.mt; wbSavePref(); wbQueue(); }));
   const clear = document.getElementById("mon-clear");
-  if (clear) clear.addEventListener("click", () => { try { localStorage.removeItem(MON_KEY); } catch(e){} wbQueue(); wbFigs(); });
+  if (clear) clear.addEventListener("click", () => { try { localStorage.removeItem(MON_KEY); } catch(e){} wbQueue(); });
   if (wb.mtab === "all"){
     document.querySelectorAll(".chip[data-mf]").forEach(b => b.addEventListener("click", () => { wb.mfilter = b.dataset.mf; wb.mpage = 0; monQueueList(); }));
     const s = document.getElementById("mq");
@@ -107,7 +93,7 @@ function monQueueList(follow){
   const count = f => f === "all" ? rows.length : rows.filter(r => r.s.status === f).length;
   document.querySelectorAll(".chip[data-mf]").forEach(b => {
     b.setAttribute("aria-pressed", String(b.dataset.mf === wb.mfilter));
-    b.textContent = `${b.dataset.mf === "all" ? "All" : b.dataset.mf === "No planting flood yet" ? "No flood yet" : b.dataset.mf} ${count(b.dataset.mf)}`;
+    b.innerHTML = `${kindDot(b.dataset.mf)}${b.dataset.mf === "all" ? "All" : b.dataset.mf === "No planting flood yet" ? "No flood yet" : esc(b.dataset.mf)} ${count(b.dataset.mf)}`;
   });
   if (wb.mfilter !== "all") rows = rows.filter(r => r.s.status === wb.mfilter);
   rows = rows.filter(r => matchesQuery(r.p.plot, wb.mq)).sort((a, b) => ((a.s.rank ?? 1e9) - (b.s.rank ?? 1e9)) || a.p.plot.localeCompare(b.p.plot));
@@ -115,7 +101,7 @@ function monQueueList(follow){
   const shown = pageSlice(rows, wb.mpage);
   wb.mpage = shown.page;
   drawPager("pager", rows.length, shown.page, pg => { wb.mpage = pg; monQueueList(); });
-  document.getElementById("q-list").innerHTML = shown.rows.map(({p, s}) => `<a class="q-row" href="#/field/${p.plot}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
+  document.getElementById("q-list").innerHTML = shown.rows.map(({p, s}) => `<a class="q-row ${kindCls(s.status)}" href="#/field/${p.plot}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
       <span class="q-rank num">${s.rank != null ? s.rank : "–"}</span><span class="mono">${p.plot}</span>${actionPill(actionFor(p))}
       <span class="q-why">${esc(s.status)}</span></a>`).join("") || `<p class="sub">No loans match.</p>`;
   wbQueueHover();
@@ -140,7 +126,7 @@ function wireMonQueueBar(name){
   b.addEventListener("click", () => {
     const was = monReviewed().has(name);
     setMonReviewed(name, !was);
-    if (was){ b.textContent = b.dataset.next ? "Mark reviewed, next" : "Mark reviewed, finish"; b.classList.add("primary"); wbQueue(); wbFigs(); return; }
+    if (was){ b.textContent = b.dataset.next ? "Mark reviewed, next" : "Mark reviewed, finish"; b.classList.add("primary"); wbQueue(); return; }
     location.hash = b.dataset.next ? "#/field/" + b.dataset.next : "#/";
   });
 }

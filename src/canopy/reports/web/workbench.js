@@ -1,11 +1,11 @@
-/* The Portfolio as one page (layout C, 2026-11-06), in two phases (layout A, same day): Decide, before planting,
- * and Monitor, during the season (monitor.js).
- * The map spans the top; the decline rule sits under it; below, the queue on the left and, on the right, either the
- * overview or the open case. Opening a case shrinks the map to a band and flies to the block. The address still
- * changes (#/field/<block>, #/plot), so a case can be linked, printed and reached with the browser's back button.
- * The map, the queue and the rule stay put between cases; only the right-hand side is redrawn. */
+/* The Portfolio as one page, in two phases: Decide, before planting, and Monitor, during the season (monitor.js).
+ * Layout (chosen 2026-11-12): the rule strip on top, the overview or open case in the middle. The queue (left) and
+ * the map (right) wait just off the screen edges and slide in when the pointer rests there; each has a pin that keeps
+ * it in view as a column (keys: L the list, M the map, F unpins both or brings them back). The address still changes
+ * (#/field/<block>, #/plot), so a case can be linked, printed and reached with the browser's back button. The map,
+ * the queue and the rule stay put between cases; only the middle is redrawn. */
 
-const wb = {hero:null, view:"2d", phase:"decide", tranche:1, tall:null, qtab:"todo", mtab:"watch", mfilter:"all", mq:"", mpage:0, sel:null, kind:null};
+const wb = {hero:null, view:"2d", phase:"decide", tranche:1, pin:{list:false, map:false}, lastPin:{list:true, map:false}, qtab:"todo", mtab:"watch", mfilter:"all", mq:"", mpage:0, sel:null, kind:null};
 function wbLoadPref(){ try {
   const s = JSON.parse(sessionStorage.getItem("canopy.wb")) || {};
   if (s.view === "2d" || s.view === "3d") wb.view = s.view;
@@ -13,7 +13,12 @@ function wbLoadPref(){ try {
   if ([1, 2, 3].includes(s.tranche)) wb.tranche = s.tranche;
   if (s.qtab === "todo" || s.qtab === "all") wb.qtab = s.qtab;
   if (s.mtab === "watch" || s.mtab === "all") wb.mtab = s.mtab;
-} catch(e){} }
+} catch(e){}
+  try {   /* pins are kept between visits */
+    const p = JSON.parse(localStorage.getItem("canopy.pins")) || {};
+    wb.pin = {list:p.list === true, map:p.map === true};
+  } catch(e){}
+}
 function wbSavePref(){ try { sessionStorage.setItem("canopy.wb", JSON.stringify({view:wb.view, phase:wb.phase, tranche:wb.tranche, qtab:wb.qtab, mtab:wb.mtab})); } catch(e){} }
 const monitoring = () => wb.phase === "monitor" && !!season.data;
 const wbBuilt = () => !!document.getElementById("wb-main");
@@ -22,10 +27,10 @@ const wbBuilt = () => !!document.getElementById("wb-main");
 async function workbench(kind, name){
   if (!wbBuilt()) await wbShell();
   $app = document.getElementById("wb-main");
-  wb.kind = kind; wb.sel = kind === "case" ? name : null; wb.tall = null;
+  wb.kind = kind; wb.sel = kind === "case" ? name : null;
   document.querySelector(".wb").classList.toggle("has-case", kind !== "overview");   /* narrow screens put the case above the list */
-  wbSize().then(() => { if (wb.hero) wb.hero.select(wb.sel); });
-  wbQueue(); wbFigs();
+  if (wb.hero) wb.hero.select(wb.sel);
+  wbQueue();
   if (kind === "case") await renderCase(name);
   else if (kind === "plot") await renderCheckPlot();
   else if (monitoring()) monOverview();
@@ -38,7 +43,7 @@ async function wbSetPhase(phase){
     try { await loadSeason(); } catch(e){ return; }
   }
   wb.phase = phase; wbSavePref();
-  wbControls(); wbLegend(); wbFigs(); wbQueue();
+  wbControls(); wbLegend(); wbQueue();
   if (wb.hero) wb.hero.restyle();
   if (wb.kind === "case" && wb.sel) renderCase(wb.sel);
   else if (wb.kind === "overview") monitoring() ? monOverview() : wbOverview();
@@ -61,22 +66,6 @@ async function wbShell(){
       <button type="button" data-phase="decide"><b>Decide</b> before planting</button>
       <button type="button" data-phase="monitor"><b>Monitor</b> this season</button>
     </div></div>
-    <section class="hero" id="hero" aria-label="Map of the blocks">
-      <div class="hero-map" id="hero-map"></div>
-      <div id="m3-problem" class="map3d-problem" role="alert" hidden>
-        <b>The 3D map can't draw in this browser</b>
-        <p>Its graphics stopped working. Try restarting the browser, or open this page in Chrome.</p>
-        <div><button type="button" class="btn" id="m3-retry">Try again</button> <button type="button" class="btn" id="m3-to2d">Use the 2D map</button></div>
-      </div>
-      <div class="hero-ov hero-figs" id="hero-figs"></div>
-      <div class="hero-ov hero-ctl">
-        <div class="hseg" role="group" aria-label="Map view"><button type="button" data-hv="2d">2D</button><button type="button" data-hv="3d">3D</button></div>
-        <div class="hseg" role="group" aria-label="What to show" id="hc-layer"><button type="button" data-layer="blocks">Blocks</button><button type="button" data-layer="plots">Plots</button></div>
-        <button type="button" class="hbtn" id="hero-reset">Reset view</button>
-        <button type="button" class="hbtn" id="hero-size" hidden></button>
-      </div>
-      <div class="hero-ov hero-legend" id="hero-legend"></div>
-    </section>
     <div class="wb-wrap">
       <div class="wb-strip">
         <div class="wb-ctl wb-mon-only"><span class="wb-l">Hold second tranche for</span>
@@ -95,9 +84,27 @@ async function wbShell(){
         <span class="wb-data" id="wb-data">${wbDataShort()}${wbMonShort()}</span>
         ${window.CANOPY_STATIC ? "" : `<a class="btn wb-check" href="#/plot">Check a new plot</a>`}
       </div>
-      <div class="wb">
+      <div class="wb" data-list="${wb.pin.list ? "pin" : "peek"}" data-map="${wb.pin.map ? "pin" : "peek"}">
         <aside class="card wb-queue" id="wb-queue" aria-label="Blocks"></aside>
         <div class="wb-main" id="wb-main"></div>
+        <section class="hero" id="hero" aria-label="Map of the blocks">
+          <div class="hero-map" id="hero-map"></div>
+          <div id="m3-problem" class="map3d-problem" role="alert" hidden>
+            <b>The 3D map can't draw in this browser</b>
+            <p>Its graphics stopped working. Try restarting the browser, or open this page in Chrome.</p>
+            <div><button type="button" class="btn" id="m3-retry">Try again</button> <button type="button" class="btn" id="m3-to2d">Use the 2D map</button></div>
+          </div>
+          <div class="hero-ov hero-top">
+            <div class="hero-ctl">
+              <div class="hseg" role="group" aria-label="Map view"><button type="button" data-hv="2d">2D</button><button type="button" data-hv="3d">3D</button></div>
+              <div class="hseg" role="group" aria-label="What to show" id="hc-layer"><button type="button" data-layer="blocks">Blocks</button><button type="button" data-layer="plots">Plots</button></div>
+              <button type="button" class="hbtn" id="hero-reset">Reset</button>
+              ${wbPinBtn("map", "hbtn")}
+            </div>
+            <div class="hero-legend" id="hero-legend"></div>
+          </div>
+        </section>
+        <div class="wb-edge l" data-pin="list" aria-hidden="true"><span>List</span></div><div class="wb-edge r" data-pin="map" aria-hidden="true"><span>Map</span></div>
       </div>
     </div>`;
 
@@ -109,36 +116,57 @@ async function wbShell(){
   }));
   document.querySelectorAll("[data-phase]").forEach(b => b.addEventListener("click", () => { if (wb.phase !== b.dataset.phase) wbSetPhase(b.dataset.phase); }));
   document.querySelectorAll("[data-tr]").forEach(b => b.addEventListener("click", () => {
-    wb.tranche = +b.dataset.tr; wbSavePref(); wbControls(); wbFigs(); wbQueue();
+    wb.tranche = +b.dataset.tr; wbSavePref(); wbControls(); wbQueue();
     if (wb.hero) wb.hero.restyle();
     if (wb.kind === "case" && wb.sel){ const y = window.scrollY; renderCase(wb.sel).then(() => window.scrollTo(0, y)); }
     else if (wb.kind === "overview") monOverview();
   }));
   document.querySelectorAll("#hc-layer [data-layer]").forEach(b => b.addEventListener("click", () => setLayer(b.dataset.layer)));
   document.getElementById("hero-reset").addEventListener("click", () => wb.hero && wb.hero.fit());
-  document.getElementById("hero-size").addEventListener("click", () => {
-    wb.tall = !document.getElementById("hero").classList.contains("tall");
-    wbSize().then(() => wb.hero && wb.hero.fit());
-  });
+
   document.getElementById("m3-retry").addEventListener("click", wbHero);
   document.getElementById("m3-to2d").addEventListener("click", () => { wb.view = "2d"; wbSavePref(); wbHero(); });
   updatePolicyButtons();
   await wbHero();
-  wbFigs();
 }
 
-/* Tall for the overview; a band once a case is open, unless the lender asks otherwise. */
-function wbSize(){
-  const el = document.getElementById("hero");
-  if (!el) return Promise.resolve();
-  const tall = wb.tall ?? (wb.kind === "overview"), was = el.classList.contains("tall");
-  el.classList.toggle("tall", tall);
-  const b = document.getElementById("hero-size");
-  b.hidden = wb.kind === "overview";
-  b.textContent = tall ? "Shrink map" : "Expand map";
-  if (was === tall) return Promise.resolve();
-  return new Promise(ok => setTimeout(() => { if (wb.hero) wb.hero.resize(); ok(); }, 380));
+/* Pins: the list and the map each either wait off the edge (peek) or stay in view as a column (pin). */
+const PIN_SVG = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M6 1.8h4l-.6 4.4 2.4 2.3v1.2H4.2V8.5l2.4-2.3z"/><path d="M8 10v4.2" stroke-linecap="round"/></svg>`;
+function wbPinBtn(which, cls = "pin-btn"){
+  const on = wb.pin[which], what = which === "list" ? "list" : "map", key = which === "list" ? "L" : "M";
+  return `<button type="button" class="${cls} pin" data-pin="${which}" aria-pressed="${on}" aria-label="Keep the ${what} in view"
+    title="${on ? `Unpin the ${what}` : `Pin the ${what} in view`} (${key})">${PIN_SVG}</button>`;
 }
+function wbPin(which, on = !wb.pin[which]){
+  wb.pin = {...wb.pin, [which]:on};
+  try { localStorage.setItem("canopy.pins", JSON.stringify(wb.pin)); } catch(e){}
+  const el = document.querySelector(".wb");
+  if (el){ el.dataset.list = wb.pin.list ? "pin" : "peek"; el.dataset.map = wb.pin.map ? "pin" : "peek"; }
+  wbPinMarks();
+  /* Once the columns have settled (0.3 s), every map on the page re-measures: the case's photo map as well as the
+   * big one, since the middle column changed width. Leaflet and MapLibre both listen for window resize. */
+  clearTimeout(wb.settle);
+  wb.settle = setTimeout(() => {
+    window.dispatchEvent(new Event("resize"));
+    if (which === "map" && on && wb.hero) wb.hero.select(wb.sel);
+  }, 320);
+}
+function wbPinMarks(){
+  document.querySelectorAll("button[data-pin]").forEach(b => {
+    const on = wb.pin[b.dataset.pin], what = b.dataset.pin === "list" ? "list" : "map";
+    b.setAttribute("aria-pressed", String(on));
+    b.title = `${on ? `Unpin the ${what}` : `Pin the ${what} in view`} (${b.dataset.pin === "list" ? "L" : "M"})`;
+  });
+}
+/* F: clear both sides for reading, or bring back what was pinned before. */
+function wbFocus(){
+  if (wb.pin.list || wb.pin.map){ wb.lastPin = {...wb.pin}; wbPin("list", false); wbPin("map", false); }
+  else { wbPin("list", wb.lastPin.list); wbPin("map", wb.lastPin.map); }
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("[data-pin]");
+  if (b && wbBuilt()) wbPin(b.dataset.pin);
+});
 
 async function wbHero(){
   if (wb.hero){ wb.hero.destroy(); wb.hero = null; }
@@ -183,34 +211,15 @@ function wbLegend(){
   if (!el) return;
   const ramp = v => `<span class="ramp">${[1, 2, 3, 4, 5].map(k => `<b style="background:var(--${v}${k})"></b>`).join("")}</span>`;
   if (monitoring()){
-    const counts = {};
-    state.portfolio.plots.filter(hasLoan).forEach(p => { const s = seasonOf(p.plot); if (s) counts[s.status] = (counts[s.status] || 0) + 1; });
-    el.innerHTML = Object.entries(M2_SEASON).map(([s, [c]]) => `<span><i style="background:${c}"></i>${esc(s)} ${counts[s] || 0}</span>`).join("")
-      + `<span><i class="hollow"></i>no loan</span>${wb.view === "3d" ? "<span>Height shows this season's risk</span>" : ""}<span class="faint">${season.data.meta.live ? "Live" : "Archived example"}, day ${season.data.meta.days}</span>`;
+    el.innerHTML = Object.entries(M2_SEASON).map(([s, [c]]) => `<span><i style="background:${c}"></i>${esc(s)}</span>`).join("")
+      + `<span><i class="hollow"></i>no loan</span>${wb.view === "3d" ? "<span>taller = riskier</span>" : ""}`;
     return;
   }
   if (wb.view === "3d"){
-    el.innerHTML = `<span>${ramp("r")}lower → higher risk</span><span>Height shows risk</span><span><i style="background:#c9ced0"></i>held back</span>`;
+    el.innerHTML = `<span>${ramp("r")}risk</span><span>taller = riskier</span><span><i style="background:#C9C9D0"></i>held back</span>`;
     return;
   }
-  el.innerHTML = `<span>${ramp("d")}lower → higher risk</span><span><i class="ringed"></i>declined</span><span><i class="hollow"></i>held back</span><span class="faint">Ctrl/⌘ + scroll to zoom</span>`;
-}
-
-function wbFigs(){
-  const el = document.getElementById("hero-figs");
-  if (!el) return;
-  if (monitoring()){ monFigs(el); return; }
-  const P = state.portfolio, done = reviewed(), left = todoQueue().filter(p => !done.has(p.plot)).length;
-  const held = P.plots.filter(p => p.route !== "auto").length;
-  el.innerHTML = `
-    <button type="button" data-go="todo"><b>${left}</b><span>to review</span></button>
-    <button type="button" data-go="decline"><b>${nDeclined()}</b><span>declined</span></button>
-    <button type="button" data-go="review"><b>${held}</b><span>held back</span></button>`;
-  el.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => {
-    if (b.dataset.go === "todo") wb.qtab = "todo";
-    else { wb.qtab = "all"; state.filter = b.dataset.go; state.page = 0; state.q = ""; }
-    wbSavePref(); wbQueue();
-  }));
+  el.innerHTML = `<span>${ramp("d")}risk</span><span><i class="ringed"></i>declined</span><span><i class="hollow"></i>held back</span>`;
 }
 
 /* The decline rule or the phone switch changed: everything that ranks, colours or decides follows. */
@@ -230,10 +239,10 @@ function wbQueue(){
   if (monitoring()){ el.innerHTML = monQueueHTML(); monQueueWire(); wbQueueScroll(); return; }
   const P = state.portfolio, q = todoQueue(), done = reviewed(), left = q.filter(p => !done.has(p.plot));
   el.innerHTML = `
-    <div class="q-tabs" role="group" aria-label="Which list">
+    <div class="q-top"><div class="q-tabs" role="group" aria-label="Which list">
       <button type="button" data-qt="todo" aria-pressed="${wb.qtab === "todo"}">To do <span class="q-count">${left.length}</span></button>
       <button type="button" data-qt="all" aria-pressed="${wb.qtab === "all"}">All blocks <span class="q-count">${P.n_plots}</span></button>
-    </div>
+    </div>${wbPinBtn("list")}</div>
     ${wb.qtab === "todo" ? `
       <div class="q-head">
         <span class="sub">${q.length === 0 ? "Nothing to review." : left.length ? "" : "All reviewed."}</span>
@@ -243,9 +252,10 @@ function wbQueue(){
         const rows = q.filter(p => todoGroup(p) === g);
         if (!rows.length) return "";
         const open = rows.filter(p => !done.has(p.plot)).length;
-        return `<h3 class="todo-h">${title} <span class="todo-n">${open}</span></h3>` + rows.map(p => {
+        const k = {held:"review", record:"record", declined:"decline"}[g];
+        return `<h3 class="todo-h">${kindDot(k)}${title} <span class="todo-n">${open}</span></h3>` + rows.map(p => {
           const isDone = done.has(p.plot);
-          return `<a class="todo-row${isDone ? " done" : ""}" href="#/field/${p.plot}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
+          return `<a class="todo-row ${kindCls(k)}${isDone ? " done" : ""}" href="#/field/${p.plot}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
             <span class="mono">${p.plot}</span>
             <span class="sub">${isDone ? "Reviewed" : p.risk_rank != null ? `Rank ${p.risk_rank}` : ""}</span></a>`;
         }).join("");
@@ -260,7 +270,7 @@ function wbQueue(){
 
   el.querySelectorAll("[data-qt]").forEach(b => b.addEventListener("click", () => { wb.qtab = b.dataset.qt; wbSavePref(); wbQueue(); }));
   const clear = document.getElementById("todo-clear");
-  if (clear) clear.addEventListener("click", () => { try { localStorage.removeItem(REVIEWED_KEY); } catch(e){} wbQueue(); wbFigs(); });
+  if (clear) clear.addEventListener("click", () => { try { localStorage.removeItem(REVIEWED_KEY); } catch(e){} wbQueue(); });
   if (wb.qtab === "all"){
     el.querySelectorAll(".chip[data-f]").forEach(b => b.addEventListener("click", () => { state.filter = b.dataset.f; state.page = 0; wbQueueList(); }));
     const s = document.getElementById("q");
@@ -272,12 +282,12 @@ function wbQueue(){
 }
 
 function wbQueueList(follow){
-  const P = state.portfolio, n = P.n_scored;
+  const P = state.portfolio;
   let rows = P.plots.map(p => ({p, d:decisionFor(p)}));
   const count = f => f === "all" ? rows.length : rows.filter(r => r.d === f).length;
   document.querySelectorAll(".chip[data-f]").forEach(b => {
     b.setAttribute("aria-pressed", String(b.dataset.f === state.filter));
-    b.textContent = `${{all:"All", decline:"Declined", approve:"Approved", review:"Held back"}[b.dataset.f]} ${count(b.dataset.f)}`;
+    b.innerHTML = `${kindDot(b.dataset.f)}${{all:"All", decline:"Declined", approve:"Approved", review:"Held back"}[b.dataset.f]} ${count(b.dataset.f)}`;
   });
   if (state.filter !== "all") rows = rows.filter(r => r.d === state.filter);
   rows = rows.filter(r => matchesQuery(r.p.plot, state.q))
@@ -290,8 +300,8 @@ function wbQueueList(follow){
   const shown = pageSlice(rows, state.page);
   state.page = shown.page;
   drawPager("pager", rows.length, shown.page, pg => { state.page = pg; wbQueueList(); });
-  document.getElementById("q-list").innerHTML = shown.rows.map(({p, d}) => `<a class="q-row" href="#/field/${p.plot}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
-      <span class="q-rank num">${p.risk_rank != null ? `<span class="swatch" style="background:${rankColour(p.risk_rank, n)}"></span>${p.risk_rank}` : "–"}</span>
+  document.getElementById("q-list").innerHTML = shown.rows.map(({p, d}) => `<a class="q-row ${kindCls(d === "decline" && p.record ? "record" : d)}" href="#/field/${p.plot}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
+      <span class="q-rank num">${p.risk_rank != null ? p.risk_rank : "–"}</span>
       <span class="mono">${p.plot}</span>${decisionPill(d)}</a>`).join("") || `<p class="sub">No blocks match.</p>`;
   wbQueueHover();
 }
@@ -418,9 +428,16 @@ function wbSeasonCard(){
       </section>`;
 }
 
-/* Escape closes the open case. */
+/* Keys: L pins the list, M pins the map, F clears both (or brings them back). Escape closes the open case. */
 document.addEventListener("keydown", e => {
-  if (e.key !== "Escape" || !wbBuilt() || wb.kind === "overview") return;
-  if (e.target.closest && e.target.closest("input, select, textarea")) return;
-  location.hash = "#/";
+  if (!wbBuilt() || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.closest && e.target.closest("input, select, textarea, [contenteditable]")) return;
+  const k = e.key.toLowerCase();
+  if (k === "l") wbPin("list");
+  else if (k === "m") wbPin("map");
+  else if (k === "f") wbFocus();
+  else if (k === "escape"){
+    if (typeof draw !== "undefined" && draw && draw.mode === "drawing") return;   /* plot.js: Esc cancels the outline */
+    if (wb.kind !== "overview") location.hash = "#/";
+  }
 });

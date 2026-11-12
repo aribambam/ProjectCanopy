@@ -126,7 +126,7 @@ function addVertex(ll){
   }
   draw.pts.push(ll);
   if (draw.line) draw.line.remove();
-  draw.line = L.polyline(draw.pts, {color: "#3DB3A1", weight: 2, dashArray: "4 4"}).addTo(draw.map);
+  draw.line = L.polyline(draw.pts, {color: "#7FB98F", weight: 2, dashArray: "4 4"}).addTo(draw.map);
   setTools();
 }
 function finishDrawing(){
@@ -175,7 +175,7 @@ async function useOutline(geometry, source){
   draw.map.getContainer().classList.remove("drawing");
   if (draw.line){ draw.line.remove(); draw.line = null; }
   if (draw.poly) draw.poly.remove();
-  draw.poly = L.geoJSON(geometry, {style: {color: "#3DB3A1", weight: 3, fillOpacity: .15}}).addTo(draw.map);
+  draw.poly = L.geoJSON(geometry, {style: {color: "#7FB98F", weight: 3, fillOpacity: .15}}).addTo(draw.map);
   draw.picked = geometry;
   setTools();
   const $r = setResult(`<h2>Checking the plot…</h2><p class="sub">${esc(source)}</p>`);

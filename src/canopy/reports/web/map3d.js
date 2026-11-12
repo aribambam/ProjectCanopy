@@ -37,7 +37,7 @@ function styled(fc, kind, n){
     const q = f.properties.rank != null ? f.properties.rank / n : null;
     const g = q == null ? null : RISK_GROUPS.find(([cut]) => q <= cut);
     return {...f, properties:{...f.properties,
-      c: g ? css.getPropertyValue(g[1]).trim() : "#c9ced0",
+      c: g ? css.getPropertyValue(g[1]).trim() : "#C9C9D0",
       h: (g ? g[2] : .03) * MAX_HEIGHT[kind]}};
   })};
 }
@@ -47,7 +47,7 @@ const SEASON_HEIGHT = {"Falling behind":1, "No planting flood yet":.55, "Watch":
 function styledSeason(fc){
   return {...fc, features: fc.features.map(f => {
     const row = state.portfolio.plots.find(x => x.plot === f.properties.plot), s = row && hasLoan(row) && seasonOf(f.properties.plot);
-    return {...f, properties:{...f.properties, c: s ? M2_SEASON[s.status][0] : "#56625D",
+    return {...f, properties:{...f.properties, c: s ? M2_SEASON[s.status][0] : "#5C5C66",
       h: (s ? SEASON_HEIGHT[s.status] : .02) * MAX_HEIGHT.blocks}};
   })};
 }
@@ -121,7 +121,7 @@ function buildMap3D(el){
   const ready = () => map.style && map.getLayer && map.getLayer("blocks");
   map.on("load", () => {
     map.addSource("outside", {type:"geojson", data:D.outside});
-    map.addLayer({id:"outside", type:"fill", source:"outside", paint:{"fill-color":"#0e1613", "fill-opacity":.68}});
+    map.addLayer({id:"outside", type:"fill", source:"outside", paint:{"fill-color":"#111114", "fill-opacity":.68}});
     map.addSource("blocks", {type:"geojson", data:blockData(D)});
     map.addSource("plots", {type:"geojson", data:styled(D.plots, "plots", D.n_scored_plots)});
     const column = id => ({id, type:"fill-extrusion", source:id, paint:{

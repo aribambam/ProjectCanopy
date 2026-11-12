@@ -153,6 +153,12 @@ function decisionFor(p){
   if (p.route !== "auto") return "review";
   return p.risk_rank <= nDeclined() ? "decline" : "approve";
 }
+/* The list's colour key (12 Nov): one colour per kind of row, the same family as the pills and the map.
+ * Dashed = not decided yet (held back) or not settled (record incomplete / no flood seen yet). */
+const KIND = {decline:"k-decline", approve:"k-approve", review:"k-held", record:"k-record",
+  "Falling behind":"k-behind", "Watch":"k-watch", "No planting flood yet":"k-noflood", "On track":"k-ontrack"};
+const kindCls = k => KIND[k] || "";
+const kindDot = k => KIND[k] ? `<i class="kdot ${KIND[k]}" aria-hidden="true"></i>` : "";
 function decisionPill(d){
   const t = {approve:"Approve", decline:"Decline", review:"Held back"}[d];
   return `<span class="pill ${d}">${t}</span>`;
@@ -241,7 +247,6 @@ function updatePolicy(){
   if (val) val.textContent = Math.round(state.approval * 100) + "%";
   if (slider) slider.value = Math.round(state.approval * 100);
   if (document.getElementById("hist")) drawPolicyBar(P.plots.filter(p => p.route === "auto").length, nd);
-  wbFigs();
   wbQueue();
   if (wb.hero) wb.hero.restyle();
 }

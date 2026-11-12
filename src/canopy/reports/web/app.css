@@ -1,34 +1,38 @@
 :root{
-  --bg:#F3F5F3; --surface:#FFFFFF; --sunk:#ECF0EE;
-  --ink:#16201D; --soft:#55625D; --faint:#87928D;
-  --line:#DAE1DE; --hair:#E8EDEA;
-  --accent:#0B7C6E; --accent-soft:#0B7C6E1C;
-  --r1:#EFDCA4; --r2:#E7B95F; --r3:#DB914A; --r4:#C2613A; --r5:#93372A;
-  --good:#6E9E90; --bad:#C2613A; --muted:#B9C2BE;
-  --d1:#5C4433; --d2:#8A5434; --d3:#B9603A; --d4:#E66A48; --d5:#FF8A6E;   /* risk ramp for the dark 2D map: brighter and redder = riskier */
-  --up:#C2613A; --down:#0B7C6E;
-  --sans:"IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --mono:"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  /* Palette 8b (chosen 2026-11-12): cool grey neutrals, forest green for actions and approvals, violet for risk. */
+  --bg:#F4F4F6; --surface:#FFFFFF; --sunk:#EBEBEF;
+  --ink:#18181F; --soft:#54545F; --faint:#8B8B96;
+  --line:#DCDCE2; --hair:#EAEAEE;
+  --accent:#2E5E3E; --accent-soft:#2E5E3E1C; --on-accent:#FFFFFF;
+  --r1:#C2A6D8; --r2:#A684C6; --r3:#8A64B0; --r4:#6C4893; --r5:#4E2D6E;   /* risk ramp: one hue, darker = riskier */
+  --good:#6E9A7C; --bad:#6C4893; --muted:#BDBDC6;
+  --d1:#54406C; --d2:#6B5290; --d3:#8768B4; --d4:#AA86D4; --d5:#CBA4F0;   /* risk ramp for the dark map: brighter = riskier */
+  --up:#6C4893; --down:#2E5E3E;
+  --watch:#A8791F;   /* Monitor's Watch status: the map's amber, darkened for a light surface */
+  --map:#111114; --map-panel:rgba(25,25,29,.9); --map-panel2:rgba(17,17,20,.85); --map-line:#38383F; --map-hover:#28282E;
+  --map-ink:#E8E8EC; --map-soft:#A8A8B2; --map-faint:#71717B; --map-accent:#7FB98F; --map-none:#C9C9D0;
+  --sans:"Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --bg:#0E1412; --surface:#151D1A; --sunk:#1B2421;
-    --ink:#E4EBE8; --soft:#A2AFA9; --faint:#6F7B76;
-    --line:#2A3531; --hair:#212B28;
-    --accent:#3DB3A1; --accent-soft:#3DB3A126;
-    --good:#7FB3A4; --muted:#46524E;
-    --up:#E07A50; --down:#3DB3A1;
+    --bg:#111114; --surface:#19191D; --sunk:#202025;
+    --ink:#E8E8EC; --soft:#A8A8B2; --faint:#71717B;
+    --line:#2D2D34; --hair:#23232A;
+    --accent:#7FB98F; --accent-soft:#7FB98F26; --on-accent:#111114;
+    --good:#7FB98F; --bad:#AA86D4; --muted:#4A4A54;
+    --up:#AA86D4; --down:#7FB98F; --watch:#E7B95F;
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#0E1412; --surface:#151D1A; --sunk:#1B2421;
-  --ink:#E4EBE8; --soft:#A2AFA9; --faint:#6F7B76;
-  --line:#2A3531; --hair:#212B28;
-  --accent:#3DB3A1; --accent-soft:#3DB3A126;
-  --good:#7FB3A4; --muted:#46524E;
-  --up:#E07A50; --down:#3DB3A1;
+  --bg:#111114; --surface:#19191D; --sunk:#202025;
+  --ink:#E8E8EC; --soft:#A8A8B2; --faint:#71717B;
+  --line:#2D2D34; --hair:#23232A;
+  --accent:#7FB98F; --accent-soft:#7FB98F26; --on-accent:#111114;
+  --good:#7FB98F; --bad:#AA86D4; --muted:#4A4A54;
+  --up:#AA86D4; --down:#7FB98F; --watch:#E7B95F;
   color-scheme:dark;
 }
 
@@ -36,7 +40,7 @@
 html,body{margin:0}
 body{background:var(--bg); color:var(--ink); font:15px/1.55 var(--sans); -webkit-font-smoothing:antialiased}
 a{color:var(--accent)}
-h1,h2,h3{margin:0; text-wrap:balance; font-weight:600; letter-spacing:-.01em}
+h1,h2,h3{margin:0; text-wrap:balance; font-weight:500; letter-spacing:-.01em}
 h1{font-size:26px; line-height:1.2}
 h2{font-size:18px}
 h3{font-size:15px}
@@ -47,7 +51,7 @@ p{margin:0}
 /* ---------- chrome ---------- */
 .bar{position:sticky; top:0; z-index:1000; display:flex; align-items:center; justify-content:space-between; gap:16px;
   padding:12px 24px; background:var(--surface); border-bottom:1px solid var(--line)}
-.brand{font-weight:600; color:var(--ink); text-decoration:none; white-space:nowrap}
+.brand{font-weight:500; color:var(--ink); text-decoration:none; white-space:nowrap}
 .brand span{font-weight:400; color:var(--soft); margin-left:8px; font-size:13px}
 .tabs{display:flex; gap:4px}
 .tabs a{padding:6px 12px; border-radius:7px; color:var(--soft); text-decoration:none; font-size:14px; font-weight:500}
@@ -153,7 +157,7 @@ tbody tr:hover td{background:var(--sunk)}
 .ck.warn{background:transparent; border:2px solid var(--r3)}
 .btn{font:500 14px var(--sans); color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:7px 14px; cursor:pointer}
 .btn:hover{background:var(--sunk)}
-#tl-load{align-self:flex-start; background:var(--accent); color:#fff; border-color:var(--accent)}
+#tl-load{align-self:flex-start; background:var(--accent); color:var(--on-accent); border-color:var(--accent)}
 .tl{display:grid; grid-template-columns:minmax(0,420px) minmax(0,1fr); gap:20px; align-items:start}
 .tl-frame{margin:0; display:flex; flex-direction:column; gap:8px}
 .tl-frame img{width:100%; height:auto; aspect-ratio:1; border-radius:9px; background:var(--sunk); image-rendering:auto; display:block}
@@ -181,7 +185,7 @@ details.code pre{margin:0; padding:12px 14px; overflow-x:auto; border-top:1px so
 .callout{border-left:3px solid var(--r3); background:var(--sunk); border-radius:0 9px 9px 0; padding:12px 16px; display:flex; flex-direction:column; gap:8px; max-width:900px}
 td.hl{background:color-mix(in srgb, var(--r2) 30%, transparent); font-weight:500}
 tr.rej td{color:var(--r4)}
-.btn.primary{background:var(--accent); color:#fff; border-color:var(--accent); text-decoration:none; display:inline-block}
+.btn.primary{background:var(--accent); color:var(--on-accent); border-color:var(--accent); text-decoration:none; display:inline-block}
 a.chip{text-decoration:none}
 .chip:disabled{opacity:.4; cursor:default}
 .search{margin-left:auto; min-width:0; width:220px; max-width:100%; border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:999px; padding:4px 12px; font:400 13px var(--sans)}
@@ -332,22 +336,22 @@ details.fold > .body{display:flex; flex-direction:column; gap:10px; min-width:0;
 .verdicts .sub{display:block; font-size:13.5px}
 
 /* Map tab: 2D graph view and 3D view */
-.map2d{background:#0E1412}
-.map2d .leaflet-control-attribution{background:#0E1412cc; color:#87928D}
-.map2d .leaflet-control-attribution a{color:#A2AFA9}
+.map2d{background:var(--map)}
+.map2d .leaflet-control-attribution{background:color-mix(in srgb, var(--map) 80%, transparent); color:var(--map-faint)}
+.map2d .leaflet-control-attribution a{color:var(--map-soft)}
 .m3-bar{align-items:center}
 .m3-left{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
 .m3-sep{width:1px; height:24px; background:var(--line)}
 a.segb{text-decoration:none; color:var(--ink); display:inline-flex; align-items:center}
 .legend .node{display:inline-block; width:5px; height:5px; border-radius:50%; background:var(--d3); vertical-align:middle; margin-right:4px}
 .legend .node.big{width:10px; height:10px}
-.legend .node.ringed{width:12px; height:12px; background:var(--d5); box-shadow:0 0 0 2px #fff inset, 0 0 0 1px #0E1412}
-.legend .node.hollow{width:10px; height:10px; background:transparent; border:1.5px solid #C9CED0}
+.legend .node.ringed{width:12px; height:12px; background:var(--d5); box-shadow:0 0 0 2px #fff inset, 0 0 0 1px var(--map)}
+.legend .node.hollow{width:10px; height:10px; background:transparent; border:1.5px solid var(--map-none)}
 .map3d-card{display:flex; flex-direction:column; gap:12px}
 .map3d-card .filters{justify-content:space-between}
-.map3d{height:calc(100vh - 330px); min-height:480px; border-radius:10px; overflow:hidden; background:#0e1613}
+.map3d{height:calc(100vh - 330px); min-height:480px; border-radius:10px; overflow:hidden; background:var(--map)}
 .map3d-wrap{position:relative}
-.map3d-problem{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:24px; text-align:center; color:#fff; background:#0e1613; border-radius:10px}
+.map3d-problem{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:24px; text-align:center; color:#fff; background:var(--map); border-radius:10px}
 .map3d-problem[hidden]{display:none}
 .map3d-problem p{margin:0; max-width:46ch; color:#fff}
 .m3-tip .maplibregl-popup-content{padding:7px 10px; font:13px/1.45 var(--sans, inherit); border-radius:8px}
@@ -416,49 +420,77 @@ a.segb{text-decoration:none; color:var(--ink); display:inline-flex; align-items:
   .ph-case{grid-template-columns:minmax(0,1fr) auto}
   .ph-case .ph-bar{display:none}
 }
-/* ---------- Portfolio as one page (layout C, 2026-11-06) ---------- */
+/* ---------- Portfolio as one page (layout chosen 2026-11-12: List · List + map · Case only) ---------- */
 body.wb-on main{max-width:none; padding:0; gap:0}
 body.wb-on .foot{max-width:1480px}
-.hero{position:relative; height:260px; background:#0E1412; transition:height .35s ease; overflow:hidden}
-.hero.tall{height:clamp(420px, 64vh, 700px)}
+.hero{position:relative; background:var(--map); overflow:hidden}
 .hero-map, .hero-map > .hero-canvas{position:absolute; inset:0}   /* beats MapLibre's own position:relative */
-.hero-canvas.map2d .leaflet-control-attribution{background:#0E1412cc; color:#87928D}
-.hero-canvas.map2d .leaflet-control-attribution a{color:#A2AFA9}
-.hero-ov{position:absolute; z-index:900; color:#E4EBE8}
+.hero-canvas.map2d .leaflet-control-attribution{background:color-mix(in srgb, var(--map) 80%, transparent); color:var(--map-faint)}
+.hero-canvas.map2d .leaflet-control-attribution a{color:var(--map-soft)}
+.hero-ov{position:absolute; z-index:900; color:var(--map-ink)}
 .hero .map3d-problem{z-index:950; border-radius:0}
-.hero-figs{top:16px; left:24px; display:flex; gap:8px; flex-wrap:wrap}
-.hero-figs button{all:unset; cursor:pointer; display:flex; flex-direction:column; gap:0; padding:8px 14px; border-radius:10px;
-  background:rgba(21,29,26,.9); border:1px solid #2A3531; color:#E4EBE8}
-.hero-figs button:hover{border-color:#6F7B76}
-.hero-figs button:focus-visible{outline:2px solid #3DB3A1}
-.hero-figs b{font:500 24px/1.1 var(--mono)}
-.hero-figs span{font-size:12px; color:#A2AFA9}
-.hero-ctl{top:16px; right:24px; display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; max-width:60%}
-.hseg{display:inline-flex; border:1px solid #3A4843; border-radius:8px; overflow:hidden; background:rgba(21,29,26,.9)}
+.hero-top{top:10px; left:10px; right:10px; display:flex; flex-direction:column; align-items:flex-start; gap:6px; pointer-events:none}
+.hero-top > *{pointer-events:auto}
+.hero-ctl{display:flex; gap:6px; flex-wrap:wrap}
+.hseg{display:inline-flex; border:1px solid var(--map-line); border-radius:8px; overflow:hidden; background:var(--map-panel)}
 .hseg[hidden]{display:none}
-.hseg button, .hbtn{border:0; background:transparent; color:#E4EBE8; padding:6px 11px; font:500 13px var(--sans); cursor:pointer}
-.hseg button + button{border-left:1px solid #3A4843}
-.hseg button[aria-pressed="true"]{background:#3DB3A1; color:#0E1412}
+.hseg button, .hbtn{border:0; background:transparent; color:var(--map-ink); padding:4px 9px; font:500 12px var(--sans); cursor:pointer}
+.hseg button + button{border-left:1px solid var(--map-line)}
+.hseg button[aria-pressed="true"]{background:var(--map-accent); color:var(--map)}
 .hseg button:disabled{opacity:.4; cursor:default}
-.hbtn{border:1px solid #3A4843; border-radius:8px; background:rgba(21,29,26,.9)}
+.hbtn{border:1px solid var(--map-line); border-radius:8px; background:var(--map-panel)}
 .hbtn[hidden]{display:none}
-.hseg button:hover:not([aria-pressed="true"]), .hbtn:hover{background:#26322E}
-.hseg button:focus-visible, .hbtn:focus-visible{outline:2px solid #3DB3A1; outline-offset:-2px}
-.hero-legend{bottom:14px; left:24px; display:flex; flex-wrap:wrap; gap:4px 14px; align-items:center; max-width:calc(100% - 160px);
-  font-size:12px; color:#A2AFA9; background:rgba(14,20,18,.85); border-radius:8px; padding:6px 10px}
-.hero-legend i{display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; vertical-align:-1px}
+.hseg button:hover:not([aria-pressed="true"]), .hbtn:hover{background:var(--map-hover)}
+.hseg button:focus-visible, .hbtn:focus-visible{outline:2px solid var(--map-accent); outline-offset:-2px}
+.hero-legend{display:flex; flex-wrap:wrap; gap:2px 10px; align-items:center; max-width:100%;
+  font-size:11.5px; color:var(--map-soft); background:var(--map-panel2); border-radius:7px; padding:4px 8px}
+.hero-legend i{display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:4px; vertical-align:0}
 .hero-legend i.ringed{background:var(--d5); box-shadow:0 0 0 2px #fff inset}
-.hero-legend i.hollow{background:transparent; border:1.5px solid #C9CED0}
-.hero-legend .ramp{display:inline-flex; gap:2px; margin-right:6px; vertical-align:-1px}
-.hero-legend .ramp b{width:13px; height:10px; border-radius:2px; display:inline-block}
-.hero-legend .faint{color:#6F7B76}
+.hero-legend i.hollow{background:transparent; border:1.5px solid var(--map-none)}
+.hero-legend .ramp{display:inline-flex; gap:1px; margin-right:5px; vertical-align:0}
+.hero-legend .ramp b{width:9px; height:8px; border-radius:2px; display:inline-block}
+.hero-legend .faint{color:var(--map-faint)}
 .wb-wrap{width:100%; max-width:1480px; margin:0 auto; padding:16px 24px 32px; display:flex; flex-direction:column; gap:16px}
 .wb-strip{display:flex; flex-wrap:wrap; align-items:center; gap:10px 18px; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:10px 16px}
 .wb-ctl{display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px}
 .wb-l{font-size:12px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--soft)}
 .wb-strip .segb{padding:5px 11px; font-size:13.5px}
 .wb-check{margin-left:auto; text-decoration:none; font-size:13.5px; padding:5px 12px}
-.wb{display:grid; grid-template-columns:340px minmax(0,1fr); gap:16px; align-items:start}
+/* Three tracks: queue, case, map. Unpinned, the queue and the map wait just off the screen edges and slide in on
+ * hover; pinned, they take their column. Either way they keep their width, so the map never redraws at zero size. */
+.wb{--qw:340px; --mw:clamp(340px, 30vw, 460px); --qt:0px; --mt:0px;
+  display:grid; grid-template-columns:var(--qt) minmax(0,1fr) var(--mt); column-gap:0; align-items:start; overflow-x:clip;
+  transition:grid-template-columns .3s ease}
+.wb[data-list="pin"]{--qt:calc(var(--qw) + 16px)}
+.wb[data-map="pin"]{--mt:calc(var(--mw) + 16px)}
+.wb > .wb-queue{grid-column:1; grid-row:1; width:var(--qw)}
+.wb > .wb-main{grid-column:2; grid-row:1}
+.wb > .hero{grid-column:3; grid-row:1; width:var(--mw); margin-left:16px; position:sticky; top:62px; height:calc(100vh - 78px); border-radius:12px}
+.wb[data-list="peek"][data-map="peek"] > .wb-main{max-width:1100px; width:100%; justify-self:center}
+.wb-edge{display:none}
+.q-top{display:flex; align-items:center; gap:6px}
+.q-top .q-tabs{flex:1}
+.pin-btn{width:32px; height:32px; flex:none; display:grid; place-items:center; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--faint); cursor:pointer}
+.pin-btn:hover{color:var(--ink)}
+.pin-btn[aria-pressed="true"]{color:var(--accent); border-color:var(--accent); background:var(--accent-soft)}
+.pin-btn:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
+.hbtn.pin{display:inline-grid; place-items:center; padding:4px 7px}
+.hbtn.pin[aria-pressed="true"]{background:var(--map-accent); color:var(--map); border-color:var(--map-accent)}
+@media (min-width:981px){
+  .wb[data-list="peek"] > .wb-queue, .wb[data-map="peek"] > .hero{position:fixed; top:62px; bottom:16px; height:auto; max-height:none;
+    z-index:1001; box-shadow:0 12px 40px rgba(0,0,0,.22); transition:transform .22s ease}   /* above Leaflet's controls (1000) */
+  .wb[data-list="peek"] > .wb-queue{left:16px; transform:translateX(calc(-100% - 28px))}
+  .wb[data-map="peek"] > .hero{right:16px; margin:0; transform:translateX(calc(100% + 28px))}
+  .wb[data-list="peek"]:has(> .wb-edge.l:hover) > .wb-queue, .wb[data-list="peek"] > .wb-queue:hover, .wb[data-list="peek"] > .wb-queue:has(:focus-visible),
+  .wb[data-map="peek"]:has(> .wb-edge.r:hover) > .hero, .wb[data-map="peek"] > .hero:hover, .wb[data-map="peek"] > .hero:has(:focus-visible){transform:none}
+  .wb[data-list="peek"] > .wb-edge.l, .wb[data-map="peek"] > .wb-edge.r{display:block; position:fixed; top:62px; bottom:0; width:22px; z-index:1000; cursor:pointer}
+  .wb-edge.l{left:0} .wb-edge.r{right:0}
+  .wb-edge span{position:absolute; top:calc(50% - 30px); writing-mode:vertical-rl; font:600 10.5px/1 var(--sans); letter-spacing:.08em; text-transform:uppercase;
+    color:var(--faint); background:var(--surface); border:1px solid var(--line); padding:10px 4px}
+  .wb-edge.l span{left:0; transform:rotate(180deg); border-right:0; border-radius:7px 0 0 7px}   /* rotated: reads bottom to top, flat side on the screen edge */
+  .wb-edge.r span{right:0; border-right:0; border-radius:7px 0 0 7px}
+  .wb-edge:hover span{color:var(--ink); border-color:var(--faint)}
+}
 .wb-queue{position:sticky; top:62px; max-height:calc(100vh - 78px); display:flex; flex-direction:column; padding:12px 14px; min-height:0}
 .q-tabs{display:grid; grid-template-columns:1fr 1fr; gap:3px; background:var(--sunk); padding:3px; border-radius:9px}
 .q-tabs button{border:0; background:transparent; border-radius:7px; padding:6px 8px; font:500 13.5px var(--sans); color:var(--soft); cursor:pointer}
@@ -467,7 +499,7 @@ body.wb-on .foot{max-width:1480px}
 .q-count{font-family:var(--mono); font-size:12.5px; color:var(--faint); margin-left:3px}
 .q-head{display:flex; align-items:center; justify-content:space-between; gap:10px; margin:10px 0 2px}
 .q-head .btn{padding:5px 12px; font-size:13.5px; white-space:nowrap}
-.q-list{overflow-y:auto; min-height:0; flex:1; margin:4px -6px 0; padding:0 6px}
+.q-list{overflow-y:auto; overscroll-behavior:contain; min-height:0; flex:1; margin:4px -6px 0; padding:0 6px}   /* scrolling the list never scrolls the page behind */
 .wb-queue .todo-row{grid-template-columns:minmax(0,1fr) auto; gap:1px 8px; padding:7px 8px; margin:0 -6px}
 .wb-queue .todo-row .sub{text-align:right; font-size:12.5px}
 .wb-queue .todo-why{grid-column:1/-1; font-size:12.5px}
@@ -480,7 +512,25 @@ body.wb-on .foot{max-width:1480px}
 .q-why{grid-column:2/-1; font-size:12.5px; color:var(--soft)}
 .q-why .sub{font-size:12.5px}
 .q-row:hover, .q-row:focus-visible{background:var(--sunk)}
-.q-row[aria-current="true"], .todo-row[aria-current="true"]{background:var(--accent-soft); box-shadow:inset 3px 0 0 var(--accent)}
+.q-row[aria-current="true"], .todo-row[aria-current="true"]{background:var(--accent-soft); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent)}
+/* Colour key for the list (12 Nov): a stripe on each row, a dot on its heading and filter chip.
+   Solid = settled; dashed stripe / hollow dot = not settled yet (held back, record incomplete, no flood seen). */
+.k-decline, .k-behind{--k:var(--bad)}
+.k-record{--k:var(--bad)}
+.k-approve, .k-ontrack{--k:var(--accent)}
+.k-held, .k-noflood{--k:var(--faint)}
+.k-watch{--k:var(--watch)}
+.wb-queue .q-row, .wb-queue .todo-row{position:relative; padding-left:14px}
+.wb-queue .q-row[class*="k-"]::before, .wb-queue .todo-row[class*="k-"]::before{content:""; position:absolute; left:4px; top:6px; bottom:6px; width:4px; border-radius:2px;
+  background:var(--k)}
+.wb-queue :is(.q-row, .todo-row):is(.k-record, .k-held, .k-noflood)::before{background:repeating-linear-gradient(to bottom, var(--k) 0 4px, transparent 4px 7px)}
+.wb-queue .todo-row.done::before{opacity:.35}
+.kdot{display:inline-block; flex:none; width:9px; height:9px; border-radius:50%; background:var(--k); margin-right:6px; vertical-align:0}
+.kdot.k-record, .kdot.k-held, .kdot.k-noflood{background:transparent; box-shadow:inset 0 0 0 2px var(--k)}
+.todo-h .kdot{margin-right:0; align-self:center}
+.chip .kdot{width:8px; height:8px; margin-right:5px}
+.chip[aria-pressed="true"] .kdot{box-shadow:0 0 0 1.5px var(--surface)}
+.chip[aria-pressed="true"] .kdot.k-record, .chip[aria-pressed="true"] .kdot.k-held, .chip[aria-pressed="true"] .kdot.k-noflood{box-shadow:inset 0 0 0 2px var(--k), 0 0 0 1.5px var(--surface)}
 .wb-queue .pager{justify-content:space-between; gap:6px; margin-top:8px; font-size:12.5px}
 .wb-queue .pager .chip{padding:3px 9px; font-size:12.5px}
 .wb-main{display:flex; flex-direction:column; gap:16px; min-width:0}
@@ -505,29 +555,26 @@ body.wb-on .foot{max-width:1480px}
 .wi-opts .tag{margin-left:auto}
 .phone-split .phone-result{position:sticky; top:66px}
 @media (max-width:980px){
-  .wb{grid-template-columns:minmax(0,1fr)}
+  .wb, .wb[data-list], .wb[data-map]{grid-template-columns:minmax(0,1fr); row-gap:16px; overflow:visible}
+  .wb > .wb-queue, .wb > .wb-main, .wb > .hero{grid-column:1; grid-row:auto; width:auto; max-width:none}
   .wb-queue{position:static; max-height:440px}
-  .hero.tall{height:52vh}
-  .hero-ctl{max-width:none; left:24px; justify-content:flex-start; top:auto; bottom:52px}
+  .wb > .hero{position:relative; top:0; margin:0; height:52vh; order:1}   /* no hover on touch screens: everything stacks, map last */
+  .pin-btn, .hbtn.pin{display:none}
   .phone-split .phone-result{position:static}
 }
 @media (max-width:980px){ .wb.has-case .wb-main{order:-1} }
 @media (max-width:560px){
-  .hero{height:300px}
-  .hero.tall{height:62vh}
-  .hero-figs{left:12px; top:12px; gap:6px}
-  .hero-figs button{padding:5px 9px}
-  .hero-figs b{font-size:18px}
-  .hero-ctl{left:12px; right:12px; top:62px; bottom:auto; gap:6px; justify-content:flex-start}
-  .hseg button, .hbtn{padding:5px 9px; font-size:12.5px}
-  #hero-size, #hero-reset{display:none}
-  .hero-legend{left:12px; right:60px; max-width:none; bottom:8px; font-size:11px; gap:2px 10px}
+  .wb > .hero{height:62vh}
+  .hero-top{left:12px; top:12px; right:12px}
+  .hero-ctl{gap:6px}
+  #hero-reset{display:none}
+  .hero-legend{font-size:11px; gap:2px 10px}
   .hero-legend .faint{display:none}
   .wb-wrap{padding:12px 12px 24px}
   .wb-check{margin-left:0}
 }
 @media print{
-  .hero, .wb-queue, .wb-strip, .how-tabs{display:none!important}
+  .hero, .wb-queue, .wb-strip, .wb-edge, .how-tabs{display:none!important}
   .wb{display:block}
 }
 /* how recent the radar is (weekly refresh, 2026-11-06) */
