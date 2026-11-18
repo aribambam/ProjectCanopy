@@ -1,7 +1,8 @@
 /* The Portfolio as one page, in two phases: Decide, before planting, and Monitor, during the season (monitor.js).
  * Layout (chosen 2026-11-12): the rule strip on top, the overview or open case in the middle. The queue (left) and
  * the map (right) wait just off the screen edges and slide in when the pointer rests there; each has a pin that keeps
- * it in view as a column (keys: L the list, M the map, F unpins both or brings them back). The address still changes
+ * it in view as a column (keys: L the list, M the map). F is focus: it clears both sides, and pressed again brings back
+ * the last layout the lender chose with L or M (list only, map only, or both). The address still changes
  * (#/field/<block>, #/plot), so a case can be linked, printed and reached with the browser's back button. The map,
  * the queue and the rule stay put between cases; only the middle is redrawn. */
 
@@ -17,6 +18,8 @@ function wbLoadPref(){ try {
   try {   /* pins are kept between visits */
     const p = JSON.parse(localStorage.getItem("canopy.pins")) || {};
     wb.pin = {list:p.list === true, map:p.map === true};
+    if (p.last && (p.last.list === true || p.last.map === true)) wb.lastPin = {list:p.last.list === true, map:p.last.map === true};
+    else if (wb.pin.list || wb.pin.map) wb.lastPin = {...wb.pin};
   } catch(e){}
 }
 function wbSavePref(){ try { sessionStorage.setItem("canopy.wb", JSON.stringify({view:wb.view, phase:wb.phase, tranche:wb.tranche, qtab:wb.qtab, mtab:wb.mtab})); } catch(e){} }
@@ -137,18 +140,25 @@ function wbPinBtn(which, cls = "pin-btn"){
   return `<button type="button" class="${cls} pin" data-pin="${which}" aria-pressed="${on}" aria-label="Keep the ${what} in view"
     title="${on ? `Unpin the ${what}` : `Pin the ${what} in view`} (${key})">${PIN_SVG}</button>`;
 }
-function wbPin(which, on = !wb.pin[which]){
-  wb.pin = {...wb.pin, [which]:on};
-  try { localStorage.setItem("canopy.pins", JSON.stringify(wb.pin)); } catch(e){}
+function wbPin(which, on = !wb.pin[which]){ wbSetPins({...wb.pin, [which]:on}); }
+/* Sets both pins at once. Any layout with something pinned becomes the one F brings back (remember=false only for
+ * F's own clearing), so F always returns to what the lender last chose, kept between visits. */
+function wbSetPins(next, remember = true){
+  const mapWas = wb.pin.map;
+  wb.pin = {list:!!next.list, map:!!next.map};
+  if (remember && (wb.pin.list || wb.pin.map)) wb.lastPin = {...wb.pin};
+  try { localStorage.setItem("canopy.pins", JSON.stringify({...wb.pin, last:wb.lastPin})); } catch(e){}
   const el = document.querySelector(".wb");
   if (el){ el.dataset.list = wb.pin.list ? "pin" : "peek"; el.dataset.map = wb.pin.map ? "pin" : "peek"; }
   wbPinMarks();
   /* Once the columns have settled (0.3 s), every map on the page re-measures: the case's photo map as well as the
    * big one, since the middle column changed width. Leaflet and MapLibre both listen for window resize. */
+  wb.mapNew = wb.mapNew || (wb.pin.map && !mapWas);   /* survives a quick second key press that resets the timer */
   clearTimeout(wb.settle);
   wb.settle = setTimeout(() => {
     window.dispatchEvent(new Event("resize"));
-    if (which === "map" && on && wb.hero) wb.hero.select(wb.sel);
+    if (wb.mapNew && wb.pin.map && wb.hero) wb.hero.select(wb.sel);
+    wb.mapNew = false;
   }, 320);
 }
 function wbPinMarks(){
@@ -158,10 +168,10 @@ function wbPinMarks(){
     b.title = `${on ? `Unpin the ${what}` : `Pin the ${what} in view`} (${b.dataset.pin === "list" ? "L" : "M"})`;
   });
 }
-/* F: clear both sides for reading, or bring back what was pinned before. */
+/* F: focus clears both sides for reading; pressed again, it brings back the last layout chosen with L or M. */
 function wbFocus(){
-  if (wb.pin.list || wb.pin.map){ wb.lastPin = {...wb.pin}; wbPin("list", false); wbPin("map", false); }
-  else { wbPin("list", wb.lastPin.list); wbPin("map", wb.lastPin.map); }
+  if (wb.pin.list || wb.pin.map) wbSetPins({list:false, map:false}, false);
+  else wbSetPins(wb.lastPin);
 }
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest("[data-pin]");
@@ -428,7 +438,7 @@ function wbSeasonCard(){
       </section>`;
 }
 
-/* Keys: L pins the list, M pins the map, F clears both (or brings them back). Escape closes the open case. */
+/* Keys: L pins the list, M pins the map, F focus (clears both; again, brings back the last L/M layout). Escape closes the open case. */
 document.addEventListener("keydown", e => {
   if (!wbBuilt() || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.target.closest && e.target.closest("input, select, textarea, [contenteditable]")) return;
