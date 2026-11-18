@@ -3982,3 +3982,40 @@ Built from the literature and dataset search in `reports/Simulated phone data fo
 - **Officer review of every decline.** It appears as a "Review" step in the case's decision chain and in the to-do group text. The farmer can ask for a review within 14 days.
 - **Monitor: call first.** A flagged loan is "Call, then hold tranche": an officer calls first, and the second tranche is held only if the call confirms trouble.
 - The decision rule itself is unchanged (`decide.py` and the JS agree). 98 tests pass. No console errors, and there is no sideways scroll at 390 px.
+
+## 14 Nov 2026: stage V scored (hand-check by eye on dated Wayback imagery)
+Rules: `docs/preregistration-2026-11-13-handcheck.md` (committed alone, 05d5e4b). Code: `canopy.evaluation.handcheck` (2eed7cb).
+Answers: `data/handcheck/answers.csv` (ArcGIS export, 63 rows, git-ignored), scored output `data/handcheck/score.json`.
+
+**How it was done.**
+- One person (the student) answered all 63 squares in ArcGIS Online Map Viewer on 13–14 Nov, one Wayback release per sitting, on a non-imagery basemap. The answers were exported once, then scored. `key.csv` was not opened before scoring.
+- **Logged deviations and aids, none changing a rule:**
+  - The 2021-10-13 release shows its picture only to zoom 17 (about 1.2 m per pixel). It looked blurry when zoomed past that; the rule (no closer than `max_zoom`) was kept.
+  - After HC-001 had been seen, a reference card was made (`~/Downloads/Canopy hand-check/Reference card.png`): 17 squares **not** in the sample and not overlapping it, from the same three releases, picked and labelled by eye by an AI assistant (Claude), with no labels or keys used. It illustrates P / M / F / N / X; it is a viewing aid, not part of the rules.
+  - On one square the student asked whether it fitted any code; the answer given was the rules (X, or a code with sure = N, plus notes), not a code.
+  - `sure` was left blank on 62 of 63 rows (not used by any analysis). 3 rows have notes.
+
+**Answers as given** (57 squares, repeats left out): A 6 P / 5 M / 5 F / 4 N / 7 X; B 7 / 2 / 4 / 2 / 0; C 6 / 3 / 2 / 3 / 1.
+After the F rule (under 60 days in → P, else N): A 6 P / 5 M / 9 N / 7 X; B 8 / 2 / 5 / 0; C 7 / 3 / 4 / 1. All 5 of A's F were 64–74 days in, so all became N.
+
+| | A radar-bad | B optical-bad | C both normal |
+|---|---|---|---|
+| Decided (not X) | 20 | 15 | 14 |
+| Primary eye-bad (N) | 9 = 45% (26–66%) | 5 = 33% (15–58%) | 4 = 29% (12–55%) |
+| Secondary eye-bad (N or M) | 14 = 70% (48–85%) | 7 = 47% (25–70%) | 7 = 50% (27–73%) |
+
+- **Radar key, A − C:** primary +0.16 (−0.16 to +0.43); secondary +0.20 (−0.12 to +0.48). **Reading as fixed: no sign the radar key finds what the eye sees.**
+- **Optical key, B − C:** primary +0.05 (−0.27 to +0.35); secondary −0.03 (−0.35 to +0.29). **Reading as fixed: no sign the optical key finds what the eye sees.**
+- Inside A (reported, no rule): missed seasons 5 of 9 eye-bad (primary), 9 of 9 (secondary); weak harvests 4 of 11 and 5 of 11. Optical-normal 7 of 17, optical-bad 2 of 3 (primary).
+- **Consistency:** the 6 repeats got the same code both times, 6 of 6.
+
+**What this means (inference, labelled).**
+- Neither key is confirmed by the eye at this sample size. The point estimates lean the radar's way (A above C on both definitions; B no different from C), and missed seasons look like failure to the eye more often than weak harvests, as the pre-registered caveat expected (a weak harvest cannot show on one picture). But every interval crosses 0, so this is "too small to tell", not "the radar key is wrong".
+- **A confound found only after unblinding: picture timing differs by stratum.** The sample was stratified by key, not by picture date.
+  - A: median 113 days into the season; 14 of 27 A squares share one capture date (2023-01-01, 2022 main season). B and C: median 32 days in.
+  - All 7 X answers in A came from the 2024-08-15 release, where hazy pictures from around 2023-01-01 also appear in the reference pool.
+  - So A − C compares late pictures from mostly one season with early pictures from several. Early pictures can make a normal season look unplanted (inflating C, 29% eye-bad), and A is dominated by one season and one capture date. The difference cannot be put down to the key alone.
+- Stays as fixed: these results describe agreement with one person's eye on single-date pictures; they are not a failure rate, an AUC, or a statement about repayment. E4, stage G, stage H and the served model are unchanged.
+- **In plain words (for the thesis):** seasons the radar flagged looked like failures to the eye more often than normal seasons (45% vs 29%), but the sample was too small, and the picture dates too uneven between groups, to confirm it. This is not a coin flip (that would mean the eye and the radar are unrelated, and the result leans the radar's way) and not "the radar is wrong"; it is "too small to tell".
+- **Stage T (tracing outlines) is on hold** as of 17 Nov. Only 6 C squares were answered P (HC-001, 010, 014, 016, 019, 023), short of the 10 the rules name; if it runs, all 6 are traced and the shortfall is reported, no squares added.
+- **Future work, not done:** sample within picture date (match A and C on capture date and days in); a second reader; more releases to lift A beyond one season.
