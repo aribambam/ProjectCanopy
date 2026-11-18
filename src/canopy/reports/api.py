@@ -728,6 +728,30 @@ def mobile():
     return out
 
 
+MOBILE_MONTHLY = MOBILE_DIR / "phone_monthly.csv"
+_MONTHLY = {}
+
+
+@app.get("/api/plots/{name}/topups")
+def topups(name: str):
+    """Step 2 of a case (2026-11-17): the block's current applicant's simulated prepaid top-ups, month by month
+    (notebooks/mobile_farmers.py, canopy.mobile.telco). SIMULATED. A block taken over has two farmers; only the
+    current holder's months are returned, as only they are scored."""
+    if not MOBILE_MONTHLY.exists() or not MOBILE_APPLICANTS.exists():
+        raise HTTPException(404, "No simulated top-up history.")
+    if "df" not in _MONTHLY:
+        _MONTHLY["df"] = pd.read_csv(MOBILE_MONTHLY)
+        _MONTHLY["app"] = json.loads(MOBILE_APPLICANTS.read_text())
+    a = _MONTHLY["app"]["applicants"].get(name)
+    if not a:
+        raise HTTPException(404, f"No applicant for {name}.")
+    df = _MONTHLY["df"]
+    rows = df[(df.block_id == name) & (df.farmer_id == a["farmer_id"])].sort_values("month")
+    return {"farmer_id": a["farmer_id"], "as_of": _MONTHLY["app"].get("as_of"),
+            "months": [{"month": r.month[:7], "n": int(r.topups), "rm": round(float(r.topup_value_rm), 2),
+                        "harvest": bool(r.harvest_month)} for r in rows.itertuples()]}
+
+
 # ---------- case notes (2026-11-10) ----------
 # Officers write their own note on a case. Notes are append-only: a changed note is saved as a new entry, so the
 # earlier ones stay as the archive. Kept under data/ (git-ignored); there are no logins in this prototype, so the

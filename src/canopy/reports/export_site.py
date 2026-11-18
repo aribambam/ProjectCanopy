@@ -21,7 +21,8 @@ from canopy.data.timelapse import IMAGERY_DIR
 from canopy.reports.api import WEB_DIR, app
 
 SITE = Path("data/site")
-PER_BLOCK = ("case", "pipeline", "fields")
+PER_BLOCK = ("case", "pipeline", "fields", "topups")
+OPTIONAL = ("topups",)                           # blocks with no simulated applicant have no top-up history
 WHOLE = ("portfolio", "map3d", "mobile", "monitoring", "refresh", "stability")
 RADAR_VIEWS = ("mada_0086", "mada_0080")        # the How tab's default block and the riskiest block
 NO_SEARCH = {"headers": [{"source": "/(.*)", "headers": [{"key": "X-Robots-Tag", "value": "noindex, nofollow"}]}]}
@@ -69,7 +70,7 @@ def main():
     blocks = [p["plot"] for p in client.get("/api/portfolio").json()["plots"]]
     for b in blocks:
         for part in PER_BLOCK:
-            assert _save(client, f"plots/{b}/{part}"), (b, part)
+            assert _save(client, f"plots/{b}/{part}") or part in OPTIONAL, (b, part)
     photos = _photos(client, blocks)
     views = sum(_save(client, f"plots/{b}/s1view") for b in RADAR_VIEWS)
 
