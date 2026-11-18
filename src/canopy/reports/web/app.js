@@ -133,7 +133,7 @@ function applyPhone(){
 }
 const phoneTag = v => v == null ? "–" : phoneTypical(v) ? `<span class="sub">About typical</span>`
   : `<span class="tag ${v > 0 ? "up" : "down"}">${v > 0 ? "Raises risk" : "Lowers risk"}</span>`;
-const movedText = m => m === 0 ? "Same rank" : `${Math.abs(m)} place${Math.abs(m) === 1 ? "" : "s"} ${m > 0 ? "riskier" : "safer"}`;
+const movedText = m => m === 0 ? "Same rank" : `${Math.abs(m)} place${Math.abs(m) === 1 ? "" : "s"} ${m > 0 ? "higher risk" : "lower risk"}`;
 
 /* The online version has no server: each answer was saved as a file by reports/export_site.py. */
 async function getJSON(url){
@@ -208,6 +208,7 @@ async function route(){
       try { state.refresh = await getJSON("/api/refresh"); } catch(e){ state.refresh = null; }
       try { state.stability = await getJSON("/api/stability"); } catch(e){ state.stability = null; }
       applyPhone();
+      buildOptions();
     }
     /* Older addresses: the Map, Mid-season and Phone data tabs are now part of the two pages. */
     if (h === "#/map" || h === "#/map3d" || h === "#/season"){
@@ -372,54 +373,23 @@ function seasonNote(c, date){
   if (h.excluded_from_training) return " · in a season left out of training";
   return h.distress ? ` · <span style="color:var(--bad)">recorded as a bad season (${h.reasons.map(r => REASONS[r] || r).join(", ")})</span>` : " · recorded as a normal season";
 }
-/* The decision as a chain: satellite rank, the phone answers' push, the combined rank, the rule. */
-function decisionChain(p, d){
-  const n = state.portfolio.n_scored, nd = nDeclined(), on = phoneOn();
-  const jump = (id, t) => `<button type="button" class="linkish jump" data-jump="${id}">${t} ↓</button>`;
-  const step = (q, a, dd) => `<li><span class="q">${q}</span><span class="a">${a}</span><span class="d">${dd}</span></li>`;
-  if (p.route !== "auto") return `<section class="card chain"><h2>Decision</h2><ol class="chain-steps">
-    ${step("Satellite rank", "–", "")}
-    ${step("Decision", decisionPill(d), "")}
-  </ol></section>`;
-  return `<section class="card chain"><h2>Decision</h2><ol class="chain-steps">
-    ${step("Satellite rank", `${p.sat_rank} <span class="sub">of ${n}</span>`, "")}
-    ${on ? step("Final rank", `${p.risk_rank} <span class="sub">of ${n}</span>`, "") : ""}
-    ${step("Decision", decisionPill(d), "")}
-  </ol></section>`;
-}
-const phoneEffectLine = p => phoneTypical(p.phone_shift) ? `About typical answers: ${movedText(p.sat_rank - p.risk_rank).toLowerCase()}`
-  : `Together the answers ${p.phone_shift > 0 ? "raise" : "lower"} risk: ${movedText(p.sat_rank - p.risk_rank).toLowerCase()}`;
-
 /* Part 2: this applicant's six answers and prepaid history, what each did, and why they came out this way. */
-function phonePart(c, app, parts, scored){
+function phonePart(c, app, parts, scored, inFold = false){
   if (!app) return `<section class="card"><p class="note">No mobile data for this block.</p></section>`;
-  const S = phone.data.shares, A = phone.data.applicant_draw || {}, used = phoneOn() && scored;
+  const S = applicantShares(), used = phoneOn() && scored;
   const maxV = Math.max(...parts.map(x => Math.abs(x.v)), 1e-9);
-  /* A farmer who took the block over is linked only to the seasons they farmed (held_since). */
-  const seasons = c.history.filter(h => !h.excluded_from_training && (!app.held_since || h.window_start >= app.held_since)),
-        bad = seasons.filter(h => h.distress).length;
   const rows = parts.map(({q, v}, i) => `${q.fmt && !(parts[i - 1] || {}).q?.fmt ? `<span class="ph-sep">Prepaid history, last 12 months</span>` : ""}
     <span class="ph-pn">${esc(q.q)}: <b>${esc(answerText(q, app))}</b></span>
     <span class="sub">${q.fmt ? "" : `${Math.round((S[q.f][app[q.f]] || 0) * 100)}%`}</span>
     ${!used ? "<span></span><span></span>" : phoneTypical(v) ? `<span class="sub">About typical</span><span class="ph-bar ph-none"></span>`
       : `<span>${phoneTag(v)}</span><span class="ph-bar"><i style="width:${Math.abs(v) / maxV * 100}%;background:var(${v > 0 ? "--up" : "--down"})"></i></span>`}`).join("");
-  return `<section class="card phone-part">
+  return `<section class="${inFold ? "" : "card "}phone-part">
     <div class="ph-case${used ? "" : " no-effect"}">${rows}</div>
-    <div class="check"><span class="ck ${app.sim_other ? "warn" : "ok"}"></span><div>
+    ${inFold ? "" : `<div class="check"><span class="ck ${app.sim_other ? "warn" : "ok"}"></span><div>
       <b>SIM ${app.sim_other ? "registered to someone else" : app.phone_use_frequency === 0 ? "none: no phone" : "in the applicant's own name"}</b>
-</div></div>
+</div></div>`}
     ${noPhoneData(app) ? `<div class="check"><span class="ck ok"></span><div><b>No smartphone: satellite score only</b></div></div>` : ""}
-    ${scored && app.declined_share_draws != null && phoneOn() ? `<div class="check"><span class="ck ${app.declined_share_draws >= 0.9 || app.declined_share_draws <= 0.1 ? "ok" : "warn"}"></span><div>
-      <b>Declined in ${Math.round(app.declined_share_draws * 100)}% of ${(A.draw_stability || {}).draws || 100} mobile scenarios</b>
-</div></div>` : ""}
-    <p class="note">% = share of rural, low-income adults (Findex 2024).${scored ? ` <a href="#/how/${encodeURIComponent(c.plot)}/whatif">Try other answers</a>` : ""}</p>
-    <details class="more"><summary>Data sources</summary><ol class="steps-mini">
-      <li><b>How common each answer is.</b> Answers are drawn in the shares that rural, low-income Malaysian adults gave in Global Findex 2024 (the % above). Across all ${Object.keys(phone.data.applicants).length} applicants the shares match Findex to within a percentage point.</li>
-      <li><b>Which answers go together.</b> One connectedness score drives all six answers, fitted so they go together as they do among Findex respondents. As in Findex, no smartphone means no phone activities, no data purchases and no mobile money.</li>
-      <li><b>The link to this block's record.</b> ${app.held_since ? `${esc(app.farmer_id)} took this block over on ${app.held_since}, so only the seasons since then count: ${bad} bad out of ${seasons.length}. The earlier seasons belong to the previous holder.` : seasons.length ? `This block had ${bad} bad season${bad === 1 ? "" : "s"} out of ${seasons.length} on record (Part 1, step 2).` : ""} Each simulated farmer has a hidden reliability that shapes both their seasons and their phone use; the connectedness score is its best guess from the seasons known by ${A.as_of || "the decision date"}. The link is set so that phone data alone sorts known bad seasons about as well as phone data predicted loan default in other countries' studies (AUC ${A.phone_only_auc_target ?? "0.68"}). A worse record makes less connected answers more likely, not certain.</li>
-      ${telcoOn() ? `<li><b>The prepaid history.</b> Twelve months of reloads, simulated for the same person: how spread out they are and how they go together follow a real telco's records (a Kaggle dataset of 209,593 Indonesian airtime loans, 2016), scaled to Malaysian prepaid spending of about RM28 a month (CelcomDigi, 2024). Reloads rise in the two harvest months, less after a bad season. The same connectedness score moves them a little.</li>` : ""}
-      <li><b>SIMs in someone else's name.</b> About 17% of rural, low-income phone owners (Findex 2024). Their answers are drawn with no link to the record.</li>
-    </ol></details>
+    <p class="note">% = share of current applicants with the same answer.${scored ? ` <a href="#/how/${encodeURIComponent(c.plot)}/whatif">Try other answers</a>` : ""}</p>
   </section>`;
 }
 
@@ -428,8 +398,26 @@ const caseCache = {};
 async function getCase(name){
   return caseCache[name] || (caseCache[name] = await getJSON(`/api/plots/${encodeURIComponent(name)}/case`));
 }
+/* A case opens on Step 1 (Satellite); Step 2 is Mobile analytics. Both panes stay in the page so every chart and map
+ * is drawn once; switching only shows one or the other. */
+const caseStep = {name:null, n:1};
+function caseStepper(){
+  const b = (k, t, tag) => `<button type="button" data-step="${k}" aria-current="${caseStep.n === k ? "step" : "false"}"><span class="sn">Step ${k}</span><span class="st">${t} <span class="tag">${tag}</span></span></button>`;
+  return `<nav class="stepper" aria-label="Case steps">${b(1, "Satellite", "real data")}<span class="arr" aria-hidden="true">›</span>${b(2, "Mobile analytics", "simulated")}</nav>`;
+}
+function setCaseStep(k){
+  if (caseStep.n === k) return;
+  caseStep.n = k;
+  document.querySelectorAll(".step-pane").forEach(el => el.hidden = +el.dataset.pane !== k);
+  document.querySelectorAll(".stepper [data-step]").forEach(b => b.setAttribute("aria-current", +b.dataset.step === k ? "step" : "false"));
+  const st = document.querySelector(".stepper");
+  if (st && st.getBoundingClientRect().top < 0) st.scrollIntoView({block:"start"});
+  if (k === 1) maps.forEach(m => m.invalidateSize());
+}
+
 async function renderCase(name){
   const tok = routeTok;
+  if (caseStep.name !== name){ caseStep.name = name; caseStep.n = 1; }
   if (!caseCache[name]) $app.innerHTML = `<p class="loading">Loading block ${esc(name)}…</p>`;
   const c = await getCase(name);
   if (tok !== routeTok) return;   /* the lender has already moved on */
@@ -438,17 +426,8 @@ async function renderCase(name){
   const pp = P.plots.find(p => p.plot === name);
   const d = decisionFor(pp);
   const app = applicant(name), parts = app ? phonePartsFor(app) : [];
-  const topPhone = phoneOn() && scored ? [...parts].filter(x => !phoneTypical(x.v)).sort((a, b) => Math.abs(b.v) - Math.abs(a.v))[0] : null;
   const lastObs = c.radar.length ? c.radar.map(r => r.date).sort().pop() : null;
   const topShap = scored ? [...c.contributions].filter(s => !isConstant(c, s.feature)).sort((a,b) => Math.abs(b.logodds) - Math.abs(a.logodds)).slice(0, 2) : [];
-
-  const answers = scored ? `
-    ${decisionChain(pp, d)}
-    <div class="answers">
-      <div class="answer"><span class="q">Key drivers</span>
-        <span class="reasons">${topShap.map(s => `<span>${reasonHTML(s.feature, s.logodds)}</span>`).join("")}${dipServed() ? "" : `<span><span class="tag">Measured</span> ${factHTML(dipFact(c.dip_pct))}</span>`}${topPhone ? `<span>${phoneTag(topPhone.v)} ${esc(topPhone.q.q)}: ${esc(answerText(topPhone.q, app))} <span class="sub">mobile</span></span>` : ""}</span></div>
-    </div>` : `
-    ${decisionChain(pp, d)}`;
 
   const record = scored && c.record ? `
     <div class="alert"><b>Season record incomplete.</b> No seasons found ${gapSpan(c.record)}.</div>` : "";
@@ -463,11 +442,10 @@ async function renderCase(name){
       </div>
       <div class="case-act"><a class="btn" href="#/" title="Close (Esc)">✕ Close</a></div>
     </div>
-    ${mon ? monQueueBar(name) + monitorChain(pp) + `<div class="part-h at-approval"><h2>At approval</h2></div>` : queueBar(name)}
+    ${mon ? monQueueBar(name) + monitorChain(pp) : queueBar(name)}
     ${record}
-    ${answers}
-    <div class="part-h" id="part1"><h2>Satellite</h2>
-      <span class="sub">${scored ? `Rank ${c.risk_rank} of ${c.n_scored} · ${band(c.risk_rank, c.n_scored).t}` : "Not scored"}</span></div>
+    ${caseStepper()}
+    <div class="step-pane" data-pane="1"${caseStep.n === 1 ? "" : " hidden"}>
     <section class="card step"><span class="n">1</span><div class="body">
       <h2>Location</h2>
             <div class="minimap" id="cmap"></div>
@@ -487,22 +465,32 @@ async function renderCase(name){
       <p class="note">Bar: all blocks · Tick: median · Dot: this block</p>
       <div class="meas" id="meas"></div>
     </div></details>
-    ${scored ? `<details class="card fold" id="step5"><summary><span class="n">5</span><span class="fold-t"><h2>Score drivers</h2></span></summary><div class="body">
+    ${scored ? `<details class="card fold" id="step5"><summary><span class="n">5</span><span class="fold-t"><h2>Score drivers</h2>${topShap.length ? `<span class="sub">${topShap.map(s => esc(fname(s.feature))).join(" · ")}</span>` : ""}</span></summary><div class="body">
       ${dipServed() ? "" : `<p class="note">Effect of each input on the score, with the others held at typical values.</p>`}
       <div class="chart-wrap" id="wf"></div>
     </div></details>` : ""}
-    <details class="card fold" id="step6" open><summary><span class="n">${scored ? 6 : 5}</span><span class="fold-t"><h2>Case notes</h2></span></summary><div class="body" id="notes">
+    <div class="stepnav"><span class="sub">${scored ? `Satellite alone: rank ${pp.sat_rank} of ${P.n_scored}${pp.sat_rank <= nDeclined() ? `, inside the decline zone (riskiest ${nDeclined()})` : ""}.` : "Held back: not scored."}</span>
+      <button type="button" class="btn primary" data-step="2">Next: Mobile analytics ›</button></div>
+    </div>
+    <div class="step-pane" data-pane="2"${caseStep.n === 2 ? "" : " hidden"}>
+    ${mobileStep(c, pp, d, app, parts, scored)}
+    ${outcomeChain(pp, d, app, scored)}
+    <div class="part-h"><h2>Officer</h2></div>
+    <details class="card fold nonum" id="step6" open><summary><span class="fold-t"><h2>Case notes</h2></span></summary><div class="body" id="notes">
       <p class="loading">Loading notes…</p>
     </div></details>
-    <details class="card fold" id="step7"><summary><span class="n">${scored ? 7 : 6}</span><span class="fold-t"><h2>Field scores</h2></span></summary><div class="body" id="plots">
+    <details class="card fold nonum" id="step7"><summary><span class="fold-t"><h2>Field scores</h2></span></summary><div class="body" id="plots">
       <p class="loading">Loading plots…</p>
     </div></details>
-    <div class="part-h" id="part2"><h2>Mobile</h2>
-      <span class="sub">${!app || !scored ? "" : phoneOn() ? movedText(pp.sat_rank - pp.risk_rank) : "Not used"}</span></div>
-    ${phonePart(c, app, parts, scored)}
-    ${mon ? "" : part3(pp)}`;
+    ${mon ? "" : part3(pp)}
+    <div class="stepnav"><button type="button" class="btn" data-step="1">‹ Back: Satellite</button></div>
+    </div>`;
 
   mon ? wireMonQueueBar(name) : wireQueueBar(name);
+  document.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => {
+    setCaseStep(+b.dataset.step); document.querySelector(`.stepper [data-step="${caseStep.n}"]`).focus({preventScroll:true}); }));
+  const tu = document.getElementById("m-topups");
+  if (tu) tu.addEventListener("toggle", () => drawTopups(c), {once:true});
   document.querySelectorAll("[data-jump]").forEach(b => b.addEventListener("click", () => document.getElementById(b.dataset.jump).scrollIntoView({behavior:"smooth"})));
   const caseMap = drawCaseMap(c);
   drawRadar(c);
@@ -584,7 +572,6 @@ async function renderPlots(c, caseMap){
     return;
   }
   if (caseMap) addPlotsToCaseMap(caseMap, r);
-  const held = r.square_route !== "auto";
   const rows = r.fields.map(f => f.scored ? `<tr>
       <td class="num">${f.rank_in_square}</td>
       <td>Field ${esc(plotNo(f.field))}</td>
@@ -595,7 +582,6 @@ async function renderPlots(c, caseMap){
       <td class="num">–</td><td>Plot ${esc(plotNo(f.field))}</td><td class="num">${fmt(f.area_ha, 2)} ha</td>
       <td colspan="2">Not scored: ${esc(heldShort(f.reason))}</td></tr>`).join("");
   el.innerHTML = `${lede}
-    ${held ? `<div class="held"><p>Block held back: fields not scored.</p></div>` : ""}
     <div class="minimap" id="pmap2"></div>
     <div class="legend"><span><span class="ramp"><b style="background:var(--r1)"></b><b style="background:var(--r2)"></b><b style="background:var(--r3)"></b><b style="background:var(--r4)"></b><b style="background:var(--r5)"></b></span>lower → higher risk</span><span><i class="ring"></i>not scored</span><span>1 = riskiest in block</span></div>
     <div class="tbl-wrap"><table>
@@ -646,6 +632,7 @@ function addPlotsToCaseMap({map, square}, r){
     .bindTooltip(`Plot ${esc(plotNo(f.field))} · ${fmt(f.area_ha, 2)} ha`)
     .on("click", () => {
       const fold = document.getElementById("step7");
+      setCaseStep(2);
       fold.open = true;
       fold.scrollIntoView({behavior:"smooth"});
     })
@@ -655,9 +642,8 @@ function addPlotsToCaseMap({map, square}, r){
 }
 
 function drawRadar(c){
-  const W = 1000, H = 330, pad = {l:76, r:16, t:14, b:96};
-  const t0 = new Date("2021-01-01").getTime(), t1 = new Date("2026-07-01").getTime();
-  const x = d => pad.l + (new Date(d).getTime() - t0) / (t1 - t0) * (W - pad.l - pad.r);
+  const W = CASE_TL.W, H = 330, pad = {l:CASE_TL.l, r:CASE_TL.r, t:14, b:96};
+  const x = caseX;   /* shared with the top-up chart in Step 2 */
   const vals = c.radar.map(r => r.vh);
   const lo = Math.floor(Math.min(...vals)) - 1, hi = Math.ceil(Math.max(...vals)) + 1;
   const plotB = H - pad.b;

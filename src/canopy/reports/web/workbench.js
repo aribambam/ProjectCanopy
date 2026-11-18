@@ -29,6 +29,7 @@ const wbBuilt = () => !!document.getElementById("wb-main");
 /* kind: "overview" | "case" | "plot" */
 async function workbench(kind, name){
   if (!wbBuilt()) await wbShell();
+  if (kind === "case" && !canOpenCase(name)){ location.replace("#/"); return; }   /* no loan: not on the Monitor desk */
   $app = document.getElementById("wb-main");
   wb.kind = kind; wb.sel = kind === "case" ? name : null;
   document.querySelector(".wb").classList.toggle("has-case", kind !== "overview");   /* narrow screens put the case above the list */
@@ -48,6 +49,7 @@ async function wbSetPhase(phase){
   wb.phase = phase; wbSavePref();
   wbControls(); wbLegend(); wbQueue();
   if (wb.hero) wb.hero.restyle();
+  if (wb.kind === "case" && wb.sel && !canOpenCase(wb.sel)){ location.hash = "#/"; return; }
   if (wb.kind === "case" && wb.sel) renderCase(wb.sel);
   else if (wb.kind === "overview") monitoring() ? monOverview() : wbOverview();
 }
@@ -65,28 +67,7 @@ async function wbShell(){
   const hasPhone = phone.data && phone.data.applicants;
   if (wb.phase === "monitor"){ try { await loadSeason(); } catch(e){ wb.phase = "decide"; } }
   $root.innerHTML = `
-    <div class="phase-band"><div class="phase-seg" role="group" aria-label="Phase of the loan">
-      <button type="button" data-phase="decide"><b>Decide</b> before planting</button>
-      <button type="button" data-phase="monitor"><b>Monitor</b> this season</button>
-    </div></div>
     <div class="wb-wrap">
-      <div class="wb-strip">
-        <div class="wb-ctl wb-mon-only"><span class="wb-l">Hold second tranche for</span>
-          <div class="seg" role="group" aria-label="Which loans have their second tranche held">
-            ${TRANCHE_RULES.map(([v, t]) => `<button type="button" class="segb" data-tr="${v}">${t}</button>`).join("")}
-          </div><span class="sub" id="wb-season-note"></span></div>
-        <div class="wb-ctl wb-dec-only"><span class="wb-l">Decline</span>
-          <div class="seg" role="group" aria-label="Which blocks to decline">
-            ${POLICIES.map(([v, t]) => `<button type="button" class="segb" data-ap="${v}">${t}</button>`).join("")}
-          </div></div>
-        ${hasPhone ? `<div class="wb-ctl wb-dec-only"><span class="wb-l">Score with</span>
-          <div class="seg" role="group" aria-label="What the score uses">
-            <button type="button" class="segb" data-ph="1">Satellite + phone</button>
-            <button type="button" class="segb" data-ph="0">Satellite only</button>
-          </div><span class="tag sim">Simulated</span></div>` : ""}
-        <span class="wb-data" id="wb-data">${wbDataShort()}${wbMonShort()}</span>
-        ${window.CANOPY_STATIC ? "" : `<a class="btn wb-check" href="#/plot">Check a new plot</a>`}
-      </div>
       <div class="wb" data-list="${wb.pin.list ? "pin" : "peek"}" data-map="${wb.pin.map ? "pin" : "peek"}">
         <aside class="card wb-queue" id="wb-queue" aria-label="Blocks"></aside>
         <div class="wb-main" id="wb-main"></div>
@@ -111,18 +92,9 @@ async function wbShell(){
       </div>
     </div>`;
 
-  document.querySelectorAll("[data-ap]").forEach(b => b.addEventListener("click", () => { state.approval = +b.dataset.ap; wbPolicyChanged(); }));
-  document.querySelectorAll("[data-ph]").forEach(b => b.addEventListener("click", () => { state.withPhone = b.dataset.ph === "1"; applyPhone(); wbPolicyChanged(); }));
   document.querySelectorAll("[data-hv]").forEach(b => b.addEventListener("click", async () => {
     if (wb.view === b.dataset.hv) return;
     wb.view = b.dataset.hv; wbSavePref(); await wbHero();
-  }));
-  document.querySelectorAll("[data-phase]").forEach(b => b.addEventListener("click", () => { if (wb.phase !== b.dataset.phase) wbSetPhase(b.dataset.phase); }));
-  document.querySelectorAll("[data-tr]").forEach(b => b.addEventListener("click", () => {
-    wb.tranche = +b.dataset.tr; wbSavePref(); wbControls(); wbQueue();
-    if (wb.hero) wb.hero.restyle();
-    if (wb.kind === "case" && wb.sel){ const y = window.scrollY; renderCase(wb.sel).then(() => window.scrollTo(0, y)); }
-    else if (wb.kind === "overview") monOverview();
   }));
   document.querySelectorAll("#hc-layer [data-layer]").forEach(b => b.addEventListener("click", () => setLayer(b.dataset.layer)));
   document.getElementById("hero-reset").addEventListener("click", () => wb.hero && wb.hero.fit());
@@ -213,6 +185,7 @@ function wbControls(){
   const note = document.getElementById("wb-season-note");
   if (note && season.data) note.textContent = seasonDayNote();
   document.getElementById("hc-layer").hidden = wb.view !== "3d";
+  optionsSync();
   document.querySelectorAll("#hc-layer [data-layer]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.layer === m3.layer)));
 }
 
@@ -236,6 +209,8 @@ function wbLegend(){
 function wbPolicyChanged(){
   savePref();
   updatePolicy();
+  optionsSync();
+  if (wb.kind === "overview") landingPage();
   if (wb.kind === "case" && wb.sel){
     const y = window.scrollY;
     renderCase(wb.sel).then(() => window.scrollTo(0, y));
@@ -331,33 +306,8 @@ function wbQueueScroll(){
 }
 
 /* ---------- the right-hand side with no case open ---------- */
-function wbOverview(){
-  const P = state.portfolio, q = todoQueue(), done = reviewed(), left = q.filter(p => !done.has(p.plot));
-  $app.innerHTML = `
-    <section class="card wb-hello">
-      <div>
-        <h1>${q.length === 0 ? "Nothing to review" : left.length ? `${left.length} block${left.length === 1 ? "" : "s"} to review` : "All reviewed"}</h1>
-        ${wbDataLong()}
-      </div>
-      ${left.length ? `<a class="btn primary" href="#/field/${left[0].plot}">${left.length === q.length ? "Start" : "Continue"}: ${left[0].plot} ›</a>` : ""}
-    </section>
-    ${wbMonitorCard()}
-    <section class="card policy">
-      <h2>Decline</h2>
-      <div id="hist"></div>
-      <details class="more"><summary>Custom cut-off</summary>
-        <div class="slider-row">
-          <label for="approval">Approve the safest <span class="val" id="approval-val"></span></label>
-          <input type="range" id="approval" min="50" max="100" step="1">
-        </div>
-      </details>
-      <details class="more"><summary>Back-test</summary><p class="note">${P.holdout_policy ? `Declining the riskiest ${Math.round(P.holdout_policy.declined_share * 100)}% caught ${Object.values(P.holdout_policy.caught).map(v => Math.round(v * 100) + "%").join(" / ")} of bad seasons (2024 / 2025).${P.holdout_policy.terms ? ` Profit change, illustrative terms: ${Object.values(P.holdout_policy.profit_lift).map(v => (v > 0 ? "+" : "") + Math.round(v * 100) + "%").join(" / ")}.` : ""}` : ""}</p></details>
-    </section>`;
-  const slider = document.getElementById("approval");
-  slider.value = Math.round(state.approval * 100);
-  slider.addEventListener("input", () => { state.approval = slider.value / 100; savePref(); updatePolicy(); });
-  updatePolicy();
-}
+/* The right-hand side with no case open: the role's landing page (landing.js). */
+function wbOverview(){ landingPage(); }
 
 /* How recent the radar is, and the weekly refresh (notebooks/refresh.py). */
 const wbDate = iso => { const d = new Date(iso); return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
@@ -448,6 +398,7 @@ document.addEventListener("keydown", e => {
   else if (k === "f") wbFocus();
   else if (k === "escape"){
     if (typeof draw !== "undefined" && draw && draw.mode === "drawing") return;   /* plot.js: Esc cancels the outline */
+    const opt = document.getElementById("opt-panel"); if (opt && !opt.hidden) return;   /* options.js: Esc closes the menu first */
     if (wb.kind !== "overview") location.hash = "#/";
   }
 });

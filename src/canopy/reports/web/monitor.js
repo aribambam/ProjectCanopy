@@ -16,6 +16,8 @@ const MON_KEY = "canopy.reviewed.monitor";
 const seasonBy = () => season.data ? (season.by || (season.by = Object.fromEntries(season.data.plots.map(p => [p.plot, p])))) : {};
 const seasonOf = name => seasonBy()[name] || null;
 const hasLoan = p => decisionFor(p) === "approve";
+/* The Monitor desk works loans only: a block with no loan can't be opened there (map, list or address). */
+const canOpenCase = name => { if (!monitoring()) return true; const p = state.portfolio.plots.find(x => x.plot === name); return !!p && hasLoan(p); };
 const timingHeld = () => !(state.refresh && state.refresh.on_hold === false);
 function actionFor(p){
   if (!hasLoan(p)) return "none";
@@ -26,7 +28,7 @@ function actionFor(p){
     : s.status === "Watch" ? "watch" : "release";
 }
 const actionPill = a => `<span class="pill ${ACTIONS[a][1]}">${ACTIONS[a][0]}</span>`;
-const statusPill = st => `<span class="pill" style="background:color-mix(in srgb, var(${SEASON_STATUS[st].color}) 16%, transparent); color:var(${SEASON_STATUS[st].color})">${esc(st)}</span>`;
+const statusPill = st => `<span class="pill" style="background:color-mix(in srgb, var(${SEASON_STATUS[st].color}) 22%, transparent); color:color-mix(in srgb, var(${SEASON_STATUS[st].color}) 45%, var(--ink))">${esc(st)}</span>`;
 const seasonDayNote = () => {
   const M = season.data.meta;
   return `Day ${M.days} of the season opened ${wbDate(M.season_start)}${M.live ? "" : " · archived example"}`;
@@ -154,8 +156,7 @@ function part3(p){
   if (!s) return "";
   const t = (days, k) => T.filter(x => x.days === days).map(x => x[k].toFixed(2)).join(" / ");
   const a = actionFor(p);
-  return `<div class="part-h" id="part3"><h2>This season</h2>
-      <span class="sub">${seasonDayNote()}</span></div>
+  return `<div class="part-h" id="part3"><h2>This season <button type="button" class="info" title="${esc(seasonDayNote())}" aria-label="${esc(seasonDayNote())}">i</button></h2></div>
     <section class="card part3">
       <div class="answers">
         <div class="answer"><span class="q">Status</span><span class="a">${statusPill(s.status)}</span><span class="d"></span></div>
@@ -167,23 +168,4 @@ function part3(p){
 }
 
 /* The right-hand side in Monitor with no case open. */
-function monOverview(){
-  const q = monQueue(), done = monReviewed(), left = q.filter(p => !done.has(p.plot));
-  const loans = state.portfolio.plots.filter(hasLoan), by = a => loans.filter(p => actionFor(p) === a).length;
-  $app.innerHTML = `
-    <section class="card wb-hello">
-      <div>
-        <h1>${by("hold")} farmer${by("hold") === 1 ? "" : "s"} to call before holding</h1>
-        <p class="sub">${loans.length} active loans · ${seasonDayNote()}</p>
-        ${wbDataLong()}
-      </div>
-      ${left.length ? `<a class="btn primary" href="#/field/${left[0].plot}">${left.length === q.length ? "Start" : "Continue"}: ${left[0].plot} ›</a>` : ""}
-    </section>
-    <section class="card wb-season">
-      <h2>Second tranche</h2>
-      <div class="mon-rows mon-rows3">
-        ${["hold", "call", "watch", "release"].map(a => `<div class="mon-row"><span class="q">${ACTIONS[a][0]}</span><span class="a">${by(a)}</span><span class="d"></span></div>`).join("")}
-      </div>
-    </section>
-    ${wbSeasonCard()}`;
-}
+function monOverview(){ landingPage(); }

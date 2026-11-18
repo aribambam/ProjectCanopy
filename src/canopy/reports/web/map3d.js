@@ -139,7 +139,7 @@ function buildMap3D(el){
         tip.setLngLat(e.lngLat).setHTML(id === "blocks" && monitoring() ? seasonTip(pr.plot) : text(pr)).addTo(map);
       });
       map.on("mouseleave", id, () => { map.getCanvas().style.cursor = ""; tip.remove(); });
-      map.on("click", id, e => { location.hash = "#/field/" + target(e.features[0].properties); });
+      map.on("click", id, e => { const t = target(e.features[0].properties); if (canOpenCase(t)) location.hash = "#/field/" + t; });
     });
   });
 

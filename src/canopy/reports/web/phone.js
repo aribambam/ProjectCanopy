@@ -31,13 +31,13 @@ const PHONE_PRESETS = {
  * Read-only: they come from the history, not from a question. */
 const TELCO_Q = [
   {f:"sim_tenure_months",    q:"SIM in use for",        fmt:v => `${Math.round(v)} month${Math.round(v) === 1 ? "" : "s"}`},
-  {f:"topup_value_rm_month", q:"Reloads a month",       fmt:v => `RM${v.toFixed(0)}`},
-  {f:"topups_per_month",     q:"Reloads, count a month", fmt:v => v.toFixed(1)},
-  {f:"topup_median_rm",      q:"Usual reload",          fmt:v => `RM${v.toFixed(2)}`},
-  {f:"harvest_topup_ratio",  q:"Reloads after harvest", fmt:v => `${v.toFixed(2)}× the months before`},
+  {f:"topup_value_rm_month", q:"Top-up spend a month", fmt:v => `RM${v.toFixed(0)}`},
+  {f:"topups_per_month",     q:"Top-ups a month",      fmt:v => v.toFixed(1)},
+  {f:"topup_median_rm",      q:"Usual top-up",          fmt:v => `RM${v.toFixed(2)}`},
+  {f:"harvest_topup_ratio",  q:"Top-ups after harvest", fmt:v => `${v.toFixed(2)}× the months before`},
   {f:"peak_month_topup_rm",  q:"Highest month",         fmt:v => `RM${v.toFixed(0)}`},
   {f:"low_balance_days_90d", q:"Low-balance days, last 90", fmt:v => `${Math.round(v)}`},
-  {f:"days_since_last_topup",q:"Since the last reload", fmt:v => `${Math.round(v)} day${Math.round(v) === 1 ? "" : "s"}`},
+  {f:"days_since_last_topup",q:"Since the last top-up", fmt:v => `${Math.round(v)} day${Math.round(v) === 1 ? "" : "s"}`},
 ];
 const telcoOn = () => !!(phone.data && phone.data.telco);
 const telcoT = (f, x) => { const t = phone.data.telco.transform[f]; return t === "log1p" ? Math.log1p(Math.max(0, x)) : t === "cap3" ? Math.min(x, 3) : x; };
@@ -61,6 +61,16 @@ function phonePartsFor(ans, level = PHONE_DECISION_LEVEL){
 const phoneShiftFor = (ans, level) => phonePartsFor(ans, level).reduce((s, x) => s + x.v, 0);
 /* Small pushes read as typical: under a tenth of the spread of satellite scores. */
 const phoneTypical = v => Math.abs(v) < 0.1 * phone.data.score_sd;
+/* How common each answer is among the current applicants: recomputed from the applicants on every load,
+ * so it follows the lender's own book rather than a fixed survey. */
+function applicantShares(){
+  if (phone.sharesLive) return phone.sharesLive;
+  const A = Object.values((phone.data && phone.data.applicants) || {}), out = {};
+  PHONE_Q.forEach(q => { const has = A.filter(a => a[q.f] != null), c = {};
+    has.forEach(a => c[a[q.f]] = (c[a[q.f]] || 0) + 1);
+    out[q.f] = Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v / has.length])); });
+  return (phone.sharesLive = out);
+}
 const answerText = (q, ans) => q.fmt ? (ans[q.f] == null ? "No data" : q.fmt(ans[q.f])) : q.opts[ans[q.f]];
 
 /* A block just inside the approved side, where a change can tip the decision. */
@@ -115,7 +125,7 @@ async function renderWhatIf(name){
           ${Object.entries(PHONE_PRESETS).map(([k, v]) => `<button type="button" class="chip" data-preset="${k}">${v.t}</button>`).join("")}
         </div>
         <div id="ph-qs"></div>
-        <p class="note">% = share of rural, low-income adults (Findex 2024).</p>
+        <p class="note">% = share of current applicants with this answer.</p>
         <div id="ph-telco"></div>
       </section>
       </div>
@@ -139,6 +149,8 @@ async function renderWhatIf(name){
           <li><b>Satellite score</b> from the block's radar history.</li>
           <li><b>Mobile adjustment:</b> each input's distance from the typical value × its logistic-regression weight. No smartphone: no adjustment.</li>
           <li><b>Final score</b> = satellite score + adjustment; blocks are re-ranked and the decline rule applied.</li>
+          <li><b>Phone data (simulated).</b> Six survey answers drawn in Global Findex 2024 shares for rural, low-income Malaysian adults; twelve months of prepaid top-ups following a telco's airtime-loan records (Kaggle, 2016), scaled to Malaysian prepaid spending (CelcomDigi, 2024).</li>
+          <li><b>Link to the record.</b> Each simulated farmer's hidden reliability shapes both their seasons and their phone use, set so phone data alone reaches AUC ${(phone.data.applicant_draw || {}).phone_only_auc_target ?? "0.68"}, as in other countries' studies. SIMs in someone else's name (about 17%) have no link.</li>
         </ol>
       </details>
     </section>`;
@@ -164,7 +176,7 @@ function drawPhoneTelco(){
 
 function drawPhoneQs(){
   drawPhoneTelco();
-  const S = phone.data.shares;
+  const S = applicantShares();
   document.getElementById("ph-qs").innerHTML = PHONE_Q.map(q => `
     <div class="ph-q"><span class="ph-qn">${q.q}</span>
       <div class="ph-opts${q.opts.length > 5 ? " many" : ""}" role="group" aria-label="${q.q}">

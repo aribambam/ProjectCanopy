@@ -47,7 +47,7 @@ function buildMap2D(el){
   const edges = L.layerGroup().addTo(map), spokes = L.layerGroup(), plotDots = L.layerGroup(), blockDots = L.layerGroup().addTo(map), ring = L.layerGroup().addTo(map);
   const items = [], at = {};
   const edgeStyle = {color:"#A8A8B2", weight:.8, opacity:.45, interactive:false};
-  const pick = name => location.hash = "#/field/" + name;
+  const pick = name => { if (canOpenCase(name)) location.hash = "#/field/" + name; };
 
   const nodeStyle = bp => {
     const row = byName[bp.plot];

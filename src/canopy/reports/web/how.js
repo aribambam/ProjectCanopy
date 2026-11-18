@@ -117,7 +117,10 @@ async function renderHow(name){
       <p><a class="btn primary" href="#/field/${name}">Open case file →</a></p>
     </div></section>
     ${midSeasonCard()}
-    ${testsCard(M.tests)}`;
+    ${wbSeasonCard()}
+    ${testsCard(M.tests)}
+    ${wbMonitorCard()}
+    ${declinePolicyCard()}`;
 
   document.getElementById("s1-load").addEventListener("click", () => loadS1View(name));
   drawTrackChips();
@@ -126,6 +129,7 @@ async function renderHow(name){
   drawWorked();
   drawWindows();
   drawPool();
+  if (document.getElementById("hist")) drawPolicyBar(state.portfolio.plots.filter(p => p.route === "auto").length, nDeclined());
 }
 
 function drawTrackChips(){
@@ -362,6 +366,14 @@ function midSeasonCard(){
 </details>` : ""}
       <p><a class="btn" href="#/season">Open Monitor →</a></p>
     </div></section>`;
+}
+
+/* The decline rule against the risk bands, and its back-test (moved here from the Portfolio, 2026-11-18). */
+function declinePolicyCard(){
+  const P = state.portfolio, H = P && P.holdout_policy;
+  if (!P) return "";
+  return `<section class="card policy"><h2>Decline policy</h2><div id="hist"></div>
+    ${H ? `<p class="note">Declining the riskiest ${Math.round(H.declined_share * 100)}% caught ${Object.values(H.caught).map(v => Math.round(v * 100) + "%").join(" / ")} of bad seasons (${Object.keys(H.caught).join(" / ")}).${H.terms ? ` Profit change, illustrative terms: ${Object.values(H.profit_lift).map(v => (v > 0 ? "+" : "") + Math.round(v * 100) + "%").join(" / ")}.` : ""}</p>` : ""}</section>`;
 }
 
 /* What the tests found: read from the saved results (pipeline_view._test_results), never typed in. */
