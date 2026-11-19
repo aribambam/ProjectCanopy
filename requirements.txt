@@ -20,3 +20,4 @@ torch>=2.14  # deep-learning test (1D CNN on the radar curve)
 openpyxl>=3.1  # records workbook (mobile_farmers.py --excel)
 rasterio>=1.4  # raster reads in the plot-outline notebooks
 joblib>=1.3
+anthropic>=2.10  # Ask about this case (Claude API); optional, the page falls back to sample answers

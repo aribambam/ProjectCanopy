@@ -752,6 +752,147 @@ def topups(name: str):
                         "harvest": bool(r.harvest_month)} for r in rows.itertuples()]}
 
 
+# ---------- Insights for the Policy admin (2026-11-19) ----------
+# The figures that don't depend on the decline policy: season results by season (2021-2025 only: 2026 stays sealed,
+# E4), a 3 x 3 grid of areas over the plain, each block's repeat bad seasons, field area, the illustrative loan terms
+# and a published yield. Everything that depends on the policy (who is approved) is worked out on the page.
+INSIGHT_YIELD = {"t_per_ha": 5.0, "source": "MADA: about 5 t/ha a season (4.9 in 2023, 5.1 in 2024; The Star, 27 Apr 2025). "
+                                            "MADA used 5 t/ha to estimate flood losses (Malay Mail, 6 Oct 2025)."}
+ZONE_NAMES = [["North-west", "North", "North-east"], ["West", "Centre", "East"], ["South-west", "South", "South-east"]]
+
+
+@app.get("/api/insights")
+def insights():
+    from canopy.models import economics as E
+    lab = pd.read_csv("data/labels/season_labels.csv")
+    lab = lab[lab.window_start < "2026"]          # the 2026 season stays sealed
+    lab["bad"] = lab.label.astype(int)
+    by_win = lab.groupby("window_start").agg(n=("bad", "size"), bad=("bad", "sum"),
+                                             missed=("criteria_flags", lambda s: int(s.str.contains("missed_season").sum())),
+                                             weak=("criteria_flags", lambda s: int(s.str.contains("amplitude_shortfall").sum())))
+    seasons = [{"start": w, "n": int(r.n), "bad": int(r.bad), "missed": int(r.missed), "weak": int(r.weak)} for w, r in by_win.iterrows()]
+    repeat = lab.groupby("plot").bad.sum().to_dict()
+    counted = lab.groupby("plot").size().to_dict()
+    df = _portfolio_frame()
+    lat0, lat1, lon0, lon1 = df.lat.min(), df.lat.max(), df.lon.min(), df.lon.max()
+    cell = lambda v, a, b: min(2, int((v - a) / ((b - a) / 3 or 1)))
+    fields = json.loads(Path("data/fieldlevel_s2/fields.json").read_text())
+    area, nfield = {}, {}
+    for f in fields.values():
+        if f.get("pool") == "production":
+            area[f["box"]] = area.get(f["box"], 0) + (f.get("area_ha") or 0)
+            nfield[f["box"]] = nfield.get(f["box"], 0) + 1
+    blocks = {}
+    for r in df.itertuples():
+        row, col = 2 - cell(r.lat, lat0, lat1), cell(r.lon, lon0, lon1)   # row 0 = north
+        blocks[r.plot] = {"zone": ZONE_NAMES[row][col], "repeat_bad": int(repeat.get(r.plot, 0)), "seasons": int(counted.get(r.plot, 0)),
+                          "area_ha": round(area.get(r.plot, 0), 2), "fields": nfield.get(r.plot, 0)}
+    return {"seasons": seasons, "blocks": blocks, "zones": [z for row in ZONE_NAMES for z in row],
+            "terms": {"principal_rm": E.PRINCIPAL_RM, "margin": E.MARGIN, "lgd": E.LGD_DISTRESS},
+            "yield": INSIGHT_YIELD, "sealed_from": "2026"}
+
+
+# ---------- Second opinion (2026-11-19; was "Ask about this case", 2026-11-18) ----------
+# The case page sends the facts it already shows; Claude says in one sentence whether the decision holds up or names the
+# one thing worth a second look, citing only evidence ids present in those facts. It never recommends a different
+# decision. Without a key this returns 503 and the page keeps its own sample (ask.js). The key lives outside the
+# project (never in git); answers are cached by the facts they came from.
+ASK_KEY_FILE = Path.home() / ".config" / "canopy" / "anthropic_key"
+ASK_CACHE_FILE = Path("data/ask/second_opinion_cache.json")
+ASK_MODEL = "claude-opus-5-5"
+_ASK_LOCK = threading.Lock()
+ASK_SYSTEM = """You give a second opinion on one farm-loan decision for a loan officer at a rice lender in Malaysia.
+You receive JSON facts that are already on the officer's screen: the decision, ranks (1 = riskiest), the decline zone,
+the season record from satellite radar, the inputs that moved the score most, and phone-data reasons.
+
+If the decision holds up, set agrees to true and say why in one sentence. If something in the facts deserves a second
+look (for example a decision that rests on phone data, a rank close to the decline line, a recent bad season under an
+approval, or a decline with no bad season on record), set agrees to false and name that one thing in one sentence.
+If the block is held back (not scored), there is no decision to agree with: set agrees to false and give one concrete
+next step from the plot's record and the applicant facts (for example a field visit, and how to arrange it).
+Never recommend a different decision. Use only the facts given: never invent farm events, causes or numbers.
+Keep "say" under 30 words and "check" (one concrete thing the officer can look at on the page; empty when agrees is
+true) under 15 words. If phone data was used, it is simulated.
+Cite one to three pieces of evidence using only "ref" values that appear in the facts (or "rank" for the ranks),
+each with a label under six words. Write plain English for a lender."""
+ASK_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "agrees": {"type": "boolean"}, "say": {"type": "string"}, "check": {"type": "string"},
+        "cites": {"type": "array", "items": {"type": "object",
+                  "properties": {"ref": {"type": "string"}, "label": {"type": "string"}},
+                  "required": ["ref", "label"], "additionalProperties": False}},
+    },
+    "required": ["agrees", "say", "check", "cites"], "additionalProperties": False,
+}
+
+
+def _ask_key():
+    import os
+    key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    if not key and ASK_KEY_FILE.exists():
+        key = ASK_KEY_FILE.read_text().strip()
+    return key or None
+
+
+def _ask_refs(facts: dict) -> set:
+    refs = {"rank"}
+    for k in ("seasons", "drivers", "phone_reasons"):
+        refs |= {str(x.get("ref")) for x in facts.get(k) or [] if isinstance(x, dict)}
+    return refs
+
+
+@app.post("/api/ask")
+def ask(facts: dict):
+    """A second opinion on one case's decision, from Claude. 503 when no key is set up."""
+    import hashlib
+    raw = json.dumps(facts, sort_keys=True)
+    if len(raw) > 20_000 or not _NAME_RE.match(str(facts.get("plot", ""))):
+        raise HTTPException(400, "Not a case.")
+    key = _ask_key()
+    if not key:
+        raise HTTPException(503, "No Anthropic API key set up; the page shows its sample answers.")
+    try:
+        import anthropic
+    except ImportError:
+        raise HTTPException(503, "The anthropic package is not installed.")
+    h = hashlib.sha256((ASK_MODEL + ASK_SYSTEM + raw).encode()).hexdigest()
+    with _ASK_LOCK:
+        cache = json.loads(ASK_CACHE_FILE.read_text()) if ASK_CACHE_FILE.exists() else {}
+    if h in cache:
+        return cache[h]
+    client = anthropic.Anthropic(api_key=key)
+    try:
+        r = client.beta.messages.create(
+            model=ASK_MODEL, max_tokens=16000, system=ASK_SYSTEM,
+            messages=[{"role": "user", "content": raw}],
+            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": ASK_SCHEMA}},
+            betas=["server-side-fallback-2026-07-01"], fallbacks="default",
+        )
+    except anthropic.AuthenticationError:
+        raise HTTPException(503, "The Anthropic API key was rejected.")
+    except anthropic.RateLimitError:
+        raise HTTPException(429, "Busy; try again in a moment.")
+    except anthropic.APIStatusError as e:
+        raise HTTPException(502, f"Claude API error {e.status_code}.")
+    except anthropic.APIConnectionError:
+        raise HTTPException(503, "Could not reach the Claude API.")
+    if r.stop_reason in ("refusal", "max_tokens"):
+        raise HTTPException(502, f"No answer ({r.stop_reason}).")
+    text = next((b.text for b in r.content if b.type == "text"), "")
+    refs = _ask_refs(facts)
+    o = json.loads(text)
+    out = {"plot": facts["plot"], "mode": "ai", "model": ASK_MODEL, "agrees": bool(o.get("agrees")),
+           "say": str(o.get("say", ""))[:300], "check": str(o.get("check", ""))[:160],
+           "cites": [{"ref": c["ref"], "label": str(c["label"])[:60]} for c in o.get("cites", []) if c.get("ref") in refs][:3]}
+    with _ASK_LOCK:
+        cache = json.loads(ASK_CACHE_FILE.read_text()) if ASK_CACHE_FILE.exists() else {}
+        cache[h] = out
+        ASK_CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        ASK_CACHE_FILE.write_text(json.dumps(cache))
+    return out
+
+
 # ---------- case notes (2026-11-10) ----------
 # Officers write their own note on a case. Notes are append-only: a changed note is saved as a new entry, so the
 # earlier ones stay as the archive. Kept under data/ (git-ignored); there are no logins in this prototype, so the
