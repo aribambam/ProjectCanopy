@@ -24,7 +24,7 @@ from fastapi.staticfiles import StaticFiles
 
 from canopy.data import refresh as RF
 from canopy.reports.block_facts import BLOCK_FACTS
-from canopy.reports.served import MOBILE_DIR, SERVED_META_FILE, SERVED_MODEL, SERVED_SCORES_DIR, SERVED_VARIANT
+from canopy.reports.served import MOBILE_DIR, SERVED_META_FILE, SERVED_MODEL, SERVED_SCORES_DIR, SERVED_VARIANT, before_seal
 
 SCORES_DIR = Path("data/scores")
 FIGURES_MADA_DIR = Path("data/figures/mada")
@@ -310,7 +310,7 @@ def case_file(name: str):
     ]
 
     labels = pd.read_csv(LABELS_PATH)
-    labels = labels[labels["plot"] == name]
+    labels = labels[(labels["plot"] == name) & labels["window_start"].map(before_seal)]   # E4 seal: no 2026 verdicts
     history = [
         {
             "window_start": r.window_start,
@@ -332,7 +332,7 @@ def case_file(name: str):
         "longest_gap_days": feats.get("longest_gap_days"),
         "n_canonical_events": feats.get("n_canonical_events"),
         **_block_facts(df).get(name, {"dip_pct": None, "record": None}),
-        "events": feats.get("events", []),
+        "events": [e for e in feats.get("events", []) if before_seal(e.get("transplant_date"))],   # E4 seal
         "radar": radar,
         "history": history,
         "measurements": measurements,

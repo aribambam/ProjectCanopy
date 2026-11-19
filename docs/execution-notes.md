@@ -4036,3 +4036,16 @@ No model, label, score or decision rule changed. 100 tests pass; pages checked i
 - **Second opinion** on every case (one section under the step buttons; switch in Options). When the decision holds up it says so in one line; otherwise one sentence names the one thing to check (decision resting on simulated phone data, close call, recent bad season under an approval, decline with a clean record), with evidence chips that open and highlight the evidence on the page. Held-back blocks get a concrete next step (field visit, how to arrange it) from the block's record and the applicant facts. It never recommends a different decision. Without an Anthropic key the text comes from fixed rules over the page's own data (labelled Sample); with a key, `POST /api/ask` has Claude (claude-opus-5-5, structured output) write it from the same facts, citing only evidence present on the page; answers are cached under `data/` (git-ignored); the key is read from outside the project. An earlier "Ask about this case" version was replaced as too vague.
 - **Radar chart:** shows only what the radar saw (points, plantings detected). Season verdicts moved to a "Seasons" row of chips under it (normal / missed / weak crop / left out, with a count); hovering a chip highlights its planting wave. The outcome strip was removed: verdicts are judged on the plain's planting waves, while the shading is the block's own crop, so the two never lined up.
 - **Insights** (Policy admin only), nine cards, each tagged real / simulated / estimate / experimental, recomputed under the current policy: season status, areas needing help (3 × 3 grid over the plain), bad-season rate by season 2021–2025 (2026 sealed), reach, money at risk, what the model saves (back-tests), seasons at risk (tested band rates), expected production (area under loan × MADA's ~5 t/ha, bad seasons counted as lost; cited), connected farmers (simulated). Served by `/api/insights`.
+
+## 19 Nov 2026: E4 seal enforced on every page
+Found by a review of the dashboard against the 2026-11-01 rules: the case API served every detected planting, and the
+radar runs to 28 Jun 2026, so 2026-season planting dates could appear (hover "planted <date>" on the case radar chart;
+How it's built's dips and seasons). On 6 Nov only the Monitor desk's flood day had been hidden.
+- `served.before_seal` (from 2026-03-20, the day the 2026 season opened) now filters case events and season verdicts
+  (`api.py`) and the dips, seasons, rejections and events on How it's built (`pipeline_view.py`). The season chips, the
+  second opinion and the top-up chart all read those filtered lists.
+- Checked by count only (no dates or values looked at): 0 plantings dated on or after 2026-03-20 now reach any of the 584
+  case files or How it's built. No 2026 season verdict exists in the served label file today; the guard covers the first
+  live refresh, which rebuilds labels.
+- Still shown, allowed under the rules (evaluation review, 19 Nov): the radar readings themselves and the "radar to"
+  date, and the archived day-100 season statuses. No model, label, score or decision changed. 100 tests pass.

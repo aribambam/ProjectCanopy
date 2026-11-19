@@ -15,3 +15,12 @@ HOLDOUT_SUFFIX = "_serving90_c2_dip" if DIP_SERVED else "_serving90_c2"
 SERVED_SCORES_DIR = Path("data/scores_dip") if DIP_SERVED else Path("data/scores")
 SERVED_META_FILE = Path("data/models") / ("dip_served.meta.json" if DIP_SERVED else "cnn_served.meta.json")
 MOBILE_DIR = Path("data/mobile/dip") if DIP_SERVED else Path("data/mobile")
+
+
+# E4 seal (pre-registration 2026-11-01): per-block planting timing in the 2026 season (opened 2026-03-20) stays hidden
+# on every page until E4 settles. Plantings, dips and seasons dated on or after this day are not served.
+E4_SEAL_FROM = "2026-03-20"
+
+
+def before_seal(date) -> bool:
+    return date is None or str(date)[:10] < E4_SEAL_FROM

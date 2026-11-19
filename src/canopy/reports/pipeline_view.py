@@ -25,7 +25,7 @@ TIMESERIES_DIR = Path("data/timeseries")
 TRAINING_TABLE = Path("data/training/training_table.csv")
 LABELS_PATH = Path("data/labels/season_labels.csv")
 METRICS_PATH = Path("data/models/metrics.json")
-from canopy.reports.served import SERVED_META_FILE, SERVED_MODEL  # noqa: E402
+from canopy.reports.served import SERVED_META_FILE, SERVED_MODEL, before_seal  # noqa: E402
 
 SERVED_META = SERVED_META_FILE      # the CNN since 2026-10-11, unless the dip rule is switched on
 HOLDOUT_RUNS = "data/evaluation/deep_holdout_runs{sfx}.csv"
@@ -153,13 +153,13 @@ def _track_steps(track_df, track_name):
         "raw": [round(float(x), 2) for x in raw],
         "smoothed": [round(float(x), 2) for x in smoothed],
         "maxima": [int(m) for m in maxima],
-        "minima": minima_info,
+        "minima": [m for m in minima_info if before_seal(m["date"])],   # E4 seal: no 2026 planting dips
         "seasons": [{
             "transplant": _d(s.transplant_date), "peak": _d(s.peak_date), "harvest": _d(s.harvest_date),
             "amplitude": round(s.peak_amplitude_db, 2), "length_days": s.length_days, "status": s.status,
             "n_obs": s.n_obs,
-        } for s in seasons],
-        "rejections": [{"date": _d(r.transplant_date), "reason": r.reason} for r in rejections],
+        } for s in seasons if before_seal(_d(s.transplant_date))],
+        "rejections": [{"date": _d(r.transplant_date), "reason": r.reason} for r in rejections if before_seal(_d(r.transplant_date))],
     }
 
 
@@ -178,8 +178,9 @@ def pipeline_for(plot: str) -> dict:
         "amplitude": round(e["peak_amplitude_db"], 2),
         "growth_rate": None if e["growth_rate_db_per_day"] is None else round(e["growth_rate_db_per_day"], 4),
         "confidence": e["confidence"], "tracks": e.get("tracks", []), "status": e["status"],
-    } for e in feats["events"]]
-    season_conf = [{"track": s.track, "transplant": _d(s.transplant_date), "confidence": s.confidence} for s in all_seasons]
+    } for e in feats["events"] if before_seal(_d(e["transplant_date"]))]   # E4 seal
+    season_conf = [{"track": s.track, "transplant": _d(s.transplant_date), "confidence": s.confidence} for s in all_seasons
+                   if before_seal(_d(s.transplant_date))]
 
     lengths = [e["length_days"] for e in events if e["length_days"] is not None]
     amps = [e["amplitude"] for e in events]
