@@ -4065,3 +4065,18 @@ light and dark, at phone width.
   season status is the archived day-100 example.
 - **Season verdicts** for the table come from `/api/insights` (`grid`, `windows`), for windows before the E4 seal only
   (`served.before_seal`); a test plants a fake 2026 window and checks it never comes through.
+
+## 20 Nov 2026: C2 guard applied to the served labels (rebuild on the radar already held)
+Approved by the student. `notebooks/refresh.py --rebuild-only` built `data/live/snapshots/2026-11-20_0143` from the
+radar already held (0 readings added; allowed while E4 is on hold), ran layers 5, 6 and 9, the dip serving step and the
+this-season score, passed its checks, pointed `data/live/current` at it, restarted the dashboard and rebuilt `data/site`.
+The repo's own `data/` files are unchanged.
+- **Labels:** 5,518 → 5,516 rows. The two dropped are the ones the C2 guard (30 Oct) removes: `mada_0584` 2023-10-11 and
+  `mada_0177` 2024-03-15 window, both "missed season". No other label changed; no window on or after 2026-03-20 exists
+  (count only).
+- **Scores:** only those two blocks moved (largest change 0.0197 in p_distress). Routes unchanged; the satellite-only
+  declines at 5% are the same 29 blocks.
+- **Mid-season statuses:** the this-season model retrained on 2 fewer rows; 26 statuses changed (On track ↔ Watch 9
+  each way, Watch ↔ Falling behind 4 each way), as the 6 Nov dry run predicted.
+- **Input check:** still "watch" (largest PSI 0.113, calendar synchrony); no alarm.
+- `pytest.ini` added (`testpaths = tests`): the snapshot links a copy of `tests/`, which pytest otherwise collected twice.
