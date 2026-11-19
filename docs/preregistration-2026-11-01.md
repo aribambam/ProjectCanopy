@@ -205,3 +205,27 @@ is detected, so a later crop's peak is read as its own. On the longer-series lab
 **No rule above changes.** Press reports found on 2026-11-03 say the 2026 off-season ran late because of a water shortage: planting about 49% around 18 June and 98% by 16 September, harvest 9.3% on 16 September. E4's optical green period is fixed, so a healthy late box may read as optical-bad, and a radar label may be delayed or read a late season as missed. The size is unknown.
 
 **Reported beside E4, no rule:** the optical and radar AUCs with the latest quartile of radar-detected planting removed. Planting dates for 2026 are read only after E4's labelled share has passed its check or its last check has gone by. Stage K (`docs/preregistration-2026-11-03-keys.md`) measures the effect on past seasons.
+
+## Amendment (2026-11-19, before any E4 flag, NDVI value, planting date or model score was read): reporting and operations
+
+Signed off by the student on 2026-11-19. Committed and pushed alone, before 24 Nov 2026.
+
+**No rule above changes.** The waiting rule, the 80% share, the last check on 7 Dec 2026, the optical floor, configuration F and the served-model rule all stand as written. This amendment only adds what is reported beside E4 and how the radar is pulled.
+
+**One primary question.** E4 answers one question: *does the CNN beat the dip-depth rule on fresh data?* That means a paired 95% tile-bootstrap interval above 0 on the radar label, or on optical-bad if that label clears its floor. This decides the served model. Everything else below is secondary and reported as description, with no verdicts.
+
+**Reported beside the primary result (secondary, no rule):**
+1. **Missed and weak split.** AUC for F and for the dip rule on missed seasons and on weak harvests separately, as in the earlier windows.
+2. **Lender figures at the 5% cut, within the window,** for F and the dip rule: share of bad seasons caught; share of declined blocks that farmed normally (false declines); base bad rate; and the loss in a bad season above which declining pays, under the placeholder terms in `src/canopy/models/economics.py`.
+3. **PR-AUC** for F and the dip rule, with the base rate beside it.
+4. **Context.** E4's figures shown beside the four past test windows. The past windows are tables, never pooled with E4 and never used to re-read its verdict.
+5. **The phone part is not tested.** E4 tests the satellite score only. The decision with simulated phone data has no outcome to test against and is reported as a simulation.
+
+**Operations.**
+1. **Before 24 Nov:** only an Earth Engine availability and quota check, on one box **outside** the E4 set, for a date before 2026. No E4 data is pulled or read.
+2. **From 24 Nov:** pulls as in rule 1 of the 2026-11-02 amendment, reading the labelled share only. Each pull extracts radar up to the day of the pull (`notebooks/e4_extract.py` end date set to the pull date); this carries out "pulled again about weekly" and changes no rule. Pulls: Tue 24 Nov, Tue 1 Dec and Mon 7 Dec 2026, stopping at the first that reaches 80%.
+3. **Fallback radar source, named in advance.** If Earth Engine refuses or rate-limits the pull for more than 3 days in a row, the Sentinel-1 GRD scenes come from the **Copernicus Data Space Ecosystem**, processed to the same σ0 VH in dB. Before any E4 row is read from it, the fallback series is compared with the Earth Engine series on 20 boxes over earlier windows (not 2026). If the median absolute difference is above 0.5 dB, E4 is reported as "could not be read before the report" and the served-model rule's "otherwise" branch applies.
+
+**Stages G and H (`preregistration-2026-11-02-greenness.md`, `preregistration-2026-11-03-lateness.md`): option B.** G and H are deferred to future work now. No 2026 data is read for them in this project. Their committed rules and frozen hashes stand unchanged, for whoever runs them later.
+
+**Limits, reported with the result.** One off-season is one test, with few bad rows and a wide interval. The 2026 off-season ran late because of a water shortage (the 2026-11-03 note), so it is a stress test as much as a typical season.

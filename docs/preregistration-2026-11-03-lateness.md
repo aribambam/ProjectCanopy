@@ -76,3 +76,7 @@ Nothing from 2026 has been read: `g_ndvi_2026.csv` and `e4_auc.csv` do not exist
 - `notebooks/h_lateness.py`: `d83462f3c98ce322fdad86f170bf5ba605232ef969ca8f160fd174c86f728c34`
 
 **Still to add, no rule changed:** H1 and the reported comparisons need E4's files, so they are added when those exist. They use C's frozen coefficients.
+
+## Added 2026-11-19: deferred
+
+Under the 2026-11-19 amendment to `docs/preregistration-2026-11-01.md` (option B), this stage is deferred to future work. No 2026 data is read for it in this project. The rules and hashes above stand unchanged.
