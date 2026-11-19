@@ -12,6 +12,9 @@ const ROLES = {
   admin:       {t:"Policy admin", phase:null},
 };
 const ROLE_KEY = "canopy.role";
+/* The second opinion is a personal preference, not policy: any role can switch it off. Kept in this browser. */
+const AI_KEY = "canopy.secondOpinion";
+const aiOn = () => { try { return localStorage.getItem(AI_KEY) !== "off"; } catch(e){ return true; } };
 const savedRole = () => { try { const r = localStorage.getItem(ROLE_KEY); return ROLES[r] ? r : "underwriter"; } catch(e){ return "underwriter"; } };
 const isAdmin = () => state.role === "admin";
 
@@ -47,6 +50,7 @@ function optionsPanel(){
   const lock = !isAdmin(), hasPhone = phone.data && phone.data.applicants;
   return `
     ${row("role", "Viewing as", ROLES[state.role].t, Object.entries(ROLES).map(([k, r]) => item("data-role", k, r.t, k === state.role)).join(""), false)}
+    ${row("ai", "Second opinion", aiOn() ? "On" : "Off", item("data-ai", "on", "On", aiOn()) + item("data-ai", "off", "Off", !aiOn()), false)}
     <div class="msep" role="separator"></div>
     ${row("ap", "Decline", esc(policyName()), POLICIES.map(([v, t]) => item("data-ap", v, t, Math.abs(v - state.approval) < 1e-9)).join(""), lock)}
     ${hasPhone ? row("ph", "Score with", phoneOn() ? "Satellite + mobile" : "Satellite only",
@@ -117,6 +121,11 @@ function buildOptions(){
       await applyRole();
       if (was !== state.role && wbBuilt() && wb.kind !== "overview"){ optionsOpen(false); location.hash = "#/"; return; }
       if (wbBuilt() && wb.kind === "overview") landingPage();
+      optionsOpen(true); return;
+    }
+    if (b.dataset.ai){
+      try { localStorage.setItem(AI_KEY, b.dataset.ai); } catch(err){}
+      if (wbBuilt() && wb.kind === "case" && wb.sel){ const y = window.scrollY; await renderCase(wb.sel); window.scrollTo(0, y); }
       optionsOpen(true); return;
     }
     if (!isAdmin()) return;

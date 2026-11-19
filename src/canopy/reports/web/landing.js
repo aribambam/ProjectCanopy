@@ -83,7 +83,9 @@ function landingPage(){
     <div class="lgrid">
       <section class="w lead"><span class="k">${v.label}</span>${v.lead}</section>
       ${v.tiles}
-    </div></div>`;
+    </div>
+    ${role === "admin" ? `<div class="insights" id="insights"><p class="loading">Loading insights…</p></div>` : ""}</div>`;
+  if (role === "admin") drawInsights();
   const o = document.getElementById("land-opt");
   if (o) o.addEventListener("click", e => { e.stopPropagation(); optionsOpen(true); });
 }

@@ -374,7 +374,9 @@ a.segb{text-decoration:none; color:var(--ink); display:inline-flex; align-items:
 .queue-acts{display:flex; gap:6px; flex-wrap:wrap}
 .queue-acts a.btn{text-decoration:none}
 .alert{padding:12px 16px; border:1px solid var(--bad); border-radius:10px; background:color-mix(in srgb, var(--bad) 8%, var(--surface))}
-.gap-band{fill:var(--bad); opacity:.10}
+.bad-band{fill:var(--bad); fill-opacity:.10}
+.win-band{fill:transparent}
+rect.win-band.ask-lit, rect.bad-band.ask-lit{fill:#F2C94C; fill-opacity:.28}
 
 /* Narrow screens: tabs scroll sideways on one line; the page itself never does. */
 @media (max-width:720px){
@@ -731,3 +733,86 @@ body:not([data-role="admin"]) .hdr-phase, body:not(.wb-on) .hdr-phase{display:no
   .lgrid{grid-template-columns:repeat(2, minmax(0,1fr))} .lgrid .w.lead{grid-row:auto}
   .landing .bn{aspect-ratio:16/7} .lgrid .big{font-size:44px}
 }
+
+/* ---------- Ask about this case (2026-11-18) ---------- */
+/* The AI's section looks like nothing else on the page: a cool blue tint, a blue-to-teal edge and a spark, so it is
+ * never mistaken for the record. */
+.ask{--ai:#3F6FB0; --ai2:#2E8C86; --ai-soft:#3F6FB012; --ai-line:#3F6FB04D; --ai-bg:#F2F6FC; --hl:#F2C94C66;
+  background:linear-gradient(var(--ai-bg), var(--ai-bg)) padding-box, linear-gradient(115deg, var(--ai), var(--ai2)) border-box;
+  border:1.5px solid transparent; border-radius:16px; box-shadow:0 10px 24px -18px var(--ai);
+  padding:12px 18px 14px; display:flex; flex-direction:column; gap:10px; margin:2px 0 6px}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .ask{--ai:#8DB4EA; --ai2:#7CC7C0; --ai-soft:#8DB4EA14; --ai-line:#8DB4EA4D; --ai-bg:#172029; --hl:#F2C94C4D} }
+:root[data-theme="dark"] .ask{--ai:#8DB4EA; --ai2:#7CC7C0; --ai-soft:#8DB4EA14; --ai-line:#8DB4EA4D; --ai-bg:#172029; --hl:#F2C94C4D}
+.ask-spark{color:var(--ai2); flex:none}
+.ask .ask-cite{background:var(--surface)}
+.ask .ask-a{border-left-color:var(--ai2)}
+.ask-h{display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; color:var(--ai)}
+.ask-badge{font:600 10.5px var(--mono); letter-spacing:.05em; text-transform:uppercase; border:1px solid var(--ai-line); border-radius:5px; padding:0 5px}
+.ask-x{margin-left:auto; font-weight:400; font-size:12px; color:var(--faint)}
+.ask-a{border-left:2px solid var(--ai); padding-left:12px; display:flex; flex-direction:column; gap:8px}
+.ask-a p{margin:0; font-size:15px; line-height:1.45; max-width:68ch}
+.ask-cites{display:flex; flex-wrap:wrap; gap:6px}
+.ask-cite{font:inherit; font-size:12.5px; border:1px solid var(--ai-line); background:var(--ai-soft); color:var(--ink); border-radius:999px; padding:3px 10px; cursor:pointer}
+.ask-cite:hover, .ask-cite[aria-pressed="true"]{border-color:var(--ai)}
+.ask-cite i{font-style:normal; font-family:var(--mono); font-weight:600; color:var(--ai); margin-right:4px}
+.ask-why:focus-visible, .ask-cite:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.ask-lit{outline:3px solid #F2C94C; outline-offset:3px; border-radius:8px; background-color:#F2C94C2E; transition:outline-color .3s}
+rect.ask-lit{outline:none; stroke:#E0A800; stroke-width:3}
+.ask-band{fill:#F2C94C; opacity:.32}
+.ask-ok{display:inline-flex; align-items:center; gap:6px; font-weight:500; color:var(--ink)} .ask-ok b{color:var(--accent)}
+.ask-why{font:inherit; font-size:12.5px; font-weight:500; background:none; border:0; padding:0; color:var(--ai); text-decoration:underline; text-underline-offset:2px; cursor:pointer}
+.ask-check{font-size:13.5px; color:var(--soft)} .ask-check b{color:var(--ink); font-weight:500}
+@media print{ .ask{display:none!important} }
+/* Leaflet gives its controls z-index 800–1000; keep every map's layers inside the map so none float over the sticky header. */
+.minimap, .hero-map, #pmap2{isolation:isolate}
+
+/* season verdicts under the radar chart (2026-11-19) */
+.seasons{display:flex; flex-direction:column; gap:8px; padding-top:4px}
+.sv-h{display:flex; align-items:baseline; gap:10px}
+.sv-row{display:flex; flex-wrap:wrap; gap:6px}
+.sv{font:inherit; font-size:13px; display:inline-flex; align-items:baseline; gap:6px; padding:4px 10px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--ink); cursor:default; white-space:nowrap}
+.sv b{font-weight:600; width:10px; text-align:center}
+.sv span{color:var(--soft); font-size:12.5px}
+.sv-ok b{color:var(--accent)}
+.sv-bad{border-color:color-mix(in srgb, var(--bad) 45%, var(--line)); background:color-mix(in srgb, var(--bad) 8%, var(--surface))}
+.sv-bad b, .sv-bad span{color:var(--bad)}
+.sv-out, .sv-gap{border-style:dashed; color:var(--soft)} .sv-out b, .sv-gap b{color:var(--faint)}
+button.sv:hover, button.sv:focus-visible{border-color:var(--ink); outline:none}
+/* The 3D map's credit line matches the 2D maps': one small line on a pale strip in the corner, no rounded box or (i) toggle. */
+.hero .maplibregl-ctrl-bottom-right .maplibregl-ctrl.maplibregl-ctrl-attrib{margin:0; padding:0 5px; border-radius:0; background:rgba(255,255,255,.8); font:12px/1.5 "Helvetica Neue", Arial, Helvetica, sans-serif; color:#333; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%}
+.hero .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button{display:none}
+.hero .maplibregl-ctrl-attrib a{color:#333}
+.hero .maplibregl-ctrl-bottom-right{left:0; display:flex; flex-direction:column; align-items:flex-end}   /* gives the credit line the map's width to shorten against */
+
+/* ---------- Insights for the Policy admin (2026-11-19) ---------- */
+.insights{display:flex; flex-direction:column; gap:12px; margin-top:12px}
+.ins-h{display:flex; align-items:baseline; gap:12px; padding-top:16px; border-top:1px solid var(--line)}
+.ins-h h2{margin:0; font-size:20px; font-weight:500}
+.ins-wrap{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:14px}
+.ins-card{background:var(--surface); border:1px solid var(--line); border-radius:22px; padding:18px 20px; display:flex; flex-direction:column; gap:8px; min-width:0}
+.ins-card.wide{grid-column:span 2}
+.ins-big{font-size:28px; font-weight:500; letter-spacing:-.02em; line-height:1.15; font-variant-numeric:tabular-nums}
+.ins-big small{font-size:14px; color:var(--soft); font-weight:400; letter-spacing:0}
+.ins-foot{margin-top:auto; padding-top:6px; display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; font-size:12px; color:var(--faint)}
+.ins-src{font-size:11px; font-weight:600; border-radius:999px; padding:1px 8px}
+.ins-real{background:color-mix(in srgb, var(--accent) 14%, transparent); color:var(--accent)}
+.ins-sim{background:color-mix(in srgb, var(--bad) 14%, transparent); color:var(--bad)}
+.ins-est{background:var(--sunk); color:var(--soft)}
+.ins-exp{background:color-mix(in srgb, var(--watch) 18%, transparent); color:color-mix(in srgb, var(--watch) 70%, var(--ink))}
+.ins-stack{display:flex; height:10px; border-radius:5px; overflow:hidden; gap:2px; margin-top:4px}
+.ins-stack i{display:block; min-width:3px}
+.ins-keys{display:flex; flex-wrap:wrap; gap:4px 12px; font-size:12px; color:var(--soft)}
+.ins-keys i{display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:5px}
+.ins-bars{display:flex; align-items:flex-end; gap:6px; height:80px; margin-top:6px}
+.ins-bars i{flex:1; background:var(--bad); opacity:.8; border-radius:3px 3px 0 0; min-height:3px}
+.ins-axis{display:flex; justify-content:space-between; font-size:11px; color:var(--faint)}
+.ins-line{margin:2px 0 0; font-size:13.5px; color:var(--ink)}
+.ins-zones{display:grid; grid-template-columns:auto minmax(0,1fr); gap:18px; align-items:center; margin-top:4px}
+.ins-grid{display:grid; grid-template-columns:repeat(3, 34px); grid-auto-rows:34px; gap:3px}
+.ins-grid span{border-radius:6px; display:grid; place-items:center; font:600 10.5px var(--mono); color:var(--ink);
+  background:color-mix(in srgb, var(--bad) calc(var(--s) * 70%), var(--sunk))}
+.ins-grid span.few{background:transparent; border:1px dashed var(--line)}
+.ins-zones ol{margin:0; padding-left:18px; display:flex; flex-direction:column; gap:6px; font-size:13.5px}
+.ins-zones li span{display:block; font-size:12.5px; color:var(--soft)}
+@media (max-width:900px){ .ins-wrap{grid-template-columns:repeat(2, minmax(0,1fr))} }
+@media (max-width:600px){ .ins-wrap{grid-template-columns:1fr} .ins-card.wide{grid-column:auto} .ins-zones{grid-template-columns:1fr} }

@@ -8,6 +8,8 @@ const CASE_TL = {t0:"2021-01-01", t1:"2026-11-01", W:1000, l:76, r:16};
 const caseX = d => CASE_TL.l + (new Date(d.length === 7 ? d + "-01" : d).getTime() - new Date(CASE_TL.t0).getTime())
   / (new Date(CASE_TL.t1).getTime() - new Date(CASE_TL.t0).getTime()) * (CASE_TL.W - CASE_TL.l - CASE_TL.r);
 
+/* A year's label goes under the middle of that year (the last year ends where the timeline does). */
+const yearMid = yr => (caseX(`${yr}-01-01`) + caseX(yr + 1 > +CASE_TL.t1.slice(0, 4) ? CASE_TL.t1 : `${yr + 1}-01-01`)) / 2;
 const FREQ = ["never", "less than monthly", "monthly", "weekly", "daily"];
 const yrsText = m => { if (m < 12) return `${Math.round(m)} month${Math.round(m) === 1 ? "" : "s"}`;
   const h = Math.round(m / 6) / 2; return `${Math.floor(h)}${h % 1 ? "½" : ""} year${h === 1 ? "" : "s"}`; };
@@ -50,7 +52,7 @@ function phoneReasons(app, parts){
   if (noPhoneData(app)) return `<p>No smartphone, so no phone data is used.</p>`;
   const moving = parts.filter(x => !phoneTypical(x.v)).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)), top = moving.slice(0, 3);
   if (!top.length) return `<p>Every answer is about typical, so phone data barely moves this case.</p>`;
-  return `<div class="rsn">${top.map((x, i) => `<div><span class="ix">${i + 1}</span><span>${esc(plainReason(x.q, app))}</span>${phoneTag(x.v)}</div>`).join("")}</div>`;
+  return `<div class="rsn">${top.map((x, i) => `<div data-ref="phone:${x.q.f}"><span class="ix">${i + 1}</span><span>${esc(plainReason(x.q, app))}</span>${phoneTag(x.v)}</div>`).join("")}</div>`;
 }
 
 /* 3. Quick checks: shown for the officer, not part of the score. */
@@ -74,7 +76,7 @@ async function drawTopups(c){
   catch (e){ el.innerHTML = `<p class="note">No top-up history for this block.</p>`; return; }
   if (!document.body.contains(el)) return;
   if (!t.months.length){ el.innerHTML = `<p class="note">No top-up history for this block.</p>`; return; }
-  const {W, l, r} = CASE_TL, H = 300, top = 26, plotB = H - 92, x = caseX;
+  const {W, l, r} = CASE_TL, H = 262, top = 26, plotB = H - 54, x = caseX;
   const max = Math.max(150, Math.ceil(Math.max(...t.months.map(m => m.rm)) / 50) * 50);
   const y = v => plotB - v / max * (plotB - top), mw = (x("2021-02") - x("2021-01")) * .7;
   const first = t.months[0].month, asOf = (t.as_of || CASE_TL.t1).slice(0, 7);
@@ -85,23 +87,17 @@ async function drawTopups(c){
   for (let v = 0; v <= max; v += 50) s += `<line class="grid" x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}"/><text x="${l - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
   s += `<text x="14" y="${(top + plotB) / 2}" transform="rotate(-90 14 ${(top + plotB) / 2})" text-anchor="middle">Top-ups (RM)</text>`;
   for (let yr = 2021; yr <= 2026; yr++){ const xx = x(`${yr}-01-01`);
-    s += `<line class="axis" x1="${xx}" x2="${xx}" y1="${top}" y2="${plotB}" stroke-dasharray="2 4"/><text x="${xx + 4}" y="${plotB + 16}">${yr}</text>`; }
+    s += `<line class="axis" x1="${xx}" x2="${xx}" y1="${top}" y2="${plotB}" stroke-dasharray="2 4"/><text x="${yearMid(yr)}" y="${plotB + 18}" text-anchor="middle">${yr}</text>`; }
   if (x(first) - l > 60) s += `<rect x="${l}" y="${top}" width="${x(first) - l}" height="${plotB - top}" fill="url(#tu-hatch)"/>
     <text x="${(l + x(first)) / 2}" y="${(top + plotB) / 2}" text-anchor="middle">No SIM yet · started ${monthYear(first + "-01")}</text>`;
   s += `<defs><pattern id="tu-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--line)" stroke-width="2"/></pattern></defs>`;
   t.months.forEach(m => s += `<rect x="${(x(m.month) + mw * .2).toFixed(1)}" y="${y(m.rm).toFixed(1)}" width="${mw.toFixed(1)}" height="${(plotB - y(m.rm)).toFixed(1)}" rx="1.5" fill="${m.harvest ? "var(--accent)" : "var(--faint)"}"><title>${monthYear(m.month + "-01")}: RM${m.rm.toFixed(0)} in ${m.n} top-up${m.n === 1 ? "" : "s"}${m.harvest ? " (harvest month)" : ""}</title></rect>`);
   s += `<line class="axis" x1="${l}" x2="${W - r}" y1="${plotB}" y2="${plotB}"/>`;
   s += `<path d="M${x(y12)},${top - 4} V${top - 10} H${x(asOf)} V${top - 4}" fill="none" stroke="var(--soft)"/><text x="${x(y12) - 6}" y="${top - 4}" text-anchor="end">Scored: last 12 months</text>`;
-  const sy = plotB + 30, sh = 18;
-  s += `<text x="${l - 8}" y="${sy + 13}" text-anchor="end">Outcome</text>`;
-  c.history.forEach(h => { const a = x(h.window_start), b = x(h.window_end);
-    const fill = h.excluded_from_training ? "var(--muted)" : h.distress ? "var(--bad)" : "var(--good)";
-    s += `<rect x="${a}" y="${sy}" width="${Math.max(3, b - a)}" height="${sh}" rx="3" fill="${fill}"${h.excluded_from_training ? ' opacity=".6"' : ""}><title>${h.window_start} to ${h.window_end}: ${h.distress ? "bad season" : "normal season"}${h.excluded_from_training ? " (excluded)" : ""}</title></rect>`;
-    if (h.distress) s += `<text x="${(a + b) / 2}" y="${sy + sh + 14}" text-anchor="middle"${h.excluded_from_training ? "" : ' style="fill:var(--bad)"'}>${h.excluded_from_training ? "excluded" : "bad"}</text>`; });
   const ly = H - 12;
   s += `<rect x="${l}" y="${ly - 10}" width="12" height="10" rx="2" fill="var(--faint)"/><text x="${l + 18}" y="${ly}">top-ups that month</text>
     <rect x="${l + 160}" y="${ly - 10}" width="12" height="10" rx="2" fill="var(--accent)"/><text x="${l + 178}" y="${ly}">harvest month</text>
-    <rect x="${l + 290}" y="${ly - 10}" width="14" height="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width=".5"/><text x="${l + 310}" y="${ly}">detected season (same as the radar)</text></svg>`;
+    <rect x="${l + 290}" y="${ly - 10}" width="14" height="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width=".5"/><text x="${l + 310}" y="${ly}">planting detected</text></svg>`;
   el.innerHTML = `<div class="chart-wrap">${s}</div><p class="note">Simulated for ${esc(t.farmer_id)}.</p>`;
 }
 

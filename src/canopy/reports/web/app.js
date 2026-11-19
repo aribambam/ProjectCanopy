@@ -79,9 +79,9 @@ const factHTMLPlain = f => f.t === "Season record incomplete" ? f.d[0].toUpperCa
 function queueBar(name){
   const q = todoQueue(), i = q.findIndex(p => p.plot === name);
   if (i < 0) return "";
-  const group = TODO_GROUPS.find(([g]) => g === todoGroup(q[i])), prev = q[i - 1], next = q[i + 1], done = reviewed().has(name);
+  const prev = q[i - 1], next = q[i + 1], done = reviewed().has(name);
   return `<nav class="queue-bar" aria-label="To-do list">
-    <span><b>To do ${i + 1} of ${q.length}</b> <span class="sub">${group[1]}</span></span>
+    <span><b>To do ${i + 1} of ${q.length}</b></span>
     <span class="queue-acts">
       ${prev ? `<a class="btn" href="#/field/${prev.plot}">‹ Previous</a>` : ""}
       ${next ? `<a class="btn" href="#/field/${next.plot}">Next ›</a>` : ""}
@@ -283,8 +283,11 @@ function drawPager(id, n, page, go){
 }
 
 /* ---------- maps ---------- */
-const TILE_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
-const TILE_ATTR = "Imagery © Esri, Maxar, Earthstar Geographics";
+/* Esri World Imagery pinned to the Wayback release of 2025-12-18 (release 13192), not the live basemap, which already
+ * holds 2026 pictures over some blocks: the 2026 season stays sealed (E4). Tiles redirect to the release where each
+ * one last changed, so nothing newer than 18 Dec 2025 can appear. */
+const TILE_URL = "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/13192/{z}/{y}/{x}";
+const TILE_ATTR = "Imagery © Esri World Imagery Wayback, 18 Dec 2025 · Maxar, Earthstar Geographics";
 function newMap(id, opts){
   if (typeof L === "undefined"){
     document.getElementById(id).innerHTML = `<div class="map-fallback">The map needs an internet connection to load. Everything else on this page works offline.</div>`;
@@ -379,7 +382,7 @@ function phonePart(c, app, parts, scored, inFold = false){
   const S = applicantShares(), used = phoneOn() && scored;
   const maxV = Math.max(...parts.map(x => Math.abs(x.v)), 1e-9);
   const rows = parts.map(({q, v}, i) => `${q.fmt && !(parts[i - 1] || {}).q?.fmt ? `<span class="ph-sep">Prepaid history, last 12 months</span>` : ""}
-    <span class="ph-pn">${esc(q.q)}: <b>${esc(answerText(q, app))}</b></span>
+    <span class="ph-pn" data-ref="phone:${q.f}">${esc(q.q)}: <b>${esc(answerText(q, app))}</b></span>
     <span class="sub">${q.fmt ? "" : `${Math.round((S[q.f][app[q.f]] || 0) * 100)}%`}</span>
     ${!used ? "<span></span><span></span>" : phoneTypical(v) ? `<span class="sub">About typical</span><span class="ph-bar ph-none"></span>`
       : `<span>${phoneTag(v)}</span><span class="ph-bar"><i style="width:${Math.abs(v) / maxV * 100}%;background:var(${v > 0 ? "--up" : "--down"})"></i></span>`}`).join("");
@@ -445,6 +448,7 @@ async function renderCase(name){
     ${mon ? monQueueBar(name) + monitorChain(pp) : queueBar(name)}
     ${record}
     ${caseStepper()}
+    ${askSection(c, pp, d, app, parts, scored)}
     <div class="step-pane" data-pane="1"${caseStep.n === 1 ? "" : " hidden"}>
     <section class="card step"><span class="n">1</span><div class="body">
       <h2>Location</h2>
@@ -456,6 +460,7 @@ async function renderCase(name){
     <section class="card step"><span class="n">2</span><div class="body">
       <h2>Radar time series <span class="sub">to ${lastObs || "–"}</span></h2>
       <div class="chart-wrap" id="radar"></div>
+      ${seasonCard(c)}
     </div></section>
     <details class="card fold" id="step3"><summary><span class="n">3</span><span class="fold-t"><h2>Imagery</h2><span class="sub">Sentinel-2, monthly</span></span></summary><div class="body">
       <div id="tl"><button class="btn" id="tl-load" type="button">Load monthly photos</button>
@@ -489,16 +494,45 @@ async function renderCase(name){
   mon ? wireMonQueueBar(name) : wireQueueBar(name);
   document.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => {
     setCaseStep(+b.dataset.step); document.querySelector(`.stepper [data-step="${caseStep.n}"]`).focus({preventScroll:true}); }));
+  wireAsk();
   const tu = document.getElementById("m-topups");
   if (tu) tu.addEventListener("toggle", () => drawTopups(c), {once:true});
   document.querySelectorAll("[data-jump]").forEach(b => b.addEventListener("click", () => document.getElementById(b.dataset.jump).scrollIntoView({behavior:"smooth"})));
   const caseMap = drawCaseMap(c);
   drawRadar(c);
+  wireSeasons();
   document.getElementById("tl-load").addEventListener("click", () => loadTimelapse(c));
   drawMeasurements(c);
   if (scored) drawContributions(c);
   renderPlots(c, caseMap);
   renderNotes(c.plot);
+}
+
+/* The verdict on each season, kept apart from the chart: the chart shows what the radar saw, these chips say what
+ * was concluded. Twice a year the whole plain plants in one wave; each chip answers "did this block plant in that wave,
+ * and did the crop come up properly?" Pointing at a chip lights up its wave on the chart. */
+const SEASON_VERDICT = {missed_season:["missed", "✗"], amplitude_shortfall:["weak crop", "!"], flood_damage:["flood damage", "!"]};
+function seasonCard(c){
+  const rows = c.history.map(h => {
+    const v = h.excluded_from_training ? {k:"out", m:"–", t:"left out"}
+      : h.distress ? {k:"bad", m:(SEASON_VERDICT[h.reasons[0]] || ["bad", "✗"])[1], t:h.reasons.map(r => (SEASON_VERDICT[r] || [REASONS[r] || r])[0]).join(", ")}
+      : {k:"ok", m:"✓", t:"normal"};
+    return {at:h.window_start, html:`<button type="button" class="sv sv-${v.k}" data-season="season:${h.window_start}" title="${esc(h.window_start)} to ${esc(h.window_end)}${h.distress ? ": " + esc(h.reasons.map(r => REASONS[r] || r).join(", ")) : ""}"><b>${v.m}</b>${monthYear(h.window_start)}<span>${v.t}</span></button>`};
+  });
+  rows.sort((a, b) => a.at.localeCompare(b.at));
+  const counted = c.history.filter(h => !h.excluded_from_training), ok = counted.filter(h => !h.distress).length;
+  return `<div class="seasons"><div class="sv-h"><span class="k">Seasons</span><span class="sub">${ok} of ${counted.length} normal</span></div>
+    <div class="sv-row">${rows.map(r => r.html).join("")}</div></div>`;
+}
+function wireSeasons(){
+  const lit = ref => { document.querySelectorAll("#radar .win-band.ask-lit").forEach(e => e.classList.remove("ask-lit"));
+    if (ref){ const r = document.querySelector(`#radar [data-ref="${CSS.escape(ref)}"]`); if (r) r.classList.add("ask-lit"); } };
+  document.querySelectorAll("[data-season]").forEach(b => {
+    b.addEventListener("mouseenter", () => lit(b.dataset.season));
+    b.addEventListener("focus", () => lit(b.dataset.season));
+    b.addEventListener("mouseleave", () => lit(null));
+    b.addEventListener("blur", () => lit(null));
+  });
 }
 
 /* ---------- case notes: the officer's own write-up ----------
@@ -642,22 +676,24 @@ function addPlotsToCaseMap({map, square}, r){
 }
 
 function drawRadar(c){
-  const W = CASE_TL.W, H = 330, pad = {l:CASE_TL.l, r:CASE_TL.r, t:14, b:96};
+  const W = CASE_TL.W, H = 290, pad = {l:CASE_TL.l, r:CASE_TL.r, t:14, b:56};
   const x = caseX;   /* shared with the top-up chart in Step 2 */
   const vals = c.radar.map(r => r.vh);
   const lo = Math.floor(Math.min(...vals)) - 1, hi = Math.ceil(Math.max(...vals)) + 1;
   const plotB = H - pad.b;
   const y = v => pad.t + (hi - v) / (hi - lo) * (plotB - pad.t);
-  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Radar signal over time for block ${c.plot}, with detected seasons and season outcomes">`;
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Radar signal over time for block ${c.plot}, with detected plantings and bad seasons">`;
   for (let v = Math.ceil(lo); v <= hi; v += 2){
     s += `<line class="grid" x1="${pad.l}" x2="${W-pad.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${pad.l-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
   }
   s += `<text x="14" y="${(pad.t+plotB)/2}" transform="rotate(-90 14 ${(pad.t+plotB)/2})" text-anchor="middle">VH backscatter (dB)</text>`;
   for (let yr = 2021; yr <= 2026; yr++){
     const xx = x(`${yr}-01-01`);
-    s += `<line class="axis" x1="${xx}" x2="${xx}" y1="${pad.t}" y2="${plotB}" stroke-dasharray="2 4"/><text x="${xx+4}" y="${plotB+16}">${yr}</text>`;
+    s += `<line class="axis" x1="${xx}" x2="${xx}" y1="${pad.t}" y2="${plotB}" stroke-dasharray="2 4"/><text x="${yearMid(yr)}" y="${plotB+18}" text-anchor="middle">${yr}</text>`;
   }
-  if (c.record) s += `<rect class="gap-band" x="${x(c.record.from)}" y="${pad.t}" width="${x(c.record.to) - x(c.record.from)}" height="${plotB - pad.t}"><title>No seasons found ${gapSpan(c.record)}</title></rect>`;
+  /* A bad season tints the plot behind it, so "no planting seen here" reads straight off the chart. */
+  c.history.forEach(h => { const bad = h.distress && !h.excluded_from_training;
+    s += `<rect data-ref="season:${h.window_start}" class="win-band" x="${x(h.window_start)}" y="${pad.t}" width="${Math.max(3, x(h.window_end) - x(h.window_start))}" height="${plotB - pad.t}"><title>${monthYear(h.window_start)} season: ${h.excluded_from_training ? "left out of training" : bad ? "bad (" + h.reasons.map(r => REASONS[r] || r).join(", ") + ")" : "normal"}</title></rect>`; });
   c.events.forEach((e, i) => {
     const a = x(e.transplant_date), b = x(new Date(new Date(e.transplant_date).getTime() + e.length_days * 864e5));
     s += `<rect x="${a}" y="${pad.t}" width="${Math.max(2, b - a)}" height="${plotB - pad.t}" fill="var(--accent-soft)"><title>Detected season ${i+1}: planted ${e.transplant_date}, ${Math.round(e.length_days)} days, ${e.status}</title></rect>`;
@@ -671,28 +707,13 @@ function drawRadar(c){
     pts.forEach(r => s += `<circle cx="${x(r.date).toFixed(1)}" cy="${y(r.vh).toFixed(1)}" r="2.3" fill="${shades[i % 2]}"><title>${r.date}: ${r.vh.toFixed(1)} dB (${o.replace("_", " pass, orbit ")})</title></circle>`);
   });
   s += `<line class="axis" x1="${pad.l}" x2="${W-pad.r}" y1="${plotB}" y2="${plotB}"/>`;
-  s += `<line id="radar-cursor" x1="0" x2="0" y1="${pad.t}" y2="${plotB + 52}" stroke="var(--ink)" stroke-width="1.5" visibility="hidden"/>`;
+  s += `<line id="radar-cursor" x1="0" x2="0" y1="${pad.t}" y2="${plotB}" stroke="var(--ink)" stroke-width="1.5" visibility="hidden"/>`;
   radarX = x;
-  // outcome strip
-  const sy = plotB + 30, sh = 18;
-  s += `<text x="${pad.l-8}" y="${sy+13}" text-anchor="end">Outcome</text>`;
-  c.history.forEach(h => {
-    const a = x(h.window_start), b = x(h.window_end);
-    const fill = h.excluded_from_training ? "var(--muted)" : h.distress ? "var(--bad)" : "var(--good)";
-    const what = h.distress ? "Bad season: " + h.reasons.map(r => REASONS[r] || r).join(", ") : "Normal season";
-    s += `<rect x="${a}" y="${sy}" width="${Math.max(3, b - a)}" height="${sh}" rx="3" fill="${fill}" ${h.excluded_from_training ? 'opacity=".6"' : ""}><title>${h.window_start} to ${h.window_end}: ${what}${h.excluded_from_training ? " (excluded)" : ""}</title></rect>`;
-    if (h.distress) s += h.excluded_from_training
-      ? `<text x="${(a+b)/2}" y="${sy+sh+14}" text-anchor="middle">excluded</text>`
-      : `<text x="${(a+b)/2}" y="${sy+sh+14}" text-anchor="middle" style="fill:var(--bad)">bad</text>`;
-  });
   // legend
   const ly = H - 12;
   s += `<circle cx="${pad.l+4}" cy="${ly-4}" r="3" fill="var(--ink)"/><text x="${pad.l+12}" y="${ly}">${orbits[0] ? orbits[0].split("_")[0].toLowerCase() + " pass" : ""}</text>`;
   if (orbits[1]) s += `<circle cx="${pad.l+124}" cy="${ly-4}" r="3" fill="var(--faint)"/><text x="${pad.l+132}" y="${ly}">${orbits[1].split("_")[0].toLowerCase()} pass</text>`;
-  s += `<rect x="${pad.l+250}" y="${ly-10}" width="14" height="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width=".5"/><text x="${pad.l+270}" y="${ly}">detected season</text>`;
-  s += `<rect x="${pad.l+390}" y="${ly-10}" width="14" height="10" rx="2" fill="var(--good)"/><text x="${pad.l+410}" y="${ly}">normal season</text>`;
-  s += `<rect x="${pad.l+520}" y="${ly-10}" width="14" height="10" rx="2" fill="var(--bad)"/><text x="${pad.l+540}" y="${ly}">bad season</text>`;
-  s += `<rect x="${pad.l+630}" y="${ly-10}" width="14" height="10" rx="2" fill="var(--muted)"/><text x="${pad.l+650}" y="${ly}">excluded</text>`;
+  s += `<rect x="${pad.l+250}" y="${ly-10}" width="14" height="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width=".5"/><text x="${pad.l+270}" y="${ly}">planting detected</text>`;
   s += `</svg>`;
   document.getElementById("radar").innerHTML = s;
 }

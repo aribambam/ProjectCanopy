@@ -96,10 +96,10 @@ function buildMap3D(el){
     map = new maplibregl.Map({
       container:el, ...VIEW, maxPitch:75, minZoom:9.2, maxZoom:17.5, cooperativeGestures:true,
       maxBounds:[[D.bounds[0], D.bounds[1]], [D.bounds[2], D.bounds[3]]],
-      attributionControl:{compact:true},
+      attributionControl:{compact:false},   /* one plain line, styled like the Leaflet maps (app.css) */
       style:{version:8,
         sources:{
-          imagery:{type:"raster", tiles:[TILE_URL], tileSize:256, maxzoom:18, attribution:"Imagery © Esri, Maxar, Earthstar Geographics"},
+          imagery:{type:"raster", tiles:[TILE_URL], tileSize:256, maxzoom:18, attribution:TILE_ATTR},
           dem:{type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], tileSize:256, maxzoom:13, encoding:"terrarium", attribution:"Terrain: Terrain Tiles on AWS (Mapzen)"},
         },
         layers:[{id:"imagery", type:"raster", source:"imagery"}],
