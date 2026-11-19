@@ -14,6 +14,12 @@ Reading (fixed in the pre-registration):
   Serve the CNN if E1's "adds to the rule" holds (it did not) or a paired 95% interval of
   (F - dip rule) lies above 0 in E4 on the radar label or on optical-bad. Otherwise serve the dip rule.
 
+Enforced in code since 2026-11-20 (canopy.evaluation.e4_rules; code only, no rule change):
+  compare refuses below the 80% labelled share and reads only the share before refusing (2 Nov rule 1);
+  optical-bad counts only with >= 30 bad rows, else "too few to test" and the radar label decides alone
+  (2 Nov rule 3); the latest planting quartile is removed beside the result (3 Nov); and the 19 Nov
+  amendment's beside-reports (missed / weak split, lender figures at 5%, PR-AUC, phone not tested).
+
 Run:  PYTHONPATH=src .venv/bin/python notebooks/e4_final_test.py windows|checks|compare
 Out:  data/evaluation/e4_*.csv
 """
@@ -29,9 +35,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import deep_holdout as H
 from canopy.evaluation import dense as DN
+from canopy.evaluation import e4_rules as E4R
 from canopy.evaluation import robustness as R
 from canopy.features.seasons import detect_plot_seasons
-from canopy.labels.proxy_labels import build_season_labels
+from canopy.labels.proxy_labels import build_events_by_plot, build_season_labels, find_matched_event
 
 OUT = Path("data/evaluation")
 SEEDS = (0, 1, 2)
@@ -40,13 +47,18 @@ Q = (0.025, 0.975)
 LEAD = pd.Timedelta(days=90)
 CUT = -0.15
 GREEN_WEEKS = (16, 26)
-MIN_LABELLED = 0.80
-HOLD_MIN_AUC = 0.68
+MIN_LABELLED = E4R.MIN_LABELLED
+HOLD_MIN_AUC = E4R.HOLD_MIN_AUC
 
 
-def _labels(t, plots, ts):
+def _seasons(plots, ts):
+    cap = R.LabelRule().max_season_days
+    return {n: detect_plot_seasons(ts[n], cap)[0] for n in plots["name"]}
+
+
+def _labels(t, plots, ts, seasons=None):
     rule = R.LabelRule()
-    seasons = {n: detect_plot_seasons(ts[n], rule.max_season_days)[0] for n in plots["name"]}
+    seasons = seasons if seasons is not None else _seasons(plots, ts)
     return build_season_labels(plots, seasons, ts, t.windows, max_season_days=rule.max_season_days,
                                exclude_flooded_overlong=rule.exclude_flooded_overlong,
                                exclude_flooded_shortfall=rule.exclude_flooded_shortfall,
@@ -95,6 +107,7 @@ def run_checks():
     print(m.groupby("window_id")["changed"].agg(rows="size", changed="sum"))
     w = lab[lab["window_id"] == H.E4_TEST_WINDOW]
     share = len(w) / len(plots)
+    assert H.E4_TEST_WINDOW == E4R.TEST_WINDOW
     print(f"test window {H.E4_TEST_WINDOW}: {len(w)} labelled rows of {len(plots)} dense boxes, share {share:.3f} "
           f"(needs >= {MIN_LABELLED}), flag counts withheld until compare")
     pd.DataFrame([{"window": H.E4_TEST_WINDOW, "labelled": len(w), "boxes": len(plots), "share": share}]).to_csv(OUT / "e4_checks.csv", index=False)
@@ -139,6 +152,9 @@ def boot(g: pd.DataFrame, y: np.ndarray, cols: dict):
 
 
 def compare():
+    # 2026-11-02 amendment, rule 1: "No E4 model run and no E4 flag or NDVI value is read while the share is below
+    # 80%." First line on purpose: nothing beyond the share is read before this passes.
+    share = E4R.require_share("e4_final_test.py compare", OUT / "e4_checks.csv")
     import a2_baselines as A2
     keys = ["plot", "window_id"]
     p = pd.read_csv(OUT / "deep_holdout_predictions_serving90_e4.csv", dtype={"fold": str})
@@ -156,52 +172,134 @@ def compare():
 
     H.use_fresh_data()
     t = R.variant_tables(R.Variant("holdout", str(H.E4_TS)), 0.0, 0)
-    start = {t.mapping[w.window_id]: w.start for w in t.windows}[H.E4_TEST_WINDOW]
+    window = {t.mapping[w.window_id]: w for w in t.windows}[H.E4_TEST_WINDOW]
+    start = window.start
     plots, ts = DN.load_dense()
     d["window_start"] = start
     d["dip_depth"] = [A2.dip_depth(ts[n], start - LEAD) for n in d["plot"]]
     d["dip_depth"] = d["dip_depth"].fillna(d["dip_depth"].median())
-    labels = _labels(t, plots, ts)
+    seasons = _seasons(plots, ts)
+    labels = _labels(t, plots, ts, seasons)
     hist = d[["plot", "window_start"]].copy()
     H._history_at(hist, labels, LEAD)
     d["persistence"] = hist["prior_missed"].to_numpy()
+    # 2026-11-03 note: "Planting dates for 2026 are read only after E4's labelled share has passed its check" (above).
+    # Radar-detected planting of a row = the transplant date of the season its label matched (proxy_labels
+    # find_matched_event); missed seasons have none.
+    events = build_events_by_plot(plots[plots["name"].isin(set(d["plot"]))], seasons)
+    planted = {n: (find_matched_event(ev, window) or {}).get("transplant_date") for n, ev in events.items()}
+    d["late_days"] = (pd.to_datetime(d["plot"].map(planted)) - start).dt.days
 
     d["p_start"] = start
     d = optical(d, start)
     d.to_csv(OUT / "e4_rows.csv", index=False)
+    # 2026-11-02 amendment, limit: "Unlabelled rows at the cut are the later planters ... The count of rows left out
+    # is reported." Counts from the checks file, read in full only now that the share has passed.
+    c = pd.read_csv(OUT / "e4_checks.csv", dtype={"window": str})
+    c = c[c["window"] == H.E4_TEST_WINDOW].iloc[-1]
+    return evaluate(d, share, left_out=(int(c["boxes"] - c["labelled"]), int(c["boxes"])))
 
-    cols = lambda g: {"F": [g[f"cnn_{s}"].to_numpy() for s in SEEDS], "F_vv": [g[f"vv_{s}"].to_numpy() for s in SEEDS],
-                      **{m: [g[m].to_numpy(dtype=float)] for m in ("dip_depth", "persistence", "lr_hist_all")}}
-    has = d[d["anomaly"].notna()]
-    sets = {"radar": (d, d["y"].to_numpy()), "optical": (has, (has["anomaly"] <= CUT).astype(int).to_numpy())}
+
+def _cols(g):
+    return {"F": [g[f"cnn_{s}"].to_numpy() for s in SEEDS], "F_vv": [g[f"vv_{s}"].to_numpy() for s in SEEDS],
+            **{m: [g[m].to_numpy(dtype=float)] for m in ("dip_depth", "persistence", "lr_hist_all")}}
+
+
+def _auc_rows(sets: dict, optical_n: tuple | None, paired_pairs=(("F", "dip_depth"), ("F_vv", "F"))):
+    """Bootstrap AUC rows (and paired rows) for each label set. optical_n = (name, bad, rows) of an optical set that missed
+    its floor: it is written as "too few to test" with no AUC and no paired interval (2026-11-02 rule 3)."""
     aucs, paired = [], []
     for name, (g, y) in sets.items():
-        point, sam = boot(g, y, cols(g))
+        point, sam = boot(g, y, _cols(g))
         for m, v in point.items():
-            aucs.append({"label": name, "model": m, "auc": v, "lo": np.nanquantile(sam[m], Q[0]), "hi": np.nanquantile(sam[m], Q[1]),
-                         "bad": int(y.sum()), "rows": len(g), "tiles": g["tile"].nunique()})
-        for a, b in (("F", "dip_depth"), ("F_vv", "F")):
+            aucs.append({"label": name, "model": m, "auc": v, "lo": np.nanquantile(sam[m], Q[0]),
+                         "hi": np.nanquantile(sam[m], Q[1]), "bad": int(y.sum()), "rows": len(g),
+                         "tiles": g["tile"].nunique(), "status": "tested"})
+        for a, b in paired_pairs:
             dd = sam[a] - sam[b]
             paired.append({"label": name, "a": a, "b": b, "diff": point[a] - point[b], "lo": np.nanquantile(dd, Q[0]),
                            "hi": np.nanquantile(dd, Q[1]), "share_above_0": float(np.nanmean(dd > 0))})
-    seedrows = [{"label": n, "train_seed": s, "auc": auc(y, g[f"cnn_{s}"].to_numpy(), g["window_id"].to_numpy())}
-                for n, (g, y) in sets.items() for s in SEEDS]
-    A, P, S = pd.DataFrame(aucs), pd.DataFrame(paired), pd.DataFrame(seedrows)
+    if optical_n is not None:
+        name, bad, rows = optical_n
+        aucs += [{"label": name, "model": m, "auc": np.nan, "lo": np.nan, "hi": np.nan, "bad": bad, "rows": rows,
+                  "tiles": np.nan, "status": E4R.TOO_FEW} for m in ("F", "F_vv", "dip_depth", "persistence", "lr_hist_all")]
+    return aucs, paired
+
+
+def evaluate(d: pd.DataFrame, share: float, left_out: tuple | None = None) -> dict:
+    """Everything E4 reports, from the row table of compare (one row per served hold-out row: y, flag, tile,
+    window_id, cnn_0..2, vv_0..2, lr_hist_all, dip_depth, persistence, anomaly, late_days). Called only by compare,
+    after the share check; tests call it on synthetic tables."""
+    has = d[d["anomaly"].notna()]
+    y_opt = (has["anomaly"] <= CUT).astype(int).to_numpy()
+    # 2026-11-02 rule 3: "with fewer than 30 optical-bad rows, the optical label is reported as 'too few to test'
+    # and its paired interval is not used."
+    optical_ok = E4R.optical_counts(y_opt.sum())
+    sets = {"radar": (d, d["y"].to_numpy())}
+    if optical_ok:
+        sets["optical"] = (has, y_opt)
+    aucs, paired = _auc_rows(sets, None if optical_ok else ("optical", int(y_opt.sum()), len(has)))
+
+    # 2026-11-03 note: "the optical and radar AUCs with the latest quartile of radar-detected planting removed."
+    # Reported beside, no rule. The optical floor applies to the reduced set too.
+    latest = E4R.latest_quartile(d["late_days"])
+    nl = d[~latest.to_numpy()]
+    nl_has = nl[nl["anomaly"].notna()]
+    y_nl = (nl_has["anomaly"] <= CUT).astype(int).to_numpy()
+    nl_ok = optical_ok and E4R.optical_counts(y_nl.sum())
+    late_sets = {"radar_no_latest": (nl, nl["y"].to_numpy()), **({"optical_no_latest": (nl_has, y_nl)} if nl_ok else {})}
+    late_aucs, _ = _auc_rows(late_sets, None if nl_ok else ("optical_no_latest", int(y_nl.sum()), len(nl_has)), ())
+    late_aucs = [{**r, "removed_rows": int(latest.sum())} for r in late_aucs]
+
+    # 2026-11-19 amendment, "Reported beside the primary result (secondary, no rule)", items 1-3, radar label,
+    # F (mean over trainings t = 0, 1, 2, as F's AUC) and the dip rule.
+    y, w, fl = d["y"].to_numpy(), d["window_id"].to_numpy(), d["flag"].fillna("none").to_numpy()
+    sec = []
+    for m, cs in {k: v for k, v in _cols(d).items() if k in ("F", "dip_depth")}.items():
+        per = [{"auc_missed": R._within(R._window_aucs(y, c, w, fl, "missed_season"), weighted=True),
+                "auc_weak": R._within(R._window_aucs(y, c, w, fl, "amplitude_shortfall"), weighted=True),
+                **{f"{k}_5": v for k, v in E4R.lender_figures(y, c, w).items()},
+                "pr_auc": E4R.pr_auc(y, c, w)} for c in cs]
+        sec.append({"model": m, **pd.DataFrame(per).mean().to_dict()})
+    sec = pd.DataFrame(sec)
+
+    seedrows = [{"label": n, "train_seed": s, "auc": auc(yy, g[f"cnn_{s}"].to_numpy(), g["window_id"].to_numpy())}
+                for n, (g, yy) in sets.items() for s in SEEDS]
+    A, P, S, L = pd.DataFrame(aucs), pd.DataFrame(paired), pd.DataFrame(seedrows), pd.DataFrame(late_aucs)
     A.to_csv(OUT / "e4_auc.csv", index=False)
     P.to_csv(OUT / "e4_paired.csv", index=False)
     S.to_csv(OUT / "e4_seeds.csv", index=False)
+    L.to_csv(OUT / "e4_auc_no_latest.csv", index=False)
+    sec.to_csv(OUT / "e4_secondary.csv", index=False)
     flags = d["flag"].fillna("none").value_counts().to_dict()
     both = int(((d["anomaly"] <= CUT) & (d["y"] == 1)).sum())
+
+    f = A[(A["model"] == "F") & (A["status"] == "tested")].set_index("label")
+    verdict = E4R.reading(f.at["radar", "auc"], f.at["radar", "lo"], f.at["optical", "lo"] if optical_ok else None)
+    plo = P[(P["a"] == "F") & (P["b"] == "dip_depth")].set_index("label")["lo"].to_dict()
+    served, won = E4R.served_model(plo, optical_ok)
+    lines = [f"labelled share {share:.3f} (needs >= {MIN_LABELLED:.2f}): passed"]
+    if left_out:
+        lines += [f"left out, unlabelled at the cut (the later planters): {left_out[0]} of {left_out[1]} dense boxes"]
+    if not optical_ok:
+        lines += [f"optical-bad: {int(y_opt.sum())} rows, under the floor of {E4R.OPTICAL_FLOOR}: {E4R.TOO_FEW}; "
+                  f"its paired interval is not used (2026-11-02 rule 3).", E4R.RADAR_ONLY]
+    lines += [f"E4 primary question: {E4R.PRIMARY_QUESTION} "
+              f"{'yes, on: ' + ', '.join(won) if won else 'no'}{' (radar label alone)' if not optical_ok else ''}",
+              f"E4 reading: {verdict}",
+              f"SERVED MODEL: {served} (F beats the rule on: {won or 'nothing'}; E1 did not)",
+              f"Latest planting quartile removed ({int(latest.sum())} rows), reported beside, no rule: e4_auc_no_latest.csv",
+              "Secondary, no verdicts (2026-11-19 amendment): e4_secondary.csv", E4R.PHONE_NOT_TESTED, E4R.ONE_TEST]
     with pd.option_context("display.width", 200, "display.float_format", "{:.3f}".format):
         print("flags", flags, "| optical-bad with a radar-bad label:", both)
         print(A.to_string(index=False))
         print(P.to_string(index=False))
         print(S.to_string(index=False))
-    f = A[A["model"] == "F"].set_index("label")
-    holds = bool((f["lo"] > 0.5).all() and f.at["radar", "auc"] >= HOLD_MIN_AUC)
-    win = P[(P["a"] == "F") & (P["lo"] > 0)]
-    print(f"\nE4 reading: {'HOLDS UP' if holds else 'DOES NOT HOLD ON FRESH DATA'}")
-    print(f"SERVED MODEL: {'keep the CNN' if len(win) else 'serve the dip-depth rule'} (F beats the rule on: {win['label'].tolist() or 'nothing'}; E1 did not)")
+        print(L.to_string(index=False))
+        print(sec.to_string(index=False))
+    print("\n" + "\n".join(lines))
+    return {"auc": A, "paired": P, "seeds": S, "no_latest": L, "secondary": sec, "reading": verdict,
+            "served": served, "won": won, "optical_ok": optical_ok, "lines": lines}
 
 
 if __name__ == "__main__":

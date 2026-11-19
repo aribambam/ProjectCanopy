@@ -105,6 +105,7 @@ def tile_halves() -> pd.DataFrame:
     return out
 
 
+from canopy.evaluation import e4_rules as E4R
 from canopy.evaluation import serving_consistent as SC
 
 SERVING_LEAD_DAYS = SC.SERVING_LEAD_DAYS
@@ -151,6 +152,8 @@ def one_run(sigma: float, seed: int, lead_days: int = 0, serving: bool = False, 
     # Pre-registered D (amendment 2026-10-31): training seed t offsets every CNN seed by 1000*t
     # (t = 0 = the original runs); extra = CNN input channels (sequence.EXTRA). Set per job,
     # since pool workers are reused.
+    if fresh:   # 2026-11-02 amendment, rule 1: "No E4 model run ... while the share is below 80%."
+        E4R.require_share("deep_holdout.py --fresh")
     S.SEED = 42 + 1000 * train_seed
     S.EXTRA = tuple(extra)
     if "rain" in S.EXTRA and not S.RAIN:
@@ -274,6 +277,8 @@ def main():
     ap.add_argument("--fresh", action="store_true", help="E4: extended series, 2026 test fold (needs --serving)")
     args = ap.parse_args()
     assert args.serving or not args.fresh
+    if args.fresh:   # 2026-11-02 amendment, rule 1: "No E4 model run ... while the share is below 80%." Before any read.
+        E4R.require_share("deep_holdout.py --fresh")
     sfx = "_serving90" if args.serving else (f"_lead{args.lead_days}" if args.lead_days else "")
     sfx += f"_{args.tag}" if args.tag else ""
 

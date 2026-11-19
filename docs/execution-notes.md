@@ -4080,3 +4080,22 @@ The repo's own `data/` files are unchanged.
   each way, Watch ↔ Falling behind 4 each way), as the 6 Nov dry run predicted.
 - **Input check:** still "watch" (largest PSI 0.113, calendar synchrony); no alarm.
 - `pytest.ini` added (`testpaths = tests`): the snapshot links a copy of `tests/`, which pytest otherwise collected twice.
+
+## 20 Nov 2026: E4 rules enforced in the test scripts (code only, no rule change)
+Approved by the student (19 Nov). New `src/canopy/evaluation/e4_rules.py` holds the rules with the pre-registered
+wording quoted beside each; `notebooks/e4_final_test.py` and `notebooks/deep_holdout.py` use it. E4 was not run and no
+2026 label, flag, planting date, NDVI value or `data/e4` file was read.
+- **80% stop** (2 Nov rule 1): `compare` and `deep_holdout.py --fresh` refuse below 80% labelled share, with no share
+  file, or with a share row for another window; only the share is read before refusing.
+- **Optical floor** (2 Nov rule 3): under 30 optical-bad rows the optical label is "too few to test", has no AUC or paired
+  interval, and the radar label decides alone, worded "holds on the radar label; no independent check on fresh data".
+- **Latest planting quartile** (3 Nov note): reported beside, with plantings read only after the share check
+  (`e4_auc_no_latest.csv`).
+- **Beside-reports** (19 Nov amendment): missed / weak split, lender figures at the 5% cut, PR-AUC, the phone part not
+  tested, and the count of rows left out (`e4_secondary.csv`).
+- Tests: `tests/test_e4_rules.py` (14, synthetic data only; an audit hook fails any test that touches `data/e4`).
+  Suite: 118 passed.
+- **Open for the student to decide** (not implemented): which past-window figures go beside E4 as "Context"; planting
+  for the quartile = the season the label matched (K's definition has no 2026 equivalent); the floor also applied to the
+  reduced optical set; secondary reports on the radar label only; no check that `e4_checks.csv` is from the latest pull;
+  G/H guards still unlock after 7 Dec although option B defers them; nothing stops `compare` running twice.
