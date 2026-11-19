@@ -30,7 +30,10 @@ ROOT = Path("data/e4")
 TAILS = ROOT / "tails"
 SOURCES = (("config/plots_mada.csv", Path("data/timeseries"), ROOT / "timeseries"),
            ("config/plots_mada_dense.csv", Path("data/timeseries_dense"), ROOT / "timeseries_dense"))
-TAIL_START, END = "2026-04-01", "2026-11-01"
+TAIL_START, END = "2026-04-01", "2026-11-01"   # END: the Sentinel-2 pull (green period ended 18 Sep; not re-run)
+# Radar tails run to the day of each pull (2026-11-19 amendment to the 1 Nov pre-registration: weekly pulls on
+# 24 Nov, 1 Dec and 7 Dec, each up to its own date). Set E4_PULL_END=YYYY-MM-DD only to repeat a past pull exactly.
+TAIL_END = __import__("os").environ.get("E4_PULL_END") or __import__("datetime").date.today().isoformat()
 
 
 def all_plots() -> pd.DataFrame:
@@ -54,7 +57,7 @@ def tail(part: int, nparts: int):
     bulk_extraction._reduce_batch = retry
     s1.init()
     plots = all_plots().iloc[part::nparts].reset_index(drop=True)
-    bulk_extraction.extract_plots_bulk(plots, TAIL_START, END, out_dir=TAILS)
+    bulk_extraction.extract_plots_bulk(plots, TAIL_START, TAIL_END, out_dir=TAILS)
 
 
 def merge():
