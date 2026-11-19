@@ -4049,3 +4049,19 @@ How it's built's dips and seasons). On 6 Nov only the Monitor desk's flood day h
   live refresh, which rebuilds labels.
 - Still shown, allowed under the rules (evaluation review, 19 Nov): the radar readings themselves and the "radar to"
   date, and the archived day-100 season statuses. No model, label, score or decision changed. 100 tests pass.
+
+## 19–20 Nov 2026: full block table, Excel download and Season brief (Policy admin)
+Built from the approved sampler. No model, label, score or decision rule changed. 105 tests pass; checked in Chrome,
+light and dark, at phone width.
+- **Table** (`#/book`, Policy admin only): every block, one row (area, field area, fields, rank, band, decision, a
+  2021–25 season strip, missed, weak, this season's status, and the simulated farmer, smartphone and top-up columns),
+  plus a Seasons tab with one column per season window. Sort, filter, search; a row opens the case. Ranks, bands and
+  decisions follow the current policy exactly as the Portfolio computes them. Decision and band use traffic-light pills.
+- **Download Excel** (`/api/book.xlsx?approval=&phone=`): Blocks, Seasons and Notes sheets; decisions computed with
+  `decide.py`; matched the page block-for-block under three policies. Hidden in the static copy.
+- **Season brief** (`#/brief`): one printable page for the owners (four headline figures, month-by-month checkpoints with
+  only day 100 filled, areas needing help, season by season, what the model is worth). Figures come from the same
+  function as Insights. A one-line note under the table and in the brief says the phone columns are simulated and the
+  season status is the archived day-100 example.
+- **Season verdicts** for the table come from `/api/insights` (`grid`, `windows`), for windows before the E4 seal only
+  (`served.before_seal`); a test plants a fake 2026 window and checks it never comes through.

@@ -120,6 +120,7 @@ function buildOptions(){
       state.role = b.dataset.role; try { localStorage.setItem(ROLE_KEY, state.role); } catch(err){}
       await applyRole();
       if (was !== state.role && wbBuilt() && wb.kind !== "overview"){ optionsOpen(false); location.hash = "#/"; return; }
+      if (!isAdmin() && (wb.kind === "book" || wb.kind === "brief")){ optionsOpen(false); location.hash = "#/"; return; }
       if (wbBuilt() && wb.kind === "overview") landingPage();
       optionsOpen(true); return;
     }
@@ -132,12 +133,13 @@ function buildOptions(){
     if (b.dataset.ap){ state.approval = +b.dataset.ap; wbPolicyChanged(); }
     else if (b.dataset.ph){ state.withPhone = b.dataset.ph === "1"; applyPhone(); wbPolicyChanged(); }
     else if (b.dataset.tr){
-      wb.tranche = +b.dataset.tr; wbSavePref(); wbControls(); wbQueue();
+      wb.tranche = +b.dataset.tr; wbSavePref(); if (wbBuilt()) wbControls(); wbQueue();   /* no workbench on How, table or brief */
       if (wb.hero) wb.hero.restyle();
       if (wb.kind === "case" && wb.sel){ const y = window.scrollY; renderCase(wb.sel).then(() => window.scrollTo(0, y)); }
       else if (wb.kind === "overview" && monitoring()) monOverview();
     }
     if (wbBuilt() && wb.kind === "overview") landingPage();
+    bookRedraw();
     optionsOpen(true);
   });
   document.body.dataset.role = state.role;

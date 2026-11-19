@@ -216,7 +216,11 @@ async function route(){
       wbSavePref(); wbTeardown(); location.replace("#/"); return;
     }
     if (hp){ location.replace(`#/how/${encodeURIComponent(hp[1] || defaultWhatIf())}/whatif`); return; }
-    if (hw){
+    if (h === "#/book" || h === "#/brief"){   /* the full table and the Season brief (book.js): Policy admin only */
+      if (!isAdmin()){ location.replace("#/"); return; }
+      wbTeardown(); setNav("portfolio"); wb.kind = h.slice(2);
+      await (wb.kind === "book" ? renderBook() : renderBrief());
+    } else if (hw){
       wbTeardown(); setNav("how");
       const name = decodeURIComponent(hw[1]);
       await (hw[2] ? renderWhatIf(name) : renderHow(name));

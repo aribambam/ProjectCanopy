@@ -292,3 +292,69 @@ def test_map3d_blocks_and_plots_match_the_portfolio():
     assert {f["properties"]["plot"]: f["properties"]["rank"] for f in M["blocks"]["features"]} == ranks
     assert {f["properties"]["box"] for f in M["plots"]["features"]} <= set(ranks)
     assert sum(f["properties"]["rank"] is not None for f in M["plots"]["features"]) <= M["n_scored_plots"]
+
+
+def test_insights_season_verdicts_stay_behind_the_e4_seal(monkeypatch, tmp_path):
+    """Per-block season verdicts (the full table, 19 Nov) cover windows before 20 Mar 2026 only, one letter per window,
+    and agree with the season totals. A labels file holding 2026 windows must not leak them."""
+    from canopy.reports import api as A
+    from canopy.reports.served import E4_SEAL_FROM
+    I = A.insights()
+    wins = [w["start"] for w in I["windows"]]
+    assert wins and all(w < E4_SEAL_FROM for w in wins)
+    assert wins == [s["start"] for s in I["seasons"]]
+    for b in I["blocks"].values():
+        assert len(b["grid"]) == len(wins) and set(b["grid"]) <= set("oxw-")
+    for i, s in enumerate(I["seasons"]):
+        col = [b["grid"][i] for b in I["blocks"].values()]
+        assert (col.count("x"), col.count("x") + col.count("w"), len(col) - col.count("-")) == (s["missed"], s["bad"], s["n"])
+    lab = pd.read_csv(A.LABELS_PATH)
+    late = lab[lab["window_start"] == wins[-1]].assign(window_start=E4_SEAL_FROM, window_id="2026-04-01", label=1,
+                                                       criteria_flags="missed_season")
+    fake = tmp_path / "labels.csv"
+    pd.concat([lab, late]).to_csv(fake, index=False)
+    monkeypatch.setattr(A, "LABELS_PATH", fake)
+    J = A.insights()
+    assert [w["start"] for w in J["windows"]] == wins
+    assert all(s["start"] < E4_SEAL_FROM for s in J["seasons"])
+
+
+@pytest.mark.parametrize("approval,phone", [(0.95, 0), (0.9, 1), (0.7, 0)])
+def test_book_xlsx_has_three_sheets_and_the_dashboard_decision(approval, phone):
+    """Download Excel: Blocks, Seasons and Notes; the decline count follows canopy.reports.decide for the policy passed
+    (and, scoring with the satellite only, the very same blocks)."""
+    import io
+    import json
+
+    from openpyxl import load_workbook
+
+    from canopy.reports import decide as D
+    from canopy.reports.api import _portfolio_frame
+    r = client.get(f"/api/book.xlsx?approval={approval}&phone={phone}")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.openxmlformats")
+    wb = load_workbook(io.BytesIO(r.content))
+    assert wb.sheetnames == ["Blocks", "Seasons", "Notes"]
+    head = [c.value for c in wb["Blocks"][1]]
+    rows = [dict(zip(head, v)) for v in wb["Blocks"].iter_rows(min_row=2, values_only=True)]
+    assert len(rows) == PORTFOLIO["n_plots"]
+    port = _portfolio_frame()
+    shift = None
+    if phone:
+        W, A = Path("data/mobile/fusion_weights.json"), Path("data/mobile/applicants.json")
+        if not (W.exists() and A.exists()):
+            pytest.skip("phone files not built")
+        shift = D.phone_shift(D.applicants_frame(A), json.loads(W.read_text()), D.score_sd(port))
+    d = D.decide(port, shift, approval)
+    declined = {x["Block"] for x in rows if x["Decision"] == "Decline"}
+    assert len(declined) == int((d["decision"] == "decline").sum())
+    assert {x["Block"] for x in rows if x["Decision"] == "Held back"} == {p["plot"] for p in WITHHELD}
+    if not phone:
+        assert declined == set(d.loc[d["decision"] == "decline", "plot"])
+    notes = " ".join(str(c) for row in wb["Notes"].iter_rows(values_only=True) for c in row if c)
+    assert f"{len(declined)} of {PORTFOLIO['n_scored']}" in notes and "Simulated" in notes and "Experimental" in notes
+    seasons_head = [c.value for c in wb["Seasons"][1]]
+    assert not any(str(h).startswith("2026") or " 2026" in str(h) for h in seasons_head)
+
+
+def test_book_xlsx_rejects_an_impossible_policy():
+    assert client.get("/api/book.xlsx?approval=0.2").status_code == 422

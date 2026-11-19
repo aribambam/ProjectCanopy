@@ -24,7 +24,8 @@ from fastapi.staticfiles import StaticFiles
 
 from canopy.data import refresh as RF
 from canopy.reports.block_facts import BLOCK_FACTS
-from canopy.reports.served import MOBILE_DIR, SERVED_META_FILE, SERVED_MODEL, SERVED_SCORES_DIR, SERVED_VARIANT, before_seal
+from canopy.reports.served import (E4_SEAL_FROM, MOBILE_DIR, SERVED_META_FILE, SERVED_MODEL, SERVED_SCORES_DIR, SERVED_VARIANT,
+                                   before_seal)
 
 SCORES_DIR = Path("data/scores")
 FIGURES_MADA_DIR = Path("data/figures/mada")
@@ -764,13 +765,19 @@ ZONE_NAMES = [["North-west", "North", "North-east"], ["West", "Centre", "East"],
 @app.get("/api/insights")
 def insights():
     from canopy.models import economics as E
-    lab = pd.read_csv("data/labels/season_labels.csv")
-    lab = lab[lab.window_start < "2026"]          # the 2026 season stays sealed
+    lab = pd.read_csv(LABELS_PATH)
+    lab = lab[lab.window_start.map(before_seal)]   # E4 seal, as on the case page: no verdict for a window from 20 Mar 2026
     lab["bad"] = lab.label.astype(int)
     by_win = lab.groupby("window_start").agg(n=("bad", "size"), bad=("bad", "sum"),
                                              missed=("criteria_flags", lambda s: int(s.str.contains("missed_season").sum())),
                                              weak=("criteria_flags", lambda s: int(s.str.contains("amplitude_shortfall").sum())))
     seasons = [{"start": w, "n": int(r.n), "bad": int(r.bad), "missed": int(r.missed), "weak": int(r.weak)} for w, r in by_win.iterrows()]
+    # Each block's verdict per season window, one letter per window in date order (2026-11-19, for the full table):
+    # o normal, x missed (not planted), w weak crop, - no season found. Same rows as the case page's season chips.
+    wins = sorted(lab.window_start.unique())
+    excluded = set(lab.loc[lab.window_id.isin(EXCLUDED_WINDOWS), "window_start"])
+    code = np.where(lab.criteria_flags.str.contains("missed_season"), "x", np.where(lab.bad == 1, "w", "o"))
+    verdict = dict(zip(zip(lab["plot"], lab["window_start"]), code))
     repeat = lab.groupby("plot").bad.sum().to_dict()
     counted = lab.groupby("plot").size().to_dict()
     df = _portfolio_frame()
@@ -786,10 +793,126 @@ def insights():
     for r in df.itertuples():
         row, col = 2 - cell(r.lat, lat0, lat1), cell(r.lon, lon0, lon1)   # row 0 = north
         blocks[r.plot] = {"zone": ZONE_NAMES[row][col], "repeat_bad": int(repeat.get(r.plot, 0)), "seasons": int(counted.get(r.plot, 0)),
-                          "area_ha": round(area.get(r.plot, 0), 2), "fields": nfield.get(r.plot, 0)}
+                          "area_ha": round(area.get(r.plot, 0), 2), "fields": nfield.get(r.plot, 0),
+                          "grid": "".join(verdict.get((r.plot, w), "-") for w in wins)}
     return {"seasons": seasons, "blocks": blocks, "zones": [z for row in ZONE_NAMES for z in row],
+            "windows": [{"start": w, "excluded": w in excluded} for w in wins],
             "terms": {"principal_rm": E.PRINCIPAL_RM, "margin": E.MARGIN, "lgd": E.LGD_DISTRESS},
-            "yield": INSIGHT_YIELD, "sealed_from": "2026"}
+            "yield": INSIGHT_YIELD, "sealed_from": E4_SEAL_FROM}
+
+
+# ---------- The full table as Excel (2026-11-19) ----------
+# The Policy admin's table (web/book.js) as a workbook: Blocks, Seasons and Notes. The decision follows the policy the
+# page passes (approval share, phone switch) and is worked out by canopy.reports.decide, the dashboard's rule in Python,
+# from the same rounded scores and score spread the page reads (/api/portfolio, /api/mobile), with ties broken by the
+# satellite rank as on the page.
+BOOK_DECISION = {"approve": "Approve", "decline": "Decline", "held back": "Held back"}
+BOOK_VERDICT = {"o": "normal", "x": "missed", "w": "weak crop", "-": ""}
+
+
+def _book_band(rank, n):
+    from canopy.reports.narrative import RANK_BANDS
+    return next(label for cut, label in RANK_BANDS if rank / n <= cut)
+
+
+def book_rows(approval: float, phone: bool):
+    """(rows, windows, notes): one dict per block under the given policy, the season windows, and the policy used."""
+    from canopy.reports import decide as D
+    P, I = portfolio(), insights()
+    port = pd.DataFrame(P["plots"]).sort_values("risk_rank", na_position="last", kind="stable")
+    apps, shift = None, None
+    if MOBILE_WEIGHTS.exists() and MOBILE_APPLICANTS.exists():
+        M = mobile()
+        apps = pd.DataFrame.from_dict(M["applicants"], orient="index")
+        if phone:
+            shift = D.phone_shift(apps, M, M["score_sd"])
+    d = D.decide(port, shift, approval).set_index("plot")
+    mon_path = SCORES_DIR / "monitoring.csv"
+    status = pd.read_csv(mon_path).set_index("plot")["status"].to_dict() if mon_path.exists() else {}
+    n = P["n_scored"]
+    rows = []
+    for plot in [p["plot"] for p in P["plots"]]:
+        b, r = I["blocks"].get(plot, {}), d.loc[plot]
+        a = apps.loc[plot] if apps is not None and plot in apps.index else None
+        g = b.get("grid", "")
+        rank = None if pd.isna(r["rank"]) else int(r["rank"])
+        topup = None if a is None or pd.isna(a.get("topup_value_rm_month")) else round(float(a["topup_value_rm_month"]), 2)
+        rows.append({"block": plot, "area": b.get("zone"), "ha": b.get("area_ha"), "fields": b.get("fields"), "rank": rank,
+                     "band": _book_band(rank, n) if rank else "Held back", "decision": BOOK_DECISION[r["decision"]],
+                     "grid": g, "missed": g.count("x"), "weak": g.count("w"), "status": status.get(plot),
+                     "farmer": None if a is None else a["farmer_id"],
+                     "smartphone": None if a is None else ("Yes" if int(a["smartphone"]) == 1 else "No"), "topup": topup})
+    return rows, I["windows"], {"approval": approval, "phone": shift is not None, "n_scored": n}
+
+
+@app.get("/api/book.xlsx")
+def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1):
+    from io import BytesIO
+
+    from fastapi.responses import Response
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+
+    if not 0.5 <= approval <= 1:
+        raise HTTPException(422, "approval must be between 0.5 and 1")
+    rows, windows, pol = book_rows(approval, bool(phone))
+    meta_path = SCORES_DIR / "monitoring_meta.json"
+    mon = json.loads(meta_path.read_text()) if meta_path.exists() else {}
+    month = lambda w: pd.Timestamp(w).strftime("%b %Y")
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Blocks"
+    ws.append(["Block", "Area", "Field area (ha)", "Fields", "Rank", "Band", "Decision", "Missed", "Weak", "This season",
+               "Farmer", "Smartphone", "Top-ups per month (RM)"])
+    for r in rows:
+        ws.append([r["block"], r["area"], r["ha"], r["fields"], r["rank"], r["band"], r["decision"], r["missed"], r["weak"],
+                   r["status"], r["farmer"], r["smartphone"], r["topup"]])
+    ss = wb.create_sheet("Seasons")
+    ss.append(["Block", "Area"] + [month(w["start"]) + (" (left out of training)" if w["excluded"] else "") for w in windows]
+              + ["Missed", "Weak"])
+    for r in rows:
+        ss.append([r["block"], r["area"]] + [BOOK_VERDICT[c] for c in r["grid"].ljust(len(windows), "-")]
+                  + [r["missed"], r["weak"]])
+    nd = sum(r["decision"] == "Decline" for r in rows)
+    days = mon.get("days")
+    notes = wb.create_sheet("Notes")
+    for line in [
+        ["Project Canopy: the full table"],
+        ["Made", datetime.now().strftime("%d %b %Y %H:%M")],
+        [],
+        ["Policy"],
+        ["Decline", f"the riskiest {1 - approval:.0%} of scored blocks ({nd} of {pol['n_scored']})"],
+        ["Score with", "Satellite + mobile (mobile simulated)" if pol["phone"] else "Satellite only"],
+        ["Rank", "1 = riskiest scored block, under the policy above"],
+        ["Band", "Elevated = riskiest 10% by rank, Moderate = next 20%, Low = safest 70%"],
+        [],
+        ["Columns"],
+        ["Real data", "Block, Area, Field area (ha), Fields, Rank, Band, Decision, Missed, Weak, the Seasons sheet"],
+        ["", "Rank, Band and Decision also use the simulated phone data" if pol["phone"] else "Rank, Band and Decision use the satellite score only"],
+        ["Simulated", "Farmer, Smartphone, Top-ups per month (RM): no farmer's phone data exists"],
+        ["Experimental", "This season: the mid-season score at day " + str(days)
+         + ("" if mon.get("live") else ", an archived example")],
+        [],
+        ["Seasons", "normal, missed (not planted) or weak crop, from satellite radar; blank = no season found"],
+        ["", f"Season windows starting before {pd.Timestamp(E4_SEAL_FROM):%d %b %Y} only (later seasons stay sealed)"],
+        ["", f"{month(next(w['start'] for w in windows if w['excluded']))} is left out of training"]
+        if any(w["excluded"] for w in windows) else [],
+    ]:
+        notes.append(line)
+    for sheet in (ws, ss):
+        sheet.freeze_panes = "B2"
+        for c in sheet[1]:
+            c.font = Font(bold=True)
+    for c in ("A1", "A4", "A10"):   # title, Policy, Columns
+        notes[c].font = Font(bold=True)
+    for sheet, widths in ((ws, [12, 12, 15, 8, 8, 10, 11, 8, 8, 22, 11, 12, 22]), (notes, [14, 90])):
+        for i, w in enumerate(widths):
+            sheet.column_dimensions[chr(65 + i)].width = w
+    buf = BytesIO()
+    wb.save(buf)
+    name = f"canopy-full-table-{datetime.now():%Y-%m-%d}.xlsx"
+    return Response(buf.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 # ---------- Second opinion (2026-11-19; was "Ask about this case", 2026-11-18) ----------

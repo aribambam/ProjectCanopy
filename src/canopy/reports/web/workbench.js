@@ -59,6 +59,7 @@ function wbTeardown(){
   document.body.classList.remove("wb-on");
   if (wbBuilt()) $root.innerHTML = "";
   $app = $root;
+  wb.kind = null; wb.sel = null;
 }
 
 /* ---------- the frame: map, rule strip, queue and main column ---------- */
