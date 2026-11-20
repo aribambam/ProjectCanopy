@@ -52,7 +52,8 @@ function phoneReasons(app, parts){
   if (noPhoneData(app)) return `<p>No smartphone, so no phone data is used.</p>`;
   const moving = parts.filter(x => !phoneTypical(x.v)).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)), top = moving.slice(0, 3);
   if (!top.length) return `<p>Every answer is about typical, so phone data barely moves this case.</p>`;
-  return `<div class="rsn">${top.map((x, i) => `<div data-ref="phone:${x.q.f}"><span class="ix">${i + 1}</span><span>${esc(plainReason(x.q, app))}</span>${phoneTag(x.v)}</div>`).join("")}</div>`;
+  return `<div class="rsn">${top.map((x, i) => `<div data-ref="phone:${x.q.f}"><span class="ix">${i + 1}</span><span>${esc(plainReason(x.q, app))}</span>${phoneTag(x.v)}</div>`).join("")}</div>
+    <p class="note">The ${top.length === 1 ? "largest effect" : `${top.length} largest effects`} in the full record below; under ±${(0.1 * phone.data.score_sd).toFixed(2)} counts as typical.</p>`;
 }
 
 /* 3. Quick checks: shown for the officer, not part of the score. */
@@ -98,23 +99,53 @@ async function drawTopups(c){
   s += `<rect x="${l}" y="${ly - 10}" width="12" height="10" rx="2" fill="var(--faint)"/><text x="${l + 18}" y="${ly}">top-ups that month</text>
     <rect x="${l + 160}" y="${ly - 10}" width="12" height="10" rx="2" fill="var(--accent)"/><text x="${l + 178}" y="${ly}">harvest month</text>
     <rect x="${l + 290}" y="${ly - 10}" width="14" height="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width=".5"/><text x="${l + 310}" y="${ly}">planting detected</text></svg>`;
-  el.innerHTML = `<div class="chart-wrap">${s}</div><p class="note">Simulated for ${esc(t.farmer_id)}.</p>`;
+  const months = t.months.map(m => `<div class="${m.harvest ? "hv" : ""}"><span class="sub">${monthYear(m.month + "-01")}</span><b class="num">RM${m.rm.toFixed(2)}</b><span class="sub">${m.n} top-up${m.n === 1 ? "" : "s"}</span></div>`).join("");
+  el.innerHTML = `<div class="chart-wrap">${s}</div><div class="fr-months">${months}</div>
+    <p class="note">Simulated for ${esc(t.farmer_id)}. Green edge = harvest month.</p>`;
 }
 
-/* The whole of Step 2. phonePart (app.js) is reused as the "All phone answers" fold. */
+/* 4. Full record (2026-11-20, sampler option C): every factor with its arithmetic, every month of top-ups, and the same
+ * table as a download (/api/plots/{name}/phone.xlsx). The Top reasons are the top rows of this table by size of push,
+ * so nothing is picked or worded by hand. SIMULATED. */
+function fullRecord(c, p, app, parts){
+  const D = phone.data, w = D.levels[PHONE_DECISION_LEVEL].weight_sd, S = applicantShares(), none = noPhoneData(app);
+  const maxV = Math.max(...parts.map(x => Math.abs(x.v)), 1e-9), total = parts.reduce((s, x) => s + x.v, 0);
+  const sg = v => `${v > 0.0005 ? "+" : v < -0.0005 ? "−" : ""}${Math.abs(v).toFixed(3)}`;
+  /* Ringgit to the sen here (the summary rounds), so the table matches the download. */
+  const exact = (q, v) => /_rm/.test(q.f) ? `RM${v.toFixed(2)}` : q.fmt(v);
+  const typ = q => { const t = D.typical[q.f]; if (!q.fmt) return `avg ${t.toFixed(2)}`;
+    return exact(q, D.telco.transform[q.f] === "log1p" ? Math.expm1(t) : t); };
+  const val = q => { if (q.fmt) return app[q.f] == null ? "No data" : exact(q, app[q.f]);
+    const a = answerText(q, app); return a === String(app[q.f]) ? a : `${a} (${app[q.f]})`; };
+  const bar = v => `<span class="fr-bar">${v ? `<i style="${v > 0 ? "left" : "right"}:50%;width:${Math.abs(v) / maxV * 50}%;background:var(${v > 0 ? "--up" : "--down"})"></i>` : ""}</span>`;
+  const rows = parts.map(({q, v}, i) => {
+    const head = i === 0 ? "Survey answers" : q.fmt && !parts[i - 1].q.fmt ? "Prepaid history, last 12 months" : "";
+    const wt = w[q.f] ?? 0;
+    return `${head ? `<tr class="fr-grp"><td colspan="7">${head}</td></tr>` : ""}<tr data-ref="phone:${q.f}"${wt === 0 ? ' class="fr-zero"' : ""}>
+      <td>${esc(q.q)}</td><td class="num">${esc(val(q))}</td><td class="num">${esc(typ(q))}</td>
+      <td class="num r">${q.fmt ? "" : `${Math.round((S[q.f][app[q.f]] || 0) * 100)}%`}</td><td class="num r">${wt.toFixed(3)}</td>
+      <td class="num r">${sg(v)}</td><td>${bar(v)}</td></tr>`; }).join("");
+  const moved = p.risk_rank - p.sat_rank;
+  return `<div class="fr-h"><h2>Full record <span class="sub">simulated</span></h2>
+      ${window.CANOPY_STATIC ? "" : `<a class="btn" href="/api/plots/${encodeURIComponent(c.plot)}/phone.xlsx" download>Download this case (.xlsx)</a>`}</div>
+    ${none ? `<p class="note">No smartphone, so no phone data is used: every push is 0.</p>` : ""}
+    <div class="tbl-wrap"><table class="fr-tbl"><thead><tr><th>Factor</th><th>Applicant</th><th>Typical</th><th class="r">Same answer</th><th class="r">Weight</th><th class="r">Push</th><th></th></tr></thead>
+      <tbody>${rows}<tr class="fr-tot"><td colspan="5">Phone data in total${phoneOn() ? ` · rank ${p.sat_rank} → ${p.risk_rank}${moved ? "" : " (same)"}` : ""}</td><td class="num r">${sg(total)}</td><td>${bar(Math.max(-maxV, Math.min(maxV, total)))}</td></tr></tbody></table></div>
+    <p class="note">Typical = the average applicant (answers coded 0, 1, 2…). Push = score spread × weight × (applicant − typical), in log-odds; + raises risk. Prepaid values are compared on a log scale. Weight 0: no signal found at this strength. <a href="#/how/${encodeURIComponent(c.plot)}/whatif">Try other answers</a></p>
+    <h3 class="fr-sub">Top-ups, month by month</h3>
+    <div id="topups"><p class="loading">Loading top-ups…</p></div>`;
+}
+
+/* The whole of Step 2. */
 function mobileStep(c, p, d, app, parts, scored){
   if (!scored) return `<section class="card"><p class="note">This block is held back, so it has no score for phone data to move.</p></section>
     ${phonePart(c, app, parts, scored)}`;
   if (!app) return `<section class="card"><p class="note">No mobile data for this block.</p></section>`;
-  const moving = parts.filter(x => !phoneTypical(x.v)).length;
   return `
     <section class="card step"><span class="n">1</span><div class="body"><h2>Phone score <span class="sub">simulated</span></h2>${phoneScoreCard(p, d, app)}</div></section>
     <section class="card step"><span class="n">2</span><div class="body"><h2>Top reasons</h2>${phoneReasons(app, parts)}</div></section>
     <section class="card step"><span class="n">3</span><div class="body"><h2>Quick checks</h2>${phoneChecks(app)}</div></section>
-    <details class="card fold" id="m-topups"><summary><span class="n">4</span><span class="fold-t"><h2>Top-up history</h2><span class="sub">simulated, month by month</span></span></summary><div class="body" id="topups">
-      <p class="loading">Loading top-ups…</p></div></details>
-    <details class="card fold"><summary><span class="n">5</span><span class="fold-t"><h2>All phone answers</h2><span class="sub">${noPhoneData(app) ? "not used: no smartphone" : `${moving} of ${parts.length} moved the score`}</span></span></summary><div class="body">
-      ${phonePart(c, app, parts, scored, true)}</div></details>`;
+    <section class="card step full-rec"><span class="n">4</span><div class="body">${fullRecord(c, p, app, parts)}</div></section>`;
 }
 
 /* Under Step 2: the outcome as a chain, styled like the Monitor chain. */

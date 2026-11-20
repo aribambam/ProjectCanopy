@@ -145,7 +145,7 @@ function askTarget(ref){
   if (ref === "rank") return document.querySelector(".ranks");
   if (ref.startsWith("season:")) return document.querySelector(`.seasons [data-season="${CSS.escape(ref)}"]`) || document.querySelector(`#radar [data-ref="${CSS.escape(ref)}"]`);
   if (ref.startsWith("window:")) return document.getElementById("radar");
-  if (ref.startsWith("phone:")) return document.querySelector(`.rsn [data-ref="${CSS.escape(ref)}"]`) || document.querySelector(`.ph-case [data-ref="${CSS.escape(ref)}"]`);
+  if (ref.startsWith("phone:")) return document.querySelector(`.rsn [data-ref="${CSS.escape(ref)}"]`) || document.querySelector(`.fr-tbl [data-ref="${CSS.escape(ref)}"]`) || document.querySelector(`.ph-case [data-ref="${CSS.escape(ref)}"]`);
   if (ref.startsWith("driver:")) return document.getElementById("wf");
   return null;
 }
@@ -218,8 +218,10 @@ function decideRows(name){
   return CALLS.map(([k, t]) => `<button type="button" class="sh-row sh-${k}" data-call="${k}" role="radio" aria-checked="${call === k}">
     <span class="sh-r" aria-hidden="true"></span><span class="sh-t">${t}</span><span class="sh-m">${CALL_MEANS[k]}</span></button>`).join("");
 }
-/* The case header shows the officer's own decision, "No decision" until one is made (not the score's). */
-const callPill = k => k ? `<span class="pill ${k === "visit" ? "visit" : k}">${CALL_DONE[k]}</span>` : `<span class="pill none">No decision</span>`;
+/* The case header shows the officer's own decision. Without one: blocks the score approves go through without an officer
+ * (they are not in the to-do list), so "Approved by score"; declined and held-back blocks wait, so "No decision". */
+const callPill = (k, d) => k ? `<span class="pill ${k === "visit" ? "visit" : k}">${CALL_DONE[k]}</span>`
+  : d === "approve" ? `<span class="pill approve">Approved by score</span>` : `<span class="pill none">No decision</span>`;
 function decideSection(c, p, d, app, parts, scored){
   askState.ctx = [c, p, d, app, parts, scored];
   return `<section class="card sheet" id="decide" aria-label="Officer decision">
@@ -237,7 +239,7 @@ function wireDecide(name){
     if (!b) return;
     setOfficerCall(name, officerCall(name) === b.dataset.call ? null : b.dataset.call);
     rows.innerHTML = decideRows(name);
-    const hp = document.getElementById("case-call"); if (hp) hp.innerHTML = callPill(officerCall(name));
+    const hp = document.getElementById("case-call"); if (hp) hp.innerHTML = callPill(officerCall(name), askState.ctx[2]);
     const slot = document.getElementById("ask-slot"), call = officerCall(name);
     slot.innerHTML = askSection(...askState.ctx, call);
     wireAsk();

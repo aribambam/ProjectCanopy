@@ -4,6 +4,7 @@
 
 const M2_GROUPS = [[.05, "--d5"], [.2, "--d4"], [.5, "--d3"], [.8, "--d2"], [1, "--d1"]];   /* same rank groups as the 3D view */
 const M2_NONE = "#5C5C66";
+const M2_HELD = "#E3A93B";   /* held back (2026-11-20): amber, apart from the purple risk ramp; it needs a person, like a field visit */
 const M2_RADIUS = {"--d1":3, "--d2":3.5, "--d3":4, "--d4":5, "--d5":6.5};   /* riskier blocks are larger as well as brighter */
 const M2_NEIGHBOURS = 3, M2_NEAR_KM = 3;   /* blocks are about 1 km apart; 3 nearest within 3 km */
 const M2_PLOTS_FROM_ZOOM = 12.5;           /* closer than this, plots are far enough from their block to see */
@@ -57,7 +58,7 @@ function buildMap2D(el){
         : {radius:3, color:"#5C5C66", weight:1, fillOpacity:0, opacity:.7};
     }
     const declined = row && decisionFor(row) === "decline", g = m2Group(bp.rank, n);
-    return g == null ? {radius:4, color:"#C9C9D0", weight:1.5, fillOpacity:0, opacity:.9}
+    return g == null ? {radius:4.5, fillColor:M2_HELD, fillOpacity:1, color:"#111114", weight:1, opacity:1}
       : {radius:M2_RADIUS[g] + (declined ? 1 : 0), fillColor:m2Colour(bp.rank, n), fillOpacity:1,
          color: declined ? "#FFFFFF" : "#111114", weight: declined ? 2 : 1, opacity:1};
   };

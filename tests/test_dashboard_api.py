@@ -358,3 +358,42 @@ def test_book_xlsx_has_three_sheets_and_the_dashboard_decision(approval, phone):
 
 def test_book_xlsx_rejects_an_impossible_policy():
     assert client.get("/api/book.xlsx?approval=0.2").status_code == 422
+
+
+def test_phone_xlsx_shows_every_factor_and_its_arithmetic():
+    """Step 2's Full record download (2026-11-20): every phone factor, each push = score spread x weight x
+    (applicant - typical) on the transformed scale, a total that is their sum, and the top-ups sheet."""
+    import io
+
+    from openpyxl import load_workbook
+
+    from canopy.reports.api import PHONE_LABELS, mobile, phone_factor_rows
+    M = mobile()
+    name = next(n for n, a in M["applicants"].items() if a.get("smartphone") == 1)
+    r = client.get(f"/api/plots/{name}/phone.xlsx")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.openxmlformats")
+    wb = load_workbook(io.BytesIO(r.content))
+    assert wb.sheetnames == ["Factors", "Top-ups", "Notes"]
+    rows = list(wb["Factors"].iter_rows(min_row=2, values_only=True))
+    factors, total = rows[:-1], rows[-1]
+    assert len(factors) == len(PHONE_LABELS) and total[0] == "Phone data in total"
+    assert total[7] == pytest.approx(sum(f[7] for f in factors), abs=1e-3)
+    rows_, _ = phone_factor_rows(name)
+    w, typ, sd, tr = M["levels"]["mid"]["weight_sd"], M["typical"], M["score_sd"], M["telco"]["transform"]
+    for f, row in zip(PHONE_LABELS, rows_):
+        x = M["applicants"][name].get(f)
+        if x is None:
+            assert row["push"] == 0
+            continue
+        xt = math.log1p(max(0, x)) if tr.get(f) == "log1p" else min(x, 3) if tr.get(f) == "cap3" else x
+        assert row["push"] == pytest.approx(sd * (w.get(f) or 0) * (xt - typ[f]))
+
+
+def test_phone_xlsx_no_smartphone_pushes_nothing_and_unknown_block_is_404():
+    from canopy.reports.api import mobile, phone_factor_rows
+    M = mobile()
+    none = next((n for n, a in M["applicants"].items() if a.get("smartphone") != 1), None)
+    if none and M.get("no_smartphone") == "no_push":
+        rows, info = phone_factor_rows(none)
+        assert info["no_push"] and all(r["push"] == 0 for r in rows)
+    assert client.get("/api/plots/not_a_block/phone.xlsx").status_code == 404

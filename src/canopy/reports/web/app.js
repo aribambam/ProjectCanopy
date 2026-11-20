@@ -178,7 +178,13 @@ function rankColour(rank, n){
 /* ---------- router ---------- */
 let maps = [];   /* maps inside a case or page; the Portfolio's big map is kept separately (wb.hero) */
 let routeTok = 0;
-function clearMaps(){ maps.forEach(m => m.remove()); maps = []; if (typeof draw !== "undefined") draw = null; }
+/* Leaflet finishes a zoom animation on a timer; if the lender has already left the case, the map is gone by then and
+ * Leaflet throws. Skip that last step for a removed map (2026-11-20). */
+if (typeof L !== "undefined"){
+  const zoomEnd = L.Map.prototype._onZoomTransitionEnd;
+  L.Map.prototype._onZoomTransitionEnd = function(){ if (this._mapPane) zoomEnd.call(this); };
+}
+function clearMaps(){ maps.forEach(m => { m.stop(); m.remove(); }); maps = []; if (typeof draw !== "undefined") draw = null; }
 function setNav(view){
   document.querySelectorAll(".tabs a").forEach(a => a.dataset.view === view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
 }
@@ -436,7 +442,7 @@ async function renderCase(name){
   $app.innerHTML = `
     <div class="case-head">
       <div class="intro">
-        <h1>Block <span class="mono">${esc(c.plot)}</span> ${mon ? actionPill(actionFor(pp)) : `<span id="case-call">${callPill(officerCall(name))}</span>`}</h1>
+        <h1>Block <span class="mono">${esc(c.plot)}</span> ${mon ? actionPill(actionFor(pp)) : `<span id="case-call">${callPill(officerCall(name), d)}</span>`}</h1>
       </div>
       <div class="case-act"><a class="btn" href="#/" title="Close (Esc)">✕ Close</a></div>
     </div>
@@ -487,8 +493,7 @@ async function renderCase(name){
   document.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => {
     setCaseStep(+b.dataset.step); document.querySelector(`.stepper [data-step="${caseStep.n}"]`).focus({preventScroll:true}); }));
   if (!mon) wireDecide(name);
-  const tu = document.getElementById("m-topups");
-  if (tu) tu.addEventListener("toggle", () => drawTopups(c), {once:true});
+  if (document.getElementById("topups")) drawTopups(c);
   document.querySelectorAll("[data-jump]").forEach(b => b.addEventListener("click", () => document.getElementById(b.dataset.jump).scrollIntoView({behavior:"smooth"})));
   const caseMap = drawCaseMap(c);
   drawRadar(c);

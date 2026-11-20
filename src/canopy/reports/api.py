@@ -753,6 +753,109 @@ def topups(name: str):
                         "harvest": bool(r.harvest_month)} for r in rows.itertuples()]}
 
 
+# ---------- One case's phone record as a spreadsheet (2026-11-20) ----------
+# The Full record on Step 2 of a case, for the officer's file: every factor, its weight, the typical applicant and its
+# push on the score, then every month of top-ups. Same arithmetic as the page (web/phone.js phonePartsFor): push =
+# score spread x weight x (applicant - typical), in log-odds, prepaid values on their transformed (log) scale; a
+# missing value or an applicant with no smartphone pushes 0. The labels repeat web/phone.js PHONE_Q / TELCO_Q. SIMULATED.
+PHONE_DECISION_LEVEL = "mid"
+PHONE_LABELS = {
+    "smartphone": ("Phone", ["No smartphone", "Smartphone"]),
+    "phone_use_frequency": ("Uses the phone", ["Never", "< Monthly", "Monthly", "Weekly", "Daily"]),
+    "phone_activity_breadth": ("Things done on it (of 8)", None),
+    "data_topup_frequency": ("Buys mobile data", ["Never", "< Monthly", "Monthly", "Weekly", "Daily"]),
+    "mobile_money_account": ("Mobile money", ["No", "Has an account"]),
+    "digital_payment": ("Digital payments, past year", ["None", "Made or received"]),
+    "sim_tenure_months": ("SIM in use for (months)", None), "topup_value_rm_month": ("Top-up spend a month (RM)", None),
+    "topups_per_month": ("Top-ups a month", None), "topup_median_rm": ("Usual top-up (RM)", None),
+    "harvest_topup_ratio": ("Top-ups after harvest (x the months before)", None),
+    "peak_month_topup_rm": ("Highest month (RM)", None), "low_balance_days_90d": ("Low-balance days, last 90", None),
+    "days_since_last_topup": ("Since the last top-up (days)", None),
+}
+
+
+def phone_factor_rows(name: str) -> tuple[list[dict], dict]:
+    """Every phone factor for one block's current applicant, with the arithmetic behind its push."""
+    M = mobile()
+    a = (M.get("applicants") or {}).get(name)
+    if not a:
+        raise HTTPException(404, f"No applicant for {name}.")
+    w, typ, sd = M["levels"][PHONE_DECISION_LEVEL]["weight_sd"], M["typical"], M["score_sd"]
+    tr = M["telco"]["transform"]
+    survey, telco = [f for f in PHONE_LABELS if f not in tr], [f for f in PHONE_LABELS if f in tr]
+    no_push = M.get("no_smartphone") == "no_push" and a.get("smartphone") != 1
+    people = list(M["applicants"].values())
+    rows = []
+    for f in survey + telco:
+        label, opts = PHONE_LABELS[f]
+        x, wt = a.get(f), w.get(f) or 0.0
+        if f in tr:
+            xt = None if x is None else np.log1p(max(0.0, x)) if tr[f] == "log1p" else min(x, 3.0) if tr[f] == "cap3" else x
+            typical = float(np.expm1(typ[f])) if tr[f] == "log1p" else float(typ[f])
+            share = None
+        else:
+            xt, typical = x, float(typ[f])
+            has = [p[f] for p in people if p.get(f) is not None]
+            share = sum(v == x for v in has) / len(has) if has else None
+        push = 0.0 if (no_push or xt is None) else float(sd * wt * (xt - typ[f]))
+        rows.append({"factor": label, "source": "Prepaid history, last 12 months" if f in tr else "Survey (Findex 2024 shares)",
+                     "value": x, "meaning": opts[int(x)] if opts and x is not None else None, "typical": typical,
+                     "share": share, "weight": float(wt), "push": push})
+    return rows, {"farmer": a.get("farmer_id"), "score_sd": sd, "no_push": no_push, "total": sum(r["push"] for r in rows)}
+
+
+@app.get("/api/plots/{name}/phone.xlsx")
+def phone_xlsx(name: str):
+    from io import BytesIO
+
+    from fastapi.responses import Response
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+
+    rows, info = phone_factor_rows(name)
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Factors"
+    ws.append(["Factor", "Source", "Applicant", "Meaning", "Typical", "Same answer", "Weight", "Push (log-odds)"])
+    for r in rows:
+        ws.append([r["factor"], r["source"], r["value"], r["meaning"], round(r["typical"], 4),
+                   None if r["share"] is None else round(r["share"], 4), round(r["weight"], 4), round(r["push"], 4)])
+    ws.append(["Phone data in total", None, None, None, None, None, None, round(info["total"], 4)])
+    ws.cell(ws.max_row, 1).font = ws.cell(ws.max_row, 8).font = Font(bold=True)
+    tu = wb.create_sheet("Top-ups")
+    tu.append(["Month", "Top-ups", "RM", "Harvest month"])
+    try:
+        for m in topups(name)["months"]:
+            tu.append([m["month"], m["n"], m["rm"], "yes" if m["harvest"] else ""])
+    except HTTPException:
+        tu.append(["No top-up history"])
+    notes = wb.create_sheet("Notes")
+    for line in (
+        [f"Project Canopy: phone record for {name}"],
+        ["Made", datetime.now().strftime("%d %b %Y %H:%M")],
+        ["Applicant", f"{info['farmer']} (simulated: no farmer's phone data exists)"],
+        [],
+        ["Push", "score spread x weight x (applicant - typical), in log-odds; + raises risk"],
+        ["Score spread", f"{info['score_sd']} (spread of the served satellite score's log-odds)"],
+        ["Typical", "the average applicant; answers coded 0, 1, 2... as in Meaning"],
+        ["Prepaid values", "compared on a log scale (top-ups after harvest capped at 3x)"],
+        ["Weight 0", "the model found no signal in that factor at this strength"],
+        ["Same answer", "share of current applicants who gave the same answer"],
+        ["No smartphone", "phone data not used: every push is 0" if info["no_push"] else "not applicable"],
+        ["Top reasons", "on the case page: the largest 3 pushes, ignoring those under 0.1 x score spread"],
+    ):
+        notes.append(line)
+    for sheet in (ws, tu, notes):
+        sheet.cell(1, 1).font = Font(bold=True)
+        for col in sheet.columns:
+            sheet.column_dimensions[col[0].column_letter].width = min(48, max(10, max(len(str(c.value or "")) for c in col) + 2))
+    ws.freeze_panes = "B2"
+    buf = BytesIO()
+    wb.save(buf)
+    return Response(buf.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="canopy-{name}-phone.xlsx"'})
+
+
 # ---------- Insights for the Policy admin (2026-11-19) ----------
 # The figures that don't depend on the decline policy: season results by season (2021-2025 only: 2026 stays sealed,
 # E4), a 3 x 3 grid of areas over the plain, each block's repeat bad seasons, field area, the illustrative loan terms

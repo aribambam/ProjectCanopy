@@ -4115,3 +4115,23 @@ Code only; no data or model change. Before UAT, from the student's review of the
   planting) and the simulated-data line under the block table (the label stays on Step 2, Options and the brief).
 - **Moved:** Field scores into Step 1 as fold 6, for scored blocks only (held-back blocks showed only "Not scored").
 - Tests: 118 passed.
+
+## 20 Nov 2026: Dashboard: full phone record on Step 2, held-back colour, approvals by score
+Code only; no data or model change.
+- **Mobile analytics · Full record** (sampler option C, chosen by the student for rigour): every one of the 14 simulated
+  phone factors with the applicant's value, the typical applicant, the share with the same answer, the weight and the
+  exact push (score spread × weight × (applicant − typical), log-odds), factors with weight 0 greyed rather than hidden,
+  the total and the rank it moves; then every month of simulated top-ups. Replaces the "Top-up history" and "All phone
+  answers" folds. `GET /api/plots/{name}/phone.xlsx` gives the same table for the officer's file (Factors, Top-ups,
+  Notes); not in the static copy. Page and download totals matched on four blocks; tests check each push against the
+  formula. Top reasons are the largest three pushes of that table, with the rule stated under them; no wording is
+  chosen per case.
+- Finding made visible by the table: 4 of the 14 factors carry weight 0 at the decision strength (smartphone, top-ups a
+  month, top-ups after harvest, days since the last top-up); one factor can dominate a case (mada_0009: low-balance
+  days +0.611 of +0.633).
+- **Approvals:** blocks the score approves are not in the to-do list, so with no officer decision the case header reads
+  "Approved by score"; declined and held-back blocks read "No decision" until signed. The officer can still override.
+- **Side map:** held-back blocks are filled amber (2D and 3D), apart from the purple risk ramp.
+- **Map error fixed:** Leaflet threw "_leaflet_pos" when a case was left mid-zoom; the zoom-end step is now skipped for a
+  removed map (0 errors in 20 rapid switches, was 3).
+- Tests: 120 passed.

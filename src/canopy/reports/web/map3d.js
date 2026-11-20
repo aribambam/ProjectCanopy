@@ -37,7 +37,7 @@ function styled(fc, kind, n){
     const q = f.properties.rank != null ? f.properties.rank / n : null;
     const g = q == null ? null : RISK_GROUPS.find(([cut]) => q <= cut);
     return {...f, properties:{...f.properties,
-      c: g ? css.getPropertyValue(g[1]).trim() : "#C9C9D0",
+      c: g ? css.getPropertyValue(g[1]).trim() : M2_HELD,   /* held back: the same amber as the 2D map */
       h: (g ? g[2] : .03) * MAX_HEIGHT[kind]}};
   })};
 }

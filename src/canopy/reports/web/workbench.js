@@ -200,10 +200,10 @@ function wbLegend(){
     return;
   }
   if (wb.view === "3d"){
-    el.innerHTML = `<span>${ramp("r")}risk</span><span>taller = riskier</span><span><i style="background:#C9C9D0"></i>held back</span>`;
+    el.innerHTML = `<span>${ramp("r")}risk</span><span>taller = riskier</span><span><i style="background:${M2_HELD}"></i>held back</span>`;
     return;
   }
-  el.innerHTML = `<span>${ramp("d")}risk</span><span><i class="ringed"></i>declined</span><span><i class="hollow"></i>held back</span>`;
+  el.innerHTML = `<span>${ramp("d")}risk</span><span><i class="ringed"></i>declined</span><span><i style="background:${M2_HELD}"></i>held back</span>`;
 }
 
 /* The decline rule or the phone switch changed: everything that ranks, colours or decides follows. */
