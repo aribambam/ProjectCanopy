@@ -1,5 +1,6 @@
-/* Second opinion (2026-11-19; replaced "Ask about this case", which read as too vague). One section under the step
- * buttons. When the decision holds up it says so in one quiet line; when something on the page deserves a second look
+/* Second opinion (2026-11-19; replaced "Ask about this case", which read as too vague). Since 2026-11-20 the officer
+ * decides first (Approve, Decline or Field visit, at the end of Step 2) and the second opinion then answers that call,
+ * so the AI never speaks before the officer has looked at the evidence. It compares the call with the score's own. When the decision holds up it says so, with the reason; when something on the page deserves a second look
  * (a decision that rests on simulated phone data, a close call, a recent bad season under an approval, a decline with a
  * clean record) it says so in one sentence, with up to three evidence chips that take the officer to the evidence and
  * highlight it, one thing to check, and what it couldn't see. It never recommends a different decision.
@@ -7,15 +8,15 @@
  * Built from the case facts the page already shows (askFacts). With an Anthropic API key on the server, POST /api/ask
  * has Claude write it from those same facts (labelled AI); without one, fixed rules over the data write it (Sample). */
 
-const askState = {plot:null, facts:null, op:null, why:false, mode:"sample", lit:null};
+const askState = {plot:null, facts:null, op:null, mode:"sample", lit:null};
 
 /* Everything the answers may use: only what the officer can see on this case. */
-function askFacts(c, p, d, app, parts, scored){
+function askFacts(c, p, d, app, parts, scored, call){
   const n = state.portfolio.n_scored, nd = nDeclined(), on = phoneOn() && scored && !!app;
   const top = scored ? [...c.contributions].filter(s => !isConstant(c, s.feature)).sort((a, b) => Math.abs(b.logodds) - Math.abs(a.logodds)).slice(0, 3) : [];
   const moving = on && !noPhoneData(app) ? parts.filter(x => !phoneTypical(x.v)).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 3) : [];
   return {
-    plot:c.plot, decision:d, scored, n, declined:nd,
+    plot:c.plot, decision: call === "visit" ? "field visit" : call, score_decision: scored ? d : "held back", scored, n, declined:nd,
     sat_rank: scored ? p.sat_rank : null, final_rank: scored ? (on ? p.risk_rank : p.sat_rank) : null,
     phone_used:on, no_smartphone: !!(app && noPhoneData(app)), held_reason: scored ? null : (p.route_reasons || null),
     seasons: c.history.map(h => ({ref:`season:${h.window_start}`, from:h.window_start, to:h.window_end,
@@ -34,31 +35,48 @@ function askFacts(c, p, d, app, parts, scored){
 /* ---------- Sample: fixed rules over the facts ---------- */
 const askCite = (ref, label) => ({ref, label});
 const seasonName = s => `${monthYear(s.from)} season`;
-function opinionSample(F){
+function scoreOpinion(F){
   const counted = F.seasons.filter(s => s.outcome !== "excluded"), bad = counted.filter(s => s.outcome === "bad"), last = counted[counted.length - 1];
   const drv = F.drivers[0], drvCite = drv ? [askCite(drv.ref, drv.label)] : [], win = drv ? drv.label.replace(/^Radar, /, "") : "";
   if (!F.scored) return heldOpinion(F, counted);
   const nd = F.declined, sat = F.sat_rank, fin = F.final_rank, inZone = fin <= nd, satZone = sat <= nd;
   const rank = askCite("rank", `Rank ${sat} → ${fin}`), near = Math.max(5, Math.round(F.n * 0.02));
   if (F.phone_used && !F.no_smartphone && inZone !== satZone) return {agrees:false,
-    say:`${F.decision === "approve" ? "Approval" : "Decline"} rests on phone data: satellite alone would ${satZone ? "decline" : "approve"} at rank ${sat}.`,
+    say:`${F.score_decision === "approve" ? "Approval" : "Decline"} rests on phone data: satellite alone would ${satZone ? "decline" : "approve"} at rank ${sat}.`,
     cites:[rank, ...F.phone_reasons.slice(0, 1).map(x => askCite(x.ref, x.label)), ...drvCite].slice(0, 3),
     check: drv ? `Phone data is simulated; look at ${win} on the radar too.` : "Phone data is simulated; weigh it with the season record."};
   if (Math.abs(fin - nd) <= near) return {agrees:false,
     say:`Close call: rank ${fin} is ${Math.abs(fin - nd) || "right on"}${fin === nd ? "" : ` place${Math.abs(fin - nd) === 1 ? "" : "s"} ${inZone ? "inside" : "outside"}`} the decline line (riskiest ${nd}).`,
     cites:[rank, ...drvCite], check: drv ? `Look at ${win} on the radar.` : "Look at the season record."};
-  if (F.decision === "approve" && last && last.outcome === "bad") return {agrees:false,
+  if (F.score_decision === "approve" && last && last.outcome === "bad") return {agrees:false,
     say:`Approved, but the latest season (${monthYear(last.from)}) was ${last.why.join(", ") || "bad"}.`,
     cites:[askCite(last.ref, `${seasonName(last)}: bad`), rank], check:"Ask the farmer what happened that season."};
-  if (F.decision === "decline" && !bad.length) return {agrees:false,
+  if (F.score_decision === "decline" && !bad.length) return {agrees:false,
     say:`Declined with no bad season on record; the risk comes from ${drv ? drv.label : "the radar pattern"}.`,
     cites:[...drvCite, rank], check: drv ? `Look at the ${win} photos in Step 1.` : "Look at the monthly photos in Step 1."};
   return {agrees:true,
-    say: F.decision === "decline"
+    say: F.score_decision === "decline"
       ? `Decline is consistent: ${bad.length} bad season${bad.length === 1 ? "" : "s"} in ${counted.length}${drv ? `, and ${drv.label} raises risk most` : ""}.`
       : `Approval is consistent: ${counted.length - bad.length} of ${counted.length} seasons normal, and rank ${fin} is ${fin - nd} places clear of the decline line.`,
-    cites: F.decision === "decline" ? [...bad.slice(-2).map(s => askCite(s.ref, `${seasonName(s)}: bad`)), ...drvCite].slice(0, 3) : [rank, ...(last ? [askCite(last.ref, `${seasonName(last)}: normal`)] : [])],
+    cites: F.score_decision === "decline" ? [...bad.slice(-2).map(s => askCite(s.ref, `${seasonName(s)}: bad`)), ...drvCite].slice(0, 3) : [rank, ...(last ? [askCite(last.ref, `${seasonName(last)}: normal`)] : [])],
     check:""};
+}
+
+/* The officer's call against the score's. Same call: the opinion on the score stands. A different call: say where the
+ * score sits and keep any point that supports the officer. Field visit on a scored block: fair when something deserves a
+ * look; otherwise say the record looks clear. Held back: a visit agrees; any other call gets the concrete next step. */
+function opinionSample(F){
+  const O = scoreOpinion(F), call = F.decision, model = F.score_decision;
+  if (!F.scored) return {...O, agrees: call === "field visit"};
+  if (call === model) return O;
+  if (call === "field visit") return O.agrees
+    ? {agrees:false, head:"Visit may not be needed", say:`The record supports the score's ${model === "approve" ? "approval" : "decline"}, so a visit may not add much.`,
+       cites:O.cites, check:"If you still visit, note why in the case notes."}
+    : {...O, agrees:true};
+  const fin = F.final_rank, nd = F.declined;
+  return {agrees:false, head:"Differs from the score",
+    say:`The score would ${model} this block: rank ${fin} is ${fin <= nd ? "inside" : "outside"} the decline line (riskiest ${nd}).${O.agrees ? "" : ` ${O.say}`}`,
+    cites:O.cites, check:"Write your reason in the case notes."};
 }
 
 /* Held back: a concrete next step from the plot's record and what is known about the applicant. */
@@ -82,10 +100,10 @@ function heldOpinion(F, counted){
 }
 
 /* ---------- the section ---------- */
-function askSection(c, p, d, app, parts, scored){
-  if (!aiOn()) return "";   /* switched off in Options */
-  const F = askFacts(c, p, d, app, parts, scored), key = JSON.stringify(F);
-  if (askState.key !== key){ askState.key = key; askState.plot = c.plot; askState.why = false; askState.lit = null; askState.mode = "sample"; askState.op = opinionSample(F); }
+function askSection(c, p, d, app, parts, scored, call){
+  if (!aiOn() || !call) return "";   /* switched off in Options, or no call yet */
+  const F = askFacts(c, p, d, app, parts, scored, call), key = JSON.stringify(F);
+  if (askState.key !== key){ askState.key = key; askState.plot = c.plot; askState.lit = null; askState.mode = "sample"; askState.op = opinionSample(F); }
   askState.facts = F;
   return `<section class="ask" id="ask" aria-label="Second opinion">${askInner()}</section>`;
 }
@@ -94,13 +112,13 @@ const ASK_SPARK = `<svg class="ask-spark" viewBox="0 0 16 16" width="15" height=
 const askBadge = () => `${ASK_SPARK}<span class="ask-badge">${askState.mode === "ai" ? "AI" : "Sample"}</span>`;
 const askCites = list => list.length ? `<div class="ask-cites">${list.map((x, i) =>
   `<button type="button" class="ask-cite" data-cite="${esc(x.ref)}" aria-pressed="${askState.lit === x.ref}"><i>${i + 1}</i>${esc(x.label)}</button>`).join("")}</div>` : "";
+/* One layout for every case (2026-11-20): the verdict sits on the right of the heading, the reasoning always shows.
+ * Officers who don't want it switch it off in Options. */
 function askInner(){
-  const O = askState.op;
-  if (O.agrees) return `<div class="ask-h">${askBadge()}<span>Second opinion</span>
-      <span class="ask-ok"><b>✓</b> Agrees with the decision</span><button type="button" class="ask-why" data-why aria-expanded="${askState.why}">${askState.why ? "Hide" : "Why"}</button>
-</div>
-    ${askState.why ? `<div class="ask-a"><p>${esc(O.say)}</p>${askCites(O.cites)}</div>` : ""}`;
-  return `<div class="ask-h">${askBadge()}<span>Second opinion · ${O.head || "One thing to check"}</span></div>
+  const O = askState.op, ok = O.agrees === true;
+  const verdict = ok ? `<span class="ask-v ok"><b aria-hidden="true">✓</b> Agrees with you</span>`
+    : `<span class="ask-v look">${esc(O.head || "One thing to check")}</span>`;
+  return `<div class="ask-h">${askBadge()}<span>Second opinion</span>${verdict}</div>
     <div class="ask-a"><p>${esc(O.say)}</p>${askCites(O.cites)}
       ${O.check ? `<span class="ask-check"><b>Check:</b> ${esc(O.check)}</span>` : ""}</div>`;
 }
@@ -116,7 +134,7 @@ async function askLive(){
     const j = await r.json();
     if (askState.key !== key || j.plot !== askState.facts.plot || typeof j.say !== "string") return;
     const F = askState.facts, refs = new Set(["rank", ...F.seasons.map(s => s.ref), ...F.drivers.map(x => x.ref), ...F.phone_reasons.map(x => x.ref)]);
-    askState.op = {agrees: F.scored ? !!j.agrees : null, head: F.scored ? "" : "Needs a person", say:j.say, check:j.check || "",
+    askState.op = {agrees:!!j.agrees, head: F.scored ? "" : "Needs a person", say:j.say, check:j.check || "",
       cites:(j.cites || []).filter(c => refs.has(c.ref)).slice(0, 3)};
     askState.mode = "ai"; askRedraw();
   } catch(e){ /* no key or offline: keep the sample */ }
@@ -141,8 +159,8 @@ function askShow(ref){
   askState.lit = ref; askRedraw();
   const t = askTarget(ref);
   if (!t) return;
-  const pane = t.closest(".step-pane");
-  if (pane) setCaseStep(+pane.dataset.pane);
+  const pane = t.closest(".step-pane"), from = caseStep.n, away = !!pane && +pane.dataset.pane !== from;
+  if (away){ setCaseStep(+pane.dataset.pane); askBack(from); }
   const fold = t.closest("details"); if (fold) fold.open = true;
   if (ref.startsWith("window:")){
     const [a, b] = ref.slice(7).split("_"), svg = t.querySelector("svg");
@@ -152,15 +170,78 @@ function askShow(ref){
   } else t.classList.add("ask-lit");
   t.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"center"});
   clearTimeout(askState.fade);
+  if (away || document.getElementById("ask-back")) return;   /* visiting another step: the highlight stays until the officer goes back */
   askState.fade = setTimeout(() => { if (askState.lit === ref){ askClearLit(); askState.lit = null; askRedraw(); } }, 4000);
+}
+/* Evidence on the other step: a floating "Back to your decision" takes the officer back to the second opinion. */
+function askBack(step){
+  if (document.getElementById("ask-back")) return;
+  const b = document.createElement("button");
+  b.type = "button"; b.id = "ask-back"; b.className = "ask-back"; b.dataset.to = step;
+  b.innerHTML = `${ASK_SPARK}Back to your decision`;
+  b.addEventListener("click", () => {
+    askClearLit(); askState.lit = null; b.remove(); setCaseStep(step); askRedraw();
+    const a = document.getElementById("ask");
+    if (a) a.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"center"});
+  });
+  $app.appendChild(b);
 }
 function wireAsk(){
   const el = document.getElementById("ask");
   if (!el) return;
   el.addEventListener("click", e => {
-    const w = e.target.closest("[data-why]"), c = e.target.closest("[data-cite]");
-    if (w){ askState.why = !askState.why; askClearLit(); askState.lit = null; askRedraw(); }
-    else if (c) askShow(c.dataset.cite);
+    const c = e.target.closest("[data-cite]");
+    if (c) askShow(c.dataset.cite);
   });
   askLive();
+}
+
+/* ---------- the officer's decision (2026-11-20) ---------- */
+/* Kept in this browser only, like "reviewed"; a call also marks the block reviewed. Nothing is sent to the farmer. */
+const CALL_KEY = "canopy.officerCall";
+const CALLS = [["approve", "Approve"], ["decline", "Decline"], ["visit", "Field visit"]];
+const CALL_MEANS = {approve:"lend this season", decline:"no loan this season", visit:"decide after a site check"};
+const CALL_DONE = {approve:"Approved", decline:"Declined", visit:"Field visit"};
+/* Stored as {k, at}; an older plain string still reads as the call, with no date. */
+function officerCalls(){ try { return JSON.parse(localStorage.getItem(CALL_KEY)) || {}; } catch(e){ return {}; } }
+const officerEntry = name => { const v = officerCalls()[name]; return !v ? null : typeof v === "string" ? {k:v, at:null} : v; };
+const officerCall = name => (officerEntry(name) || {}).k || null;
+function setOfficerCall(name, v){
+  const m = officerCalls(); v ? m[name] = {k:v, at:new Date().toISOString().slice(0, 10)} : delete m[name];
+  try { localStorage.setItem(CALL_KEY, JSON.stringify(m)); } catch(e){}
+  setReviewed(name, !!v);
+}
+/* The sign-off sheet (2026-11-20, sampler option C): reads like a credit memo. The officer picks a row, the second
+ * opinion answers it, and the case notes sit on the same sheet. Replaced the "Officer" section. */
+function decideRows(name){
+  const call = officerCall(name);
+  return CALLS.map(([k, t]) => `<button type="button" class="sh-row sh-${k}" data-call="${k}" role="radio" aria-checked="${call === k}">
+    <span class="sh-r" aria-hidden="true"></span><span class="sh-t">${t}</span><span class="sh-m">${CALL_MEANS[k]}</span></button>`).join("");
+}
+/* The case header shows the officer's own decision, "No decision" until one is made (not the score's). */
+const callPill = k => k ? `<span class="pill ${k === "visit" ? "visit" : k}">${CALL_DONE[k]}</span>` : `<span class="pill none">No decision</span>`;
+function decideSection(c, p, d, app, parts, scored){
+  askState.ctx = [c, p, d, app, parts, scored];
+  return `<section class="card sheet" id="decide" aria-label="Officer decision">
+    <h2>Officer decision</h2>
+    <div class="sh-rows" id="decide-rows" role="radiogroup" aria-label="Your decision">${decideRows(c.plot)}</div>
+    <div id="ask-slot">${askSection(c, p, d, app, parts, scored, officerCall(c.plot))}</div>
+    <div class="sh-notes"><h3>Case notes</h3><div id="notes"><p class="loading">Loading notes…</p></div></div>
+  </section>`;
+}
+function wireDecide(name){
+  const rows = document.getElementById("decide-rows");
+  if (!rows) return;
+  rows.addEventListener("click", e => {
+    const b = e.target.closest("[data-call]");
+    if (!b) return;
+    setOfficerCall(name, officerCall(name) === b.dataset.call ? null : b.dataset.call);
+    rows.innerHTML = decideRows(name);
+    const hp = document.getElementById("case-call"); if (hp) hp.innerHTML = callPill(officerCall(name));
+    const slot = document.getElementById("ask-slot"), call = officerCall(name);
+    slot.innerHTML = askSection(...askState.ctx, call);
+    wireAsk();
+    if (call && slot.firstElementChild) slot.firstElementChild.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"nearest"});
+  });
+  wireAsk();
 }

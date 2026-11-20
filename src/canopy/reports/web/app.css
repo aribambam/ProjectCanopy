@@ -114,6 +114,10 @@ tbody tr:hover td{background:var(--sunk)}
 .pill.approve{background:var(--accent-soft); color:var(--accent)}
 .pill.decline{background:color-mix(in srgb, var(--bad) 18%, transparent); color:var(--bad)}
 .pill.review{background:var(--sunk); color:var(--soft); border:1px dashed var(--faint)}
+.pill.none{background:var(--sunk); color:var(--soft)}
+.pill.visit{background:#F2C94C2E; color:#9A6400}
+:root[data-theme="dark"] .pill.visit{color:#F2C94C}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .pill.visit{color:#F2C94C} }
 .swatch{display:inline-block; width:10px; height:10px; border-radius:50%}
 .dir-up{color:var(--up)} .dir-down{color:var(--down)}
 
@@ -606,9 +610,7 @@ body.wb-on .foot{max-width:1480px}
 /* the two phases of a loan (layout A, 2026-11-06) */
 .wb-ctl[hidden]{display:none}
 .mon-rows3{grid-template-columns:repeat(4,minmax(0,1fr))}
-.part3 .answers{grid-template-columns:repeat(3,minmax(0,1fr))}
-.part3{display:flex; flex-direction:column; gap:10px}
-@media (max-width:760px){ .mon-rows3, .part3 .answers{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:760px){ .mon-rows3{grid-template-columns:minmax(0,1fr)} }
 
 /* How it's built, step 9: the loan timeline */
 .loan-time{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:12px 0 10px}
@@ -742,7 +744,7 @@ body:not([data-role="admin"]) .hdr-phase, body:not(.wb-on) .hdr-phase{display:no
 /* The AI's section looks like nothing else on the page: a cool blue tint, a blue-to-teal edge and a spark, so it is
  * never mistaken for the record. */
 .ask{--ai:#3F6FB0; --ai2:#2E8C86; --ai-soft:#3F6FB012; --ai-line:#3F6FB04D; --ai-bg:#F2F6FC; --hl:#F2C94C66;
-  background:linear-gradient(var(--ai-bg), var(--ai-bg)) padding-box, linear-gradient(115deg, var(--ai), var(--ai2)) border-box;
+  background:linear-gradient(115deg, var(--ai-soft), color-mix(in srgb, var(--ai2) 8%, transparent)) padding-box, linear-gradient(var(--ai-bg), var(--ai-bg)) padding-box, linear-gradient(115deg, var(--ai), var(--ai2)) border-box;
   border:1.5px solid transparent; border-radius:16px; box-shadow:0 10px 24px -18px var(--ai);
   padding:12px 18px 14px; display:flex; flex-direction:column; gap:10px; margin:2px 0 6px}
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .ask{--ai:#8DB4EA; --ai2:#7CC7C0; --ai-soft:#8DB4EA14; --ai-line:#8DB4EA4D; --ai-bg:#172029; --hl:#F2C94C4D} }
@@ -752,21 +754,52 @@ body:not([data-role="admin"]) .hdr-phase, body:not(.wb-on) .hdr-phase{display:no
 .ask .ask-a{border-left-color:var(--ai2)}
 .ask-h{display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; color:var(--ai)}
 .ask-badge{font:600 10.5px var(--mono); letter-spacing:.05em; text-transform:uppercase; border:1px solid var(--ai-line); border-radius:5px; padding:0 5px}
-.ask-x{margin-left:auto; font-weight:400; font-size:12px; color:var(--faint)}
 .ask-a{border-left:2px solid var(--ai); padding-left:12px; display:flex; flex-direction:column; gap:8px}
 .ask-a p{margin:0; font-size:15px; line-height:1.45; max-width:68ch}
 .ask-cites{display:flex; flex-wrap:wrap; gap:6px}
 .ask-cite{font:inherit; font-size:12.5px; border:1px solid var(--ai-line); background:var(--ai-soft); color:var(--ink); border-radius:999px; padding:3px 10px; cursor:pointer}
 .ask-cite:hover, .ask-cite[aria-pressed="true"]{border-color:var(--ai)}
 .ask-cite i{font-style:normal; font-family:var(--mono); font-weight:600; color:var(--ai); margin-right:4px}
-.ask-why:focus-visible, .ask-cite:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.ask-cite:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 .ask-lit{outline:3px solid #F2C94C; outline-offset:3px; border-radius:8px; background-color:#F2C94C2E; transition:outline-color .3s}
 rect.ask-lit{outline:none; stroke:#E0A800; stroke-width:3}
 .ask-band{fill:#F2C94C; opacity:.32}
-.ask-ok{display:inline-flex; align-items:center; gap:6px; font-weight:500; color:var(--ink)} .ask-ok b{color:var(--accent)}
-.ask-why{font:inherit; font-size:12.5px; font-weight:500; background:none; border:0; padding:0; color:var(--ai); text-decoration:underline; text-underline-offset:2px; cursor:pointer}
+.ask-v{margin-left:auto; display:inline-flex; align-items:center; gap:5px; font-size:12.5px; font-weight:600; border-radius:999px; padding:2px 10px; border:1px solid}
+.ask-v.ok{color:var(--accent); border-color:color-mix(in srgb, var(--accent) 35%, transparent); background:color-mix(in srgb, var(--accent) 9%, transparent)}
+.ask-v.look{color:#9A6400; border-color:#E0A80066; background:#F2C94C24}
+:root[data-theme="dark"] .ask-v.look{color:#F2C94C}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .ask-v.look{color:#F2C94C} }
 .ask-check{font-size:13.5px; color:var(--soft)} .ask-check b{color:var(--ink); font-weight:500}
-@media print{ .ask{display:none!important} }
+@media print{ .ask, .ask-back{display:none!important} }
+/* "Back to your decision": floats while the officer looks at evidence on the other step; styled as part of the AI. */
+.ask-back{--ai:#3F6FB0; --ai2:#2E8C86; position:fixed; left:50%; transform:translateX(-50%); bottom:calc(22px + env(safe-area-inset-bottom, 0px)); z-index:900;
+  display:inline-flex; align-items:center; gap:8px; font:600 14px var(--sans); color:#fff; cursor:pointer; border:0; border-radius:999px; padding:10px 18px;
+  background:linear-gradient(115deg, var(--ai), var(--ai2)); box-shadow:0 10px 26px -8px #1d3a6680}
+.ask-back .ask-spark{color:#fff}
+.ask-back:focus-visible{outline:2px solid var(--ink); outline-offset:3px}
+@media (prefers-reduced-motion: no-preference){ .ask-back{animation:ask-rise .2s ease-out} @keyframes ask-rise{from{opacity:0; transform:translate(-50%, 8px)} to{opacity:1; transform:translate(-50%, 0)}} }
+/* The officer's decision (2026-11-20, sampler option C): a sign-off sheet. Square corners and a heavy top rule set it
+ * apart from the rounded evidence cards; radio rows, the case notes and a signed line, like a credit memo. */
+.sheet{--sh-ok:var(--accent); --sh-no:var(--bad); --sh-go:#9A6400; border-top:3px solid var(--ink); border-radius:4px; padding:18px 22px 16px; display:flex; flex-direction:column; gap:14px}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .sheet{--sh-go:#D9A520} }
+:root[data-theme="dark"] .sheet{--sh-go:#D9A520}
+.sheet h2{margin:0}
+.sheet h3{margin:0 0 10px; font-size:15px; font-weight:600}
+.sh-rows{display:flex; flex-direction:column; border-top:1px solid var(--hair)}
+.sh-row{--c:var(--ink); font:inherit; color:var(--ink); background:none; border:0; border-bottom:1px solid var(--hair); padding:11px 2px;
+  display:grid; grid-template-columns:22px auto 1fr; align-items:center; gap:12px; text-align:left; cursor:pointer}
+.sh-approve{--c:var(--sh-ok)} .sh-decline{--c:var(--sh-no)} .sh-visit{--c:var(--sh-go)}
+.sh-r{width:18px; height:18px; border-radius:50%; border:1.5px solid var(--faint); display:grid; place-items:center}
+.sh-t{font-weight:600; font-size:15px}
+.sh-m{color:var(--faint); font-size:13px; text-align:right}
+.sh-row:hover .sh-r{border-color:var(--ink)}
+.sh-row[aria-checked="true"] .sh-r{border-color:var(--c)}
+.sh-row[aria-checked="true"] .sh-r::after{content:""; width:10px; height:10px; border-radius:50%; background:var(--c)}
+.sh-row[aria-checked="true"] .sh-t{color:var(--c)}
+.sh-row:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.sheet #ask-slot:empty{display:none}
+.sh-notes{border-top:1px solid var(--hair); padding-top:12px}
+@media (max-width:560px){ .sh-row{grid-template-columns:22px 1fr} .sh-m{grid-column:2; text-align:left} }
 /* Leaflet gives its controls z-index 800–1000; keep every map's layers inside the map so none float over the sticky header. */
 .minimap, .hero-map, #pmap2{isolation:isolate}
 
@@ -877,7 +910,6 @@ main:has(> .bk .bk-tbl){max-width:1480px}   /* the full table gets the whole wid
 .bk-grid th.bk-c{text-align:center; padding:10px 4px; font-family:var(--mono); text-transform:none; letter-spacing:0; cursor:default}
 .bk-legend{display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; font-size:12.5px; color:var(--soft)}
 .bk-legend .bk-sv{margin-left:6px}
-.bk-src{font-size:12.5px; color:var(--faint)}
 @media (max-width:700px){ .bk-count{margin-left:0} .bk-bar input{width:100%} }
 
 .br-doc{background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:28px 32px; display:flex; flex-direction:column; gap:22px; max-width:880px; width:100%; margin:0 auto}
@@ -914,7 +946,7 @@ main:has(> .bk .bk-tbl){max-width:1480px}   /* the full table gets the whole wid
 @media (max-width:760px){ .br-figs{grid-template-columns:1fr 1fr} .br-two{grid-template-columns:1fr} .br-doc{padding:20px 18px} .br-stack{min-width:110px} }
 /* Printing the brief: one clean page in light colours, without the app around it. */
 @media print{
-  .bk-head, .bk-bar, .bk-legend, .bk-src, .ins-links{display:none!important}
+  .bk-head, .bk-bar, .bk-legend, .ins-links{display:none!important}
   main{padding:0; max-width:none}
   .br-doc{--bg:#fff; --surface:#fff; --sunk:#EBEBEF; --ink:#18181F; --soft:#54545F; --faint:#8B8B96; --line:#DCDCE2; --hair:#EAEAEE;
     --accent:#2E5E3E; --good:#6E9A7C; --bad:#6C4893; --r2:#A684C6; --watch:#A8791F;

@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from canopy.reports import api
 
-FACTS = {"plot": "mada_0374", "decision": "approve", "scored": True, "sat_rank": 29, "final_rank": 126,
+FACTS = {"plot": "mada_0374", "decision": "approve", "score_decision": "approve", "scored": True, "sat_rank": 29, "final_rank": 126,
          "seasons": [{"ref": "season:2025-03-22", "outcome": "normal"}],
          "drivers": [{"ref": "window:2025-04-01_2025-06-23", "label": "Radar, Apr–Jun 2025"}],
          "phone_reasons": [{"ref": "phone:digital_payment", "label": "Made a digital payment"}]}

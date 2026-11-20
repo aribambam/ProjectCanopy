@@ -125,6 +125,6 @@ function outcomeChain(p, d, app, scored){
     ${scored ? step("Satellite rank", `${p.sat_rank} <span class="sub">of ${n}</span>`) : step("Satellite rank", "–")}
     ${on ? step("Mobile", none ? "No smartphone" : placesText(p.risk_rank - p.sat_rank)) : ""}
     ${on ? step("Final rank", `${p.risk_rank} <span class="sub">of ${n}</span>`) : ""}
-    ${step("Decision", decisionPill(d))}
+    ${step("Recommended", decisionPill(d))}
   </ol></section>`;
 }

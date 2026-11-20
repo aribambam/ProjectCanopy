@@ -150,22 +150,5 @@ function monitorChain(p){
 }
 
 /* Part 3 of every case file: this season. */
-function part3(p){
-  if (!season.data) return "";
-  const s = seasonOf(p.plot), M = season.data.meta, T = season.data.tested || [];
-  if (!s) return "";
-  const t = (days, k) => T.filter(x => x.days === days).map(x => x[k].toFixed(2)).join(" / ");
-  const a = actionFor(p);
-  return `<div class="part-h" id="part3"><h2>This season <button type="button" class="info" title="${esc(seasonDayNote())}" aria-label="${esc(seasonDayNote())}">i</button></h2></div>
-    <section class="card part3">
-      <div class="answers">
-        <div class="answer"><span class="q">Status</span><span class="a">${statusPill(s.status)}</span><span class="d"></span></div>
-        <div class="answer"><span class="q">Mid-season rank</span><span class="a">${s.rank != null ? `${s.rank} <span class="sub">of ${monScored()}</span>` : "–"}</span><span class="d"></span></div>
-        <div class="answer"><span class="q">Second tranche</span><span class="a">${actionPill(a)}</span><span class="d"></span></div>
-      </div>
-      ${timingHeld() ? "" : `<p class="note">${esc(seasonSignal(s).replace(/<[^>]+>/g, "")) || "No planting flood seen yet."}</p>`}
-    </section>`;
-}
-
 /* The right-hand side in Monitor with no case open. */
 function monOverview(){ landingPage(); }

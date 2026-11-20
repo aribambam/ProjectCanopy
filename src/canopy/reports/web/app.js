@@ -79,24 +79,13 @@ const factHTMLPlain = f => f.t === "Season record incomplete" ? f.d[0].toUpperCa
 function queueBar(name){
   const q = todoQueue(), i = q.findIndex(p => p.plot === name);
   if (i < 0) return "";
-  const prev = q[i - 1], next = q[i + 1], done = reviewed().has(name);
+  const prev = q[i - 1], next = q[i + 1];
   return `<nav class="queue-bar" aria-label="To-do list">
     <span><b>To do ${i + 1} of ${q.length}</b></span>
     <span class="queue-acts">
       ${prev ? `<a class="btn" href="#/field/${prev.plot}">‹ Previous</a>` : ""}
       ${next ? `<a class="btn" href="#/field/${next.plot}">Next ›</a>` : ""}
-      <button type="button" class="btn${done ? "" : " primary"}" id="q-done" data-next="${next ? next.plot : ""}">${done ? "Undo reviewed" : next ? "Mark reviewed, next" : "Mark reviewed, finish"}</button>
     </span></nav>`;
-}
-function wireQueueBar(name){
-  const b = document.getElementById("q-done");
-  if (!b) return;
-  b.addEventListener("click", () => {
-    const was = reviewed().has(name);
-    setReviewed(name, !was);
-    if (was) { b.textContent = b.dataset.next ? "Mark reviewed, next" : "Mark reviewed, finish"; b.classList.add("primary"); return; }
-    location.hash = b.dataset.next ? "#/field/" + b.dataset.next : "#/";
-  });
 }
 const dipServed = () => state.portfolio && state.portfolio.served_model === "dip";
 const fmt = (v, dp) => v == null ? "–" : Number(v).toFixed(dp);
@@ -420,6 +409,8 @@ function setCaseStep(k){
   const st = document.querySelector(".stepper");
   if (st && st.getBoundingClientRect().top < 0) st.scrollIntoView({block:"start"});
   if (k === 1) maps.forEach(m => m.invalidateSize());
+  const back = document.getElementById("ask-back");   /* went back by the stepper instead */
+  if (back && +back.dataset.to === k){ back.remove(); askClearLit(); askState.lit = null; askRedraw(); }
 }
 
 async function renderCase(name){
@@ -445,14 +436,13 @@ async function renderCase(name){
   $app.innerHTML = `
     <div class="case-head">
       <div class="intro">
-        <h1>Block <span class="mono">${esc(c.plot)}</span> ${mon ? actionPill(actionFor(pp)) : decisionPill(d)}</h1>
+        <h1>Block <span class="mono">${esc(c.plot)}</span> ${mon ? actionPill(actionFor(pp)) : `<span id="case-call">${callPill(officerCall(name))}</span>`}</h1>
       </div>
       <div class="case-act"><a class="btn" href="#/" title="Close (Esc)">✕ Close</a></div>
     </div>
     ${mon ? monQueueBar(name) + monitorChain(pp) : queueBar(name)}
     ${record}
     ${caseStepper()}
-    ${askSection(c, pp, d, app, parts, scored)}
     <div class="step-pane" data-pane="1"${caseStep.n === 1 ? "" : " hidden"}>
     <section class="card step"><span class="n">1</span><div class="body">
       <h2>Location</h2>
@@ -477,6 +467,9 @@ async function renderCase(name){
     ${scored ? `<details class="card fold" id="step5"><summary><span class="n">5</span><span class="fold-t"><h2>Score drivers</h2>${topShap.length ? `<span class="sub">${topShap.map(s => esc(fname(s.feature))).join(" · ")}</span>` : ""}</span></summary><div class="body">
       ${dipServed() ? "" : `<p class="note">Effect of each input on the score, with the others held at typical values.</p>`}
       <div class="chart-wrap" id="wf"></div>
+    </div></details>
+    <details class="card fold" id="step7"><summary><span class="n">6</span><span class="fold-t"><h2>Field scores</h2></span></summary><div class="body" id="plots">
+      <p class="loading">Loading plots…</p>
     </div></details>` : ""}
     <div class="stepnav"><span class="sub">${scored ? `Satellite alone: rank ${pp.sat_rank} of ${P.n_scored}${pp.sat_rank <= nDeclined() ? `, inside the decline zone (riskiest ${nDeclined()})` : ""}.` : "Held back: not scored."}</span>
       <button type="button" class="btn primary" data-step="2">Next: Mobile analytics ›</button></div>
@@ -484,21 +477,16 @@ async function renderCase(name){
     <div class="step-pane" data-pane="2"${caseStep.n === 2 ? "" : " hidden"}>
     ${mobileStep(c, pp, d, app, parts, scored)}
     ${outcomeChain(pp, d, app, scored)}
-    <div class="part-h"><h2>Officer</h2></div>
-    <details class="card fold nonum" id="step6" open><summary><span class="fold-t"><h2>Case notes</h2></span></summary><div class="body" id="notes">
+    ${mon ? `<details class="card fold nonum" id="step6" open><summary><span class="fold-t"><h2>Case notes</h2></span></summary><div class="body" id="notes">
       <p class="loading">Loading notes…</p>
-    </div></details>
-    <details class="card fold nonum" id="step7"><summary><span class="fold-t"><h2>Field scores</h2></span></summary><div class="body" id="plots">
-      <p class="loading">Loading plots…</p>
-    </div></details>
-    ${mon ? "" : part3(pp)}
+    </div></details>` : decideSection(c, pp, d, app, parts, scored)}
     <div class="stepnav"><button type="button" class="btn" data-step="1">‹ Back: Satellite</button></div>
     </div>`;
 
-  mon ? wireMonQueueBar(name) : wireQueueBar(name);
+  if (mon) wireMonQueueBar(name);
   document.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => {
     setCaseStep(+b.dataset.step); document.querySelector(`.stepper [data-step="${caseStep.n}"]`).focus({preventScroll:true}); }));
-  wireAsk();
+  if (!mon) wireDecide(name);
   const tu = document.getElementById("m-topups");
   if (tu) tu.addEventListener("toggle", () => drawTopups(c), {once:true});
   document.querySelectorAll("[data-jump]").forEach(b => b.addEventListener("click", () => document.getElementById(b.dataset.jump).scrollIntoView({behavior:"smooth"})));
@@ -591,17 +579,17 @@ async function renderNotes(plot){
   });
 }
 
-/* ---------- step 7: plots inside the box (field layer, 2026-10-16) ---------- */
+/* ---------- step 6: plots inside the box (field layer, 2026-10-16) ---------- */
 const plotNo = f => f.split("__")[1].slice(1);
 async function renderPlots(c, caseMap){
   const el = document.getElementById("plots");
   let r;
   try { r = await getJSON(`/api/plots/${encodeURIComponent(c.plot)}/fields`); }
-  catch (e){ el.querySelector(".loading").outerHTML = `<p class="note">Plot scores are not available: ${esc(e.message)}</p>`; return; }
+  catch (e){ if (!el) return; el.querySelector(".loading").outerHTML = `<p class="note">Plot scores are not available: ${esc(e.message)}</p>`; return; }
   const lede = "";
   if (!r.fields.length){
     const none = "No field outlines for this block.";
-    el.innerHTML = `${lede}<p class="note">${none}</p>`;
+    if (el) el.innerHTML = `${lede}<p class="note">${none}</p>`;
     if (caseMap){
       const key = document.getElementById("cmap-key");
       key.textContent = none;
@@ -610,6 +598,7 @@ async function renderPlots(c, caseMap){
     return;
   }
   if (caseMap) addPlotsToCaseMap(caseMap, r);
+  if (!el) return;
   const rows = r.fields.map(f => f.scored ? `<tr>
       <td class="num">${f.rank_in_square}</td>
       <td>Field ${esc(plotNo(f.field))}</td>
@@ -670,7 +659,8 @@ function addPlotsToCaseMap({map, square}, r){
     .bindTooltip(`Plot ${esc(plotNo(f.field))} · ${fmt(f.area_ha, 2)} ha`)
     .on("click", () => {
       const fold = document.getElementById("step7");
-      setCaseStep(2);
+      if (!fold) return;
+      setCaseStep(1);
       fold.open = true;
       fold.scrollIntoView({behavior:"smooth"});
     })

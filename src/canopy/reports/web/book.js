@@ -85,7 +85,7 @@ async function renderBook(){
   $app.innerHTML = `<p class="loading">Loading the table…</p>`;
   await loadInsights();
   bk.rows = bookRows();
-  const P = state.portfolio, D = ins.data, M = season.data && season.data.meta;
+  const P = state.portfolio, D = ins.data;
   const sel = (k, label, opts) => `<select data-f="${k}" aria-label="${label}"><option value="">${label}: all</option>${opts.map(([v, t]) =>
     `<option value="${esc(v)}"${bk.f[k] === v ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
   const has = (k, v) => bk.rows.some(r => r[k] === v);
@@ -106,7 +106,6 @@ async function renderBook(){
     <div class="bk-legend"><span class="bk-sv"><i class="bk-o"></i></span>normal <span class="bk-sv"><i class="bk-x">✗</i></span>missed
       <span class="bk-sv"><i class="bk-w">!</i></span>weak crop <span class="bk-sv"><i class="bk-n"></i></span>no season
       <span class="bk-sv"><i class="bk-o bk-e"></i></span>left out of training · click a row to open the case</div>
-    <p class="bk-src">Farmer, smartphone and top-ups are simulated. This season is experimental${M && !M.live ? " (archived example)" : ""}.</p>
   </div>`;
   const q = document.getElementById("bk-q");
   q.addEventListener("input", () => { bk.f.q = q.value; bookTable(); });

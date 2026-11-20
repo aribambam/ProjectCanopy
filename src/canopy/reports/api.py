@@ -925,15 +925,17 @@ ASK_CACHE_FILE = Path("data/ask/second_opinion_cache.json")
 ASK_MODEL = "claude-opus-5-5"
 _ASK_LOCK = threading.Lock()
 ASK_SYSTEM = """You give a second opinion on one farm-loan decision for a loan officer at a rice lender in Malaysia.
-You receive JSON facts that are already on the officer's screen: the decision, ranks (1 = riskiest), the decline zone,
-the season record from satellite radar, the inputs that moved the score most, and phone-data reasons.
+You receive JSON facts that are already on the officer's screen: the officer's own decision ("decision": approve,
+decline or field visit), the score's decision ("score_decision"), ranks (1 = riskiest), the decline zone, the season
+record from satellite radar, the inputs that moved the score most, and phone-data reasons.
 
-If the decision holds up, set agrees to true and say why in one sentence. If something in the facts deserves a second
-look (for example a decision that rests on phone data, a rank close to the decline line, a recent bad season under an
-approval, or a decline with no bad season on record), set agrees to false and name that one thing in one sentence.
-If the block is held back (not scored), there is no decision to agree with: set agrees to false and give one concrete
-next step from the plot's record and the applicant facts (for example a field visit, and how to arrange it).
-Never recommend a different decision. Use only the facts given: never invent farm events, causes or numbers.
+If the officer's decision holds up, set agrees to true and say why in one sentence. If something in the facts deserves a
+second look (for example a decision that differs from the score's, rests on phone data, sits close to the decline line,
+approves after a recent bad season, or declines with no bad season on record), set agrees to false and name that one
+thing in one sentence. A field visit agrees when something deserves a look on site. If the block is held back (not
+scored), a field visit agrees; for any other decision set agrees to false. Either way give one concrete next step from
+the plot's record and the applicant facts (for example a field visit, and how to arrange it).
+Never tell the officer to change their decision. Use only the facts given: never invent farm events, causes or numbers.
 Keep "say" under 30 words and "check" (one concrete thing the officer can look at on the page; empty when agrees is
 true) under 15 words. If phone data was used, it is simulated.
 Cite one to three pieces of evidence using only "ref" values that appear in the facts (or "rank" for the ranks),

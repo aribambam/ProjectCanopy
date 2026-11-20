@@ -4099,3 +4099,19 @@ wording quoted beside each; `notebooks/e4_final_test.py` and `notebooks/deep_hol
   for the quartile = the season the label matched (K's definition has no 2026 equivalent); the floor also applied to the
   reduced optical set; secondary reports on the radar label only; no check that `e4_checks.csv` is from the latest pull;
   G/H guards still unlock after 7 Dec although option B defers them; nothing stops `compare` running twice.
+
+## 20 Nov 2026: Dashboard: the officer decides first, then the second opinion answers
+Code only; no data or model change. Before UAT, from the student's review of the case page.
+- **Officer decision** (end of Step 2, Decide desk only): a sign-off sheet with three choices (Approve, Decline, Field
+  visit) and the case notes on the same sheet; replaces "Mark reviewed" and the "Officer" section. The case header shows
+  the officer's own decision ("No decision" until one is made), not the score's. Kept in the browser only, like
+  "reviewed"; nothing is sent to a farmer. The Outcome card's last box is now "Recommended" (the score's decision).
+- **Second opinion** appears only after a decision and answers it: agrees, one thing to check, differs from the score
+  (with the rank and the decline line), or the concrete next step for a held-back block. Reason and evidence always
+  show; it can still be switched off in Options. The live-AI prompt now receives the officer's decision and the
+  score's decision separately and is told never to ask the officer to change theirs.
+- **Evidence chips** on Step 1 open it, keep the highlight, and show a floating "Back to your decision".
+- **Removed:** "This season" on the Decide desk (the Monitor desk's mid-season view; the underwriter decides before
+  planting) and the simulated-data line under the block table (the label stays on Step 2, Options and the brief).
+- **Moved:** Field scores into Step 1 as fold 6, for scored blocks only (held-back blocks showed only "Not scored").
+- Tests: 118 passed.
