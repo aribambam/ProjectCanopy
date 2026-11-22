@@ -255,14 +255,17 @@ live from today's scores (since 2026-10-12), because fixed labels went stale:
 
 ## 8b. "Check a plot" (added 2026-10-11)
 
-The other views score **250 m blocks**: each box holds a median of 7 farm
-fields (Fields of The World outlines), so a block score describes a
-neighbourhood, not one farmer. This tab is how an officer gets to the
-farmer's own plot.
+The other views score **250 m blocks**: each box holds several farm
+fields, so a block score describes a neighbourhood, not one farmer. This tab
+is how an officer gets to the farmer's own plot.
 
 - **Outline**: the officer draws the plot (click each corner) or zooms in and
-  clicks a **Fields of The World** outline (open, AI-predicted field
-  boundaries, CC-BY-4.0; not surveyed parcels).
+  clicks one of the project's **Sentinel-2 field outlines** (the outlines the
+  field model was tested on; not surveyed parcels), and can adjust its corners.
+  Until 2026-11-22 this offered Fields of The World outlines instead. Since
+  2026-11-22 the officer can save fields to the case or to a new applicant
+  (each scored by the field model, which was tested on Sentinel-2 outlines,
+  not hand-drawn ones; the block's score still decides).
 - **This plot: planted X of Y seasons**: from the plot's *own* radar, pulled
   from Earth Engine on demand (about 10 s the first time, then cached in
   `data/drawn/`). "Planted" = the radar dropped to −22 dB or lower around the

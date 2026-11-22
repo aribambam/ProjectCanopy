@@ -104,6 +104,16 @@ def block_labels(ts: pd.DataFrame, name: str = NAME) -> pd.DataFrame:
     return build_season_labels(plots, {name: detect_plot_seasons(ts)[0]}, {name: ts}, C["windows"])
 
 
+def season_history(labels: pd.DataFrame) -> list:
+    """The block's season verdicts as a case shows them (api.case_file): windows from 20 Mar 2026 stay sealed (E4)."""
+    from canopy.reports.api import EXCLUDED_WINDOWS
+    from canopy.reports.served import before_seal
+    lab = labels[labels["window_start"].astype(str).map(before_seal)]
+    return [{"window_start": str(r.window_start)[:10], "window_end": str(r.window_end)[:10], "distress": bool(r.label),
+             "reasons": [] if r.criteria_flags in ("none", None) else str(r.criteria_flags).split(","),
+             "excluded_from_training": r.window_id in EXCLUDED_WINDOWS} for r in lab.itertuples()]
+
+
 def score_block(ts: pd.DataFrame) -> dict:
     """{route, route_reasons, p_distress, drivers[(feature, log-odds)], cutoff} for one block's radar series."""
     from canopy.evaluation import fields as FL
@@ -120,8 +130,11 @@ def score_block(ts: pd.DataFrame) -> dict:
     labels = block_labels(ts)
 
     route = assign_routes(field_routing_inputs(feats, series, labels)).iloc[0]
+    plantings = sorted(e["transplant_date"] for e in events[cutoff][NAME])
     out = {"route": route["route"], "route_reasons": route["route_reasons"], "p_distress": None, "drivers": [],
-           "cutoff": C["cal"]["cutoff"], "seasons": int(feats["n_canonical_events"].iloc[0])}
+           "cutoff": C["cal"]["cutoff"], "seasons": int(feats["n_canonical_events"].iloc[0]),
+           "history": season_history(labels),
+           "last_planting": plantings[-1].date().isoformat() if plantings else None}
     if out["route"] != ROUTE_AUTO:
         return out
     seqs, scalars = serving_inputs(feats, series, labels, cutoff)

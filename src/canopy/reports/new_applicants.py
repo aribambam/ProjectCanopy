@@ -172,6 +172,7 @@ def _summary(rec: dict) -> dict:
     return {k: rec[k] for k in ("id", "farmer_id", "name", "short", "age", "village", "pin", "created_at", "created_by",
                                  "status")} | {
         "farm": of["farm"], "phone_source": (rec.get("phone_data") or {}).get("source"),
+        "phone_answers": (rec.get("phone_data") or {}).get("answers"),
         "block": None if not b else {"lat": b["lat"], "lon": b["lon"], "p_distress": b["score"]["p_distress"],
                                      "route": b["score"]["route"],
                                      "route_reasons": b["score"]["route_reasons"], "scored_at": b["scored_at"]},
@@ -198,6 +199,45 @@ def _full(rec: dict) -> dict:
         p = df.loc[df["route"] == "auto", "p_distress"].astype(float)
         out["block"] = {**b, "sat_rank_if_added": int((p > b["score"]["p_distress"]).sum()) + 1, "n_scored": int(len(p))}
     return out
+
+
+def book_rows(approval: float, phone: bool) -> list:
+    """One row per open applicant for the full table's New applicants sheet, decided by the same rule as the page
+    (canopy.reports.decide): their satellite log-odds plus their phone push, placed among the scored blocks as they
+    stand under this policy. The 584 do not move."""
+    from canopy.reports import decide as D
+    A = _A()
+    P = A.portfolio()
+    port = pd.DataFrame(P["plots"])
+    M, shift = None, None
+    if A.MOBILE_WEIGHTS.exists() and A.MOBILE_APPLICANTS.exists():
+        M = A.mobile()
+        if phone:
+            shift = D.phone_shift(pd.DataFrame.from_dict(M["applicants"], orient="index"), M, M["score_sd"])
+    d = D.decide(port, shift, approval)
+    combined = d.loc[d["route"] == "auto", "combined"].to_numpy()
+    n = len(combined)
+    n_decline = n - int(round(n * approval))
+    rows = []
+    for rec in sorted(_read(), key=lambda r: r["id"]):
+        if rec["status"] != "open":
+            continue
+        of, b = A.officer_fields(rec["id"]), rec.get("block")
+        ans = (rec.get("phone_data") or {}).get("answers")
+        row = {"rec": rec, "farm": of["farm"], "stale": _stale(rec, of), "rank": None, "band": None,
+               "decision": "Not scored yet", "push": None}
+        if b and b["score"]["p_distress"] is None:
+            row["decision"] = "Held back"
+        elif b:
+            push = 0.0
+            if shift is not None and ans:
+                push = float(D.phone_shift(pd.DataFrame([ans], dtype=float), M, M["score_sd"]).iloc[0])
+            L = float(D.logit(b["score"]["p_distress"])) + push
+            rank = int((combined > L).sum()) + 1
+            row.update(rank=rank, n=n, band=A._book_band(rank, n), push=round(push, 4) if shift is not None and ans else None,
+                       decision="Decline" if rank <= n_decline else "Approve")
+        rows.append(row)
+    return rows
 
 
 # ---------- details ----------

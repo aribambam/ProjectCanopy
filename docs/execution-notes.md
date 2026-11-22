@@ -4242,3 +4242,21 @@ Code only; no data or model change.
   sheet at real card size, marked SPECIMEN / NOT AN IDENTITY DOCUMENT, no official design, IC numbers with the
   unissued place-of-birth code 00. They found one fault, fixed: an upside-down card is read as upright text with its
   lines bottom first (address above the number); the scanner now puts them back in order. All nine read as expected.
+
+## 2026-11-23: Insights area in the block; new applicants get a decision, a second opinion and an Excel sheet
+
+- Insights' field area is now the area inside each block (2,160 ha), as on the case page and in the full table; it
+  was whole outlines (3,486 ha), which counted land past the block's edge. Reach and Expected production change
+  with it; any earlier screenshot or figure with 3,486 ha is stale.
+- New applicants: the page has the officer's decision sheet (Approve / Decline / Field visit), the second opinion
+  (facts flagged new_applicant; names never sent) and case notes, as a case. Their block's season verdicts are kept
+  with the score (score_block: same labels, windows before the E4 seal only; matches mada_0002's case exactly) and
+  shown as the case's season chips. The to-do list shows each applicant's decision ("Approve · rank 522", or the
+  officer's call). The full table's download has a New applicants sheet, decided by canopy.reports.decide under the
+  same policy (would-rank among the scored blocks; the blocks do not move); their fields join the Officer's fields
+  sheet. The Blocks and Seasons sheets still hold only the 584.
+- Earth Engine check before the 24 Nov pull (refresh.py --check-fetch, re-fetching held radar only, nothing past
+  2026-06-28): 25 readings for 5 blocks identical to those held (largest difference 1.8e-14 dB), cut-and-merge
+  rebuilt every series exactly, 10 s. Earth Engine is answering; no quota limit hit.
+- Report material: plot check text updated in docs/dashboard-glossary.md (Sentinel-2 outlines, not Fields of the
+  World); report and dashboard briefs updated with the new features and their caveats.

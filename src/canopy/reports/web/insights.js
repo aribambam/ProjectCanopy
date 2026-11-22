@@ -88,7 +88,7 @@ async function drawInsights(){
 
   /* 4. reach */
   cards.push(insCard("Reach", `${P.n_plots} <small>blocks</small>`, `${F.fieldsN.toLocaleString()} field plots · ${Math.round(F.ha).toLocaleString()} ha${F.farmers ? ` · ${F.farmers} farmers` : ""}`,
-    "", "", F.farmers ? ["real", "sim"] : ["real"]));
+    "", "field area inside the blocks, as on each case", F.farmers ? ["real", "sim"] : ["real"]));
 
   /* 5. money at risk */
   cards.push(insCard("Money at risk", `${rm(F.out)} <small>lent</small>`, `${approved.length} loans of RM${T.principal_rm.toLocaleString()} · expected loss about ${rm(F.loss)}`,

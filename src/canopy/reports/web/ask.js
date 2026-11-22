@@ -16,7 +16,7 @@ function askFacts(c, p, d, app, parts, scored, call){
   const top = scored ? [...c.contributions].filter(s => !isConstant(c, s.feature)).sort((a, b) => Math.abs(b.logodds) - Math.abs(a.logodds)).slice(0, 3) : [];
   const moving = on && !noPhoneData(app) ? parts.filter(x => !phoneTypical(x.v)).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 3) : [];
   return {
-    plot:c.plot, decision: call === "visit" ? "field visit" : call, score_decision: scored ? d : "held back", scored, n, declined:nd,
+    plot:c.plot, new_applicant: isNewId(c.plot), decision: call === "visit" ? "field visit" : call, score_decision: scored ? d : "held back", scored, n, declined:nd,
     sat_rank: scored ? p.sat_rank : null, final_rank: scored ? (on ? p.risk_rank : p.sat_rank) : null,
     phone_used:on, no_smartphone: !!(app && noPhoneData(app)), held_reason: scored ? null : (p.route_reasons || null),
     seasons: c.history.map(h => ({ref:`season:${h.window_start}`, from:h.window_start, to:h.window_end,
@@ -79,7 +79,7 @@ function opinionSample(F){
     : {...O, agrees:true};
   const fin = F.final_rank, nd = F.declined;
   return {agrees:false, head:"Differs from the score",
-    say:`The score would ${model} this block: rank ${fin} is ${fin <= nd ? "inside" : "outside"} the decline line (riskiest ${nd}).${O.agrees ? "" : ` ${O.say}`}`,
+    say:`The score would ${model} this ${F.new_applicant ? "applicant" : "block"}: rank ${fin} is ${fin <= nd ? "inside" : "outside"} the decline line (riskiest ${nd}).${O.agrees ? "" : ` ${O.say}`}`,
     cites:O.cites, check:"Write your reason in the case notes."};
 }
 
@@ -255,6 +255,7 @@ function wireDecide(name){
     if (!b) return;
     setOfficerCall(name, officerCall(name) === b.dataset.call ? null : b.dataset.call);
     rows.innerHTML = decideRows(name);
+    wbQueue();   /* the list shows the call (a new applicant) or marks the case reviewed */
     const hp = document.getElementById("case-call"); if (hp) hp.innerHTML = callPill(officerCall(name), askState.ctx[2]);
     const slot = document.getElementById("ask-slot"), call = officerCall(name);
     slot.innerHTML = askSection(...askState.ctx, call);

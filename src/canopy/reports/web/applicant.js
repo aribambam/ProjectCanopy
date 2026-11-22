@@ -41,13 +41,27 @@ function naDecision(a){
   const rank = 1 + scored.filter(p => p.L > L).length;
   return {d: rank <= nDeclined() ? "decline" : "approve", rank, n: scored.length, push, satRank: b.sat_rank_if_added};
 }
+/* What the officer's decision sheet and the second opinion (ask.js) take from a case, built from the applicant's own
+ * record: the block's drivers and season verdicts, where they would rank, and their phone record. */
+function naCaseArgs(a, dec){
+  const b = a.block, s = b.score, P = a.phone_data;
+  const c = {plot: a.id, contributions: s.drivers.map(([f, v]) => ({feature: f, logodds: v})), measurements: [],
+             history: s.history || [], events: s.last_planting ? [{transplant_date: s.last_planting}] : [], cropland_pct: null};
+  const p = {sat_rank: dec.satRank ?? null, risk_rank: dec.rank ?? null, route_reasons: s.route_reasons};
+  const app = P ? {...P.answers, farmer_id: a.farmer_id, sim_other: !!P.sim_other, held_since: null} : null;
+  return [c, p, dec.d, app, app && phone.data ? phonePartsFor(app) : [], s.p_distress != null];
+}
+
 /* One line for the list. */
 function naStatus(s){
   if (!s.farm) return "Needs fields";
   if (!s.block) return s.phone_source ? "Ready to score" : "Needs phone record";
   if (s.stale) return "Fields changed: score again";
   if (s.block.p_distress == null) return "Held back";
-  return "Scored";
+  const d = naDecision({block: {score: {p_distress: s.block.p_distress, route_reasons: s.block.route_reasons}},
+                        phone_data: s.phone_answers ? {answers: s.phone_answers} : null});
+  const call = officerCall(s.id);
+  return call ? CALL_DONE[call] : `${d.d === "decline" ? "Decline" : "Approve"} · rank ${d.rank}`;
 }
 
 /* ---------- #/new: who they are ---------- */
@@ -178,7 +192,7 @@ async function renderApplicant(id){
   $app.innerHTML = `
     <div class="case-head">
       <div class="intro case-id">${avatar(id)}<div>
-        <h1><span class="${namesOn() ? "" : "mono"}">${esc(whoName(id))}</span> ${NEW_TAG} ${dec && !a.stale ? decisionPill(dec.d) : ""}</h1>
+        <h1><span class="${namesOn() ? "" : "mono"}">${esc(whoName(id))}</span> ${NEW_TAG} ${dec && !a.stale ? `<span id="case-call">${callPill(officerCall(id), dec.d)}</span>` : ""}</h1>
         ${whoLine(id)}
         ${namesOn() ? `<p class="case-land">${esc(a.phone)} · added by ${esc(a.created_by)}, ${noteTime(a.created_at)}</p>` : ""}
       </div></div>
@@ -193,6 +207,7 @@ async function renderApplicant(id){
     </div></section>
     <section class="card step"><span class="n">2</span><div class="body" id="na-phone">${phoneCard(a, edit)}</div></section>
     <section class="card step"><span class="n">3</span><div class="body" id="na-score">${scoreCard(a, dec, edit)}</div></section>
+    ${dec && !a.stale && open && !monitoring() ? decideSection(...naCaseArgs(a, dec)) : ""}
     <details class="card fold nonum"><summary><span class="fold-t"><h2>History</h2><span class="sub">${a.log.length} entr${a.log.length === 1 ? "y" : "ies"}</span></span></summary><div class="body">
       <ul class="na-log">${a.log.slice().reverse().map(e => `<li>${noteTime(e.at)} · ${esc(e.by)} · ${esc(e.what)}</li>`).join("")}</ul>
       ${edit ? `<p><button type="button" class="btn ghost" id="na-withdraw">Withdraw this application</button></p>` : ""}
@@ -215,6 +230,7 @@ async function renderApplicant(id){
   if (key && a.block) key.textContent = "Dashed: the block scored · Green: their fields";
   if (!edit) document.querySelectorAll("#own-outline .own-row-acts, #own-outline .own-acts").forEach(e => e.remove());
   wireApplicant(a, edit);
+  if (document.getElementById("decide")){ wireDecide(id); renderNotes(id); wireSeasons(); }
 }
 
 /* Step 2: the phone record. */
@@ -250,7 +266,8 @@ function scoreCard(a, dec, edit){
     ${how}${btn(`Score ${esc(whoShort(a.id))}`)}`;
   const b = a.block, s = b.score;
   const stale = a.stale ? `<div class="alert"><b>Fields changed since scoring.</b> Score again to use them.</div>` : "";
-  const strip = b.history && b.history.length ? `<h3 class="draw-h3">Their block’s seasons</h3>${stripHTML(b.history)}` : "";
+  const strip = s.history && s.history.length ? `<div id="radar">${seasonCard({history: s.history})}</div>`
+    : b.history && b.history.length ? `<h3 class="draw-h3">Their block’s seasons</h3>${stripHTML(b.history)}` : "";
   const at = `<p class="note">Scored by ${esc(b.scored_by)}, ${noteTime(b.scored_at)}, on radar to ${esc(s.cutoff)}.</p>`;
   if (dec.d === "review") return `<h2>Score</h2>${stale}
     <div class="answers two"><div class="answer"><span class="q">Decision</span><span class="a">${decisionPill("review")}</span><span class="d">${esc(heldShort(dec.why))}</span></div>
@@ -264,11 +281,11 @@ function scoreCard(a, dec, edit){
   return `<h2>Score</h2>${stale}
     <div class="answers">
       <div class="answer"><span class="q">Decision</span><span class="a">${decisionPill(dec.d)}</span><span class="d">${esc(policyName())}: the riskiest ${nDeclined()} of ${n} declined</span></div>
-      <div class="answer"><span class="q">Would rank</span><span class="a">${dec.rank} of ${n}</span><span class="d">${bd.t} · ${bd.d}. Satellite alone: ${dec.satRank}</span></div>
+      <div class="answer ranks"><span class="q">Would rank</span><span class="a">${dec.rank} of ${n}</span><span class="d">${bd.t} · ${bd.d}. Satellite alone: ${dec.satRank}</span></div>
       <div class="answer"><span class="q">Phone</span><span class="a">${phoneLine.a}</span><span class="d">${phoneLine.d}</span></div>
     </div>
     <h3 class="draw-h3">What moved the score</h3>
-    <ul class="reasons">${s.drivers.map(([f, v]) => `<li>${reasonHTML(f, v)}</li>`).join("")}</ul>
+    <ul class="reasons" id="wf">${s.drivers.map(([f, v]) => `<li>${reasonHTML(f, v)}</li>`).join("")}</ul>
     ${strip}
     <p class="note">Not added to the 584: this shows where ${esc(whoShort(a.id))} would fall among them. The 584 do not move. Planted ${b.planting.planted} of ${b.planting.decided} seasons on their block.</p>
     ${at}${btn("Score again")}`;

@@ -961,17 +961,6 @@ def _farm_land():
     return _LAND["in"]
 
 
-def _block_land():
-    """(field area in ha, number of fields) per block, from the production field outlines (whole outlines: Insights)."""
-    fields = json.loads(Path("data/fieldlevel_s2/fields.json").read_text())
-    area, nfield = {}, {}
-    for f in fields.values():
-        if f.get("pool") == "production":
-            area[f["box"]] = area.get(f["box"], 0) + (f.get("area_ha") or 0)
-            nfield[f["box"]] = nfield.get(f["box"], 0) + 1
-    return area, nfield
-
-
 @app.get("/api/insights")
 def insights():
     from canopy.models import economics as E
@@ -993,7 +982,9 @@ def insights():
     df = _portfolio_frame()
     lat0, lat1, lon0, lon1 = df.lat.min(), df.lat.max(), df.lon.min(), df.lon.max()
     cell = lambda v, a, b: min(2, int((v - a) / ((b - a) / 3 or 1)))
-    area, nfield = _block_land()
+    # field area inside each block, as on the case page and in the full table (the part the block's radar sees);
+    # whole outlines until 2026-11-23, which counted land past the block's edge (3,486 ha then)
+    area, nfield = _farm_land()
     blocks = {}
     for r in df.itertuples():
         row, col = 2 - cell(r.lat, lat0, lat1), cell(r.lon, lon0, lon1)   # row 0 = north
@@ -1090,13 +1081,40 @@ def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1, name
             of.append([r["farmer"], r["block"], f["no"], f["area_ha"], f["planting"]["planted"], f["planting"]["decided"],
                        sc.get("field_rank"), sc.get("n_fields"), None if sc["p_distress"] is not None else sc["route_reasons"],
                        f["source"], "yes" if f["in_block"] else "no", f["author"], f["saved_at"][:16].replace("T", " ")])
+    # new applicants' fields after the 584's (their block is their own, not one of the 584)
+    from canopy.reports import new_applicants as NA
+    new_rows = NA.book_rows(approval, bool(phone))
+    for nr in new_rows:
+        for f in officer_fields(nr["rec"]["id"])["fields"]:
+            sc = f["score"]
+            of.append([nr["rec"]["farmer_id"], "(new applicant)", f["no"], f["area_ha"], f["planting"]["planted"],
+                       f["planting"]["decided"], sc.get("field_rank"), sc.get("n_fields"),
+                       None if sc["p_distress"] is not None else sc["route_reasons"], f["source"],
+                       "" if f["in_block"] is None else "yes" if f["in_block"] else "no", f["author"],
+                       f["saved_at"][:16].replace("T", " ")])
+    na = wb.create_sheet("New applicants")
+    na_head = ["Applicant ID"] + (["Name", "Age", "Phone number"] if names else []) + [
+        "Village", "Fields", "Area (ha)", "Phone record", "Would rank", "Of", "Band", "Decision", "Note", "Added by", "Added"]
+    na.append(na_head)
+    for nr in new_rows:
+        r, F = nr["rec"], nr["farm"] or {}
+        pdata = r.get("phone_data") or {}
+        na.append([r["farmer_id"]] + ([r["name"], r["age"], r["phone"]] if names else []) + [
+            f"{r['village']['village']}, {r['village']['state']}".strip(", "), F.get("n"), F.get("ha"),
+            {"upload": "Uploaded", "simulated": "Simulated"}.get(pdata.get("source"), "None"),
+            nr["rank"], nr.get("n"), nr["band"], nr["decision"],
+            "fields changed since scoring" if nr["stale"] else
+            (r["block"]["score"]["route_reasons"] if nr["decision"] == "Held back" else None),
+            r["created_by"], r["created_at"][:16].replace("T", " ")])
+    if not new_rows:
+        na.append(["None open"])
     ss = wb.create_sheet("Seasons")
     ss.append(["Block", "Area"] + [month(w["start"]) + (" (left out of training)" if w["excluded"] else "") for w in windows]
               + ["Missed", "Weak"])
     for r in rows:
         ss.append([r["block"], r["area"]] + [BOOK_VERDICT[c] for c in r["grid"].ljust(len(windows), "-")]
                   + [r["missed"], r["weak"]])
-    wb.move_sheet(of, 1)        # after Seasons
+    wb.move_sheet(ss, -2)       # Blocks, Seasons, Officer's fields, New applicants
     nd = sum(r["decision"] == "Decline" for r in rows)
     days = mon.get("days")
     notes = wb.create_sheet("Notes")
@@ -1118,6 +1136,9 @@ def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1, name
         ["", "Village: the real village nearest the block (GeoNames, geonames.org, CC BY 4.0); one simulated farmer per block"],
         ["Officer's", "Officer's fields, Officer's area (ha) and the Officer's fields sheet: fields loan officers saved to the "
          "case; planting record and field rank from each field's own radar; not used in Rank, Band or Decision"],
+        ["New applicants", "farmers not among the scored blocks, added by an officer: their own block (250 m around "
+         "their largest field) scored by the same model; Would rank = where they would fall among the scored blocks under "
+         "the policy above (the blocks' ranks do not move); phone record uploaded by the officer or simulated for testing"],
         ["Experimental", "This season: the mid-season score at day " + str(days)
          + ("" if mon.get("live") else ", an archived example")],
         [],
@@ -1127,7 +1148,7 @@ def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1, name
         if any(w["excluded"] for w in windows) else [],
     ]:
         notes.append(line)
-    for sheet in (ws, ss, of):
+    for sheet in (ws, ss, of, na):
         sheet.freeze_panes = "B2"
         for c in sheet[1]:
             c.font = Font(bold=True)
@@ -1137,7 +1158,8 @@ def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1, name
              "Decision": 11, "Missed": 8, "Weak": 8, "This season": 22, "Top-ups per month (RM)": 22,
              "Officer's fields": 15, "Officer's area (ha)": 18}
     for sheet, widths in ((ws, [width.get(h, 12) for h in head]), (notes, [14, 90]),
-                          (of, [11, 11, 6, 10, 16, 13, 11, 10, 34, 26, 9, 16, 17])):
+                          (of, [11, 16, 6, 10, 16, 13, 11, 10, 34, 26, 9, 16, 17]),
+                          (na, [14] + ([26, 6, 16] if names else []) + [30, 8, 10, 14, 11, 6, 10, 11, 30, 16, 17])):
         for i, w in enumerate(widths):
             sheet.column_dimensions[chr(65 + i)].width = w
     buf = BytesIO()
@@ -1168,6 +1190,8 @@ thing in one sentence. A field visit agrees when something deserves a look on si
 scored), a field visit agrees; for any other decision set agrees to false. Either way give one concrete next step from
 the plot's record and the applicant facts (for example a field visit, and how to arrange it).
 Never tell the officer to change their decision. Use only the facts given: never invent farm events, causes or numbers.
+When "new_applicant" is true the farmer is not among the lender's scored blocks: their block was scored the same way on
+radar pulled for it, and the ranks say where they would fall among the scored blocks; treat them like any other case.
 "officer_fields" are fields a loan officer outlined for this farmer, each with its own planting record from its own radar
 and a field rank (1 = riskiest) from a field model tested on automatic outlines, not hand-drawn ones; the decision stays
 the block's. Keep "say" under 30 words and "check" (one concrete thing the officer can look at on the page; empty when agrees is
