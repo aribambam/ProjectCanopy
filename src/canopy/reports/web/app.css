@@ -261,9 +261,6 @@ a.chip{text-decoration:none}
 .hist-ticks span{font:11px/1.25 var(--mono); color:var(--faint); text-align:center}
 .sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
 #d-chart{margin-top:16px}
-details.draw-how{margin-top:16px; border:1px solid var(--line); border-radius:9px; background:var(--sunk); padding:0 14px}
-details.draw-how summary{cursor:pointer; padding:10px 0; font-size:13.5px; font-weight:500}
-details.draw-how p{font-size:13.5px; color:var(--soft); padding-bottom:10px}
 @media (max-width:900px){
   .draw-split{grid-template-columns:minmax(0,1fr)}
   .draw-map{height:420px}
@@ -273,6 +270,8 @@ details.draw-how p{font-size:13.5px; color:var(--soft); padding-bottom:10px}
 /* plot layer (step 7) */
 .plot-num{background:rgba(17,17,17,.75); border:0; box-shadow:none; color:#fff; font:600 11px var(--mono); padding:1px 5px; border-radius:6px}
 .plot-num::before{display:none}
+/* a field's label is its farmer's name (2026-11-22) */
+.plot-num.plot-name{font:600 11px var(--sans, inherit); white-space:nowrap}
 .muted-row td{color:var(--faint)}
 
 /* decline presets, outcome counts, reason tags (29 Oct redesign) */
@@ -726,8 +725,9 @@ body:not([data-role="admin"]) .hdr-phase, body:not(.wb-on) .hdr-phase{display:no
 .lgrid .w{background:var(--surface); border:1px solid var(--line); border-radius:22px; padding:18px 20px; display:flex; flex-direction:column; gap:8px; min-width:0}
 .lgrid .w.lead{grid-column:span 2; grid-row:span 2; gap:12px; justify-content:flex-start}   /* same padding as the tiles, so the labels line up */
 .lgrid .w.wide{grid-column:span 2}
-.lgrid .w > b{font-size:26px; font-weight:500; letter-spacing:-.02em; display:flex; align-items:center; gap:10px; line-height:1.15}
-.lgrid .w > b .wb-dot{width:9px; height:9px}
+.lgrid .w > b{font-size:26px; font-weight:500; letter-spacing:-.02em; display:flex; align-items:flex-start; gap:10px; line-height:1.15}
+/* the dot keeps its size and sits on the first line when the figure wraps in a narrow tile */
+.lgrid .w > b .wb-dot{width:9px; height:9px; flex:none; margin-top:calc(.575em - 4.5px)}
 .lgrid .lfoot{margin-top:auto; font-size:12.5px; color:var(--faint)}
 .lgrid .k{display:inline-flex; align-items:center; gap:8px}
 .lgrid .big{font-size:56px; line-height:1; font-weight:500; letter-spacing:-.03em; font-variant-numeric:tabular-nums}
@@ -804,19 +804,21 @@ rect.ask-lit{outline:none; stroke:#E0A800; stroke-width:3}
 .sheet h3{margin:0 0 10px; font-size:15px; font-weight:600}
 .sh-rows{display:flex; flex-direction:column; border-top:1px solid var(--hair)}
 .sh-row{--c:var(--ink); font:inherit; color:var(--ink); background:none; border:0; border-bottom:1px solid var(--hair); padding:11px 2px;
-  display:grid; grid-template-columns:22px auto 1fr; align-items:center; gap:12px; text-align:left; cursor:pointer}
+  display:grid; grid-template-columns:22px 1fr; align-items:center; gap:12px; text-align:left; cursor:pointer}
 .sh-approve{--c:var(--sh-ok)} .sh-decline{--c:var(--sh-no)} .sh-visit{--c:var(--sh-go)}
 .sh-r{width:18px; height:18px; border-radius:50%; border:1.5px solid var(--faint); display:grid; place-items:center}
 .sh-t{font-weight:600; font-size:15px}
-.sh-m{color:var(--faint); font-size:13px; text-align:right}
 .sh-row:hover .sh-r{border-color:var(--ink)}
 .sh-row[aria-checked="true"] .sh-r{border-color:var(--c)}
 .sh-row[aria-checked="true"] .sh-r::after{content:""; width:10px; height:10px; border-radius:50%; background:var(--c)}
 .sh-row[aria-checked="true"] .sh-t{color:var(--c)}
 .sh-row:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.sh-ro{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; border-top:1px solid var(--hair); padding-top:12px}
+.sh-ro .sh-t{color:var(--c, var(--ink))}
+.sh-ro .sh-why{margin-left:auto}
 .sheet #ask-slot:empty{display:none}
 .sh-notes{border-top:1px solid var(--hair); padding-top:12px}
-@media (max-width:560px){ .sh-row{grid-template-columns:22px 1fr} .sh-m{grid-column:2; text-align:left} }
+
 /* Leaflet gives its controls z-index 800–1000; keep every map's layers inside the map so none float over the sticky header. */
 .minimap, .hero-map, #pmap2{isolation:isolate}
 
@@ -973,3 +975,70 @@ main:has(> .bk .bk-tbl){max-width:1480px}   /* the full table gets the whole wid
   .br-doc section, .br-doc .br-figs{break-inside:avoid}
   .br-stack i, .br-bars i, .ins-src{-webkit-print-color-adjust:exact; print-color-adjust:exact}
 }
+
+/* Who the case is (2026-11-21): the farmer's name leads, the block and village sit under it. */
+.case-who{margin:4px 0 0; color:var(--soft); font-size:14px; display:flex; flex-wrap:wrap; gap:2px 14px}
+.who{min-width:0; font-weight:500}
+.bk-who{white-space:nowrap; font-weight:500}
+.foot a{color:inherit}
+.case-head .intro.case-id{display:flex; flex-direction:row; align-items:flex-start; gap:14px} .case-id > .av{margin-top:2px}
+.case-land{margin:2px 0 0; color:var(--faint); font-size:13px}
+.av{display:inline-grid; place-items:center; flex:none; border-radius:50%; background:var(--accent-soft); color:var(--accent); font-weight:600; letter-spacing:.02em; font-family:var(--sans, inherit)}
+.av-lg{width:46px; height:46px; font-size:17px}
+.av-sm{width:24px; height:24px; font-size:10.5px; margin-right:8px; vertical-align:middle}
+.who{display:flex; align-items:center}
+.who-n{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0}
+.outline-btn{display:inline-flex; align-items:center; gap:7px; margin-top:4px; width:fit-content; text-decoration:none}
+.draw-back{margin:0 0 10px}
+.draw-back a{color:var(--soft); text-decoration:none; font-size:14px}
+.draw-back a:hover{color:var(--ink)}
+.land-acts{display:flex; flex-wrap:wrap; gap:10px; align-items:center} .land-acts .outline-btn{margin-top:0}
+details.draw-how{margin-top:10px}
+.draw-act{margin:20px 0 0; padding-top:16px; border-top:1px solid var(--line); display:flex; flex-wrap:wrap; align-items:center; gap:10px}
+
+/* The officer's saved outline on a case (saved.js, 2026-11-22) */
+.own{margin-top:14px; padding-top:14px; border-top:1px solid var(--line)}
+.own-h{display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px}
+.own-answers{margin-top:10px}
+.own .note{margin:8px 0 0}
+.own .tbl-wrap{margin-top:10px}
+.own-tbl td, .own-tbl th{white-space:nowrap}
+.own-row-acts{display:flex; gap:12px; justify-content:flex-end; align-items:baseline}
+.own-row-acts .linkish{padding:0; color:var(--accent); font-size:inherit}
+.off-tag{font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--soft); border:1px solid var(--line); border-radius:999px; padding:1px 7px; margin-left:4px; vertical-align:1px}
+/* corner handles when adjusting an outline (plot.js) */
+.vx{background:#fff; border:2px solid #2f6b45; border-radius:50%; box-shadow:0 0 0 1px rgba(0,0,0,.35); cursor:move}
+.vx.vx-mid{background:rgba(255,255,255,.65); border-width:1px; cursor:copy}
+.own-acts{display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:10px}
+.own-acts .btn{margin:0}
+.own-past ul{margin:6px 0 0; padding-left:18px; color:var(--soft); font-size:13.5px}
+.draw-save .note-name{margin-bottom:10px}
+
+/* New applicants (2026-11-22, applicant.js) */
+.k-new{--k:var(--watch)}
+.new-tag{color:var(--ink); border-color:var(--watch); background:color-mix(in srgb, var(--watch) 14%, transparent)}
+.q-newbar{display:flex; justify-content:flex-end; margin:2px 0 6px}
+.na-form{display:flex; flex-direction:column; gap:14px; max-width:640px}
+.na-form label{display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--soft)}
+.na-form input{font:inherit; font-size:15px; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:8px 10px; min-width:0}
+.na-form input:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
+.na-form fieldset{border:1px solid var(--line); border-radius:10px; padding:10px 14px 4px; margin:0; display:flex; flex-direction:column; gap:10px}
+.na-form legend{font-size:13px; font-weight:600; padding:0 4px}
+.na-row{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px}
+@media (max-width:560px){ .na-row{grid-template-columns:1fr} }
+.na-warn{margin:6px 0; padding-left:18px; font-size:13.5px; color:var(--soft)}
+.na-log{margin:0; padding-left:18px; font-size:13.5px; color:var(--soft)}
+.na-acts{flex-wrap:wrap; margin-top:12px}
+.na-acts label.btn{cursor:pointer}
+#na-perr ul{margin:4px 0 0; padding-left:18px}
+.warn-note{color:var(--ink); border-left:3px solid var(--watch); padding-left:8px}
+.na-acts a.btn{text-decoration:none}
+#na-score ul.reasons{list-style:none; padding:0; margin:0 0 8px}
+.q-newbar a.btn{text-decoration:none}
+/* the Officer box borrows the notes' label; in the form's column layout its 260px flex size would become a height */
+.na-form .note-name{align-items:stretch}
+.na-form .note-name input{flex:none; width:100%; max-width:320px}
+.na-scan{display:flex; align-items:flex-start; gap:12px; padding-bottom:14px; border-bottom:1px solid var(--line)}
+.na-scan label.btn{cursor:pointer; flex:none; display:inline-flex; align-items:center; gap:6px; color:var(--ink)}
+.na-scan .sub{font-size:13.5px; line-height:1.45; padding-top:6px}
+.na-scan label.btn{flex-direction:row; white-space:nowrap}

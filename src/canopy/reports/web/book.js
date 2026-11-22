@@ -13,6 +13,7 @@ const BK_ORDER = {
   d: r => ["decline", "approve", "review"].indexOf(r.d),
   st: r => r.st && SEASON_STATUS[r.st] ? SEASON_STATUS[r.st].order : null,
   g: r => r.missed + r.weak,
+  offha: r => r.off ? r.off.ha : null,
   smart: r => r.smart == null ? null : +r.smart,
 };
 const bk = {tab:"blocks", sort:{k:"rank", dir:1}, f:{q:"", zone:"", band:"", d:"", st:""}, rows:null};
@@ -29,16 +30,19 @@ function bookRows(){
   return P.plots.map(p => {
     const b = D.blocks[p.plot] || {}, a = applicant(p.plot), s = seasonOf(p.plot), g = (b.grid || "").padEnd(W.length, "-");
     const scored = p.route === "auto";
-    return {b:p.plot, zone:b.zone || null, ha:b.area_ha ?? null, f:b.fields ?? null, rank:scored ? p.risk_rank : null,
+    return {b:p.plot, zone:b.zone || null, ha:person(p.plot) ? person(p.plot).ha : b.area_ha ?? null, f:b.fields ?? null, rank:scored ? p.risk_rank : null,
       band:scored ? band(p.risk_rank, P.n_scored).t : "Held back", d:decisionFor(p), g,
       missed:(g.match(/x/g) || []).length, weak:(g.match(/w/g) || []).length, st:s ? s.status : null,
-      farmer:a ? a.farmer_id : null, smart:a ? +a.smartphone === 1 : null, topup:a && a.topup_value_rm_month != null ? a.topup_value_rm_month : null};
+      who:person(p.plot) ? whoName(p.plot) : null, age:namesOn() && person(p.plot) ? person(p.plot).age : null,
+      village:(person(p.plot) || {}).village || null, off:officerFarm(p.plot), smart:a ? +a.smartphone === 1 : null, topup:a && a.topup_value_rm_month != null ? a.topup_value_rm_month : null};
   });
 }
 
+const bkWho = x => `<td class="bk-who${namesOn() ? "" : " mono"}">${esc(x.who || "–")}</td>`;
+
 function bookFiltered(){
   const q = bk.f.q.trim().toLowerCase(), f = bk.f, k = bk.sort.k, dir = bk.sort.dir, val = BK_ORDER[k] || (r => r[k]);
-  return bk.rows.filter(r => (!q || r.b.toLowerCase().includes(q) || (r.farmer || "").toLowerCase().includes(q))
+  return bk.rows.filter(r => (!q || whoSearch(r.b).toLowerCase().includes(q))
       && (!f.zone || r.zone === f.zone) && (!f.band || r.band === f.band) && (!f.d || r.d === f.d) && (!f.st || r.st === f.st))
     .map(r => [val(r), r]).sort(([A, a], [B, b]) => {
       if (A == null || B == null) return A == null && B == null ? a.b.localeCompare(b.b) : A == null ? 1 : -1;   /* blanks last */
@@ -48,9 +52,9 @@ function bookFiltered(){
 
 function bookCols(){
   const W = ins.data.windows, y = i => W.length ? W[i].start.slice(0, 4) : "";
-  return [["b", "Block"], ["zone", "Area"], ["ha", "Field area (ha)", "num"], ["f", "Fields", "num"], ["rank", "Rank", "num"], ["band", "Band"],
+  return [["who", "Farmer"], ...(namesOn() ? [["age", "Age", "num"]] : []), ["village", "Near"], ["b", "Block"], ["zone", "Area"], ["ha", "Area in block (ha)", "num"], ["f", "Fields", "num"], ["offha", "Officer’s (ha)", "num"], ["rank", "Rank", "num"], ["band", "Band"],
     ["d", "Decision"], ["g", `Seasons ${y(0)}–${y(W.length - 1).slice(2)}`], ["missed", "Missed", "num"], ["weak", "Weak", "num"],
-    ["st", "This season"], ["farmer", "Farmer"], ["smart", "Smartphone"], ["topup", "Top-ups / mo", "num"]];
+    ["st", "This season"], ["smart", "Smartphone"], ["topup", "Top-ups / mo", "num"]];
 }
 const bkTh = (k, t, cls = "") => `<th class="${cls}" aria-sort="${bk.sort.k === k ? (bk.sort.dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" data-s="${k}">${t}</button></th>`;
 
@@ -59,26 +63,28 @@ function bookTable(){
   let head, body;
   if (bk.tab === "blocks"){
     head = bookCols().map(([k, t, c]) => bkTh(k, t, c)).join("");
-    body = r.map(x => `<tr data-b="${x.b}" tabindex="0"><td class="bk-id">${x.b}</td><td>${esc(x.zone || dash)}</td>
-      <td class="num">${x.ha != null ? x.ha.toFixed(2) : dash}</td><td class="num">${x.f ?? dash}</td><td class="num">${x.rank ?? dash}</td>
+    body = r.map(x => `<tr data-b="${x.b}" tabindex="0">${bkWho(x)}${namesOn() ? `<td class="num">${x.age ?? dash}</td>` : ""}<td>${esc(x.village || dash)}</td>
+      <td class="bk-id">${x.b}</td><td>${esc(x.zone || dash)}</td>
+      <td class="num">${x.ha != null ? x.ha.toFixed(2) : dash}</td><td class="num">${x.f ?? dash}</td>
+      <td class="num"${x.off ? ` title="${farmText(x.off.n, x.off.ha)}, saved by officers"` : ""}>${x.off ? x.off.ha.toFixed(2) : dash}</td><td class="num">${x.rank ?? dash}</td>
       <td><span class="bk-pill bk-${x.band.replace(" ", "")}">${x.band}</span></td><td><span class="bk-pill bk-${x.d}">${BK_DEC[x.d]}</span></td>
       <td><span class="bk-sv">${[...x.g].map((c, i) => bkCell(c, W[i])).join("")}</span></td><td class="num">${x.missed}</td><td class="num">${x.weak}</td>
       <td class="${x.st === "Falling behind" ? "bk-st-fb" : x.st === "Watch" ? "bk-st-w" : x.st === "On track" ? "" : "bk-st-nf"}">${esc(x.st || dash)}</td>
-      <td class="mono">${esc(x.farmer || dash)}</td><td>${x.smart == null ? dash : x.smart ? "Yes" : "No"}</td>
+      <td>${x.smart == null ? dash : x.smart ? "Yes" : "No"}</td>
       <td class="num">${x.topup != null ? "RM" + Math.round(x.topup) : dash}</td></tr>`).join("");
   } else {
-    head = bkTh("b", "Block") + bkTh("zone", "Area") + W.map(w => `<th class="bk-c" title="${monthYear(w.start)}${w.excluded ? " (left out of training)" : ""}">${MONTHS[+w.start.slice(5, 7) - 1]} ’${w.start.slice(2, 4)}${w.excluded ? "*" : ""}</th>`).join("")
+    head = bkTh("who", "Farmer") + bkTh("b", "Block") + bkTh("zone", "Area") + W.map(w => `<th class="bk-c" title="${monthYear(w.start)}${w.excluded ? " (left out of training)" : ""}">${MONTHS[+w.start.slice(5, 7) - 1]} ’${w.start.slice(2, 4)}${w.excluded ? "*" : ""}</th>`).join("")
       + bkTh("missed", "Missed", "num") + bkTh("weak", "Weak", "num");
-    body = r.map(x => `<tr data-b="${x.b}" tabindex="0"><td class="bk-id">${x.b}</td><td>${esc(x.zone || dash)}</td>
+    body = r.map(x => `<tr data-b="${x.b}" tabindex="0">${bkWho(x)}<td class="bk-id">${x.b}</td><td>${esc(x.zone || dash)}</td>
       ${[...x.g].map((c, i) => `<td class="bk-c"><span class="bk-sv">${bkCell(c, W[i])}</span></td>`).join("")}<td class="num">${x.missed}</td><td class="num">${x.weak}</td></tr>`).join("");
   }
   const el = document.getElementById("bk-tbl"), y = el.scrollTop;
   el.classList.toggle("bk-grid", bk.tab === "seasons");
   el.innerHTML = `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
   el.scrollTop = y;
-  document.getElementById("bk-count").textContent = `${r.length} of ${bk.rows.length} blocks`;
+  document.getElementById("bk-count").textContent = `${r.length} of ${bk.rows.length} farmers`;
   document.querySelectorAll("#bk-tabs [data-t]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.t === bk.tab)));
-  if (!r.length) el.insertAdjacentHTML("beforeend", `<p class="bk-empty">No blocks match.</p>`);
+  if (!r.length) el.insertAdjacentHTML("beforeend", `<p class="bk-empty">No farmers match.</p>`);
 }
 
 async function renderBook(){
@@ -89,12 +95,12 @@ async function renderBook(){
   const sel = (k, label, opts) => `<select data-f="${k}" aria-label="${label}"><option value="">${label}: all</option>${opts.map(([v, t]) =>
     `<option value="${esc(v)}"${bk.f[k] === v ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
   const has = (k, v) => bk.rows.some(r => r[k] === v);
-  const xlsx = `/api/book.xlsx?approval=${state.approval}&phone=${phoneOn() ? 1 : 0}`;
+  const xlsx = `/api/book.xlsx?approval=${state.approval}&phone=${phoneOn() ? 1 : 0}${namesOn() ? "" : "&names=0"}`;
   $app.innerHTML = `<div class="bk">
     <div class="bk-head">${bkViews("book")}<span class="bk-pol">${bkPolicy()}</span></div>
     <div class="bk-bar">
-      <span class="bk-seg" id="bk-tabs" role="group" aria-label="Tab"><button type="button" data-t="blocks">Blocks</button><button type="button" data-t="seasons">Seasons</button></span>
-      <input type="search" id="bk-q" placeholder="Search block or farmer" value="${esc(bk.f.q)}" aria-label="Search block or farmer">
+      <span class="bk-seg" id="bk-tabs" role="group" aria-label="Tab"><button type="button" data-t="blocks">Farmers</button><button type="button" data-t="seasons">Seasons</button></span>
+      <input type="search" id="bk-q" placeholder="Search farmers" value="${esc(bk.f.q)}" aria-label="Search farmers">
       ${sel("zone", "Area", D.zones.filter(z => has("zone", z)).map(z => [z, z]))}
       ${sel("band", "Band", BK_BANDS.filter(b => has("band", b)).map(b => [b, b]))}
       ${sel("d", "Decision", Object.entries(BK_DEC).filter(([v]) => has("d", v)))}
@@ -105,7 +111,7 @@ async function renderBook(){
     <div class="bk-tbl" id="bk-tbl"></div>
     <div class="bk-legend"><span class="bk-sv"><i class="bk-o"></i></span>normal <span class="bk-sv"><i class="bk-x">✗</i></span>missed
       <span class="bk-sv"><i class="bk-w">!</i></span>weak crop <span class="bk-sv"><i class="bk-n"></i></span>no season
-      <span class="bk-sv"><i class="bk-o bk-e"></i></span>left out of training · click a row to open the case</div>
+      <span class="bk-sv"><i class="bk-o bk-e"></i></span>left out of training</div>
   </div>`;
   const q = document.getElementById("bk-q");
   q.addEventListener("input", () => { bk.f.q = q.value; bookTable(); });

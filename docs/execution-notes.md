@@ -4135,3 +4135,110 @@ Code only; no data or model change.
 - **Map error fixed:** Leaflet threw "_leaflet_pos" when a case was left mid-zoom; the zoom-end step is now skipped for a
   removed map (0 errors in 20 rapid switches, was 3).
 - Tests: 120 passed.
+
+## 2026-11-21: Cases are farmers, not blocks (dashboard)
+
+- **Why:** the score is used to lend to a person, so each case now leads with the farmer. Arielle's choices: real
+  village names, a small persona (name and age only), and a switch to hide names.
+- **Who:** each block's current holder (the existing farmer register, canopy.mobile.farmers) gets a made-up name and
+  age from the farmer ID alone (canopy.mobile.people; mostly Malay names, a fifth women, ages about 55, takeovers about
+  41 and the former holder about 66, all ASSUMED). No two farmers share a name. Any match to a real person is chance.
+- **Where:** the real populated place nearest the block, from GeoNames (CC BY 4.0, credited in the footer, How it's
+  built and the Excel notes); config/villages_mada.csv, 1,421 places, built by notebooks/villages.py. Median distance
+  0.7 km, at most 3.2 km.
+- **Never in the score:** names and ages feed nothing. The second opinion's facts carry the farmer ID only.
+  tests/test_people.py checks that no scoring, decision or phone module imports them.
+- **Hide names** (Options → Names, any role, kept in the browser): the farmer ID replaces the name and the age is left
+  out, on the page and in both downloads (names=0).
+- **Shown on:** case header (initials, name, age, village; then fields, area and block), both desks'
+  lists (with initials) and search (name, village, block or ID), landing tiles, map pop-ups, the full table (farmer columns first) and
+  its Excel, the phone-record Excel.
+- **Limitation, stated on How it's built and for the report:** one simulated farmer per block. In reality several
+  farmers can share a 250 m block and would share its satellite record; only their phone data would separate them.
+  Tying a person to their own fields needs land records, which the no-MADA rule rules out. Field scores exist but the
+  field-level test was not confirmed, so the decision stays at block level.
+- **A farmer's land** is the field area inside their 250 m block (at most 6.1 ha; median 3.9 ha, was 5.5 ha for whole
+  outlines, which run past the block). Used on the case page, the full table and its Excel ("Field area in block").
+  Insights' reach figure still adds up whole outlines (3,486 ha; 2,160 ha inside blocks).
+- **In the case's own words:** the decision rows read "lend
+  to Suhaila this season", "no loan for Suhaila this season", "visit Suhaila before deciding". The takeover line was
+  dropped from the header (Arielle); the second opinion still mentions a takeover for held-back cases.
+- Tests: 126 passed.
+
+## 2026-11-21: Outlining a farmer's own field is part of the case (dashboard)
+
+- The plot check (draw an outline or pick a Fields of The World one) was only in Options. Now:
+  - every case's Step 1 Location card has "Outline the farmer's field", which opens the check on that block (#/plot/<block>):
+    map zoomed to the block, block dashed, outlines loaded; the result leads "Back to <name>".
+  - held-back cases get a Field scores card: "None: held back, not scored", with the same button (their own planting
+    record is the evidence the score could not give).
+  - the Decide landing tile has "Check a new plot" beside Start, for applicants not on the book.
+- Not on the Monitor desk or in the static copy (no server). The block's score is still never shown as the plot's.
+- The step cards went back to "Step 1" / "Step 2" (Arielle: the possessive labels were not needed).
+
+- 2026-11-22 · Plot check map: outlines switched from Fields of The World to the project's own Sentinel-2 field
+  outlines (canopy.evaluation.fields, /api/outlines; /api/ftw removed). Reason: FTW outlines overlap (summed area
+  1.67x their union inside a median block) and step along 10 m pixels (median 41 vertices vs 13), and they were not
+  the outlines the case's Field scores and farm area use (the field layer left FTW on 2026-10-20). The case's own
+  fields are drawn bright, the rest faint; block fills drop at zoom >= 16. A block with no paddy outline (e.g.
+  mada_0027, held back for no planting flood) says so and asks the officer to draw. The result is still the drawn
+  or picked outline's own radar; nothing about the score changed.
+
+- 2026-11-22 · Saved outlines on a case. From the plot check an officer can save an outline to the case ("Save to
+  …'s case"), redraw it or delete it; a replaced or deleted outline stays in the case's history with who and when
+  (data/notes/case_outlines.json). Each save reads the outline's own planting record and scores it with the served
+  field model (canopy.reports.outline_scoring): same networks, routing and cutoff as the field layer; the shared
+  planting calendar and the typical curve the drivers compare with are pooled once over the field outlines
+  (notebooks/outline_calendar.py; S.explain gained an optional `typical`). Check: scoring a production field's
+  series on its own reproduces its served score and top three drivers exactly (tests/test_saved_outline.py). The
+  field model was tested on Sentinel-2 outlines, not hand-drawn ones; the block's score still decides, and a
+  held-back block gives its saved outline no figure. Radar for a saved outline ends where the block's does (E4).
+
+- 2026-11-22 (later) · The officer's fields. A case now holds several fields (/api/plots/{block}/outlines): each one
+  picked from our outlines, adjusted, or drawn. Adjust corners works on any outline (drag a corner, drag a mid-point
+  dot to add one, double-click to remove); our own outlines are never changed, the adjusted shape is saved as the
+  officer's field. A new field may not overlap a saved one by more than 20% of the smaller (adjust that one instead).
+  Adjusted and removed fields stay in the case's history. The officer's fields are part of the case's file: the farm
+  line under the name (labelled officer's), the full table (Officer's (ha)) and its download (Officer's fields,
+  Officer's area, and an Officer's fields sheet), the phone record's Land line, and the second opinion's facts
+  (officer_fields, citable). They are never used in Rank, Band or Decision. Outlines saved earlier the same day in
+  the one-outline format are read as field 1 (no file rewrite).
+
+- 2026-11-22 (evening) · Fields carry their farmer's name. Every field label that was a number now names the farmer
+  who holds it, with a number only when they hold more than one: "Kamariah's field 3" (case Field scores table, map
+  labels and tooltips, the plot check's outlines, the officer's fields, the 3D map's fields). A field with no farmer
+  (the training-only outlines outside the lender's blocks, or a block with no current holder) keeps a number:
+  "Unclaimed field d00111-3". With names hidden, the farmer ID stands in for the name. The Field scores map labels
+  were the order of risk in the block; that order stays in the table (Order), the colour still shows risk.
+
+- 2026-11-22 (evening) · New applicants. An officer can add a farmer who is not among the 584 (Portfolio → New
+  applicant): name, age, phone number, and their village (GeoNames list) or a GPS pin. Their fields are saved on the
+  plot check with the same tools as a case and scored by the field model. Their phone record is an uploaded phone
+  sheet (the layout of a case's phone record; the six survey answers required, prepaid history optional, a blank
+  counting as typical) or, for testing, a simulated one (one simulated farmer's answers and top-ups, picked at
+  random, labelled simulated). Scoring pulls radar for the 250 m square centred on their largest field, to the
+  served archive's end (2026-06-29; E4 untouched), and scores it with the served block model
+  (canopy.reports.block_scoring): trailing measurements at the served cutoff, the block calendar pooled over the 584,
+  run_layer6's season windows and labels, the same routing and the 584's typical curve for drivers
+  (notebooks/outline_calendar.py builds these). Check: scoring a served block's own series this way gives its served
+  score (to 1e-7), top three drivers, routing reason and season labels, on 5 scored and 3 held-back blocks
+  (tests/test_new_applicant.py). The page shows where the applicant would rank among the 584 with the phone push
+  (same arithmetic as a case) under the current decline policy; the 584 do not move. New applicants are kept out of
+  the Portfolio's counts, ranks, back-tests, Insights and the full table, and their details never reach the score or
+  the second opinion. Stored in data/notes/new_applicants.json (git-ignored); withdrawing keeps the record.
+  UAT: docs/uat/phone-sheets/ holds a blank sheet and seven made-up filled ones with the expected outcome of each
+  (notebooks/uat_phone_sheets.py).
+
+- 2026-11-22 (night) · Scan IC on the New applicant form. A photo of the applicant's MyKad (camera on a phone, a
+  file on a laptop) fills in the name, the age (from the IC number's date of birth) and the village (the longest
+  village name on the GeoNames list found in the card's address, "KG" read as Kampung). The photo is read on this
+  Mac by Apple's Vision text recogniser (tools/read_text.swift, compiled on first use into data/bin; no outside
+  service, the second opinion included) from a temporary file deleted after reading. Neither the photo nor the IC
+  number is stored; the page shows the number's last four digits so the officer can check the right card was read,
+  and every field stays editable. A sideways photo is turned until the IC number reads as a flat line. An applicant
+  added this way says so in their history. tests/test_ic_scan.py uses made-up SPECIMEN cards drawn by the test; no
+  real card was used. Not tested on photos of real cards (glare, worn print, the hologram): UAT should.
+  Faux cards for UAT (same night): docs/uat/ic-cards/ (notebooks/uat_ic_cards.py), nine photos and a printable A4
+  sheet at real card size, marked SPECIMEN / NOT AN IDENTITY DOCUMENT, no official design, IC numbers with the
+  unissued place-of-birth code 00. They found one fault, fixed: an upside-down card is read as upright text with its
+  lines bottom first (address above the number); the scanner now puts them back in order. All nine read as expected.

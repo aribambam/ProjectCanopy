@@ -27,6 +27,10 @@ function askFacts(c, p, d, app, parts, scored, call){
     /* the plot and the applicant, for a concrete next step on held-back blocks */
     last_planting: c.events.length ? c.events.map(e => e.transplant_date).sort().pop() : null,
     cropland_pct: c.cropland_pct ?? null,
+    /* fields the officer saved to the case (saved.js): their own planting record and field rank */
+    officer_fields: ((ownFields[c.plot] || {}).fields || []).map(f => ({ref:`officer:${f.no}`, field:f.no, ha:f.area_ha,
+      planted:f.planting.planted, seasons_read:f.planting.decided, field_rank:f.score.field_rank ?? null, of_fields:f.score.n_fields ?? null,
+      not_scored: f.score.p_distress == null ? heldShort(f.score.route_reasons) : null})),
     farmer: app ? {id:app.farmer_id, took_over: app.held_since || null, sim_other: !!app.sim_other,
       no_phone: app.phone_use_frequency === 0, days_since_topup: app.days_since_last_topup ?? null} : null,
   };
@@ -81,15 +85,18 @@ function opinionSample(F){
 
 /* Held back: a concrete next step from the plot's record and what is known about the applicant. */
 function heldOpinion(F, counted){
-  const ok = counted.filter(s => s.outcome === "normal").length, fm = F.farmer, who = fm ? fm.id : "The farmer";
+  const ok = counted.filter(s => s.outcome === "normal").length, fm = F.farmer, who = fm ? whoShort(F.plot) : "The farmer";
   const cites = counted.slice(-2).map(s => askCite(s.ref, `${seasonName(s)}: ${s.outcome}`));
   const contact = !fm ? "" : fm.took_over ? ` ${who} took the block over in ${monthYear(fm.took_over)}; ask whether they have planted since.`
     : fm.sim_other ? ` ${who}'s SIM is in someone else's name, so confirm on site who farms it.`
     : fm.no_phone ? ` ${who} has no phone on record, so the visit has to be arranged in person.`
     : fm.days_since_topup != null && fm.days_since_topup <= 30 ? ` ${who}'s number is active, so call ahead to arrange it.` : "";
   const crop = F.cropland_pct != null && F.cropland_pct < 90 ? ` The land-cover map shows only ${Math.round(F.cropland_pct)}% cropland.` : "";
+  const of = F.officer_fields || [], ofP = of.reduce((a, f) => a + f.planted, 0), ofN = of.reduce((a, f) => a + f.seasons_read, 0);
+  const offLine = of.length ? ` The officer’s ${of.length} field${of.length === 1 ? "" : "s"} planted ${ofP} of ${ofN} seasons.` : "";
+  if (of.length) cites.unshift(askCite(of[0].ref, `Field ${of[0].field}: planted ${of[0].planted} of ${of[0].seasons_read}`));
   if (F.held_reason && /^no planting flood/.test(F.held_reason)) return {agrees:null, head:"Field visit recommended",
-    say:`Send someone to the field: no planting seen since ${F.last_planting ? monthYear(F.last_planting) : "the record began"}${ok ? `, after ${ok} normal season${ok === 1 ? "" : "s"} before that` : ""}, so it may no longer be farmed as paddy.${crop}${contact}`,
+    say:`Send someone to the field: no planting seen since ${F.last_planting ? monthYear(F.last_planting) : "the record began"}${ok ? `, after ${ok} normal season${ok === 1 ? "" : "s"} before that` : ""}, so it may no longer be farmed as paddy.${crop}${offLine}${contact}`,
     cites, check:"On site: planted, fallow, or no longer paddy?"};
   const m = F.held_reason && F.held_reason.match(/^only (\d+) completed/), k = m ? +m[1] : null;
   if (k != null) return {agrees:null, head:"Too new to score",
@@ -147,6 +154,7 @@ function askTarget(ref){
   if (ref.startsWith("window:")) return document.getElementById("radar");
   if (ref.startsWith("phone:")) return document.querySelector(`.rsn [data-ref="${CSS.escape(ref)}"]`) || document.querySelector(`.fr-tbl [data-ref="${CSS.escape(ref)}"]`) || document.querySelector(`.ph-case [data-ref="${CSS.escape(ref)}"]`);
   if (ref.startsWith("driver:")) return document.getElementById("wf");
+  if (ref.startsWith("officer:")) return document.querySelector(`.own-tbl [data-ref="${CSS.escape(ref)}"]`);
   return null;
 }
 function askClearLit(){
@@ -200,7 +208,6 @@ function wireAsk(){
 /* Kept in this browser only, like "reviewed"; a call also marks the block reviewed. Nothing is sent to the farmer. */
 const CALL_KEY = "canopy.officerCall";
 const CALLS = [["approve", "Approve"], ["decline", "Decline"], ["visit", "Field visit"]];
-const CALL_MEANS = {approve:"lend this season", decline:"no loan this season", visit:"decide after a site check"};
 const CALL_DONE = {approve:"Approved", decline:"Declined", visit:"Field visit"};
 /* Stored as {k, at}; an older plain string still reads as the call, with no date. */
 function officerCalls(){ try { return JSON.parse(localStorage.getItem(CALL_KEY)) || {}; } catch(e){ return {}; } }
@@ -216,7 +223,7 @@ function setOfficerCall(name, v){
 function decideRows(name){
   const call = officerCall(name);
   return CALLS.map(([k, t]) => `<button type="button" class="sh-row sh-${k}" data-call="${k}" role="radio" aria-checked="${call === k}">
-    <span class="sh-r" aria-hidden="true"></span><span class="sh-t">${t}</span><span class="sh-m">${CALL_MEANS[k]}</span></button>`).join("");
+    <span class="sh-r" aria-hidden="true"></span><span class="sh-t">${t}</span></button>`).join("");
 }
 /* The case header shows the officer's own decision. Without one: blocks the score approves go through without an officer
  * (they are not in the to-do list), so "Approved by score"; declined and held-back blocks wait, so "No decision". */
@@ -224,6 +231,15 @@ const callPill = (k, d) => k ? `<span class="pill ${k === "visit" ? "visit" : k}
   : d === "approve" ? `<span class="pill approve">Approved by score</span>` : `<span class="pill none">No decision</span>`;
 function decideSection(c, p, d, app, parts, scored){
   askState.ctx = [c, p, d, app, parts, scored];
+  /* Policy admin (2026-11-20): segregation of duties. Whoever sets the rules sees every decision but signs none. */
+  if (isAdmin()){
+    const E = officerEntry(c.plot);
+    return `<section class="card sheet" id="decide" aria-label="Officer decision"><h2>Officer decision</h2>
+      <div class="sh-ro">${E ? `<span class="sh-t sh-${E.k}">${CALL_DONE[E.k]}</span>${E.at ? `<span class="sub">${esc(wbDate(E.at))}</span>` : ""}`
+        : `<span class="sh-t">${d === "approve" ? "Approved by score" : "Not decided yet"}</span>`}
+        <span class="sub sh-why">Read only: decisions are signed by an underwriter.</span></div>
+      <div class="sh-notes"><h3>Case notes</h3><div id="notes"><p class="loading">Loading notes…</p></div></div></section>`;
+  }
   return `<section class="card sheet" id="decide" aria-label="Officer decision">
     <h2>Officer decision</h2>
     <div class="sh-rows" id="decide-rows" role="radiogroup" aria-label="Your decision">${decideRows(c.plot)}</div>

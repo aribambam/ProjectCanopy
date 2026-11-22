@@ -54,13 +54,13 @@ function styledSeason(fc){
 const blockData = D => monitoring() ? styledSeason(D.blocks) : styled(D.blocks, "blocks", state.portfolio.n_scored);
 
 const blockTip = p => {
-  if (p.rank == null) return `<b>${esc(p.plot)}</b><br>Held back`;
+  if (p.rank == null) return `${whoTip(p.plot)}<br>Held back`;
   const d = {approve:"Approve", decline:"Decline"}[decisionFor(state.portfolio.plots.find(x => x.plot === p.plot))];
-  return `<b>${esc(p.plot)}</b><br>Rank ${p.rank} of ${state.portfolio.n_scored} · ${band(p.rank, state.portfolio.n_scored).t}<br>${d}`;
+  return `${whoTip(p.plot)}<br>Rank ${p.rank} of ${state.portfolio.n_scored} · ${band(p.rank, state.portfolio.n_scored).t}<br>${d}`;
 };
-const plotTip = p => p.rank == null
-  ? `<b>Plot in ${esc(p.box)}</b><br>No score<br>${fmt(p.ha, 2)} ha`
-  : `<b>Plot in ${esc(p.box)}</b><br>Rank ${p.rank} of ${m3.data.n_scored_plots} plots<br>${fmt(p.ha, 2)} ha`;
+/* A field by its farmer's name (2026-11-22); the saved online copy from before then has no field id. */
+const plotTip = p => `<b>${esc(p.field ? outlineName(p.field) : `Field in ${p.box}`)}</b><br>${p.rank == null ? "No score"
+  : `Rank ${p.rank} of ${m3.data.n_scored_plots} fields`}<br>${fmt(p.ha, 2)} ha`;
 
 function setLayer(which){
   m3.layer = which;

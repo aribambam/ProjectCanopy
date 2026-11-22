@@ -490,7 +490,7 @@ def imagery_file(name: str, file: str):
 MAX_DRAWN_HA = 50.0
 MIN_DRAWN_HA = 0.01
 EXTENT_PAD_DEG = 0.05
-MAX_FTW_VIEW_DEG = 0.04
+MAX_PICK_VIEW_DEG = 0.04
 BOX_HALF_M = 125
 
 
@@ -538,13 +538,39 @@ def _block_for(geom):
     }
 
 
-@app.get("/api/ftw")
-def ftw(w: float, s: float, e: float, n: float):
-    from canopy.data.drawn_plot import ftw_outlines
+_PICK = {}
 
-    if e - w > MAX_FTW_VIEW_DEG or n - s > MAX_FTW_VIEW_DEG:
+
+def _pick_index():
+    """Every Sentinel-2 field outline (canopy.evaluation.fields, both pools), indexed once: the same outlines the
+    case's Field scores and farm area use. (Fields of The World outlines were shown here until 2026-11-22; they
+    overlap and step at 10 m, and the field layer left them on 2026-10-20.)"""
+    if not _PICK:
+        import shapely
+        from shapely.geometry import shape
+        from canopy.evaluation.fields import field_catalogue
+        cat = field_catalogue()
+        names = sorted(cat)
+        geoms = [shape(cat[n]["geometry"]) for n in names]
+        _PICK.update(names=names, meta=[(cat[n]["box"] if cat[n]["pool"] == "production" else None, cat[n]["area_ha"])
+                                        for n in names], geoms=geoms, tree=shapely.STRtree(geoms))
+    return _PICK
+
+
+@app.get("/api/outlines")
+def pick_outlines(w: float, s: float, e: float, n: float):
+    """Field outlines in view, for the plot check to pick from. box: the production block the field belongs to."""
+    import shapely
+    from shapely.geometry import mapping
+
+    if e - w > MAX_PICK_VIEW_DEG or n - s > MAX_PICK_VIEW_DEG:
         return {"too_wide": True, "features": []}
-    return {"too_wide": False, "features": ftw_outlines((w, s, e, n), _mada_extent())}
+    X = _pick_index()
+    idx = X["tree"].query(shapely.box(w, s, e, n), predicate="intersects")[:800]
+    return {"too_wide": False, "features": [
+        {"type": "Feature", "geometry": mapping(X["geoms"][i]),
+         "properties": {"field": X["names"][i], "box": X["meta"][i][0], "area_ha": round(float(X["meta"][i][1]), 2)}}
+        for i in sorted(idx)]}
 
 
 @app.post("/api/drawn-plot")
@@ -685,7 +711,7 @@ def map3d():
         rank = int(r["risk_rank"]) if r["route"] == "auto" else None
         blocks.append(feature(mapping(box(lon - d_lon, lat - d_lat, lon + d_lon, lat + d_lat)), plot=r["plot"], rank=rank))
         for f, (geom, ha) in _outlines(r["plot"]).items():
-            plots.append(feature(_with_gap(geom), box=r["plot"], rank=field_ranks.get(f), ha=round(float(ha), 2)))
+            plots.append(feature(_with_gap(geom), box=r["plot"], field=f, rank=field_ranks.get(f), ha=round(float(ha), 2)))
     area = unary_union([Point(float(a), float(b)).buffer(MAP3D_MARGIN_DEG, 8) for a, b in zip(df["lon"], df["lat"])]).simplify(0.001)
     w, s, e, n = area.bounds
     _MAP3D.update(blocks=collection(blocks), plots=collection(plots), n_scored_plots=len(field_ranks),
@@ -753,6 +779,45 @@ def topups(name: str):
                         "harvest": bool(r.harvest_month)} for r in rows.itertuples()]}
 
 
+# ---------- Who each case is (2026-11-21) ----------
+# Cases are people: each block's current holder gets a made-up name and age (canopy.mobile.people), drawn from the
+# farmer ID alone, and is shown near the real village closest to the block (GeoNames, CC BY 4.0). SIMULATED. Nothing
+# here feeds the score or the decision; the page can hide names and ages.
+MOBILE_HOLDINGS = MOBILE_DIR / "holdings.csv"
+VILLAGES = Path("config/villages_mada.csv")
+_PEOPLE = {}
+
+
+@app.get("/api/people")
+def people_api():
+    from canopy.mobile import people as PE
+
+    if not MOBILE_HOLDINGS.exists() or not VILLAGES.exists():
+        raise HTTPException(404, "No farmer register.")
+    if "out" not in _PEOPLE:
+        reg = pd.read_csv(PLOTS_REGISTRY, comment="#")[["name", "lat", "lon"]]
+        by_block = PE.people(pd.read_csv(MOBILE_HOLDINGS), reg, PE.read_villages(VILLAGES))
+        area, nfield = _farm_land()
+        for b, p in by_block.items():
+            p["ha"], p["fields"] = round(area.get(b, 0), 2), nfield.get(b, 0)
+        _PEOPLE["out"] = {"note": "SIMULATED farmers: names and ages are made up; any match to a real person is chance. "
+                                  "Village names and positions are real (GeoNames). Names and ages never feed the score.",
+                          "credit": "Village names: GeoNames (geonames.org), CC BY 4.0", "as_of_year": PE.AS_OF_YEAR,
+                          "blocks": by_block}
+    return _PEOPLE["out"]
+
+
+def person(name: str, names: bool = True) -> dict:
+    """One block's farmer for a download: ID, and name and age unless names are hidden."""
+    try:
+        p = people_api()["blocks"].get(name)
+    except HTTPException:
+        p = None
+    if not p:
+        return {}
+    return {"id": p["id"], "village": p.get("village"), **({"name": p["name"], "age": p["age"]} if names else {})}
+
+
 # ---------- One case's phone record as a spreadsheet (2026-11-20) ----------
 # The Full record on Step 2 of a case, for the officer's file: every factor, its weight, the typical applicant and its
 # push on the score, then every month of top-ups. Same arithmetic as the page (web/phone.js phonePartsFor): push =
@@ -805,7 +870,7 @@ def phone_factor_rows(name: str) -> tuple[list[dict], dict]:
 
 
 @app.get("/api/plots/{name}/phone.xlsx")
-def phone_xlsx(name: str):
+def phone_xlsx(name: str, names: int = 1):
     from io import BytesIO
 
     from fastapi.responses import Response
@@ -813,6 +878,7 @@ def phone_xlsx(name: str):
     from openpyxl.styles import Font
 
     rows, info = phone_factor_rows(name)
+    who = person(name, bool(names))
     wb = Workbook()
     ws = wb.active
     ws.title = "Factors"
@@ -831,9 +897,12 @@ def phone_xlsx(name: str):
         tu.append(["No top-up history"])
     notes = wb.create_sheet("Notes")
     for line in (
-        [f"Project Canopy: phone record for {name}"],
+        [f"Project Canopy: phone record for {who.get('name', info['farmer'])}"],
         ["Made", datetime.now().strftime("%d %b %Y %H:%M")],
-        ["Applicant", f"{info['farmer']} (simulated: no farmer's phone data exists)"],
+        ["Applicant", f"{info['farmer']}" + (f", {who['name']}, {who['age']}" if names and who.get("name") else "")
+         + " (simulated: no farmer's phone data exists)"],
+        ["Land", f"block {name}" + (f", near {who['village']}" if who.get("village") else "")
+         + ("; officer's fields: {n}, {ha} ha".format(**officer_fields(name)["farm"]) if officer_fields(name)["farm"] else "")],
         [],
         ["Push", "score spread x weight x (applicant - typical), in log-odds; + raises risk"],
         ["Score spread", f"{info['score_sd']} (spread of the served satellite score's log-odds)"],
@@ -865,6 +934,44 @@ INSIGHT_YIELD = {"t_per_ha": 5.0, "source": "MADA: about 5 t/ha a season (4.9 in
 ZONE_NAMES = [["North-west", "North", "North-east"], ["West", "Centre", "East"], ["South-west", "South", "South-east"]]
 
 
+_LAND = {}
+
+
+def _farm_land():
+    """(field area inside the block in ha, number of fields) per block (2026-11-21): a farmer's land on the case page
+    and in the full table. Outlines can run past the 250 m block; only the part the block's radar sees is counted."""
+    if "in" in _LAND:
+        return _LAND["in"]
+    import ast
+
+    from shapely.geometry import shape
+
+    from canopy.data.drawn_plot import area_ha
+    reg = pd.read_csv(PLOTS_REGISTRY, comment="#").set_index("name")
+    area, nfield = {}, {}
+    for f in json.loads(Path("data/fieldlevel_s2/fields.json").read_text()).values():
+        b = f["box"]
+        if f.get("pool") != "production" or b not in reg.index:
+            continue
+        g = f["geometry"]
+        g = shape(g if isinstance(g, dict) else ast.literal_eval(g))
+        area[b] = area.get(b, 0) + area_ha(g.intersection(_box_square(reg.at[b, "lat"], reg.at[b, "lon"])))
+        nfield[b] = nfield.get(b, 0) + 1
+    _LAND["in"] = area, nfield
+    return _LAND["in"]
+
+
+def _block_land():
+    """(field area in ha, number of fields) per block, from the production field outlines (whole outlines: Insights)."""
+    fields = json.loads(Path("data/fieldlevel_s2/fields.json").read_text())
+    area, nfield = {}, {}
+    for f in fields.values():
+        if f.get("pool") == "production":
+            area[f["box"]] = area.get(f["box"], 0) + (f.get("area_ha") or 0)
+            nfield[f["box"]] = nfield.get(f["box"], 0) + 1
+    return area, nfield
+
+
 @app.get("/api/insights")
 def insights():
     from canopy.models import economics as E
@@ -886,12 +993,7 @@ def insights():
     df = _portfolio_frame()
     lat0, lat1, lon0, lon1 = df.lat.min(), df.lat.max(), df.lon.min(), df.lon.max()
     cell = lambda v, a, b: min(2, int((v - a) / ((b - a) / 3 or 1)))
-    fields = json.loads(Path("data/fieldlevel_s2/fields.json").read_text())
-    area, nfield = {}, {}
-    for f in fields.values():
-        if f.get("pool") == "production":
-            area[f["box"]] = area.get(f["box"], 0) + (f.get("area_ha") or 0)
-            nfield[f["box"]] = nfield.get(f["box"], 0) + 1
+    area, nfield = _block_land()
     blocks = {}
     for r in df.itertuples():
         row, col = 2 - cell(r.lat, lat0, lat1), cell(r.lon, lon0, lon1)   # row 0 = north
@@ -933,23 +1035,24 @@ def book_rows(approval: float, phone: bool):
     mon_path = SCORES_DIR / "monitoring.csv"
     status = pd.read_csv(mon_path).set_index("plot")["status"].to_dict() if mon_path.exists() else {}
     n = P["n_scored"]
-    rows = []
+    rows, land, off = [], _farm_land(), officer_fields_all()
     for plot in [p["plot"] for p in P["plots"]]:
         b, r = I["blocks"].get(plot, {}), d.loc[plot]
         a = apps.loc[plot] if apps is not None and plot in apps.index else None
         g = b.get("grid", "")
         rank = None if pd.isna(r["rank"]) else int(r["rank"])
         topup = None if a is None or pd.isna(a.get("topup_value_rm_month")) else round(float(a["topup_value_rm_month"]), 2)
-        rows.append({"block": plot, "area": b.get("zone"), "ha": b.get("area_ha"), "fields": b.get("fields"), "rank": rank,
+        rows.append({"block": plot, "area": b.get("zone"), "ha": round(land[0].get(plot, 0), 2), "fields": b.get("fields"), "rank": rank,
                      "band": _book_band(rank, n) if rank else "Held back", "decision": BOOK_DECISION[r["decision"]],
                      "grid": g, "missed": g.count("x"), "weak": g.count("w"), "status": status.get(plot),
                      "farmer": None if a is None else a["farmer_id"],
-                     "smartphone": None if a is None else ("Yes" if int(a["smartphone"]) == 1 else "No"), "topup": topup})
+                     "smartphone": None if a is None else ("Yes" if int(a["smartphone"]) == 1 else "No"), "topup": topup,
+                     "off_n": off[plot]["n"] if plot in off else None, "off_ha": off[plot]["ha"] if plot in off else None})
     return rows, I["windows"], {"approval": approval, "phone": shift is not None, "n_scored": n}
 
 
 @app.get("/api/book.xlsx")
-def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1):
+def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1, names: int = 1):
     from io import BytesIO
 
     from fastapi.responses import Response
@@ -965,17 +1068,35 @@ def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1):
     wb = Workbook()
     ws = wb.active
     ws.title = "Blocks"
-    ws.append(["Block", "Area", "Field area (ha)", "Fields", "Rank", "Band", "Decision", "Missed", "Weak", "This season",
-               "Farmer", "Smartphone", "Top-ups per month (RM)"])
+    # The farmer first (2026-11-21): cases are people. Name and Age are left out when the page hides names.
+    who = ["Farmer ID"] + (["Name", "Age"] if names else []) + ["Village"]
+    head = who + ["Block", "Area", "Field area (ha)", "Fields", "Officer's fields", "Officer's area (ha)", "Rank", "Band",
+                  "Decision", "Missed", "Weak", "This season", "Smartphone", "Top-ups per month (RM)"]
+    head[head.index("Field area (ha)")] = "Field area in block (ha)"
+    ws.append(head)
     for r in rows:
-        ws.append([r["block"], r["area"], r["ha"], r["fields"], r["rank"], r["band"], r["decision"], r["missed"], r["weak"],
-                   r["status"], r["farmer"], r["smartphone"], r["topup"]])
+        f = person(r["block"], bool(names))
+        ws.append([r["farmer"]] + ([f.get("name"), f.get("age")] if names else []) + [f.get("village")]
+                  + [r["block"], r["area"], r["ha"], r["fields"], r["off_n"], r["off_ha"], r["rank"], r["band"], r["decision"],
+                     r["missed"], r["weak"], r["status"], r["smartphone"], r["topup"]])
+    of = wb.create_sheet("Officer's fields")
+    of.append(["Farmer ID", "Block", "Field", "Area (ha)", "Seasons planted", "Seasons read", "Field rank", "Of fields",
+               "Not scored because", "Started from", "In block", "Saved by", "Saved"])
+    for r in rows:
+        if not r["off_n"]:
+            continue
+        for f in officer_fields(r["block"])["fields"]:
+            sc = f["score"]
+            of.append([r["farmer"], r["block"], f["no"], f["area_ha"], f["planting"]["planted"], f["planting"]["decided"],
+                       sc.get("field_rank"), sc.get("n_fields"), None if sc["p_distress"] is not None else sc["route_reasons"],
+                       f["source"], "yes" if f["in_block"] else "no", f["author"], f["saved_at"][:16].replace("T", " ")])
     ss = wb.create_sheet("Seasons")
     ss.append(["Block", "Area"] + [month(w["start"]) + (" (left out of training)" if w["excluded"] else "") for w in windows]
               + ["Missed", "Weak"])
     for r in rows:
         ss.append([r["block"], r["area"]] + [BOOK_VERDICT[c] for c in r["grid"].ljust(len(windows), "-")]
                   + [r["missed"], r["weak"]])
+    wb.move_sheet(of, 1)        # after Seasons
     nd = sum(r["decision"] == "Decline" for r in rows)
     days = mon.get("days")
     notes = wb.create_sheet("Notes")
@@ -990,9 +1111,13 @@ def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1):
         ["Band", "Elevated = riskiest 10% by rank, Moderate = next 20%, Low = safest 70%"],
         [],
         ["Columns"],
-        ["Real data", "Block, Area, Field area (ha), Fields, Rank, Band, Decision, Missed, Weak, the Seasons sheet"],
+        ["Real data", "Block, Area, Field area in block (ha), Fields, Rank, Band, Decision, Missed, Weak, the Seasons sheet"],
         ["", "Rank, Band and Decision also use the simulated phone data" if pol["phone"] else "Rank, Band and Decision use the satellite score only"],
-        ["Simulated", "Farmer, Smartphone, Top-ups per month (RM): no farmer's phone data exists"],
+        ["Simulated", "Farmer ID, " + ("Name, Age, " if names else "") + "Smartphone, Top-ups per month (RM): no farmer's "
+         "phone data exists; names and ages are made up and never feed the score"],
+        ["", "Village: the real village nearest the block (GeoNames, geonames.org, CC BY 4.0); one simulated farmer per block"],
+        ["Officer's", "Officer's fields, Officer's area (ha) and the Officer's fields sheet: fields loan officers saved to the "
+         "case; planting record and field rank from each field's own radar; not used in Rank, Band or Decision"],
         ["Experimental", "This season: the mid-season score at day " + str(days)
          + ("" if mon.get("live") else ", an archived example")],
         [],
@@ -1002,13 +1127,17 @@ def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1):
         if any(w["excluded"] for w in windows) else [],
     ]:
         notes.append(line)
-    for sheet in (ws, ss):
+    for sheet in (ws, ss, of):
         sheet.freeze_panes = "B2"
         for c in sheet[1]:
             c.font = Font(bold=True)
     for c in ("A1", "A4", "A10"):   # title, Policy, Columns
         notes[c].font = Font(bold=True)
-    for sheet, widths in ((ws, [12, 12, 15, 8, 8, 10, 11, 8, 8, 22, 11, 12, 22]), (notes, [14, 90])):
+    width = {"Farmer ID": 11, "Name": 28, "Age": 6, "Village": 30, "Field area in block (ha)": 22, "Fields": 8, "Rank": 8,
+             "Decision": 11, "Missed": 8, "Weak": 8, "This season": 22, "Top-ups per month (RM)": 22,
+             "Officer's fields": 15, "Officer's area (ha)": 18}
+    for sheet, widths in ((ws, [width.get(h, 12) for h in head]), (notes, [14, 90]),
+                          (of, [11, 11, 6, 10, 16, 13, 11, 10, 34, 26, 9, 16, 17])):
         for i, w in enumerate(widths):
             sheet.column_dimensions[chr(65 + i)].width = w
     buf = BytesIO()
@@ -1039,7 +1168,9 @@ thing in one sentence. A field visit agrees when something deserves a look on si
 scored), a field visit agrees; for any other decision set agrees to false. Either way give one concrete next step from
 the plot's record and the applicant facts (for example a field visit, and how to arrange it).
 Never tell the officer to change their decision. Use only the facts given: never invent farm events, causes or numbers.
-Keep "say" under 30 words and "check" (one concrete thing the officer can look at on the page; empty when agrees is
+"officer_fields" are fields a loan officer outlined for this farmer, each with its own planting record from its own radar
+and a field rank (1 = riskiest) from a field model tested on automatic outlines, not hand-drawn ones; the decision stays
+the block's. Keep "say" under 30 words and "check" (one concrete thing the officer can look at on the page; empty when agrees is
 true) under 15 words. If phone data was used, it is simulated.
 Cite one to three pieces of evidence using only "ref" values that appear in the facts (or "rank" for the ranks),
 each with a label under six words. Write plain English for a lender."""
@@ -1065,7 +1196,7 @@ def _ask_key():
 
 def _ask_refs(facts: dict) -> set:
     refs = {"rank"}
-    for k in ("seasons", "drivers", "phone_reasons"):
+    for k in ("seasons", "drivers", "phone_reasons", "officer_fields"):
         refs |= {str(x.get("ref")) for x in facts.get(k) or [] if isinstance(x, dict)}
     return refs
 
@@ -1171,6 +1302,182 @@ def add_case_note(name: str, body: dict):
     return note
 
 
+
+# ---------- the officer's fields for a case (2026-11-22) ----------
+# From the plot check, an officer saves the farmer's fields to the case: one of the project's outlines as it is, one
+# adjusted, or one drawn. A case can hold several fields. Each save pulls the outline's own radar (cached), reads its
+# planting record and scores it with the field model (canopy.reports.outline_scoring). Nothing is overwritten: an
+# adjusted or removed field stays in the case's history with who and when. The officer's fields are part of the
+# case's file (case page, the full table and its download) and are labelled as the officer's; the lending decision
+# stays the block's. Kept beside the case notes (data/notes, git-ignored).
+OUTLINES_FILE = Path("data/notes/case_outlines.json")
+_OUTLINES_LOCK = threading.Lock()
+MAX_FIELD_OVERLAP = 0.2       # a new field may share at most this much of its area with a field already saved
+
+
+OLD_STATUS = {"replaced": "adjusted", "deleted": "removed"}   # one outline per case, 2026-11-22 morning
+
+
+def _saved_read() -> list:
+    rows = json.loads(OUTLINES_FILE.read_text()) if OUTLINES_FILE.exists() else []
+    for r in rows:      # outlines saved before a case could hold several fields read as field 1
+        r.setdefault("first_saved_at", r["saved_at"])
+        r.setdefault("replaces", None)
+        r.setdefault("base", None)
+        r["status"] = OLD_STATUS.get(r["status"], r["status"])
+    return rows
+
+
+def _saved_write(rows: list) -> None:
+    OUTLINES_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = OUTLINES_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(rows, indent=1, ensure_ascii=False, default=lambda o: o.item() if hasattr(o, "item") else str(o)))
+    tmp.replace(OUTLINES_FILE)
+
+
+def _case_row(name: str):
+    df = _portfolio_frame()
+    match = df[df["plot"] == name]
+    if not _NAME_RE.match(name) or match.empty:
+        raise HTTPException(404, "Unknown block.")
+    return match.iloc[0]
+
+
+def _case_ctx(name: str) -> dict:
+    """What saving a field needs from its case: the route of its block (a held-back block holds its fields back),
+    where the radar archive ends and the block's square. A case is a served block or a new applicant
+    (canopy.reports.new_applicants), whose square is the one they were scored on, if any."""
+    from canopy.reports import new_applicants as NA
+    if NA.is_new(name):
+        return NA.applicant_ctx(name)
+    row = _case_row(name)
+    box_ts = pd.read_parquet(TIMESERIES_DIR / f"{name}.parquet")
+    return {"route": row["route"], "archive_end": (box_ts["date"].max() + pd.Timedelta(days=1)).date().isoformat(),
+            "square": _box_square(row["lat"], row["lon"])}
+
+
+def _field_context(p: float) -> dict:
+    """Where a field score sits among today's scored field outlines."""
+    fs = pd.read_csv(FIELD_SCORES)
+    fs = fs[fs["route"] == "auto"]
+    return {"field_rank": int((fs["p_distress"] > p).sum()) + 1, "n_fields": int(len(fs))}
+
+
+def officer_fields(name: str) -> dict:
+    """{fields: the case's current fields in save order, numbered, past: replaced or removed, farm: totals}."""
+    rows = [r for r in _saved_read() if r["plot"] == name]
+    # numbered in the order first saved; two saved in the same second keep the order their first versions were written
+    pos, by_id = {r["id"]: i for i, r in enumerate(rows)}, {r["id"]: r for r in rows}
+
+    def first(r):
+        while r.get("replaces") in by_id:
+            r = by_id[r["replaces"]]
+        return pos[r["id"]]
+    cur = sorted((r for r in rows if r["status"] == "current"), key=lambda r: (r["first_saved_at"], first(r)))
+    for i, r in enumerate(cur, 1):
+        r["no"] = i
+    pl = [r["planting"] for r in cur]
+    farm = {"n": len(cur), "ha": round(sum(r["area_ha"] for r in cur), 2),
+            "planted": sum(p["planted"] for p in pl), "decided": sum(p["decided"] for p in pl)} if cur else None
+    past = sorted((r for r in rows if r["status"] != "current"), key=lambda r: r["ended_at"], reverse=True)
+    return {"fields": cur, "past": past, "farm": farm}
+
+
+@app.get("/api/officer-fields")
+def officer_fields_all():
+    """Every case's officer's farm totals, for the lists and the full table. Not in the saved online copy."""
+    out = {}
+    for b in sorted({r["plot"] for r in _saved_read() if r["status"] == "current"}):
+        out[b] = officer_fields(b)["farm"]
+    return out
+
+
+@app.get("/api/plots/{name}/outlines")
+def case_outlines(name: str):
+    _case_ctx(name)
+    return officer_fields(name)
+
+
+@app.post("/api/plots/{name}/outlines")
+def save_case_outline(name: str, body: dict):
+    """body: geometry, author, source; replaces: the id of the field this one adjusts (omit for a new field);
+    base: the project outline it started from, if any."""
+    import shapely
+    from shapely.geometry import mapping, shape
+
+    from canopy.data.drawn_plot import area_ha, parse_outline, radar_series
+    from canopy.features import planting
+    from canopy.reports.outline_scoring import score_outline
+
+    ctx = _case_ctx(name)
+    author = _officer(body.get("author"))
+    try:
+        geom = parse_outline(body)
+    except Exception as exc:
+        raise HTTPException(422, f"Couldn't read the outline: {exc}")
+    ha = area_ha(geom)
+    if ha < planting.MIN_PLOT_HA or ha > MAX_DRAWN_HA:
+        raise HTTPException(422, f"The outline covers {ha:.2f} ha; save a single field between {planting.MIN_PLOT_HA} "
+                                 f"and {MAX_DRAWN_HA:.0f} ha.")
+    replaces = body.get("replaces")
+    current = officer_fields(name)["fields"]
+    if replaces and not any(r["id"] == replaces for r in current):
+        raise HTTPException(409, "That field was changed or removed meanwhile. Reload the case.")
+    for r in current:
+        if r["id"] == replaces:
+            continue
+        g = shape(r["geometry"])
+        shared = area_ha(shapely.intersection(geom, g)) if geom.intersects(g) else 0.0
+        if shared > MAX_FIELD_OVERLAP * min(ha, r["area_ha"]):
+            raise HTTPException(409, f"This outline overlaps field {r['no']}, already saved. Adjust that field instead.")
+    try:
+        ts, _ = radar_series(geom, ctx["archive_end"])
+    except Exception as exc:
+        raise HTTPException(502, f"Couldn't fetch radar from Earth Engine: {exc}")
+    if ts.empty:
+        raise HTTPException(502, "Earth Engine returned no radar readings for this outline.")
+    hist = planting.planting_history(ts, _label_windows())
+    try:
+        sc = score_outline(ts, ctx["route"])
+    except FileNotFoundError as exc:
+        raise HTTPException(503, str(exc))
+    if sc["p_distress"] is not None:
+        sc.update(_field_context(sc["p_distress"]))
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    old = next((r for r in current if r["id"] == replaces), None)
+    rec = {"id": uuid.uuid4().hex[:12], "plot": name, "status": "current", "author": author, "saved_at": now,
+           "first_saved_at": old["first_saved_at"] if old else now, "replaces": replaces,
+           "source": str(body.get("source") or "Drawn outline")[:60], "base": body.get("base"),
+           "geometry": mapping(geom), "area_ha": round(ha, 2),
+           "in_block": None if ctx["square"] is None else bool(ctx["square"].contains(geom.centroid)),
+           "planting": planting.summarise(hist), "history": hist, "score": sc}
+    with _OUTLINES_LOCK:
+        rows = _saved_read()
+        for r in rows:
+            if r["id"] == replaces:
+                r.update(status="adjusted", ended_at=now, ended_by=author)
+        rows.append(rec)
+        _saved_write(rows)
+    return rec
+
+
+@app.delete("/api/plots/{name}/outlines/{fid}")
+def remove_case_outline(name: str, fid: str, author: str):
+    _case_ctx(name)
+    author = _officer(author)
+    with _OUTLINES_LOCK:
+        rows = _saved_read()
+        cur = next((r for r in rows if r["plot"] == name and r["id"] == fid and r["status"] == "current"), None)
+        if cur is None:
+            raise HTTPException(404, "No such field on this case.")
+        cur.update(status="removed", ended_at=datetime.now(timezone.utc).isoformat(timespec="seconds"), ended_by=author)
+        _saved_write(rows)
+    return {"removed": fid}
+
+# New applicants (2026-11-22): farmers who are not among the 584 (canopy.reports.new_applicants).
+from canopy.reports.new_applicants import router as _new_applicants  # noqa: E402
+
+app.include_router(_new_applicants)
 
 if FIGURES_MADA_DIR.exists():
     app.mount("/figures", StaticFiles(directory=str(FIGURES_MADA_DIR)), name="figures")

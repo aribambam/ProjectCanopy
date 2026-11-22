@@ -51,6 +51,8 @@ function optionsPanel(){
   return `
     ${row("role", "Viewing as", ROLES[state.role].t, Object.entries(ROLES).map(([k, r]) => item("data-role", k, r.t, k === state.role)).join(""), false)}
     ${row("ai", "Second opinion", aiOn() ? "On" : "Off", item("data-ai", "on", "On", aiOn()) + item("data-ai", "off", "Off", !aiOn()), false)}
+    ${people.data ? row("nm", "Names", namesOn() ? "Shown" : "Hidden", item("data-nm", "shown", "Shown", namesOn())
+        + item("data-nm", "hidden", "Hidden", !namesOn()), false) : ""}
     <div class="msep" role="separator"></div>
     ${row("ap", "Decline", esc(policyName()), POLICIES.map(([v, t]) => item("data-ap", v, t, Math.abs(v - state.approval) < 1e-9)).join(""), lock)}
     ${hasPhone ? row("ph", "Score with", phoneOn() ? "Satellite + mobile" : "Satellite only",
@@ -127,6 +129,12 @@ function buildOptions(){
     if (b.dataset.ai){
       try { localStorage.setItem(AI_KEY, b.dataset.ai); } catch(err){}
       if (wbBuilt() && wb.kind === "case" && wb.sel){ const y = window.scrollY; await renderCase(wb.sel); window.scrollTo(0, y); }
+      optionsOpen(true); return;
+    }
+    if (b.dataset.nm){
+      try { localStorage.setItem(NAMES_KEY, b.dataset.nm); } catch(err){}
+      if (wbBuilt()){ wbQueue(); if (wb.kind === "case" && wb.sel){ const y = window.scrollY; await renderCase(wb.sel); window.scrollTo(0, y); } }
+      bookRedraw();
       optionsOpen(true); return;
     }
     if (!isAdmin()) return;

@@ -58,7 +58,7 @@ function monQueueHTML(){
     <div class="filters q-filters" role="group" aria-label="Filter loans">
       ${["all", ...WATCHED, "On track"].map(f => `<button type="button" class="chip" data-mf="${esc(f)}"></button>`).join("")}
     </div>
-    <input type="search" id="mq" class="search q-search" placeholder="Search, e.g. mada_0241" aria-label="Search loans" autocomplete="off">
+    <input type="search" id="mq" class="search q-search" placeholder="Search name, village or block" aria-label="Search loans" autocomplete="off">
     <div class="q-list" id="q-list"></div><div class="pager" id="pager"></div>`;
   const groups = [["hold", "Call, then hold tranche"], ["call", "Call the farmer"]];
   return tabs + `
@@ -70,11 +70,11 @@ function monQueueHTML(){
       return `<h3 class="todo-h">${title} <span class="todo-n">${rows.filter(p => !done.has(p.plot)).length}</span></h3>` + rows.map(p => {
         const s = seasonOf(p.plot), isDone = done.has(p.plot);
         return `<a class="todo-row ${kindCls(s && s.status)}${isDone ? " done" : ""}" href="#/field/${p.plot}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
-          <span class="mono">${p.plot}</span><span class="sub">${isDone ? "Reviewed" : s.rank != null ? `Rank ${s.rank}` : ""}</span>
+          ${whoCell(p.plot)}<span class="sub">${isDone ? "Reviewed" : s.rank != null ? `Rank ${s.rank}` : ""}</span>
 </a>`;
       }).join("");
     }).join("")}
-    ${done.size ? `<button type="button" class="linkish" id="mon-clear">Clear reviewed</button>` : ""}</div>`;
+    ${done.size && !isAdmin() ? `<button type="button" class="linkish" id="mon-clear">Clear reviewed</button>` : ""}</div>`;
 }
 
 function monQueueWire(){
@@ -104,7 +104,7 @@ function monQueueList(follow){
   wb.mpage = shown.page;
   drawPager("pager", rows.length, shown.page, pg => { wb.mpage = pg; monQueueList(); });
   document.getElementById("q-list").innerHTML = shown.rows.map(({p, s}) => `<a class="q-row ${kindCls(s.status)}" href="#/field/${p.plot}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
-      <span class="q-rank num">${s.rank != null ? s.rank : "–"}</span><span class="mono">${p.plot}</span>${actionPill(actionFor(p))}
+      <span class="q-rank num">${s.rank != null ? s.rank : "–"}</span>${whoCell(p.plot)}${actionPill(actionFor(p))}
       <span class="q-why">${esc(s.status)}</span></a>`).join("") || `<p class="sub">No loans match.</p>`;
   wbQueueHover();
 }
@@ -119,7 +119,7 @@ function monQueueBar(name){
     <span class="queue-acts">
       ${prev ? `<a class="btn" href="#/field/${prev.plot}">‹ Previous</a>` : ""}
       ${next ? `<a class="btn" href="#/field/${next.plot}">Next ›</a>` : ""}
-      <button type="button" class="btn${done ? "" : " primary"}" id="q-done" data-next="${next ? next.plot : ""}">${done ? "Undo reviewed" : next ? "Mark reviewed, next" : "Mark reviewed, finish"}</button>
+      ${isAdmin() ? "" : `<button type="button" class="btn${done ? "" : " primary"}" id="q-done" data-next="${next ? next.plot : ""}">${done ? "Undo reviewed" : next ? "Mark reviewed, next" : "Mark reviewed, finish"}</button>`}
     </span></nav>`;
 }
 function wireMonQueueBar(name){

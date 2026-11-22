@@ -1,10 +1,12 @@
 /* "Check a plot" view (boundary pathway D, 2026-10-11).
- * The officer draws the farmer's plot, or picks a Fields of The World outline.
+ * The officer draws the farmer's plot, or picks one of the project's Sentinel-2 field outlines (the same
+ * outlines as the case's Field scores; Fields of The World outlines until 2026-11-22).
  * Shown: the plot's own planting history (its own radar, plots >= 0.2 ha) and,
  * separately, the score of the scored 250 m block it sits in. The block score
  * is never presented as the plot's score. Uses helpers from app.js. */
 
-const EXAMPLE = {lat: 5.949385, lon: 100.367943, ftw_id: "3101915", label: "a field outline in block mada_0002"};
+const EXAMPLE = {lat: 5.949385, lon: 100.367943, field: "mada_0002__s7", label: "a field in block mada_0002"};
+const OUTLINE_SRC = "Field outline (Sentinel-2)";
 const STATUS = {
   planted:     {t: "Planted",          c: "var(--good)"},
   not_planted: {t: "Not planted",      c: "var(--bad)"},
@@ -12,7 +14,7 @@ const STATUS = {
   no_data:     {t: "Too few readings", c: "var(--muted)"},
 };
 
-let draw = null;   // {map, mode, pts, line, poly, ftwLayer, boxLayer, picked}
+let draw = null;   // {map, mode, pts, line, poly, fieldLayer, boxLayer, picked, focus}
 
 async function postJSON(url, body){
   const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
@@ -24,18 +26,22 @@ async function postJSON(url, body){
   return r.json();
 }
 
-async function renderCheckPlot(){
+/* focus: a case's block (#/plot/<block>, from the case): the map opens on it and the result leads back to the case. */
+async function renderCheckPlot(focus){
   if (window.CANOPY_STATIC){
     $app.innerHTML = `<p class="note">Available in the local version.</p>`;
     return;
   }
   $app.innerHTML = `
+  ${focus ? `<p class="draw-back"><a href="${caseHref(focus)}">‹ Back to ${esc(whoName(focus))}</a></p>` : ""}
   <section class="split draw-split no-result">
     <div class="card">
-      <h2>Outline the plot</h2>
+      <h2>${focus && person(focus) ? `${esc(whoName(focus))}’s fields` : "Outline the plot"}</h2>
+      ${focus ? `<p class="note" id="d-note">Click one of the farmer’s fields (bright outlines) or draw one.</p>` : ""}
 
       <div class="draw-tools" role="toolbar" aria-label="Drawing tools">
         <button class="btn" id="d-draw">Draw outline</button>
+        <button class="btn" id="d-adjust" disabled>Adjust corners</button>
         <button class="btn" id="d-finish" disabled>Finish</button>
         <button class="btn ghost" id="d-clear" disabled>Clear</button>
         <button class="btn ghost" id="d-example">Try an example</button>
@@ -45,9 +51,10 @@ async function renderCheckPlot(){
     </div>
     <div class="card" id="d-result" aria-live="polite"></div>
   </section>`;
-  setupDrawMap();
+  setupDrawMap(focus);
   document.getElementById("d-draw").addEventListener("click", startDrawing);
-  document.getElementById("d-finish").addEventListener("click", finishDrawing);
+  document.getElementById("d-adjust").addEventListener("click", startAdjust);
+  document.getElementById("d-finish").addEventListener("click", () => draw && draw.mode === "adjusting" ? finishAdjust() : finishDrawing());
   document.getElementById("d-clear").addEventListener("click", clearDrawing);
   document.getElementById("d-example").addEventListener("click", loadExample);
 }
@@ -62,11 +69,12 @@ function setResult(html){
 }
 
 /* ---------- map ---------- */
-function setupDrawMap(){
+function setupDrawMap(focus){
   const m = newMap("dmap", {scrollWheelZoom: true, doubleClickZoom: false});
   if (!m) return;
-  draw = {map: m, mode: "idle", pts: [], line: null, poly: null, ftwLayer: L.layerGroup().addTo(m),
-          boxLayer: L.layerGroup().addTo(m), picked: null};
+  draw = {map: m, mode: "idle", pts: [], line: null, poly: null, fieldLayer: L.layerGroup().addTo(m),
+          boxLayer: L.layerGroup().addTo(m), picked: null, focus: focus || null,
+          savedLayer: L.layerGroup().addTo(m), savedFields: [], target: {kind: "new"}, base: null, source: "", unchanged: false};
   const P = state.portfolio;
   const pts = P.plots.filter(p => p.lat != null);
   pts.forEach(p => {
@@ -74,41 +82,119 @@ function setupDrawMap(){
     const scored = p.route === "auto";
     L.rectangle([[p.lat - dLat, p.lon - dLon], [p.lat + dLat, p.lon + dLon]], {
       color: scored ? rankColour(p.risk_rank, P.n_scored) : "#ffffff", weight: 2, fillOpacity: scored ? .18 : 0,
-      interactive: false}).addTo(draw.boxLayer);
+      interactive: false, tint: scored}).addTo(draw.boxLayer);
   });
-  m.fitBounds(L.latLngBounds(pts.map(p => [p.lat, p.lon])), {padding: [16, 16]});
-  m.on("moveend", loadFtw);
+  const f = focus && pts.find(p => p.plot === focus);
+  const nw = isNewId(focus) && newApps.data[focus];   /* a new applicant: their block if scored, else their pin or village */
+  if (nw){
+    const c = nw.block || nw.pin || nw.village;
+    m.setView([c.lat, c.lon], nw.block || nw.pin ? 17 : 16);
+    if (nw.block){
+      const dLat = 125 / 111320, dLon = 125 / (111320 * Math.cos(c.lat * Math.PI / 180));
+      L.rectangle([[c.lat - dLat, c.lon - dLon], [c.lat + dLat, c.lon + dLon]], {color:"#ffffff", weight:2.5, dashArray:"6 5", fill:false, interactive:false}).addTo(draw.boxLayer);
+    }
+  } else if (f){
+    const dLat = 125 / 111320, dLon = 125 / (111320 * Math.cos(f.lat * Math.PI / 180));
+    L.rectangle([[f.lat - dLat, f.lon - dLon], [f.lat + dLat, f.lon + dLon]], {color:"#ffffff", weight:2.5, dashArray:"6 5", fill:false, interactive:false}).addTo(draw.boxLayer);
+    m.setView([f.lat, f.lon], 17);
+  } else m.fitBounds(L.latLngBounds(pts.map(p => [p.lat, p.lon])), {padding: [16, 16]});
+  if (f || nw) reloadSaved().then(() => {
+    const want = plotEdit.id && draw && draw.savedFields.find(x => x.id === plotEdit.id);
+    plotEdit.id = null;
+    if (want) selectSaved(want, true);
+  });
+  m.on("moveend", loadFields);
+  m.on("zoomend", tintBlocks);
+  tintBlocks();
+  if (f || nw) loadFields();
   m.on("click", e => { if (draw.mode === "drawing") addVertex(e.latlng); });
 }
 
-let ftwSeq = 0;
-async function loadFtw(){
+/* The case's saved fields (saved.js), green and numbered. Clicking one opens it to adjust or remove. */
+async function reloadSaved(){
+  if (!draw || !draw.focus || window.CANOPY_STATIC) return;
+  const m = draw.map;
+  let r;
+  try { r = await savedApi.list(draw.focus); } catch(e){ return; }
+  if (!draw || draw.map !== m) return;
+  draw.savedFields = r.fields;
+  draw.savedLayer.clearLayers();
+  r.fields.forEach(f => {
+    const lyr = L.geoJSON(f.geometry, {style: SAVED_STYLE})
+      .bindTooltip(esc(fieldTag(draw.focus, f.no, r.fields.length)), {permanent: true, direction: "center", className: "plot-num plot-name"})
+      .on("click", ev => { if (draw.mode !== "idle") return; L.DomEvent.stopPropagation(ev); selectSaved(f); });
+    lyr.addTo(draw.savedLayer);
+  });
+  draw.savedLayer.eachLayer(l => l.bringToFront());
+  /* a new applicant's map opens on their village; once they have fields, it opens on those */
+  if (isNewId(draw.focus) && r.fields.length && !draw.fitted){
+    draw.fitted = true;
+    m.fitBounds(draw.savedLayer.getLayers().reduce((b, l) => b.extend(l.getBounds()), L.latLngBounds([])), {padding: [60, 60], maxZoom: 17});
+  }
+  updateNote();
+}
+function selectSaved(f, adjust){
+  const name = fieldName(draw.focus, f.no, draw.savedFields.length);
+  useOutline(f.geometry, name, {target: {kind: "field", id: f.id, no: f.no, name, author: f.author, saved_at: f.saved_at}, base: f.base, unchanged: true});
+  if (adjust) startAdjust();
+}
+function updateNote(){
+  const $n = document.getElementById("d-note");
+  if (!$n || !draw || !draw.focus || draw.nOwn == null) return;
+  const k = draw.savedFields.length, who = whoShort(draw.focus);
+  $n.textContent = (isNewId(draw.focus)
+    ? `Click ${who}’s field among the outlines, adjust it, or draw it. Outlines already on record show their farmer’s name.`
+    : draw.nOwn
+    ? `Click one of ${who}’s ${draw.nOwn} field${draw.nOwn === 1 ? "" : "s"} (bright outlines), or draw one.`
+    : "No paddy field was outlined in this block. Draw around the field to check it.")
+    + (k ? ` Green: ${k} field${k === 1 ? "" : "s"} saved to the ${isNewId(draw.focus) ? "application" : "case"}; click one to adjust or remove it.` : "");
+}
+
+/* Close in, the blocks keep their coloured edge but drop the fill, so it doesn't tint the fields under it. */
+function tintBlocks(){
+  if (!draw) return;
+  const close = draw.map.getZoom() >= 16;
+  draw.boxLayer.eachLayer(l => { if (l.options.tint) l.setStyle({fillOpacity: close ? 0 : .18}); });
+}
+
+/* The field outlines in view. The case's own fields (its block's) are bright; the rest stay faint. */
+let fieldSeq = 0;
+async function loadFields(){
   if (!draw) return;
   const b = draw.map.getBounds();
-  const seq = ++ftwSeq;
-  draw.ftwLayer.clearLayers();
+  const seq = ++fieldSeq;
+  draw.fieldLayer.clearLayers();
   if (draw.map.getZoom() < 15) return;
   let res;
-  try { res = await getJSON(`/api/ftw?w=${b.getWest()}&s=${b.getSouth()}&e=${b.getEast()}&n=${b.getNorth()}`); }
+  try { res = await getJSON(`/api/outlines?w=${b.getWest()}&s=${b.getSouth()}&e=${b.getEast()}&n=${b.getNorth()}`); }
   catch(e){ return; }
-  if (seq !== ftwSeq || res.too_wide) return;
-  res.features.forEach(f => {
-    const lyr = L.geoJSON(f, {style: {color: "#f6d28b", weight: 1, fillOpacity: .06}});
-    lyr.bindTooltip(`Field outline · ${f.properties.area_ha.toFixed(2)} ha<br>Click to check this plot`, {sticky: true});
+  if (seq !== fieldSeq || res.too_wide || !draw) return;   // the page may have moved on
+  const own = f => draw.focus && f.properties.box === draw.focus;
+  const n = res.features.filter(own).length;
+  res.features.sort((x, y) => own(x) - own(y)).forEach(f => {
+    const mine = own(f);
+    const lyr = L.geoJSON(f, {style: mine ? {color: "#f6d28b", weight: 2.5, opacity: 1, fillOpacity: .12}
+                                          : {color: "#f6d28b", weight: 1, opacity: draw.focus ? .45 : .8, fillOpacity: .04}});
+    lyr.bindTooltip(`${esc(outlineName(f.properties.field))} · ${f.properties.area_ha.toFixed(2)} ha<br>Click to check it`, {sticky: true});
+    lyr.on("mouseover", () => lyr.setStyle({weight: mine ? 3.5 : 2, opacity: 1}));
+    lyr.on("mouseout", () => lyr.resetStyle());
     lyr.on("click", ev => {
-      if (draw.mode === "drawing") return;
+      if (draw.mode !== "idle") return;
       L.DomEvent.stopPropagation(ev);
-      useOutline(f.geometry, "Fields of The World outline");
+      useOutline(f.geometry, OUTLINE_SRC, {base: f.properties.field});
     });
-    lyr.addTo(draw.ftwLayer);
+    lyr.addTo(draw.fieldLayer);
   });
+  draw.savedLayer.eachLayer(l => l.bringToFront());
+  if (draw.nOwn == null){ draw.nOwn = n; updateNote(); }
 }
 
 /* ---------- drawing ---------- */
 function setTools(){
   const n = draw ? draw.pts.length : 0;
-  document.getElementById("d-finish").disabled = !(draw && draw.mode === "drawing" && n >= 3);
-  document.getElementById("d-clear").disabled = !(draw && (n || draw.poly));
+  document.getElementById("d-finish").disabled = !(draw && (draw.mode === "drawing" && n >= 3 || draw.mode === "adjusting"));
+  document.getElementById("d-clear").disabled = !(draw && (n || draw.poly || draw.mode === "adjusting"));
+  document.getElementById("d-adjust").disabled = !(draw && draw.mode === "idle" && draw.picked);
   document.getElementById("d-draw").setAttribute("aria-pressed", draw && draw.mode === "drawing" ? "true" : "false");
 }
 function startDrawing(){
@@ -136,6 +222,57 @@ function finishDrawing(){
   draw.pts = [];
   useOutline({type: "Polygon", coordinates: [ring]}, "Drawn outline");
 }
+
+/* ---------- adjusting an outline's corners ----------
+ * Any outline on the map (one of ours, a saved field, a drawn one) can be adjusted: drag a corner, drag a small dot
+ * to add a corner there, double-click a corner to remove it. Our own outlines are never changed: the adjusted shape
+ * is checked and saved as the officer's field. */
+const VX_ICON = L.divIcon({className: "vx", iconSize: [12, 12]}), VX_MID = L.divIcon({className: "vx vx-mid", iconSize: [9, 9]});
+function startAdjust(){
+  if (!draw || !draw.picked || draw.mode !== "idle") return;
+  draw.mode = "adjusting";
+  draw.adj = draw.picked.coordinates[0].slice(0, -1).map(([x, y]) => L.latLng(y, x));
+  if (draw.poly){ draw.poly.remove(); draw.poly = null; }
+  draw.adjLayer = L.layerGroup().addTo(draw.map);
+  drawAdjust();
+  document.getElementById("d-hint").textContent = "Drag a corner to move it. Drag a small dot to add a corner. Double-click a corner to remove it. Then Finish; Esc cancels.";
+  setTools();
+}
+function drawAdjust(){
+  const pts = draw.adj, L0 = draw.adjLayer;
+  L0.clearLayers();
+  const poly = L.polygon(pts, {color: "#7FB98F", weight: 2.5, fillOpacity: .12, interactive: false}).addTo(L0);
+  pts.forEach((p, i) => {
+    const v = L.marker(p, {draggable: true, icon: VX_ICON, keyboard: false, title: "Drag to move; double-click to remove"}).addTo(L0);
+    v.on("drag", e => { pts[i] = e.target.getLatLng(); poly.setLatLngs(pts); });
+    v.on("dragend", drawAdjust);
+    v.on("dblclick", e => { L.DomEvent.stop(e); if (pts.length > 3){ pts.splice(i, 1); drawAdjust(); } });
+  });
+  pts.forEach((p, i) => {
+    const q = pts[(i + 1) % pts.length];
+    const mid = L.marker(L.latLng((p.lat + q.lat) / 2, (p.lng + q.lng) / 2), {draggable: true, icon: VX_MID, keyboard: false, title: "Drag to add a corner"}).addTo(L0);
+    mid.on("dragstart", () => pts.splice(i + 1, 0, mid.getLatLng()));
+    mid.on("drag", e => { pts[i + 1] = e.target.getLatLng(); poly.setLatLngs(pts); });
+    mid.on("dragend", drawAdjust);
+  });
+}
+function endAdjust(){
+  if (draw.adjLayer){ draw.adjLayer.remove(); draw.adjLayer = null; }
+  draw.mode = "idle";
+  document.getElementById("d-hint").textContent = "Draw outline, click each corner, then Finish.";
+}
+function finishAdjust(){
+  const ring = draw.adj.map(p => [p.lng, p.lat]);
+  ring.push(ring[0]);
+  endAdjust();
+  const src = /adjusted/.test(draw.source) ? draw.source : `${draw.source} (adjusted)`;
+  useOutline({type: "Polygon", coordinates: [ring]}, src, {target: draw.target, base: draw.base, unchanged: false});
+}
+function cancelAdjust(){
+  endAdjust();
+  draw.poly = L.geoJSON(draw.picked, {style: {color: "#7FB98F", weight: 3, fillOpacity: .15}}).addTo(draw.map);
+  setTools();
+}
 function clearDrawing(){
   if (!draw) return;
   draw.mode = "idle";
@@ -143,20 +280,26 @@ function clearDrawing(){
   draw.map.getContainer().classList.remove("drawing");
   if (draw.line){ draw.line.remove(); draw.line = null; }
   if (draw.poly){ draw.poly.remove(); draw.poly = null; }
+  if (draw.adjLayer){ draw.adjLayer.remove(); draw.adjLayer = null; }
   draw.picked = null;
+  draw.target = {kind: "new"}; draw.base = null; draw.unchanged = false;
   document.getElementById("d-hint").textContent = 'Draw outline, click each corner, then Finish.';
   setResult("");
   setTools();
 }
-document.addEventListener("keydown", e => { if (e.key === "Escape" && draw && draw.mode === "drawing") clearDrawing(); });
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape" || !draw) return;
+  if (draw.mode === "drawing") clearDrawing();
+  else if (draw.mode === "adjusting") cancelAdjust();
+});
 
 async function loadExample(){
   if (!draw) return;
   clearDrawing();
   draw.map.setView([EXAMPLE.lat, EXAMPLE.lon], 17);
   const d = .002;
-  const res = await getJSON(`/api/ftw?w=${EXAMPLE.lon - d}&s=${EXAMPLE.lat - d}&e=${EXAMPLE.lon + d}&n=${EXAMPLE.lat + d}`);
-  const hit = res.features.find(f => f.properties.ftw_id === EXAMPLE.ftw_id)
+  const res = await getJSON(`/api/outlines?w=${EXAMPLE.lon - d}&s=${EXAMPLE.lat - d}&e=${EXAMPLE.lon + d}&n=${EXAMPLE.lat + d}`);
+  const hit = res.features.find(f => f.properties.field === EXAMPLE.field)
     || res.features.find(f => pointInRing([EXAMPLE.lon, EXAMPLE.lat], f.geometry.coordinates[0]));
   if (hit) useOutline(hit.geometry, "Example: " + EXAMPLE.label);
 }
@@ -170,7 +313,14 @@ function pointInRing(pt, ring){
 }
 
 /* ---------- checking ---------- */
-async function useOutline(geometry, source){
+/* opts: target (a saved field being looked at or adjusted; else a new field), base (our outline it started from),
+ * unchanged (a saved field shown as saved). */
+async function useOutline(geometry, source, opts = {}){
+  draw.target = opts.target || {kind: "new"};
+  draw.base = opts.base || null;
+  draw.unchanged = !!opts.unchanged;
+  draw.source = source;
+  if (draw.adjLayer) endAdjust();
   draw.mode = "idle";
   draw.map.getContainer().classList.remove("drawing");
   if (draw.line){ draw.line.remove(); draw.line = null; }
@@ -223,13 +373,72 @@ function renderResult(res, source){
     ${res.history ? strip(res.history, "This plot") : (b.inside ? "" : `<p class="note">No data.</p>`)}
     ${blockHist}
     ${res.history || b.inside ? `<div class="hist"><span class="hist-l">Season</span><div class="hist-row hist-ticks" style="grid-template-columns:repeat(${ticks.length},minmax(0,1fr))">${ticks.map(t => `<span>${t}</span>`).join("")}</div></div>
-    <div class="legend">${Object.values(STATUS).slice(0, 3).map(v => `<span><i style="background:${v.c}"></i>${v.t}</span>`).join("")}</div>` : ""}
+    <div class="legend">${Object.values(STATUS).slice(0, 3).map(v => `<span><i style="background:${v.c}"></i>${v.t}</span>`).join("")}</div>
+    <details class="more draw-how"><summary>How planting is read</summary>
+      <p class="note">This outline's own radar, pulled for exactly the shape drawn. Planted: radar at or below ${res.rule.dip_db} dB in the planting window (the flood), then a rise of at least ${res.rule.rise_db} dB within ${res.rule.regrow_days} days (the crop growing).</p>
+    </details>` : ""}
     ${res.series ? `<div id="d-chart"></div>` : ""}
-    <details class="draw-how"><summary>Method</summary>
-      <p>Planted: radar at or below ${res.rule.dip_db} dB in the planting window, then a rise of at least ${res.rule.rise_db} dB within ${res.rule.regrow_days} days.</p>
-    </details>
-    ${b.inside ? `<p><a href="#/field/${encodeURIComponent(b.plot)}">Open block case file →</a></p>` : ""}`;
+    ${resultActs(res, b)}`;
   if (res.series) drawPlotChart(res);
+  const save = document.getElementById("d-save"), adj = document.getElementById("d-adjust2"), rm = document.getElementById("d-remove");
+  if (save) save.addEventListener("click", () => saveOutline(save, source));
+  if (adj) adj.addEventListener("click", startAdjust);
+  if (rm) rm.addEventListener("click", removeField);
+}
+
+/* Under the result: what the officer can do with this outline for the case. */
+function resultActs(res, b){
+  const F = draw.focus, owner = draw.base && outlineOwner(draw.base);
+  /* an outline on record as another farmer's: say whose before it is saved to this case */
+  const other = owner && owner !== F && person(owner)
+    ? `<p class="note warn-note">On record as ${esc(outlineName(draw.base))} (block ${esc(owner)}). Save it only if ${esc(whoShort(F))} farms it now.</p>`
+    : !isNewId(F) && b.inside && b.plot !== F ? `<p class="note">This outline sits in another block, ${esc(b.plot)}.</p>` : "";
+  if (!F) return b.inside ? `<p class="draw-act"><a href="#/field/${encodeURIComponent(b.plot)}">Open ${esc(whoName(b.plot))}’s case →</a></p>` : "";
+  const back = `<a href="${caseHref(F)}">Back to ${esc(whoShort(F))}’s ${isNewId(F) ? "application" : "case"}</a>`;
+  if (!canEditOutline()) return `<p class="draw-act"><a class="btn primary" href="${caseHref(F)}">Back to ${esc(whoName(F))} ›</a></p>${other}`;
+  const t = draw.target, err = `<span class="error" id="d-err" role="alert"></span>`;
+  if (t.kind === "field" && draw.unchanged) return `<div class="draw-act draw-save"><p class="note">${esc(t.name)}, saved by ${esc(t.author)}, ${noteTime(t.saved_at)}.</p>
+    <div class="own-acts"><button type="button" class="btn" id="d-adjust2">${PEN_SVG}Adjust corners</button><button type="button" class="btn ghost" id="d-remove">Remove ${esc(t.name)}</button>${back}${err}</div></div>`;
+  if (res.too_small) return `<p class="draw-act">${back}</p>`;
+  const k = draw.savedFields.length + 1;
+  const label = t.kind === "field" ? `Save changes to ${t.name}` : `Save as ${fieldName(F, k, k)}`;
+  return `<div class="draw-act draw-save">${other}
+    <label class="note-name"${officer() ? " hidden" : ""}><span>Officer</span><input type="text" id="d-who" maxlength="60" autocomplete="name" value="${esc(officer())}" placeholder="Your name"></label>
+    <div class="own-acts"><button type="button" class="btn primary" id="d-save">${label}</button>${back}${err}</div></div>`;
+}
+
+const officerName = () => officer() || (prompt("Your name, for the case history") || "").trim();
+async function removeField(){
+  const t = draw.target, who = officerName();
+  if (!who || !confirm(`Remove ${t.name} from the case? It stays in the case history.`)) return;
+  try { localStorage.setItem(OFFICER_KEY, who); } catch(e){}
+  try { await savedApi.remove(draw.focus, t.id, who); }
+  catch(e){ document.getElementById("d-err").textContent = e.message; return; }
+  await afterSave(`${t.name} removed.`);
+}
+async function afterSave(msg){
+  const F = draw.focus;
+  clearDrawing();
+  await Promise.all([reloadSaved(), loadOfficerFarms()]);
+  const what = isNewId(F) ? "application" : "case";
+  if (isNewId(F)) await loadNewApplicants();
+  setResult(`<h2>${esc(msg)}</h2><p class="note">${esc(whoShort(F))}’s ${what} now has ${draw.savedFields.length ? farmText(draw.savedFields.length, draw.savedFields.reduce((a, f) => a + f.area_ha, 0)) : "no saved fields"}. Click another field to add it.</p>
+    <p class="draw-act"><a class="btn primary" href="${caseHref(F)}">Back to ${esc(whoShort(F))}’s ${what} ›</a></p>`);
+}
+
+/* Save the checked outline to the case, as a new field or in place of the field it adjusts. The server scores it
+ * with the field model; the page stays here so the next field can be added. */
+async function saveOutline(btn, source){
+  const $who = document.getElementById("d-who"), $err = document.getElementById("d-err");
+  const who = $who.value.trim(), t = draw.target, label = btn.textContent;
+  if (!who){ $who.closest("label").hidden = false; $err.textContent = "Enter your name."; $who.focus(); return; }
+  try { localStorage.setItem(OFFICER_KEY, who); } catch(e){}
+  btn.disabled = true; btn.textContent = "Saving and scoring…"; $err.textContent = "";
+  let rec;
+  try { rec = await savedApi.save(draw.focus, {geometry: draw.picked, source, author: who, base: draw.base,
+                                              replaces: t.kind === "field" ? t.id : undefined}); }
+  catch(e){ btn.disabled = false; btn.textContent = label; $err.textContent = e.message; return; }
+  await afterSave(t.kind === "field" ? `${t.name} saved.` : "Field saved.");
 }
 
 function drawPlotChart(res){

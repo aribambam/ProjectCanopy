@@ -1,0 +1,1423 @@
+# Populated places of the Muda plain from GeoNames (https://www.geonames.org), CC BY 4.0. Extracted 2026-11-21 by notebooks/villages.py.
+geonameid,name,lat,lon,state
+1732558,Kampong Perupok,6.1,100.58333,Kedah
+1734422,Kampung Kubang Cenuk,5.96667,100.56667,Kedah
+1735474,Sungai Limau Dalam,5.9007,100.37692,Kedah
+1735475,Bukit Jenun,5.90322,100.47732,Kedah
+1735477,Taman Kota Sarang Semut,5.97907,100.39993,Kedah
+1735479,Kampung Kobah,5.96667,100.43333,Kedah
+1736047,Kampung Wai Besar,6.43333,100.15,Perlis
+1736048,Nasi Sa Bungas,6.41667,100.15,Perlis
+1736049,Kampung Tebing Tinggi,6.43751,100.15714,Perlis
+1736050,Alor Lanchang,6.45,100.23333,Perlis
+1736051,Kampung Ulu Pauh,6.45592,100.3425,Perlis
+1736052,Kampung Sena,6.43633,100.20414,Perlis
+1736053,Kampung Behor Gelam,6.43333,100.23333,Perlis
+1736054,Kampung Behor,6.41633,100.24328,Perlis
+1736055,Kampung Behor Pisang,6.43885,100.23638,Perlis
+1736056,Kampung Behor Chinchar,6.47121,100.23122,Perlis
+1736057,Kampung Behor Inai,6.48187,100.21294,Perlis
+1736058,Kampung Baroh,6.5,100.25,Perlis
+1736059,Kampung Baharu,6.41337,100.13085,Perlis
+1736060,Kampung Batu Hampar,6.41399,100.18552,Perlis
+1736061,Kampung Belanga Pudak,6.43333,100.16667,Perlis
+1736062,Kampung Bintong,6.44441,100.18171,Perlis
+1736063,Kampung Bukit,6.45196,100.33329,Perlis
+1736064,Kampung Banat Syed Harun,6.41667,100.26667,Perlis
+1736065,Kampung Guar Ipoh,6.42169,100.29652,Perlis
+1736066,Kampung Guar Gajah,6.45636,100.26156,Perlis
+1736067,Kampung Guar Paya,6.42922,100.29536,Perlis
+1736068,Kampung Guar Sanji,6.41255,100.27869,Perlis
+1736069,Kampung Guar Syed Alwi,6.41979,100.19984,Perlis
+1736070,Kampung Guring,6.43467,100.29497,Perlis
+1736071,Kampung Kebun,6.43633,100.27972,Perlis
+1736072,Kampung Keriang Dan,6.45,100.25,Perlis
+1736073,Kampung Kok Kelang,6.48524,100.30256,Perlis
+1736074,Kampung Kota Keran,6.43058,100.17562,Perlis
+1736075,Kampung Jejawi,6.44732,100.2309,Perlis
+1736076,Kampung Hutan Palas,6.45,100.26667,Perlis
+1736077,Kampung Hujong Bukit,6.46991,100.18107,Perlis
+1736078,Kampung Kechor,6.46667,100.2,Perlis
+1736079,Kampung Kerangi,6.45,100.21667,Perlis
+1736080,Kampung Gial,6.47404,100.27628,Perlis
+1736081,Kampung Kubang Paya,6.42769,100.3028,Perlis
+1736082,Kampung Kubang Gajah,6.44339,100.25077,Perlis
+1736083,Kampung Kubang Merenung,6.45174,100.29473,Perlis
+1736084,Kampung Kurong Batang,6.48333,100.18333,Perlis
+1736085,Kampung Padang Behor,6.43333,100.21667,Perlis
+1736086,Kampung Padang Laut,6.46667,100.3,Perlis
+1736087,Kampung Padang Siding,6.45,100.3,Perlis
+1736088,Kampung Padang Telela,6.43333,100.3,Perlis
+1736089,Kampung Padang Tok Kuning,6.41667,100.31667,Perlis
+1736090,Kampung Padang Pauh,6.48333,100.21667,Perlis
+1736091,Kampung Panggau,6.43333,100.16667,Perlis
+1736092,Kampung Pauh,6.45,100.33333,Perlis
+1736093,Kampung Kuala Tunggang,6.45,100.28333,Perlis
+1736094,Kampung Nisam,6.46667,100.18333,Perlis
+1736095,Kampung Masjid,6.48333,100.23333,Perlis
+1736096,Kampung Santan,6.46667,100.23333,Perlis
+1736097,Kampung Oran,6.46529,100.24558,Perlis
+1736098,Kampung Perawah,6.48706,100.24541,Perlis
+1736099,Kampung Peret,6.48017,100.28597,Perlis
+1736100,Kampung Salang,6.46667,100.2,Perlis
+1736101,Kampung Rambai,6.46059,100.31131,Perlis
+1736102,Balek Bukit,6.48333,100.26667,Perlis
+1736103,Kampung Alor Pulai,6.41667,100.18333,Perlis
+1736104,Kampung Alor Tok Terang,6.41805,100.17088,Perlis
+1736115,Kampung Padang Malau,6.5416,100.22255,Perlis
+1736116,Kampung Padang Lati,6.50688,100.23994,Perlis
+1736117,Kampung Panggas Besar,6.51809,100.27604,Perlis
+1736119,Kampung Paya,6.42632,100.2867,Perlis
+1736120,Kampung Sungai Abi,6.52677,100.20991,Perlis
+1736121,Kampung Beseri,6.51722,100.21397,Perlis
+1736122,Kampung Belukar,6.53289,100.21533,Perlis
+1736123,Kampung Chuping,6.5013,100.25576,Perlis
+1736124,Kampung Chuping Balek Bukit,6.49943,100.27162,Perlis
+1736125,Kampung Darat,6.52118,100.23218,Perlis
+1736126,Kampung Jelutong,6.50906,100.28866,Perlis
+1736127,Kampung Guar Musang,6.50758,100.27035,Perlis
+1736128,Beseri,6.51609,100.2408,Perlis
+1736129,Kampung Tebing,6.49319,100.22169,Perlis
+1736130,Kampung Dato Kaya Man,6.5,100.25,Perlis
+1736131,Kampung Alor Sena,6.49846,100.22547,Perlis
+1736132,Kampung Wang Besar,6.44245,100.15612,Perlis
+1736133,Permatang Bongor,6.31667,100.2,Perlis
+1736134,Kampung Sungai Pedati,6.31578,100.16634,Perlis
+1736135,Kampung Sungai Padang,6.31306,100.16914,Perlis
+1736136,Kampung Simpang Sanglang,6.27871,100.19894,Perlis
+1736137,Kampung Rama,6.28333,100.2,Perlis
+1736138,Kampung Permatang Limau Manis,6.30316,100.1738,Perlis
+1736139,Kampung Kepala Batas Pauh,6.30191,100.2051,Perlis
+1736140,Kampung Tok Pulau,6.31298,100.21882,Perlis
+1736141,Kampung Bongor Kudong,6.33333,100.21667,Perlis
+1736142,Kampung Behor Gandin,6.4174,100.1974,Perlis
+1736143,Kampung Behor Latch,6.4,100.18333,Perlis
+1736144,Kampung Sentua,6.4,100.2,Perlis
+1736145,Kampung Sentang,6.39777,100.20425,Perlis
+1736146,Kampung Tambun,6.38333,100.23333,Perlis
+1736147,Padang Benta,6.35,100.18333,Perlis
+1736148,Kampung Telaga Idi,6.41492,100.16825,Perlis
+1736149,Kampung Telok,6.39449,100.14449,Perlis
+1736150,Kampung Titi Serong,6.4,100.16667,Perlis
+1736151,Kampung Surau,6.39059,100.2064,Perlis
+1736152,Kampung Sungai Baharu,6.38568,100.21602,Perlis
+1736153,Kampung Hujong Tanjong,6.40345,100.13191,Perlis
+1736154,Kampung Tebok Jin,6.34777,100.22019,Perlis
+1736155,Kampung Tambun Tulang,6.36862,100.2254,Perlis
+1736156,Kampung Ulu,6.41667,100.3,Perlis
+1736157,Kampung Padang Besar,6.38552,100.15633,Perlis
+1736158,Kampung Padang Besar,6.38333,100.28333,Perlis
+1736159,Kampung Padang Biak,6.4,100.3,Perlis
+1736160,Kampung Pulau,6.34692,100.16082,Perlis
+1736161,Kampung Hutan Chelong,6.41667,100.3,Perlis
+1736162,Kampung Hutan Ibus,6.4,100.16667,Perlis
+1736163,Kampung Hilir,6.40803,100.28881,Perlis
+1736164,Kampung Guar Ujang Batu,6.40823,100.20382,Perlis
+1736165,Kampung Tanjong Buloh,6.4,100.18333,Perlis
+1736166,Kampung Besar,6.39927,100.16221,Perlis
+1736167,Kampung Behor Masjid,6.39217,100.18009,Perlis
+1736168,Kampung Binjal,6.39071,100.19756,Perlis
+1736169,Kampung Behor Mempelam,6.4,100.25,Perlis
+1736170,Kampung Banat,6.41326,100.25349,Perlis
+1736171,Kampung Banat Bawah,6.41667,100.26667,Perlis
+1736172,Kampung Cheremai,6.39708,100.28609,Perlis
+1736173,Kampung Kayang,6.41667,100.16667,Perlis
+1736174,Kampung Menkuang Layar,6.37498,100.20297,Perlis
+1736216,Kampung Paya Kelubi,6.53333,100.25,Perlis
+1736217,Kampung Tunjong,6.52236,100.24265,Perlis
+1736219,Kampung Titi Tampang,6.53485,100.26727,Perlis
+1736220,Kampung Belukar Inum,6.53046,100.28889,Perlis
+1736221,Kampung Batu Tiga,6.51169,100.3082,Perlis
+1736233,Kampung Kubang Perun,6.48881,100.28569,Perlis
+1736235,Pauh,6.43788,100.30077,Perlis
+1736236,Kampung Belukar,6.42609,100.27913,Perlis
+1736237,Kampung Bakong,6.43301,100.23234,Perlis
+1736238,Kampung Padang Petani,6.43333,100.23333,Perlis
+1736239,Kampung Wai Kechil,6.42717,100.14627,Perlis
+1736240,Kampung Behor Ganchiar,6.42725,100.17936,Perlis
+1736241,Kampung Tok Wang Raja,6.43333,100.13333,
+1736242,Kampung Boroh Temak,6.43333,100.18333,Perlis
+1736243,Kampung Abi,6.48333,100.2,Perlis
+1736247,Kampung Permatang Keriang,6.29703,100.18828,Perlis
+1736248,Simpang Empat,6.32693,100.19534,Perlis
+1736249,Kampung Tengah,6.33329,100.19927,Perlis
+1736250,Kampung Pengapit,6.36667,100.23333,Perlis
+1736251,Kampung Telok Mat Ali Yat,6.40251,100.24582,Perlis
+1736252,Kampung Permatang Pauh,6.35909,100.18715,Perlis
+1736253,Kampung Sungai Berembang,6.36667,100.15,Perlis
+1736254,Kampung Sungai Simpang Tengar,6.36667,100.15,Perlis
+1736256,Kampung Langgar Kayang,6.4,100.16667,Perlis
+1736260,Kampung Banggul Sena,6.46667,100.28333,Perlis
+1736261,Kampong Tok Kaya Tua,6.38333,100.16667,Perlis
+1736268,Alor Janggus,6.17386,100.31156,Kedah
+1736269,Kampung Asun,6.33333,100.33333,Kedah
+1736276,Abi,6.48333,100.2,Perlis
+1736278,Kangar,6.4414,100.19862,Perlis
+1736280,Kampung Mata Ayer,6.47571,100.25989,Perlis
+1736281,Mata Ayer,6.46946,100.25377,Perlis
+1736283,Bukit Kayu Hitam,6.51668,100.41893,Kedah
+1736284,Changloon,6.43422,100.43133,Kedah
+1736285,Kampung Kuan Pelik,6.45,100.26667,Perlis
+1736286,Arau,6.43269,100.26893,Perlis
+1736287,Kodiang,6.39638,100.30755,Kedah
+1736292,Kuala Perlis,6.4,100.13333,Perlis
+1736294,Padang Sira,6.36211,100.33954,Kedah
+1736295,Kampung Kangar,6.38591,100.45419,Kedah
+1736297,Simpang Empat,6.34026,100.19075,Perlis
+1736299,Kuala Sanglang,6.26116,100.19644,Kedah
+1736300,Ayer Hitam,6.24086,100.25352,Kedah
+1736302,Jitra,6.26812,100.42167,Kedah
+1736303,Kepala Batas,6.20411,100.40754,Kedah
+1736305,Kuala Kedah,6.1,100.3,Kedah
+1736308,Langgar,6.14762,100.43238,Kedah
+1736309,Alor Setar,6.12104,100.36014,Kedah
+1736314,Tokai,6.02867,100.40691,Kedah
+1736315,Taman Simpang Empat,6.02228,100.38774,Kedah
+1736316,Kangkong,6.0005,100.34463,Kedah
+1736320,Kampung Bukit,6.14399,100.60019,Kedah
+1736323,Kampung Tobiar,6.06667,100.5,Kedah
+1736325,Bukit Kaci,6.4,100.53333,Kedah
+1736326,Sintok,6.44233,100.5235,Kedah
+1736330,Kampung Pengkalan Tok Puteh,6.31822,100.59239,Kedah
+1736331,Kuala Nerang,6.25844,100.61264,Kedah
+1736338,Pokok Sena,6.17055,100.51885,Kedah
+1736340,Senara,6.06667,100.53333,Kedah
+1738961,Tualang Baharu,6.31667,100.45,Kedah
+1739177,Tok Lu,6.35,100.31667,Kedah
+1739240,Tok Chin Tong,5.9,100.45,Kedah
+1739319,Kampung Titi Keling,6.07129,100.36578,Kedah
+1740645,Kampung Telok Talipon,6.12076,100.2898,Kedah
+1741970,Kampung Tambak Bunga,6.1006,100.34753,Kedah
+1742848,Sungai Berembang,6.35,100.15,Perlis
+1742872,Kampung Sungai Baharu,6.33568,100.15864,Perlis
+1743517,Simpang Tiga Sungai Limau,5.91389,100.42884,Kedah
+1743556,Simpang Empat Teroi,5.85,100.43333,Kedah
+1743560,Simpang Empat Sungai Limau,5.8966,100.37868,Kedah
+1749679,Kampung Pulau Ketam,6.40357,100.12843,Perlis
+1749918,Pondok Chegar,5.96667,100.51667,Kedah
+1750487,Permatang Pauh,6.35,100.18333,Perlis
+1750506,Permatang Kering,6.3,100.2,Perlis
+1750664,Kampung Perendam,6.07317,100.39479,Kedah
+1751521,Tanah Merah,6.0303,100.48231,Kedah
+1752966,Padang Tualang,6.46667,100.46667,Kedah
+1752968,Padang Telok,6.291,100.36095,Kedah
+1752973,Padang Perahu,6.31667,100.35,Kedah
+1752975,Padang Pelandok,6.42599,100.53747,Kedah
+1752979,Padang Lubok,5.87797,100.5542,Kedah
+1752981,Padang Lembu,5.85,100.55,Kedah
+1752985,Kampung Padang Keria,6.29051,100.18423,Perlis
+1752993,Padang Halus,6.13333,100.41667,Kedah
+1753003,Padang Bingal,6.28333,100.36667,Kedah
+1753004,Padang Besar,6.38333,100.3,Kedah
+1754096,Musang Satu,6.15,100.46667,Kedah
+1757198,Lipat Songgol,6.1,100.41667,Kedah
+1758499,Langgar Satu,6.15,100.41667,Kedah
+1758722,Kampung Lalang Kerbau,6.06397,100.37404,Kedah
+1758838,Kampung Lahar Buluh,6.04201,100.3441,Kedah
+1759312,Kuching,5.96667,100.55,Kedah
+1759376,Kampung Kubang Siam,6.18122,100.29363,Kedah
+1759389,Kubang Lembu,6.26667,100.41667,Kedah
+1759405,Kampung Kubang Buntal,6.23097,100.27307,Kedah
+1761153,Kelian Pintu Wang,6.4,100.58333,Kedah
+1761309,Kelang Kechil,5.93333,100.48333,Kedah
+1762230,Kampong Whatt Tomprok,6.05,100.6,Kedah
+1762231,Kampung Whatt Dalam,6.01776,100.61492,Kedah
+1762232,Kampong Whatt,5.96667,100.58333,Kedah
+1762238,Kampong Wang Tepus,6.25,100.48333,Kedah
+1762240,Kampung Wang Perah,6.36931,100.48612,Kedah
+1762241,Kampong Wang Perah,6.31667,100.33333,Kedah
+1762245,Kampung Wang,6.38457,100.35822,Kedah
+1762270,Kampong Wai,6.43333,100.15,Perlis
+1762297,Kampung Ulu Sungai Daun,5.92396,100.4021,Kedah
+1762309,Kampong Ulu Sedaka,5.86667,100.41667,Kedah
+1762368,Kampong Ulu Dulang Kechil,5.85,100.41667,Kedah
+1762391,Kampung Ulu,6.11344,100.30053,Kedah
+1762398,Kampung Ujong Tanjong Kechai,6.07979,100.32651,Kedah
+1762455,Kampong Tualang Lama,6.31667,100.45,Kedah
+1762459,Kampong Tualang,6.1,100.48333,Kedah
+1762461,Kampung Tualang,5.96141,100.41653,Kedah
+1762481,Kampong Tongpu,6.48333,100.43333,Kedah
+1762493,Kampong Tolaga Dalam,6.46667,100.43333,Kedah
+1762499,Kampong Tok Thong,6.31667,100.33333,Kedah
+1762501,Kampong Tok Tambak,6.28333,100.35,Kedah
+1762504,Kampung Tok Sibil,6.06556,100.42057,Kedah
+1762506,Kampung Tok Sakar,6.16129,100.39834,Kedah
+1762513,Kampung Tok Pulau,6.19429,100.30199,Kedah
+1762517,Kampong Tok Pauh,6.05,100.45,Kedah
+1762518,Kampong Tok Panji,6.13333,100.41667,Kedah
+1762521,Kampong Tokong,6.43333,100.43333,Kedah
+1762522,Kampong Tokong,6.4,100.31667,Kedah
+1762528,Kampong Tok Mengkula,6.26667,100.2,Kedah
+1762531,Kampong Tok Mat Ali,6.25,100.38333,Kedah
+1762544,Kampung Tok Keramat,6.17081,100.33862,Kedah
+1762546,Kampong Tok Kepak,6.31667,100.28333,Kedah
+1762548,Kampong Tok Keling,6.06667,100.41667,Kedah
+1762554,Kampung Tok Kassim,6.15788,100.39775,Kedah
+1762560,Kampung Jangga,6.08085,100.57631,Kedah
+1762562,Kampung Tok Jalai,6.21471,100.40772,Kedah
+1762588,Kampong Tok Busan,5.98333,100.48333,Kedah
+1762600,Kampong Tok Arang,6.4,100.33333,Kedah
+1762618,Kampong Titi Teras,5.95,100.55,Kedah
+1762623,Kampung Titi Panjang,6.32642,100.42461,Kedah
+1762624,Kampung Titi Kerbau,6.44752,100.40668,Kedah
+1762627,Kampong Titi Haji Idris,6.08333,100.46667,Kedah
+1762628,Titi Gajah,6.20189,100.39326,Kedah
+1762630,Kampong Titi Bom,5.86667,100.46667,Kedah
+1762633,Kampong Titi Ara,6.43246,100.40386,Kedah
+1762641,Kampong Titi Akar,6.01667,100.61667,Kedah
+1762690,Kampung Tiga Puloh Relong,6.0425,100.40934,Kedah
+1762715,Kampong Terus,6.08333,100.43333,Kedah
+1762787,Kampung Tepi Laut,6.09219,100.2901,Kedah
+1762809,Kampong Tengan,6.275,100.54746,Kedah
+1762817,Kampung Tengah,6.40419,100.3148,Kedah
+1762818,Kampung Tengah,6.33415,100.5901,Kedah
+1762819,Kampung Tengah,6.10936,100.29691,Kedah
+1762820,Kampung Tengah,6.11547,100.47529,Kedah
+1762822,Kampung Tengah,6.07238,100.33807,Kedah
+1762884,Kampong Tendut,6.46667,100.28333,Perlis
+1762905,Kampong Tempayan Pechah,6.23333,100.25,Kedah
+1762910,Kampong Temin,6.36667,100.43333,Kedah
+1762922,Kampong Temenggong,6.16667,100.4,Kedah
+1762947,Kampung Temalang,6.34721,100.37132,Kedah
+1762956,Kampung Telok Tui,6.21072,100.25855,Kedah
+1762959,Kampong Telok Tenggiri,6.35,100.36667,Kedah
+1762965,Kampung Teluk Tawar,5.90945,100.37866,Kedah
+1763023,Kampung Telok Megat,6.21695,100.30026,Kedah
+1763027,Kampung Teluk Malek,6.2474,100.38016,Kedah
+1763033,Kampung Telok Kuala,6.1006,100.28572,Kedah
+1763042,Kampong Telok Keluang,6.28333,100.38333,Kedah
+1763044,Kampung Telok Kechai,6.09043,100.31923,Kedah
+1763047,Kampong Telok Kandis,6.08333,100.41667,Kedah
+1763048,Kampong Telok Kandai,6.08333,100.41667,Kedah
+1763051,Kampung Telok Junus,6.21765,100.3135,Kedah
+1763057,Kampung Telok Jawa,6.21852,100.32329,Kedah
+1763059,Kampong Telok Jamat,6.13333,100.46667,Kedah
+1763063,Kampung Telok Gelam,6.22168,100.40364,Kedah
+1763072,Kampung Telok Chengai,6.09605,100.3366,Kedah
+1763079,Kampung Telok Bulang,6.03723,100.34472,Kedah
+1763082,Kampung Telok Binasa,6.20462,100.32664,Kedah
+1763085,Kampong Telok Berangan,6.28333,100.4,Kedah
+1763086,Kampong Telok Belukar Tunjang,6.28333,100.36667,Kedah
+1763102,Kampung Teluk Bagan,6.06997,100.35552,Kedah
+1763104,Kampong Telok Ara,6.26667,100.41667,Kedah
+1763107,Kampong Telok,6.35,100.35,Kedah
+1763108,Kampong Telok,6.33333,100.45,Kedah
+1763109,Kampong Telok,6.18333,100.41667,Kedah
+1763111,Kampong Telok,6.1,100.36667,Kedah
+1763146,Kampung Telaga Tok Tong,6.07587,100.32892,Kedah
+1763147,Kampung Telaga Tok Jering,6.0606,100.33968,Kedah
+1763148,Kampung Telaga Tengah,6.21693,100.33709,Kedah
+1763158,Telaga Mas,6.16667,100.46667,Kedah
+1763160,Kampung Telaga Dalam,6.15767,100.47795,Kedah
+1763161,Kampong Telaga Batu,6.35,100.36667,Kedah
+1763162,Kampung Telaga Batu,6.24261,100.35061,Kedah
+1763166,Kampung Telaga Bata,6.14117,100.40786,Kedah
+1763235,Kampong Tebing,6.35,100.43333,Kedah
+1763240,Tebengau,6.04603,100.33137,Kedah
+1763321,Kampung Tanjung Setul,5.91033,100.47789,Kedah
+1763327,Kampong Tanjong Sena,6.3,100.36667,Kedah
+1763341,Kampong Tanjong Radin,6.01667,100.48333,Kedah
+1763344,Kampong Tanjong Putus,6.45,100.43333,Kedah
+1763345,Kampung Tanjung Putus,6.2571,100.54059,Kedah
+1763360,Kampong Tanjong Pauh,6.23333,100.41667,Kedah
+1763375,Kampong Tanjong Musang Dua,6.15,100.46667,Kedah
+1763376,Kampong Tanjong Musang,6.15,100.45,Kedah
+1763414,Kampung Tanjong Kapor,6.23472,100.39444,Kedah
+1763446,Kampung Tanjung Berolak,6.04045,100.59862,Kedah
+1763450,Kampung Tanjong Bendahara,6.10586,100.37676,Kedah
+1763456,Kampung Tanjung Bayam,6.06196,100.40301,Kedah
+1763483,Kampong Tanjong,6.4,100.3,Perlis
+1763485,Kampung Tanjong,6.33474,100.44632,Kedah
+1763486,Kampong Tanjong,6.25,100.48333,Kedah
+1763530,Kampung Tandop,6.07705,100.36449,Kedah
+1763540,Kampong Tanah Rang,6.28333,100.35,Kedah
+1763545,Kampong Tanah Merah,6.23333,100.41667,Kedah
+1763569,Kampong Tanah Baharu,6.45,100.46667,Kedah
+1763590,Kampung Tambun Tulang,6.12848,100.3284,Kedah
+1763649,Kampong Tajar,6.1,100.41667,Kedah
+1763740,Kampung Sungai Tongkang,5.89018,100.36014,Kedah
+1763753,Kampong Sungai Teroi,5.85,100.43333,Kedah
+1763893,Kampung Sungai Papan,6.03817,100.33316,Kedah
+1763901,Kampung Sungai Nonang,6.02527,100.33771,Kedah
+1763921,Kampong Sungai Mati,6.15,100.41667,Kedah
+1763939,Kampong Sungai Lintang,5.88333,100.38333,Kedah
+1763962,Kampong Sungai Kumbar,5.85,100.5,Kedah
+1763966,Kampong Sungai Korok,6.23333,100.31667,Kedah
+1763973,Kampung Sungai Kering,5.88306,100.3599,Kedah
+1764015,Kampung Sungai Jagong,5.93159,100.53186,Kedah
+1764040,Kampung Sungai Durian,5.93256,100.46952,Kedah
+1764047,Kampong Sungai Dulang Tengah,5.85,100.41667,Kedah
+1764055,Kampung Sungai Dua,6.15459,100.27644,Kedah
+1764064,Kampung Sungai Dedap,5.92662,100.35755,Kedah
+1764065,Kampung Sungai Daun Tengah,5.92391,100.38278,Kedah
+1764086,Kampong Sungai Buloh,6.41667,100.4,Kedah
+1764093,Kampung Sungai Bujur,5.88625,100.38953,Kedah
+1764134,Kampung Sungai Baharu,6.17845,100.34459,Kedah
+1764135,Kampong Sungai Baru,5.88333,100.46667,Kedah
+1764145,Sungai Baharu,6.16399,100.33392,Kedah
+1764146,Kampung Sungai Baharu Gunong,6.1785,100.34691,Kedah
+1764153,Kampung Sungai Ayer Hitam,5.90491,100.35937,Kedah
+1764158,Kampung Sungai Atu,6.4486,100.38473,Kedah
+1764186,Kampung Suka Menanti,6.16383,100.36584,Kedah
+1764265,Kampung Sira,6.4117,100.41697,Kedah
+1764273,Kampong Siputih,6.36667,100.33333,Kedah
+1764328,Kampung Simpang Empat Kuar,6.18836,100.28335,Kedah
+1764337,Kampong Simpang,6.26667,100.21667,Kedah
+1764383,Kampong Siam,6.48333,100.38333,Kedah
+1764386,Kampong Siam,5.86667,100.51667,Kedah
+1764417,Kampong Setol,6.23333,100.46667,Kedah
+1764489,Kampung Seriap,6.40953,100.1792,Perlis
+1764568,Kampung Senggora,6.00119,100.40618,Kedah
+1764592,Kampung Sena,6.41005,100.30114,Perlis
+1764593,Kampong Sena,6.05,100.5,Kedah
+1764621,Kampung Semeliang,6.2703,100.59987,Kedah
+1764630,Kampung Permatang Kechil,5.91162,100.36722,Kedah
+1764631,Kampong Sematang,6.1,100.3,Kedah
+1764657,Kampung Solengkoh,5.90413,100.40966,Kedah
+1764658,Kampong Selingkoh,5.88333,100.41667,Kedah
+1764673,Kampung Selarong Panjang,6.01916,100.37042,Kedah
+1764674,Kampung Selarong Batang,6.00922,100.38801,Kedah
+1764675,Kampung Selarong Batak,6.07225,100.31004,Kedah
+1764676,Kampung Selarong,6.21154,100.35665,Kedah
+1764677,Kampong Selarong,6.06667,100.36667,Kedah
+1764757,Kampong Sedaka Tengan,5.88333,100.41667,Kedah
+1764758,Kampung Sedaka Kechil,5.86473,100.37757,Kedah
+1764772,Kampung Seberang Pumpong,6.15474,100.36747,Kedah
+1764774,Kampong Seberang Perak,6.11667,100.35,Kedah
+1764776,Kampong Seberang Pendang,6.0,100.48333,Kedah
+1764778,Kampong Seberang Paya,5.96667,100.58333,Kedah
+1764790,Kampong Seberang Chegar,6.18333,100.36667,Kedah
+1764795,Kampong Seberang Alor,6.31667,100.36667,Kedah
+1764796,Kampung Seberang Alor,6.16783,100.39209,Kedah
+1764797,Kampong Seberang Alor,6.0,100.5,Kedah
+1764822,Kampong Sawa Luar,5.95,100.53333,Kedah
+1764841,Kampong Saudagar,6.11667,100.45,Kedah
+1764870,Kampung Sanglang,6.28617,100.2217,Kedah
+1764903,Kampong Salit,6.31667,100.4,Kedah
+1764913,Sala Kechik,5.98425,100.34923,Kedah
+1764918,Kampong Salai Badak,6.1,100.45,Kedah
+1764920,Kampong Sakan,6.11667,100.4,Kedah
+1764952,Kampong Rumput Minyak,6.28333,100.38333,Kedah
+1764985,Kampong Rimba,6.26667,100.4,Kedah
+1765044,Kampung Rawa,6.44249,100.45357,Kedah
+1765113,Kampung Ramera,6.50736,100.36423,Perlis
+1765114,Kampung Rambutan,6.26739,100.57691,Kedah
+1765124,Kampong Rambai,6.03333,100.45,Kedah
+1765145,Kampung Raja,6.25696,100.36203,Kedah
+1765167,Kampong Putat,6.33333,100.36667,Kedah
+1765194,Kampung Pumpong,6.14917,100.36757,Kedah
+1765195,Kampong Pulau Wan Awang,5.98333,100.41667,Kedah
+1765199,Kampong Pulau Timbul,6.26667,100.36667,Kedah
+1765204,Kampong Pulau Tengah,6.05,100.6,Kedah
+1765209,Kampung Pulau Tembun,5.91271,100.40175,Kedah
+1765233,Kampung Pulau Pisang,6.27404,100.38647,Kedah
+1765242,Kampong Pulau Pak Musa,6.33333,100.36667,Kedah
+1765245,Kampong Pulau Nyior,6.28333,100.38333,Kedah
+1765246,Kampong Pulau Nibong,6.35,100.35,Kedah
+1765258,Kampong Pulau Maharaja Atas,6.31667,100.35,Kedah
+1765259,Kampong Pulau Machang,5.96667,100.48333,Kedah
+1765267,Kampong Pulau Ketam,6.28333,100.4,Kedah
+1765269,Kampung Pulau Keramat,6.10702,100.52269,Kedah
+1765274,Kampong Pulau Kekabu,6.35,100.33333,Kedah
+1765275,Kampong Pulau Kechil,6.28333,100.38333,Kedah
+1765278,Kampong Pulau Kaim,6.26667,100.38333,Kedah
+1765285,Kampong Pulau Emas,5.93333,100.43333,Kedah
+1765286,Kampung Pulau Dudor,6.2569,100.4067,Kedah
+1765289,Kampong Pulau Chondong,6.26667,100.33333,Kedah
+1765307,Kampong Pulau,6.36667,100.33333,Kedah
+1765308,Kampong Pulau,6.16667,100.45,Kedah
+1765322,Kampung Pulai,6.01174,100.40623,Kedah
+1765337,Kampong Puchan,6.35,100.36667,Kedah
+1765342,Kampong Prok Pom,6.08333,100.55,Kedah
+1765343,Kampung Perok Buah,6.53069,100.3664,Perlis
+1765354,Kampung Pong Utara,6.20599,100.61789,Kedah
+1765364,Kampong Pondok,6.1,100.56667,Kedah
+1765365,Kampong Pondok,5.86667,100.46667,Kedah
+1765372,Kampung Pokok Tai,5.87221,100.50523,Kedah
+1765374,Kampong Pokok Petai,6.46667,100.41667,Kedah
+1765376,Lepai,6.08333,100.36667,Kedah
+1765379,Kampong Pokok Binjal,5.86667,100.5,Kedah
+1765380,Kampong Pokok Assam,6.05,100.58333,Kedah
+1765398,Kampung Pisang,6.29611,100.22406,Kedah
+1765399,Kampung Pisang,6.14325,100.35088,Kedah
+1765401,Kampung Pisang,5.98956,100.3694,Kedah
+1765402,Kampung Pisang,5.92798,100.36653,Kedah
+1765453,Kampong Pina,6.3,100.45,Kedah
+1765485,Kampong Perupok,6.3,100.45,Kedah
+1765529,Kampung Permatang Pukang,6.2123,100.32962,Kedah
+1765541,Kampung Matang Paku,6.26251,100.27362,Kedah
+1765547,Kampong Permatang Mahang,6.26667,100.25,Kedah
+1765548,Kampong Permatang Lengkinang,6.21667,100.28333,Kedah
+1765552,Kampong Permatang Keriang,6.26667,100.31667,Kedah
+1765553,Kampong Permatang Kerengga,6.28333,100.23333,Kedah
+1765555,Kampong Permatang Kenanga,6.26667,100.23333,Kedah
+1765557,Kampung Permatang Keling,5.94751,100.36446,Kedah
+1765560,Kampung Permatang Kangkong,5.99545,100.34601,Kedah
+1765561,Kampung Permatang Kabu,6.15919,100.2866,Kedah
+1765565,Kampung Permatang Ibus,6.01213,100.35043,Kedah
+1765566,Kampong Permatang Haji Samat,6.25,100.25,Kedah
+1765567,Kampung Permatang Haji Man,6.26138,100.21012,Kedah
+1765569,Kampung Permatang Gunong,6.18399,100.31361,Kedah
+1765577,Kampung Permatang Buloh,5.95607,100.36311,Kedah
+1765580,Kampong Permatang Bongor,6.26667,100.25,Kedah
+1765581,Kampung Permatang Bongor,5.98059,100.35735,Kedah
+1765582,Kampong Permatang Bonglai Kechil,6.25,100.26667,Kedah
+1765583,Kampong Permatang Bonglai Besar,6.25,100.28333,Kedah
+1765584,Kampung Permatang Bogak,6.13004,100.2853,Kedah
+1765607,Kampung Perlis,6.02277,100.347,Kedah
+1765613,Kampung Pering,6.37598,100.33644,Kedah
+1765629,Kampung Pergam,6.05098,100.34066,Kedah
+1765676,Kampong Penia,6.28333,100.45,Kedah
+1765695,Kampung Putat,6.10047,100.38796,Kedah
+1765718,Pengkalan Kundor,6.07794,100.36038,Kedah
+1765725,Kampung Pengkalan Gelong,6.19346,100.38304,Kedah
+1765744,Kampung Peng Asam Kalan,6.43122,100.19529,Perlis
+1765769,Pendang,5.99516,100.47885,Kedah
+1765790,Kampong Pelubang,6.21667,100.45,Kedah
+1765794,Kampong Pelilit,6.11667,100.41667,Kedah
+1765808,Kampong Pelandok,6.15,100.53333,Kedah
+1765837,Kampung Pegawai,6.10499,100.36761,Kedah
+1765858,Kampung Paya Sena,5.96079,100.45859,Kedah
+1765860,Kampong Paya Seleman,6.0,100.55,Kedah
+1765863,Kampong Paya Saga,5.96667,100.46667,Kedah
+1765869,Kampong Paya Rawa,6.03333,100.55,Kedah
+1765878,Kampong Paya Palas,5.91667,100.51667,Kedah
+1765880,Kampong Paya Nidam,5.96667,100.5,Kedah
+1765888,Kampong Paya Mengkuang,5.86667,100.55,Kedah
+1765891,Kampong Paya Mak Isun,5.91667,100.53333,Kedah
+1765894,Kampung Paya Lipai,6.01991,100.56182,Kedah
+1765909,Kampong Paya Kerchut,5.95,100.5,Kedah
+1765910,Kampong Paya Kerchut,5.93333,100.5,Kedah
+1765913,Kampung Paya Kelubi,6.23931,100.52891,Kedah
+1765929,Kampong Paya Besar,6.1,100.53333,Kedah
+1765936,Kampong Paya Baloh,5.9,100.53333,Kedah
+1766077,Kampung Pasir,6.2236,100.38088,Kedah
+1766078,Kampong Pasir,5.85,100.45,Kedah
+1766127,Kampong Parit Letah,6.25,100.4,Kedah
+1766191,Kampong Pantai Johor,6.16667,100.36667,Kedah
+1766193,Kampung Pantai Halban,6.24721,100.42253,Kedah
+1766278,Kampung Panchor,6.23632,100.4465,Kedah
+1766279,Kampung Panchor,6.21035,100.51215,Kedah
+1766322,Kampung Lembah Palas,6.42488,100.40881,Kedah
+1766324,Kampong Palas,6.31667,100.45,Kedah
+1766325,Kampung Palas,6.0436,100.50871,Kedah
+1766358,Kampung Pak Jalil,5.98932,100.38389,Kedah
+1766362,Kampong Pak Chik,6.36667,100.35,Kedah
+1766379,Kampong Pahna,6.3,100.43333,Kedah
+1766392,Kampong Pagar Ayer,6.11667,100.41667,Kedah
+1766398,Kampong Padang Wat,6.16667,100.43333,Kedah
+1766400,Kampong Padang Tui,6.23333,100.25,Kedah
+1766403,Kampong Padang Terus,6.1,100.43333,Kedah
+1766409,Kampong Padang Tengah,6.06667,100.35,Kedah
+1766420,Kampong Padang Taboran,6.26747,100.60993,Kedah
+1766437,Kampong Padang Raja,6.08333,100.33333,Kedah
+1766444,Kampung Padang Perak,6.1381,100.34677,Kedah
+1766446,Kampung Padang Pekan,6.225,100.38847,Kedah
+1766449,Kampong Padang Patani,6.43333,100.23333,Perlis
+1766450,Kampong Padang Patani,6.11667,100.43333,Kedah
+1766452,Kampong Padang Panjang Hulu,6.3,100.48333,Kedah
+1766453,Kampung Padang Panjang,6.30088,100.46819,Kedah
+1766454,Kampong Padang Panjang,5.93333,100.53333,Kedah
+1766457,Kampong Padang Nyior,6.3,100.35,Kedah
+1766460,Kampong Padang Nangka,6.36667,100.45,Kedah
+1766469,Kampong Padang Lumat,5.91389,100.42884,Kedah
+1766471,Kampong Padang Limau,6.46667,100.46667,Kedah
+1766472,Kampong Padang Limau,6.3,100.36667,Kedah
+1766483,Kampong Padang Lanjut,6.26261,100.60841,Kedah
+1766484,Kampung Padang Lalang,6.16368,100.3099,Kedah
+1766485,Padang Lalang,6.16368,100.3099,Kedah
+1766494,Kampong Padang Labi,6.45,100.41667,Kedah
+1766496,Kampong Padang Kunyik,6.18333,100.45,Kedah
+1766504,Kampong Padang Keriang,6.45,100.4,Kedah
+1766505,Kampong Padang Kerbau,6.0,100.58333,Kedah
+1766512,Kampong Padang Kelang,6.38333,100.28333,Perlis
+1766515,Kampong Padang Kaya Liah,6.5,100.45,Kedah
+1766522,Kampung Padang Jambu,6.00215,100.36016,Kedah
+1766526,Padang Hang,6.20635,100.30177,Kedah
+1766527,Kampung Padang Halban,6.42309,100.42934,Kedah
+1766528,Kampung Padang Gunong,6.19959,100.31978,Kedah
+1766530,Kampong Padang Gelanggang,6.28333,100.2,Perlis
+1766532,Kampung Padang Gelam,6.22311,100.36822,Kedah
+1766535,Kampung Padang Donan,6.50233,100.44472,Kedah
+1766539,Kampong Padang China,6.28333,100.23333,Kedah
+1766556,Kampong Padang Besar,6.05,100.6,Kedah
+1766557,Kampung Padang Besar,5.94268,100.43494,Kedah
+1766563,Kampong Padang Balai,6.28293,100.55439,Kedah
+1766567,Kampong Padang,6.43094,100.42081,Kedah
+1766568,Kampong Padang,6.38333,100.33333,Kedah
+1766569,Kampong Padang,6.26667,100.41667,Kedah
+1766570,Kampung Padang,6.17453,100.32713,Kedah
+1766573,Kampong Padang,6.06667,100.45,Kedah
+1766649,Kampong Nong Mee,6.43333,100.42397,Kedah
+1766651,Kampung Nongka,6.34488,100.42511,Kedah
+1766675,Kampong Nerong,6.13333,100.51667,Kedah
+1766688,Kampong Natoi,6.35,100.43333,Kedah
+1766705,Kampung Napuh Hulu,6.37443,100.42396,Kedah
+1766706,Kampung Napuh,6.36744,100.42713,Kedah
+1766714,Kampung Nangka,6.06354,100.55904,Kedah
+1766727,Kampong Nam Hok,5.95,100.56667,Kedah
+1766729,Kampong Nambuah,6.21667,100.61667,Kedah
+1766742,Kampung Naga,6.21568,100.39185,Kedah
+1766743,Kampong Nachik,6.36667,100.43333,Kedah
+1766789,Kampung Mo Kelak,5.93266,100.55248,Kedah
+1766792,Kampung Masjid Lama,6.17694,100.42165,Kedah
+1766832,Kampong Meribut,6.38333,100.33333,Kedah
+1766834,Kampung Mergong,6.14274,100.33704,Kedah
+1766892,Kampong Menorong,6.22937,100.47735,Kedah
+1766923,Kampung Mempelam,6.12908,100.34627,Kedah
+1766968,Kampong Mekkee,6.15,100.46667,Kedah
+1766972,Megat Dewa,6.33209,100.33545,Kedah
+1766995,Kampong Matang Limau,6.1,100.5,Kedah
+1767018,Kampong Masjid Tokai,6.01667,100.4,Kedah
+1767023,Kampung Masjid Lama,6.12865,100.47201,Kedah
+1767026,Kampong Masjid Jawa,5.86667,100.38333,Kedah
+1767031,Kampung Masjid,6.45,100.41667,Kedah
+1767032,Kampung Masjid,6.43917,100.41486,Kedah
+1767033,Kampong Masjid,6.36667,100.48333,Kedah
+1767034,Kampong Masjid,6.35,100.35,Kedah
+1767035,Kampong Masjid,6.3243,100.57397,Kedah
+1767036,Kampung Masjid,6.21744,100.35114,Kedah
+1767037,Kampong Masjid,6.11667,100.61667,Kedah
+1767093,Kampung Majapahit,6.00853,100.49192,Kedah
+1767101,Kampong Manggol Tok Bidan,5.86667,100.5,Kedah
+1767102,Kampong Manggol Tambak,5.93333,100.5,Kedah
+1767104,Kampong Manggol Petai,5.98333,100.46667,Kedah
+1767105,Kampong Manggol Pauh,5.98333,100.48333,Kedah
+1767106,Kampong Manggol Kambing,5.98333,100.48333,Kedah
+1767107,Kampong Manggol Bongor,6.31667,100.3,Kedah
+1767108,Kampung Manggol,6.2725,100.44321,Kedah
+1767110,Kampong Manggoi,6.28333,100.4,Kedah
+1767139,Kampung Mambong,6.30385,100.40699,Kedah
+1767150,Kampung Melele,6.35062,100.34783,Kedah
+1767152,Kampong Malau,6.28658,100.56331,Kedah
+1767153,Kampung Malau,6.2779,100.45024,Kedah
+1767207,Kampong Machang,6.26667,100.38333,Kedah
+1767254,Kampung Lubok Reba,5.88346,100.55419,Kedah
+1767257,Kampong Lubok Pupok,6.1,100.4,Kedah
+1767260,Kampung Lubok Pinang,6.25324,100.23828,Kedah
+1767263,Kampung Lubok Peringgi,6.14041,100.36271,Kedah
+1767277,Kampong Lubok Mengkuang,6.25,100.28333,Kedah
+1767282,Kampong Lubok Lunas,6.08333,100.45,Kedah
+1767299,Kampong Lubok Kawah,6.23333,100.4,Kedah
+1767312,Kampung Lubok Ipoh,6.28169,100.57621,Kedah
+1767313,Kampung Lubok Ipoh,6.29654,100.45571,Kedah
+1767316,Kampong Lubok Gokgek,6.3,100.21667,Perlis
+1767317,Kampung Lubok Getah,6.00423,100.55683,Kedah
+1767337,Kampong Lubok Batu,6.36667,100.43333,Kedah
+1767338,Kampong Lubok Batu,6.21667,100.48333,Kedah
+1767349,Kampong Lubok Ayer,6.25,100.26667,Kedah
+1767350,Kampong Lubok Ara,6.46667,100.48333,Kedah
+1767354,Kampong Lubok,6.3,100.36667,Kedah
+1767372,Kampong Lorong,6.1,100.3,Kedah
+1767431,Limbong,6.13333,100.41667,Kedah
+1767453,Kampung Lima Belas Relong,6.01558,100.42927,Kedah
+1767489,Kampong Lengkuas,6.2,100.45,Kedah
+1767510,Kampong Lembah,6.35,100.43333,Kedah
+1767559,Kampung Lat Enam,5.92886,100.37357,Kedah
+1767570,Kampong Larit,6.2,100.55,Kedah
+1767584,Kampong Lanjut Malau,6.15,100.48333,Kedah
+1767586,Kampong Lanjut,6.16667,100.48333,Kedah
+1767594,Kampong Langsat,6.45,100.38333,Kedah
+1767596,Kampung Lang Merah,5.99653,100.44023,Kedah
+1767604,Kampong Langgar,6.4,100.16667,Perlis
+1767624,Kampong Lana Bulu,6.28333,100.26667,Kedah
+1767627,Kampung Lempuin,6.1252,100.3062,Kedah
+1767630,Kampong Lampan,6.11667,100.61667,Kedah
+1767642,Kampong Lama,6.4,100.31667,Kedah
+1767671,Kampung Lahar Pumpong,6.06555,100.32843,Kedah
+1767674,Kampong Lahar Kemeling,6.33333,100.31667,Kedah
+1767675,Kampung Lahar Kelambu,6.00135,100.36887,Kedah
+1767676,Kampung Lahar Kabu,6.04773,100.35015,Kedah
+1767679,Kampung Lahar Budi,6.05281,100.40023,Kedah
+1767680,Kampung Lahar Buaya,6.05245,100.35257,Kedah
+1767681,Kampung Lahar Batu,5.97169,100.49159,Kedah
+1767682,Kampung Lahar,6.2968,100.44452,Kedah
+1767719,Kampong Labi,6.31966,100.58953,Kedah
+1767778,Kampong Kubu,6.45,100.4,Kedah
+1767779,Kampong Kubu,6.31667,100.45,Kedah
+1767780,Kampung Kubu,6.27148,100.53582,Kedah
+1767786,Kampung Kubur Panjang,6.08759,100.55389,Kedah
+1767797,Kampong Kubang Teridih,6.01667,100.51667,Kedah
+1767805,Pekan Kubang Sepat,6.2357,100.29492,Kedah
+1767811,Kampung Kubang Rotan,6.13868,100.30799,Kedah
+1767816,Kampung Kubang Raja,6.2057,100.31415,Kedah
+1767821,Kampong Kubang Pisang,6.08333,100.55,Kedah
+1767823,Kampong Kubang Paya,6.13333,100.55,Kedah
+1767825,Kampong Kubang Pasu,5.91667,100.41667,Kedah
+1767826,Kampong Kubang Pasu,6.38333,100.43333,Kedah
+1767831,Kampung Kubang Panggas,6.12618,100.31629,Kedah
+1767839,Kampung Kubang Nipah,6.19546,100.26973,Kedah
+1767840,Kampung Kubang Musang,6.1349,100.29002,Kedah
+1767841,Kampong Kubang Menerong,6.36667,100.35,Kedah
+1767844,Kampong Kubang Lintah,6.27754,100.58124,Kedah
+1767845,Kampong Kubang Lintah,6.18333,100.43333,Kedah
+1767847,Kampong Kubang Kuar,5.95,100.5,Kedah
+1767848,Kampong Kubang Kuar,5.95,100.46667,Kedah
+1767859,Kampung Kubang Jawi,6.17079,100.28638,Kedah
+1767860,Kampung Kubang Jambu,6.14853,100.29369,Kedah
+1767872,Kampung Kubang Arang,6.45317,100.4077,Kedah
+1767874,Kampong Kubang Deranan,5.98333,100.5,Kedah
+1767879,Kampong Kubang Chenok,6.36667,100.35,Kedah
+1767881,Kampong Kubang Busok,5.95,100.36667,Kedah
+1767888,Kampung Kubang Bongor,6.15468,100.3017,Kedah
+1767892,Kampong Kubang Beruang,6.4,100.3,Perlis
+1767904,Kampung Kubang Bodoh,6.39035,100.26967,Perlis
+1767908,Kampong Kubang Anak Gajah,5.98333,100.43333,Kedah
+1767913,Kampung Kuar Lama,6.19754,100.27952,Kedah
+1767914,Kampung Kuar Jawa,6.1624,100.29269,Kedah
+1767918,Kampong Kuar,6.05,100.45,Kedah
+1767929,Kampong Kuan Buang,6.11667,100.51667,Kedah
+1767956,Kampung Kuala Sungai Limau,5.8961,100.35966,Kedah
+1767959,Kampung Kuala Sungai Daun,5.90872,100.35895,Kedah
+1767960,Kampung Kuala Sungai,6.14574,100.31419,Kedah
+1767969,Kampung Kuala Sedaka,5.87211,100.3651,Kedah
+1767977,Kampong Kuala Rimau,5.95,100.51667,Kedah
+1768033,Kampong Kuala Kerpan Kechil,6.25,100.21667,Kedah
+1768059,Kampung Kuala Jerlun,6.21571,100.24337,Kedah
+1768068,Kampong Kuala Janing,6.27983,100.59767,Kedah
+1768119,Kampung Kota Rentang,6.22333,100.35124,Kedah
+1768125,Kampong Kota Mengkuang,6.25,100.46667,Kedah
+1768126,Kampong Kota Limbong,6.13333,100.43333,Kedah
+1768154,Kampong Komol,6.13333,100.38333,Kedah
+1768161,Kampong Kolam,6.38333,100.33333,Kedah
+1768163,Kampong Kolam,6.11667,100.5,Kedah
+1768164,Kampung Kolam,6.01576,100.54271,Kedah
+1768197,Kampong Kodiang Lama,6.38333,100.33333,Kedah
+1768198,Kampong Kodiang,6.38333,100.33333,Kedah
+1768204,Kampung Klong Hoi,6.10681,100.32825,Kedah
+1768266,Kampong Ketol,6.3,100.35,Kedah
+1768273,Kampung Ketayap,6.12413,100.33338,Kedah
+1768298,Kampong Kerkau,6.03333,100.51667,Kedah
+1768301,Kampung Kerisek,6.47022,100.2646,Perlis
+1768307,Kampong Keriang Pulau,6.08333,100.36667,Kedah
+1768308,Kampong Keriang Manora,6.13333,100.48333,Kedah
+1768310,Kampong Kereta Api,6.33333,100.31667,Kedah
+1768311,Kampong Kereta Api,6.3,100.33333,Kedah
+1768312,Kampung Kereta Api,6.18189,100.37206,Kedah
+1768314,Kampung Pulau Kerengga,6.19878,100.36379,Kedah
+1768317,Kampong Kerbau Belaga,6.28333,100.2,Perlis
+1768352,Kampong Kepala Tido,6.01667,100.61667,Kedah
+1768353,Kampong Kepala Sepulah,6.25,100.33333,Kedah
+1768354,Kampong Kepala Parit,6.03333,100.38333,Kedah
+1768355,Kampung Kepala Kerbau,6.4227,100.40106,Kedah
+1768359,Kampung Kepala Dua Puloh,6.22501,100.29885,Kedah
+1768360,Kampong Kepala Bukit,6.11667,100.46667,Kedah
+1768362,Kampung Kepala Buaya,6.00887,100.35717,Kedah
+1768363,Kampong Kepala Bendang,6.11667,100.48333,Kedah
+1768364,Kampong Kepala Bendang,6.01667,100.51667,Kedah
+1768422,Kampung Kelubi,6.25499,100.44843,Kedah
+1768431,Kampung Kelopak Jantan,6.07423,100.46729,Kedah
+1768435,Kampung Kelompang,6.13495,100.36233,Kedah
+1768437,Kampong Kelompang,6.08333,100.41667,Kedah
+1768485,Kampong Kelang Baharu,5.96667,100.4,Kedah
+1768499,Kampong Kejai,6.21454,100.57796,Kedah
+1768501,Kampong Kedondong,6.2,100.5,Kedah
+1768522,Kampong Kedah,6.35,100.43333,Kedah
+1768523,Kampong Kedah,6.1,100.3,Kedah
+1768534,Kampung Kebun Pinang,6.05409,100.35771,Kedah
+1768613,Kampung Kandis,6.37834,100.32427,Kedah
+1768670,Kampung Kabu Sepuloh,5.90054,100.39268,Kedah
+1768706,Kampong Joo,6.15,100.51667,Kedah
+1768731,Kampung Jeruju,6.18659,100.25685,Kedah
+1768739,Kampung Jerlun,6.21392,100.26581,Kedah
+1768759,Kampong Jerang Belanga,5.95,100.38333,Kedah
+1768769,Kampong Jeram,6.28333,100.36667,Kedah
+1768783,Kampung Jeragan,6.39223,100.43808,Kedah
+1768784,Kampung Jeragan,6.12159,100.33245,Kedah
+1768809,Kampong Jenalik,6.41667,100.41667,Kedah
+1768814,Kampung Jemerlang,5.97015,100.35348,Kedah
+1768837,Kampung Jelempok,6.40627,100.28469,Perlis
+1768855,Kampung Jelai,6.0408,100.44193,Kedah
+1768877,Kampong Jawi Keluang,6.3,100.23333,Kedah
+1768886,Kampong Jawa,6.18333,100.26667,Kedah
+1768887,Kampung Jawa,5.97815,100.37538,Kedah
+1768941,Kampong Jambu Ayer,6.31667,100.33333,Kedah
+1768986,Kampong Jabi,6.15,100.46667,Kedah
+1769008,Kampung Imam,6.33118,100.37033,Kedah
+1769016,Kampong Ibus,6.4,100.31667,Kedah
+1769022,Kampung Hutan Setali,6.31107,100.36462,Kedah
+1769023,Kampung Hutan Putus,6.08202,100.3345,Kedah
+1769031,Kampong Hutan Kering,6.3,100.4,Kedah
+1769032,Kampung Hutan Kandis,6.41421,100.27887,Perlis
+1769035,Kampong Hutan Gelam,6.11667,100.45,Kedah
+1769036,Kampung Hutan Gelam,5.94294,100.38656,Kedah
+1769042,Kampung Hutan,6.19927,100.31426,Kedah
+1769043,Kampong Hutan,6.16667,100.4,Kedah
+1769044,Kampung Hutah Keriang,6.14782,100.38315,Kedah
+1769046,Kampong Huma,6.25,100.36667,Kedah
+1769047,Kampong Huma,6.23333,100.43333,Kedah
+1769048,Kampung Huma,6.19754,100.3002,Kedah
+1769049,Kampong Huma,6.08333,100.55,Kedah
+1769053,Kampung Hujong Alor,6.07369,100.34999,Kedah
+1769058,Kampong Hilir,6.2,100.41667,Kedah
+1769059,Kampung Hilir,6.14566,100.39272,Kedah
+1769095,Kampong Gur Guring,6.43333,100.28333,Perlis
+1769110,Kampung Gunong Hulu,6.19056,100.33524,Kedah
+1769118,Kampung Gunong Hilir,6.18461,100.32878,Kedah
+1769142,Kampong Guar Kepayang,6.01667,100.51667,Kedah
+1769145,Kampong Guar Chempedak,5.85,100.45,Kedah
+1769148,Kampong Guar,6.13333,100.45,Kedah
+1769182,Kampong Gorindam,6.25,100.31667,Kedah
+1769290,Kampong Golok Puting,6.3,100.26667,Kedah
+1769330,Kampung Gerigis,6.09919,100.40131,Kedah
+1769339,Kampong Genting Kabu,6.52153,100.16428,Perlis
+1769370,Kampong Gelong Rambai,6.28333,100.35,Kedah
+1769373,Kampong Gelong Gajah,6.05,100.53333,Kedah
+1769378,Kampong Gelong,6.3,100.4,Kedah
+1769392,Kampong Gelam Segompong,6.11667,100.43333,Kedah
+1769394,Kampung Gelam,6.1639,100.322,Kedah
+1769395,Kampong Gelam,6.11667,100.43333,Kedah
+1769412,Kampung Gedabu,6.21641,100.23899,Kedah
+1769454,Kampung Ganding,6.09486,100.38613,Kedah
+1769457,Kampong Gandai,6.23333,100.25,Kedah
+1769475,Kampung Gajah Mati,5.98376,100.50556,Kedah
+1769476,Kampong Gajah Mati,5.98333,100.51667,Kedah
+1769503,Kampong Ga,6.06667,100.56667,Kedah
+1769517,Kampung Enam Kupang,6.21944,100.24975,Kedah
+1769608,Kampong Durian,6.01667,100.53333,Kedah
+1769619,Kampung Kuala Dulang Kechil,5.85149,100.37302,Kedah
+1769624,Kampung Duhit,5.89349,100.48135,Kedah
+1769629,Kampung Dua Puloh Relong,6.03882,100.40971,Kedah
+1769646,Derga,6.12092,100.3893,Kedah
+1769649,Kampong Derang,6.21667,100.46667,Kedah
+1769682,Kampong Darat Sungai Nonang,6.01667,100.35,Kedah
+1769692,Kampong Darat,6.4,100.45,Kedah
+1769693,Kampong Darat,6.33333,100.36667,Kedah
+1769694,Kampung Darat,6.14051,100.3262,Kedah
+1769713,Kampong Dalam Kota,6.18333,100.41667,Kedah
+1769763,Kampung Chekong,6.06248,100.513,Kedah
+1769780,Kampong Cherok Makan,6.36667,100.4,Kedah
+1769810,Kampung Chepoh,6.11217,100.38657,Kedah
+1769879,Kampong Chegar,6.25,100.4,Kedah
+1769897,Kampong Charok Pinang,6.03333,100.55,Kedah
+1769903,Kampong Charok Kudong,6.0,100.51667,Kedah
+1769909,Kampong Charok Keladi,5.98333,100.53333,Kedah
+1769918,Kampong Charok Bindu,6.01667,100.53333,Kedah
+1769931,Kampong Changkat Sentul,6.43333,100.46667,Kedah
+1769939,Kampong Changkat Pak Ubin,6.31667,100.35,Kedah
+1769941,Kampong Changkat Nering,5.98333,100.51667,Kedah
+1769959,Kampong Changkat Baya,6.25,100.38333,Kedah
+1769960,Kampong Changkat Bakti,6.31667,100.36667,Kedah
+1769962,Kampong Changkat Bacti,6.31667,100.35,Kedah
+1769963,Kampong Changkat,6.26667,100.38333,Kedah
+1769964,Kampong Changkat,6.25,100.38333,Kedah
+1769969,Kampong Changhai,6.43333,100.45,Kedah
+1770018,Kampong Buntoh,6.38333,100.45,Kedah
+1770055,Kampung Buloh Lima,6.00829,100.40283,Kedah
+1770086,Kampong Bukit Tinggi,6.2,100.43333,Kedah
+1770093,Kampong Bukit Tembaga,6.21667,100.55,Kedah
+1770113,Kampong Bukit Seni,6.0,100.45,Kedah
+1770116,Kampong Bukit Semeliang,5.98333,100.56667,Kedah
+1770119,Kampung Bukit Sekechong,6.07492,100.51022,Kedah
+1770128,Kampung Bukit Raya Dalam,6.01515,100.45244,Kedah
+1770137,Bukit Pinang,5.93333,100.45,Kedah
+1770157,Kampung Bukit Patong,6.03769,100.54603,Kedah
+1770200,Kampong Bukit Lanjut,6.03333,100.53333,Kedah
+1770260,Kampong Bukit Jambul,5.95,100.46667,Kedah
+1770265,Kampong Bukit Hijau,6.2,100.48333,Kedah
+1770294,Kampong Bukit Choras,5.96667,100.41667,Kedah
+1770299,Kampong Bukit Cheriak,6.16667,100.45,Kedah
+1770304,Kampong Bukit Chepat,5.95,100.45,Kedah
+1770317,Kampung Bukit Bubus,6.03118,100.51433,Kedah
+1770322,Kampong Bukit Beruas,6.33333,100.45,Kedah
+1770327,Kampong Bukit Bertikam,6.11667,100.58333,Kedah
+1770370,Kampong Bukit,6.36667,100.45,Kedah
+1770371,Kampong Bukit,6.16667,100.45,Kedah
+1770405,Kampong Budi,6.25,100.36667,Kedah
+1770406,Kampung Budi,5.97303,100.53182,Kedah
+1770443,Kampung Bokbok,6.04885,100.42576,Kedah
+1770444,Kampung Behor Mengkuang,6.42533,100.24806,Perlis
+1770445,Kampung Bohor Karang,6.21057,100.26857,Kedah
+1770446,Kampung Bohor,6.17302,100.40245,Kedah
+1770475,Kampong Binjal,6.33333,100.43333,Kedah
+1770476,Kampong Binjal,6.3,100.35,Kedah
+1770510,Kampong Biak,6.28333,100.43333,Kedah
+1770574,Kampong Berhala Bangka,5.95,100.35,Kedah
+1770613,Kampong Benua,6.03333,100.38333,Kedah
+1770629,Kampong Bendang Tok Leh,6.43333,100.43333,Kedah
+1770633,Kampong Bendang Pulai,5.91667,100.58333,Kedah
+1770634,Kampong Bendang Perang,6.4,100.43333,Kedah
+1770635,Kampong Bendang Perang,6.16667,100.46667,Kedah
+1770647,Kampong Bendang Kabu,6.13333,100.46667,Kedah
+1770650,Kampong Bendang Dan,6.46667,100.48333,Kedah
+1770654,Kampung Bendang,6.24664,100.60314,Kedah
+1770655,Kampong Bendang,6.16667,100.46667,Kedah
+1770663,Kampung Bemban,6.33055,100.39922,Kedah
+1770683,Kampong Belukar Jambu,6.14211,100.56754,Kedah
+1770686,Kampong Belukar,6.41667,100.43333,Kedah
+1770687,Kampung Belukar,6.35815,100.35498,Kedah
+1770688,Kampung Belukar,6.32349,100.37364,Kedah
+1770689,Kampong Belukar,6.3,100.4,Kedah
+1770690,Kampong Belukar,6.25,100.41667,Kedah
+1770692,Kampong Belukar,6.15,100.46667,Kedah
+1770706,Kampong Beluka Halbah,6.41667,100.28333,Perlis
+1770753,Kampung Behor Kurong Ayam,6.43516,100.26537,Perlis
+1770762,Kampong Bedang Baharu,6.43333,100.41667,Kedah
+1770856,Kampung Batu Menunggul,5.9786,100.45295,Kedah
+1770903,Kampong Batu Hampar,5.98333,100.48333,Kedah
+1770972,Kampong Batu Ampat Sanglang,6.31667,100.26667,Kedah
+1770980,Kampong Batu,5.85,100.41667,Kedah
+1770993,Kampung Batin,6.12738,100.33431,Kedah
+1771020,Kampong Bata,6.28333,100.43333,Kedah
+1771030,Kampong Baru,6.03333,100.61667,Kedah
+1771031,Kampung Baharu,5.95366,100.36623,Kedah
+1771042,Kampung Behor Temak,6.42758,100.18592,Perlis
+1771090,Kampong Banggol Terus,6.05,100.46667,Kedah
+1771091,Kampong Banggol Tengah,6.06667,100.46667,Kedah
+1771092,Kampong Banggol Tengah,5.88333,100.5,Kedah
+1771095,Kampong Banggol Temak,6.05,100.53333,Kedah
+1771102,Kampong Banggol Senu,6.08333,100.48333,Kedah
+1771103,Kampong Banggol Sentul,6.05,100.55,Kedah
+1771106,Kampong Banggol Sawa,5.86667,100.48333,Kedah
+1771135,Kampong Banggol Lalang,5.85,100.46667,Kedah
+1771164,Kampong Banggol Besi,6.01667,100.5,Kedah
+1771174,Kampong Banggol,6.08333,100.58333,Kedah
+1771177,Kampong Banggol,5.91667,100.48333,Kedah
+1771203,Kampung Banai,6.23333,100.45,Kedah
+1771214,Kampung Baloh,5.90526,100.52489,Kedah
+1771224,Kampong Balek Hutan,6.11667,100.4,Kedah
+1771225,Kampong Balek Bukit,6.06667,100.5,Kedah
+1771238,Kampung Bakong,6.42583,100.2571,Perlis
+1771252,Kampong Bakau,6.25,100.23333,Kedah
+1771259,Kampong Bakar Bata,6.13333,100.38333,Kedah
+1771271,Kampong Baiek Guar,6.48333,100.28333,Perlis
+1771280,Kampung Baharu Pokok Machang,6.22371,100.57642,Kedah
+1771300,Kampong Baharu Che Harun,6.41667,100.38333,Kedah
+1771309,Kampong Baharu,6.26667,100.36667,Kedah
+1771310,Kampung Baharu,5.97427,100.5828,Kedah
+1771316,Kampung Baharu,6.22333,100.23267,Kedah
+1771317,Kampong Baharu,5.96667,100.53333,Kedah
+1771416,Kampong Bagan,6.26667,100.35,Kedah
+1771467,Kampung Ayer Puteh,5.95499,100.4784,Kedah
+1771556,Kampong Asun,6.31667,100.41667,Kedah
+1771563,Kampong Asam Jawa,5.98333,100.53333,Kedah
+1771605,Kampung Anak Jerlun,6.207,100.24716,Kedah
+1771606,Anak Bukit,6.184,100.37752,Kedah
+1771631,Kampong Alor Tok Ya,6.0,100.41667,Kedah
+1771634,Kampung Alor Tok Ha,5.96003,100.35345,Kedah
+1771637,Kampong Pulau Bidin,6.16667,100.43333,Kedah
+1771638,Kampung Alor Serdang,5.98091,100.38249,Kedah
+1771639,Kampung Alor Senjaya,6.18729,100.38147,Kedah
+1771642,Kampong Alor Semala,6.11667,100.41667,Kedah
+1771644,Kampung Alor Segemat,6.14074,100.39558,Kedah
+1771645,Kampong Alor Saga,6.16667,100.45,Kedah
+1771646,Kampong Alor Rela,6.13333,100.45,Kedah
+1771647,Kampung Alor Pulai,6.01262,100.34119,Kedah
+1771649,Kampung Alor Pudak,6.05477,100.47936,Kedah
+1771650,Kampung Alor Pudak,5.97291,100.38302,Kedah
+1771652,Kampong Alor Pering,6.03341,100.48479,Kedah
+1771653,Kampung Alor Penyengat,6.08348,100.39403,Kedah
+1771661,Kampong Alor Parit,5.98333,100.46667,Kedah
+1771663,Kampung Alor Nibong,5.96863,100.36548,Kedah
+1771664,Kampung Alor Nan,5.94856,100.4443,Kedah
+1771665,Alor Merah,6.16667,100.38333,Kedah
+1771666,Kampong Alor Mengkuang,6.05,100.46667,Kedah
+1771667,Kampung Alor Melong,6.11513,100.38681,Kedah
+1771668,Kampung Alor Melintang,6.19208,100.35811,Kedah
+1771669,Kampong Alor Melintang,6.1,100.41667,Kedah
+1771672,Kampong Alor Malai,6.13333,100.36667,Kedah
+1771673,Kampong Alor Madi,6.18333,100.36667,Kedah
+1771678,Kampong Alor Kemeling,6.05,100.45,Kedah
+1771680,Kampong Alor Keladi,6.13333,100.43333,Kedah
+1771682,Kampung Alor Redis,6.41667,100.21717,Perlis
+1771684,Kampong Alor Jawi,6.15,100.43333,Kedah
+1771685,Kampung Alor Ibus,6.06015,100.31883,Kedah
+1771687,Kampung Gunchar,6.18703,100.35014,Kedah
+1771689,Kampung Alor Gelenggang,5.93318,100.40229,Kedah
+1771690,Kampung Alor Ganu,6.20579,100.39218,Kedah
+1771697,Kampong Alor China,6.08333,100.48333,Kedah
+1771700,Kampong Alor Binjal,6.06667,100.45,Kedah
+1771701,Kampong Alor Biak,6.21667,100.36667,Kedah
+1771702,Kampong Alor Besar,6.13585,100.41812,Kedah
+1771703,Kampong Alor Besar,5.98333,100.41667,Kedah
+1771705,Kampung Alor Belat,6.06223,100.39386,Kedah
+1771706,Kampong Alor Bekong,6.13333,100.35,Kedah
+1771712,Kampong Alor Asam Jawa,6.08333,100.45,Kedah
+1771714,Kampong Alor Ali,6.03333,100.46667,Kedah
+1771725,Kampong Akor Peluru,6.1,100.35,Kedah
+1771730,Kampong Agun,6.25,100.48333,Kedah
+1773651,Kampung Jejawi Hutan Buloh,6.46032,100.24098,Perlis
+1774217,Guar Chempedak,5.85846,100.45928,Kedah
+1776126,Dong Dang,5.95,100.53333,Kedah
+1778413,Kampung Bukit Besar,5.95168,100.40935,Kedah
+1781352,Banir Tembus,6.31667,100.16667,Perlis
+1781756,Kampung Bakong,5.95852,100.38645,Kedah
+1782085,Badak,6.47643,100.55854,Kedah
+1783217,Alor Tampang,6.51667,100.23333,Perlis
+1783224,Alor Pulai,6.28994,100.20071,Perlis
+1783229,Alur Pak Ngah,6.08419,100.46203,Kedah
+1783233,Alor Lubok,6.08333,100.43333,Kedah
+1783244,Alor Bungga Sena,6.03333,100.46667,Kedah
+1783506,Abi Padang Melangit,6.50505,100.20961,Perlis
+1783507,Abi Lubok Gajah,6.51844,100.2072,Perlis
+6798589,Kampung Alor Gajah Mati,6.51654,100.30516,Perlis
+6798594,Kampung Lembah Tuwi,6.51927,100.17605,Perlis
+6798598,Kampung Penghulu Ja'afar,6.52707,100.2024,Perlis
+6798599,Kampung Padang Lahim,6.52073,100.20066,Perlis
+6798600,Kampung Dato Sheikh Ahmad,6.52555,100.215,Perlis
+6798601,Kampung Kubang Batak,6.50771,100.20397,Perlis
+6798631,Kampung Medang Gatal,6.54796,100.27861,Perlis
+6798643,Kampung Batu Hampar,6.54892,100.23101,Perlis
+6798652,Kampung Guar Panji,6.53776,100.25902,Perlis
+6798654,Kampung Padang Asam,6.52706,100.25932,Perlis
+6798754,Kampung Panggas Kechil,6.51138,100.27786,Perlis
+6798756,Kampung Bukit Keteri,6.52508,100.2546,Perlis
+6798761,Kampung Lubok Besar,6.50589,100.25026,Perlis
+6804264,Kampung Pulau Puchong,6.5373,100.25115,Perlis
+6804267,Kampung Gelam 2,5.96034,100.37501,Kedah
+6804268,Kampung Kilang Baru,5.95418,100.40427,Kedah
+6804269,Kampung Alur Pudak,5.94927,100.38508,Kedah
+6804270,Kampung Gelam 1,5.9507,100.37718,Kedah
+6804357,Kampung Bahagia,5.94185,100.36799,Kedah
+6804463,Kampung Simpang Empat Sungai Daun,5.91598,100.37522,Kedah
+6804472,Kampung Baru,5.89239,100.3744,Kedah
+6804473,Kampung Hutan Gelam,5.88116,100.4054,Kedah
+6804474,Kampung Kepala Sepuloh Sedaka Tengah,5.87613,100.40546,Kedah
+6804475,Simpang Empat Sedaka,5.87008,100.37989,Kedah
+6804476,Kampung Sedaka Tengah,5.8717,100.4051,Kedah
+6804477,Kampung Ulu Sedaka,5.87109,100.41227,Kedah
+6804481,Simpang Empat Dulang Kechil,5.85205,100.38737,Kedah
+6807132,Kampung Hutan Tengar,6.21333,100.25689,Kedah
+6807133,Kampung Tengah,6.20249,100.26543,Kedah
+6807135,Kampung Tempayan Recah,6.23139,100.25451,Kedah
+6807136,Kampung Permatang,6.21695,100.29306,Kedah
+6807137,Kampung Hutan Serdang,6.20824,100.28657,Kedah
+6807138,Kampung Simpang Tiga,6.20516,100.3082,Kedah
+6807139,Kampung Telok Semai,6.19327,100.31648,Kedah
+6807140,Kampung Matang Kong,6.22987,100.33524,Kedah
+6807141,Kampung Sungai Lintang,6.22263,100.32951,Kedah
+6807142,Kampung Kubang Tedoh,6.20738,100.33697,Kedah
+6807143,Kampung Gelok Air,6.19759,100.33259,Kedah
+6807144,Kampung Kota Kubang Tedoh,6.21235,100.34503,Kedah
+6807145,Kampung Padang Sejana,6.20984,100.38423,Kedah
+6807146,Kampung Titi Besi,6.20368,100.39958,Kedah
+6807147,Kampung Titi Baharu,6.20649,100.39829,Kedah
+6807148,Kampung Alor Perang,6.18751,100.39266,Kedah
+6807149,Kampung Alor Gunong,6.17372,100.36206,Kedah
+6807150,Kampung Hutan Kandis,6.1748,100.40223,Kedah
+6807151,Kampung Tebu,6.1675,100.39921,Kedah
+6807152,Kampung Padang,6.16215,100.39218,Kedah
+6807153,Kampung Hutan Pulai,6.15009,100.39472,Kedah
+6807154,Kampung Aman,6.14533,100.38623,Kedah
+6807155,Kampung G. Sali,6.13311,100.35735,Kedah
+6807156,Kampung Piew,6.10862,100.35773,Kedah
+6807157,Kampung Haji Burhan,6.13079,100.39131,Kedah
+6807158,Kampung Alor Gandah,6.12949,100.40532,Kedah
+6807159,Kampung Alor Buloh,6.12598,100.40851,Kedah
+6807160,Taman Setia Jaya,6.13885,100.39391,Kedah
+6807161,Taman Nuri,6.12572,100.39117,Kedah
+6807162,Taman Datuk Kumbar,6.12561,100.39685,Kedah
+6807163,Taman Aris Jaya,6.12351,100.41028,Kedah
+6807164,Taman Nakishah,6.12499,100.38703,Kedah
+6807165,Taman Kiara,6.11771,100.39537,Kedah
+6807166,Kampung Pengapit Batu,6.1195,100.39872,Kedah
+6807167,Taman Derga Jaya,6.11387,100.40278,Kedah
+6807168,Kampung Alor Semela,6.11325,100.40774,Kedah
+6807169,Taman Sri Derga,6.11173,100.40064,Kedah
+6807170,Kampung Tok Temenggong,6.10968,100.40939,Kedah
+6807171,Kampung Alor Kelompang,6.10004,100.40591,Kedah
+6807172,Kampung Kuala Alor,6.09579,100.36676,Kedah
+6807173,Taman Gunung Perak,6.09089,100.35806,Kedah
+6807174,Kampung Selarong Lalang Kanan,6.06982,100.37694,Kedah
+6807175,Kampung Selarong Lalang Kiri,6.06781,100.37332,Kedah
+6807176,Kampung Telok Kandin,6.08723,100.40774,Kedah
+6807177,Kampung Padang Chapa,6.07883,100.40805,Kedah
+6807178,Kampung Tok Sirun,6.09436,100.36975,Kedah
+6807179,Kampung Alor Bangsa,6.09057,100.36591,Kedah
+6807180,Taman Pulasan Dua,6.09361,100.38752,Kedah
+6807181,Taman Saga Dua,6.09048,100.38024,Kedah
+6807182,Kampung Pupok Tok Acheh,6.07736,100.40341,Kedah
+6807183,Kampung Gelegah,6.07915,100.38966,Kedah
+6807184,Taman Desa Kamila,6.05602,100.37417,Kedah
+6807185,Taman Desa Damai,6.04884,100.37868,Kedah
+6807186,Taman Bersatu,6.04366,100.381,Kedah
+6807187,Kampung Lahar Budi Seberang,6.04915,100.3839,Kedah
+6807188,Kampung Lahar Pom,6.05,100.40702,Kedah
+6807189,Kampung Kepala Parit Dalam,6.03857,100.38868,Kedah
+6807190,Lengkuas,6.02782,100.38185,Kedah
+6807191,Taman Cengkeh,6.02737,100.38801,Kedah
+6807192,Kampung Kepala Parit Luar,6.02844,100.39591,Kedah
+6807193,Kampung Kubang Pasu,6.02808,100.41059,Kedah
+6807194,Kampung Tanah Setatus,6.03634,100.36208,Kedah
+6807195,Kampung Parit Masjid,6.01715,100.38533,Kedah
+6807196,Kampung Banggul Wan Awang,5.97367,100.40828,Kedah
+6807197,Taman Impian,5.97742,100.39699,Kedah
+6807199,Sala,5.976,100.35355,Kedah
+6807200,Kampung Jamai,6.00436,100.35262,Kedah
+6807201,Kampung Darat Kangkong,6.01447,100.34985,Kedah
+6807202,Kampung Seberang Alor,6.05009,100.3362,Kedah
+6807203,Kampung Ujong Sungai Tebengau,6.05138,100.33463,Kedah
+6807204,Kampung Padang,6.05917,100.3486,Kedah
+6807205,Kampung Darat,6.07002,100.33365,Kedah
+6807206,Taman Sri Kota,6.08922,100.34383,Kedah
+6807207,Taman Dahlia Satu,6.09396,100.3532,Kedah
+6807208,Kampung Lorong Ayer Masin,6.09079,100.31785,Kedah
+6807209,Taman Perpaduan,6.089,100.30624,Kedah
+6807210,Taman Anggerik,6.09985,100.35164,Kedah
+6807211,Kampung Masjid Lama,6.10038,100.33303,Kedah
+6807212,Kampung Teluk Layang,6.10119,100.3187,Kedah
+6807213,Kampung Sematang Pinang,6.10585,100.3099,Kedah
+6807214,Kampung Sematang,6.10331,100.30316,Kedah
+6807215,Kampung Berembang Panjang,6.11576,100.32182,Kedah
+6807216,Kampung Terus Buaya,6.10913,100.33428,Kedah
+6807217,Kampung Kelang Tebu,6.1086,100.34557,Kedah
+6807218,Kampung Berjaya,6.11984,100.35008,Kedah
+6807219,Kampung Padang Mempelam,6.11891,100.34347,Kedah
+6807220,Kampung Hutan Betut,6.12252,100.31856,Kedah
+6807222,Kampung Parit Buaya,6.17685,100.32222,Kedah
+6807223,Kampung Padang Lalang,6.2186,100.27419,Kedah
+6807234,Kampung Tengah,6.13907,100.30308,Kedah
+6807235,Kampung Hilir,6.12607,100.2866,Kedah
+6807236,Kampung Seberang Kota,6.11366,100.28027,Kedah
+6807237,Kampung Baharu,6.11177,100.29423,Kedah
+6807244,Kampung Alor Mengkudu,6.08838,100.39167,Kedah
+6807246,Kampung Ulu,6.10527,100.33733,Kedah
+6807248,Taman Bersatu,6.08384,100.30584,Kedah
+6807251,Kampung Buloh Lima Dalam,5.99242,100.40367,Kedah
+6807252,Kampung Buloh Lima,5.98729,100.39561,Kedah
+6807253,Kampung Jerang Belaga,5.96818,100.39275,Kedah
+6807254,Kampung Lintang,6.16814,100.2734,Kedah
+6807255,Kampung Sungai Kuar Jawa,6.17536,100.26885,Kedah
+6807257,Kampung Kelompang,6.20643,100.27195,Kedah
+6807263,Taman Cahaya,6.16611,100.40629,Kedah
+6807279,Kampung Hulu,6.20361,100.39037,Kedah
+6807281,Istana Sultan Kedah,6.17239,100.36476,Kedah
+6807282,Kampung Belukar,6.16369,100.40327,Kedah
+6807283,Gunong,6.19011,100.34135,Kedah
+6807284,Kampung Simpang Empat,6.18348,100.35007,Kedah
+6807285,Kampung Tanjung Bedil,6.18128,100.35458,Kedah
+6807286,Kampung Padang Lalang,6.22988,100.3577,Kedah
+6807287,Kampung China,6.0966,100.28651,Kedah
+6807288,Kampung Masjid,6.15541,100.40083,Kedah
+6807290,Taman Seri Marina,6.09364,100.30157,Kedah
+6807291,Simpang Empat,6.02674,100.39603,Kedah
+6807292,Kampung Balai,6.10253,100.29553,Kedah
+6807294,Kampung Kubang Buaya,6.12165,100.39521,Kedah
+6807297,Kampung Telok Bagan Hujong,6.07078,100.34663,Kedah
+6807508,Guar Napai,6.38597,100.38672,Kedah
+6812215,Kampung Paya Terap,6.3337,100.52932,Kedah
+6812219,Kampung Guar,6.41492,100.43205,Kedah
+6818881,Kampung Paya,6.50311,100.22511,Perlis
+6818882,Kampung Bongkok,6.49746,100.23961,Perlis
+6818883,Kampung Kubang Batang,6.50508,100.28977,Kedah
+6818885,Kampung Kubang Batang,6.495,100.29526,Perlis
+6818887,Kampung Kok Na Kong,6.47296,100.30608,Perlis
+6818888,Kampung Guar Nangka,6.4773,100.28936,Perlis
+6818889,Kampung Hilir,6.45861,100.33222,Perlis
+6818890,Kampung Belukar,6.46271,100.30018,Perlis
+6818891,Kampung Padang Chempa,6.43952,100.31222,Perlis
+6818892,Kampung Hutan Arau,6.43108,100.28977,Perlis
+6818894,Kampung Guar Nangka,6.46779,100.27756,Perlis
+6818896,Kampung Chuping Pokok Sena,6.49131,100.25633,Perlis
+6818899,Kampung Ngolang,6.47886,100.24543,Perlis
+6818900,Kampung Padang Nyui,6.45501,100.27502,Perlis
+6818901,Kampung Belukar,6.4637,100.25871,Perlis
+6819001,Kampung Alor Ara,6.45288,100.25854,Perlis
+6819107,Kampung Mat Tangok,6.44083,100.27534,Perlis
+6819109,Kampung Jejawi Dalam,6.45435,100.2333,Perlis
+6819113,Kampung Padang,6.47968,100.2288,Perlis
+6819114,Kampung Lin,6.45509,100.21716,Perlis
+6819121,Kampung Sempering,6.46779,100.22068,Perlis
+6819125,Kampung Batu Dua,6.47246,100.2138,Perlis
+6819129,Kampung Kubang Arang,6.47427,100.20872,Perlis
+6819131,Kampung Tok Paduka,6.44067,100.2061,Perlis
+6819133,Kampung Titi Teras,6.49541,100.21011,Perlis
+6819136,Kampung Pokok Jawi Abi,6.49443,100.19093,Perlis
+6819139,Kampung Tengahi,6.49762,100.2029,Perlis
+6819140,Kampung Telok Jambu,6.45312,100.1752,Perlis
+6819141,Kampung Wang Belimbing,6.47337,100.17479,Perlis
+6819142,Kampung Baharu Asam Bungkas,6.50156,100.18438,Perlis
+6819143,Kampung Wang Ulu,6.45411,100.15979,Perlis
+6819146,Kampung Behor Janggos,6.4478,100.16782,Perlis
+6819150,Kampung Jarak,6.44198,100.16725,Perlis
+6819156,Kampung Telok Kachang,6.43936,100.1779,Perlis
+6819170,Kampung Perak,6.39541,100.13177,Perlis
+6819172,Kampung Terus Teritip,6.38664,100.14578,Perlis
+6819173,Kampung Sungai Kurong Tengar,6.36222,100.14529,Perlis
+6819174,Kampung Behor Tui,6.36058,100.16422,Perlis
+6819175,Kampung Behor Rotan Pahit,6.34985,100.15324,Perlis
+6819176,Kampung Padang Benta,6.34763,100.16651,Perlis
+6819177,Kampung Berjaya,6.34067,100.16873,Perlis
+6819178,Kampung Permatang Piangau,6.30584,100.18905,Perlis
+6819179,Kampung Behor Mali,6.36968,100.17996,Perlis
+6819180,Kampung Batas Lintang,6.35009,100.1861,Perlis
+6819182,Kampung Lat Saribu,6.35288,100.19233,Perlis
+6819183,Kampung Paul Sanglang,6.31674,100.19823,Perlis
+6819184,Kampung Behor Lalang,6.38,100.1902,Perlis
+6819185,Kampung Chantik Bangun,6.32682,100.23052,Perlis
+6819186,Kampung Serdang,6.331,100.22429,Perlis
+6819187,Kampung Padang Petani,6.33395,100.21528,Perlis
+6819188,Kampung Tok Guar,6.3405,100.21003,Perlis
+6819190,Kampung Seberang Alor,6.40598,100.12562,Perlis
+6819191,Kampung Bangsa Lebah,6.40828,100.16012,Perlis
+6819192,Kampung Alor Maros,6.40377,100.18758,Perlis
+6819193,Kampung Gunong,6.39861,100.19184,Perlis
+6819194,Kampung Behor Chepor,6.38484,100.20675,Perlis
+6819195,Kampung Bakau,6.43081,100.19757,Perlis
+6819196,Kampung Long Boh,6.38828,100.21946,Perlis
+6819197,Kampung Kepala Sepuloh,6.3791,100.22069,Perlis
+6819198,Kampung Behor Mentalun,6.3682,100.25847,Perlis
+6819199,Kampung Semut Gatal,6.37656,100.26183,Perlis
+6819200,Kampung Siam,6.4227,100.25273,Perlis
+6819201,Kampung Sungai Kedah,6.4091,100.27256,Perlis
+6819203,Kampung Fida Dua,6.38394,100.26846,Perlis
+6819204,Kampung Cangkat Kabu,6.3914,100.28543,Perlis
+6819206,Kampung Jelempok Kechil,6.39418,100.28854,Perlis
+6819208,Kampung Kubang Siput,6.41508,100.30796,Perlis
+6819209,Kampung Hutan Arau,6.42942,100.28174,Perlis
+6819210,Kampung Telaga Buluh,6.35755,100.25928,Perlis
+6819212,Kampung Chemumor,6.3564,100.25756,Perlis
+6819213,Kampung Permatang Serdang,6.35173,100.24216,Perlis
+6819214,Behor Pengapit,6.36083,100.23994,Perlis
+6819215,Kuala Sungai Baru,6.33149,100.16324,Perlis
+6819216,Taman Perlis,6.42729,100.19807,Perlis
+6819218,Taman Ira,6.44008,100.20167,Perlis
+6819219,Taman Bukit Kaya,6.43377,100.19397,Perlis
+6819220,Taman Indra,6.44507,100.20192,Perlis
+6819221,Taman Sri Pilihan,6.44516,100.21864,Perlis
+6819223,Taman Utara,6.44303,100.23544,Perlis
+6819224,Taman Koperasi,6.45212,100.207,Perlis
+6819225,Taman Dato Setia,6.45925,100.20938,Perlis
+6819382,Padang Linching,6.48867,100.1689,Perlis
+6820163,Kampung Parit Lama,6.29693,100.2897,Kedah
+6820164,Kampung Cangkat Kus,6.29863,100.33055,Kedah
+6820170,Kampung Pulai,6.25087,100.35724,Kedah
+6820171,Tunjang,6.29015,100.37477,Kedah
+6820172,Kampung Pulau Kechil,6.28256,100.37894,Kedah
+6820173,Kampung Teluk Belukar,6.2922,100.37662,Kedah
+6820174,Kampung Gelam,6.28703,100.41389,Kedah
+6820180,Kampung Alor Biak,6.23852,100.32442,Kedah
+6820188,Kampung Bukit Pala,6.21094,100.44318,Kedah
+6820189,Kampung Bukit,6.21791,100.47594,Kedah
+6820190,Kampung Belukar,6.20217,100.49654,Kedah
+6820192,Kampung Kuala Lanjut,6.16932,100.47802,Kedah
+6820194,Kampung Alor Senibong,6.10295,100.45405,Kedah
+6820195,Kampung Pulau Binjai,6.09152,100.43687,Kedah
+6820196,Kampung Alor Berala,6.06503,100.46628,Kedah
+6820198,Kerpan,6.25823,100.23697,Kedah
+6820199,Kampung Banggul,6.28086,100.40347,Kedah
+6820200,Kampung Padang Seberang,6.26607,100.41071,Kedah
+6823058,Kampung Permatang Kong,6.22704,100.31766,Kedah
+6853423,Kampung Perik,6.31963,100.53476,Kedah
+6853424,Kampung Sapi,6.31028,100.56936,Kedah
+6853425,Kampung Dalam,6.29725,100.54307,Kedah
+6853426,Kampung Bukit,6.29157,100.54222,Kedah
+6853427,Kampung Alor Terjun,6.27487,100.54717,Kedah
+6853428,Kampung Rancangan Bukit Tembaga,6.21163,100.53951,Kedah
+6853429,Kampung Apil,6.20337,100.56152,Kedah
+6853430,Kampung Bukit Larek,6.19543,100.54758,Kedah
+6853431,Kampung Charok Beleh,6.19249,100.56604,Kedah
+6853432,Kampung Sungai Durian,6.17776,100.51983,Kedah
+6853433,Kampung Padang Serai,6.17599,100.53529,Kedah
+6853434,Kampung Binjai,6.16539,100.55847,Kedah
+6853435,Kampung Kiyu,6.16324,100.51489,Kedah
+6853436,Kampung Tok Kun,6.14754,100.51369,Kedah
+6853437,Kampung Paya,6.13234,100.53651,Kedah
+6853438,Kampung Nawa,6.12372,100.52099,Kedah
+6853439,Kampung Pokok Lanjut,6.12598,100.56745,Kedah
+6853440,Kampung Bukit Payong,6.14986,100.56308,Kedah
+6853441,Kampung Charok Kelubi,6.1545,100.58625,Kedah
+6853442,Kampung Huma Besar,6.10444,100.55318,Kedah
+6853443,Kampung Bukit Sekechong,6.07522,100.51669,Kedah
+6853444,Kampung Belat,6.06146,100.56822,Kedah
+6853445,Kampung Bukit Bubus,6.03102,100.51675,Kedah
+6853446,Kampung Whatt Luar,6.02181,100.61222,Kedah
+6853447,Kampung Padang Durian,6.03306,100.61234,Kedah
+6853452,Kampung China,6.0559,100.61309,Kedah
+6853453,Kampung Namdan,6.06183,100.60233,Kedah
+6853454,Kampung Tok Sheikh,6.07803,100.61315,Kedah
+6853457,Kampung Petani,6.10725,100.59499,Kedah
+6853464,Kampung Mogo,6.2239,100.59378,Kedah
+6853466,Kampung Bukit Nambuah,6.2258,100.60631,Kedah
+6853468,Kampung Tanjung Belimbing,6.27733,100.606,Kedah
+6855454,Kampung Ulu Dulang Kechil,5.85834,100.41694,Kedah
+6855458,Kampung Sungai Baharu,5.88083,100.45702,Kedah
+6855461,Kampung Padang Lumat,5.90498,100.43477,Kedah
+6855463,Kampung Kubang Busok,5.9496,100.36517,Kedah
+6855464,Kampung Sedaka,5.88,100.42989,Kedah
+6855470,Kampung Lahar Kelambu,6.00502,100.37102,Kedah
+6855471,Kampung Simpang Tiga Sungai Daun,5.93318,100.42014,Kedah
+6855472,Kampung Alor Pulai,5.92782,100.45464,Kedah
+6855473,Kampung Sawa Besar,5.95094,100.54785,Kedah
+6855474,Kampung Chelong,5.96584,100.53056,Kedah
+6855475,Kampung Lubok Mak Tan,5.99252,100.53415,Kedah
+6855476,Kampung Padang Peliang,5.96316,100.57545,Kedah
+6855477,Sungai Tiang,5.99504,100.59893,Kedah
+6855484,Kampung Bukit,5.98118,100.53175,Kedah
+6855494,Kampung Belida Siam,5.88725,100.42763,Kedah
+6855495,Kampung Banggul Sanai,5.88067,100.48154,Kedah
+6855502,Kampung Selangor,5.91605,100.54484,Kedah
+6855503,Kampung Insun,5.89098,100.52945,Kedah
+6855504,Kampung Charok Pelam,5.88273,100.54516,Kedah
+6855505,Kampung Tanjung Bunut,5.86671,100.51914,Kedah
+6855519,Kampung Rigen,5.87496,100.52215,Kedah
+6855520,Kampung Sungai Rotan,5.85434,100.49201,Kedah
+6855539,Kampung Gulau,6.09285,100.50305,Kedah
+6856295,Kampung Bukit Tegor,5.93283,100.57829,Kedah
+12514627,Kampung Changhai,6.43377,100.43802,Kedah
+12514628,Taman Akasia,6.43117,100.43925,Kedah
+12514629,Taman Seraya,6.43299,100.44122,Kedah
+12514630,Taman Akasia 2,6.42954,100.4437,Kedah
+12514631,Taman Universiti,6.44632,100.47913,Kedah
+12523510,Kampung Abau,6.25031,100.51947,Kedah
+12523514,Kampung Kuala Pai,6.24581,100.52329,Kedah
+12523517,Kampung Paya,6.25963,100.53092,Kedah
+12523580,Kampung Bukit Kerbau Berguling,6.25656,100.51211,Kedah
+12523582,Kampung Tong Kemu,6.21889,100.58118,Kedah
+12523583,Kampung Genting Palas,6.21204,100.59477,Kedah
+12523584,Kampung Merogol,6.21729,100.59786,Kedah
+12523585,Kampung Pulau Rotan,6.21667,100.61273,Kedah
+12523587,Kampung Pulau Palas,6.22211,100.61447,Kedah
+12523589,Kampung Charok Kudong,6.22016,100.6043,Kedah
+12523595,Taman Angsana,6.23602,100.59383,Kedah
+12523596,Taman Berlian,6.23759,100.59088,Kedah
+12523597,Taman Kasturi,6.23781,100.59215,Kedah
+12523598,Kampung Hijrah,6.23386,100.59092,Kedah
+12523599,Taman Terap,6.23977,100.59559,Kedah
+12523600,Taman Merbau,6.24193,100.59922,Kedah
+12523601,Kampung Lubok Tok Wi,6.24,100.60312,Kedah
+12523602,Taman Pelangi,6.24301,100.60052,Kedah
+12523603,Taman Kemangi,6.24394,100.60294,Kedah
+12523604,Taman Desa Seri Emas,6.24427,100.60044,Kedah
+12523605,Taman Cendana,6.24625,100.60634,Kedah
+12523606,Taman Seri Nerang,6.24551,100.60196,Kedah
+12523607,Taman Desa Sapura,6.24605,100.60257,Kedah
+12523608,Taman Bersatu,6.24653,100.59853,Kedah
+12523609,Taman Belimbing Indah,6.25028,100.59601,Kedah
+12523610,Taman Seri Kenangan,6.24812,100.60208,Kedah
+12523611,Taman Desa Kenangan,6.25039,100.60195,Kedah
+12523612,Kampung Baru,6.25404,100.60089,Kedah
+12523614,Taman Saujana,6.25028,100.60415,Kedah
+12523616,Taman Sentosa,6.25247,100.6077,Kedah
+12523617,Taman Jelutung,6.2592,100.60733,Kedah
+12523618,Taman Jati Fasa Dua,6.25921,100.61083,Kedah
+12523620,Taman Mesra,6.26286,100.61276,Kedah
+12523621,Taman Akasia,6.26185,100.61377,Kedah
+12523622,Kampung Sungai Kechil,6.26292,100.6179,Kedah
+12523623,Kampung Belimbing Kiri,6.27796,100.62,Kedah
+12523625,Kampung Pong,6.28753,100.61887,Kedah
+12523626,Kampung Makgak,6.27261,100.59068,Kedah
+12523628,Kampung Tanjung Seberang,6.25989,100.61556,Kedah
+12523630,Kampung Baru Padang Lalang,6.23592,100.58088,Kedah
+12523631,Kampung Pulau Kijang,6.2422,100.58984,Kedah
+12523632,Kampung Kubang Belut,6.25671,100.59506,Kedah
+12523633,Kampung Ujong Pong,6.25253,100.59079,Kedah
+12523635,Kampung Charok Bangor,6.2393,100.61486,Kedah
+12523636,Kampung Tandop,6.23137,100.6196,Kedah
+12523643,Kampung Baharu,6.21543,100.6182,Kedah
+12523644,Kampung Gelong Mak Selamah,6.20401,100.60616,Kedah
+12523645,Taman Pertama,6.17905,100.53272,Kedah
+12523646,Taman Desa Ilmu,6.17836,100.52815,Kedah
+12523647,Kampung KEDA Batu 13,6.17656,100.5263,Kedah
+12523648,Kampung Batu 14,6.18451,100.53642,Kedah
+12523649,Kampung Bukit Lala,6.1928,100.5322,Kedah
+12523650,Taman Puteri,6.17024,100.52441,Kedah
+12523651,Kampung Pechah Men,6.17789,100.51218,Kedah
+12523652,Kampung Banggol,6.18315,100.52162,Kedah
+12523653,Kampung Kebun Jambu,6.17692,100.51588,Kedah
+12523654,Taman Bunga Sena,6.17381,100.51321,Kedah
+12523657,Kampung Bukit Pak Kiau,6.16269,100.52595,Kedah
+12523659,Taman Sena,6.16479,100.51416,Kedah
+12523660,Taman Sena Fasa Dua,6.16635,100.51359,Kedah
+12523661,Taman Bandar Baru,6.16243,100.50894,Kedah
+12523662,Taman Kempas,6.16297,100.50544,Kedah
+12523664,Taman Angsana,6.1642,100.50279,Kedah
+12523665,Taman Akasia,6.16363,100.50084,Kedah
+12523666,Taman Jabi,6.16765,100.5,Kedah
+12523668,Taman Bandar Sejahtera,6.15459,100.50068,Kedah
+12523669,Kampung Machang Kudong,6.1482,100.50545,Kedah
+12523670,Kampung Kolon,6.16851,100.49522,Kedah
+12523723,Kampung Pulau Belanga,6.23373,100.59461,Kedah
+12523726,Kampung Bendang Sapitak,6.18967,100.61059,Kedah
+12523728,Kampung Bukit Getah,6.18612,100.60262,Kedah
+12523729,Kampung Tok Akob,6.18068,100.6061,Kedah
+12523730,Kampung Telaga Iroh,6.17395,100.60579,Kedah
+12523740,Kampung Bukit Pondok Lama,6.15415,100.61225,Kedah
+12523745,Kampung Lanchuk Ayer Mat,6.15377,100.58016,Kedah
+12523746,Kampung Belukar Lanjut,6.1382,100.587,Kedah
+12523748,Kampung Nam Put,6.14334,100.57672,Kedah
+12523749,Kampung Genting,6.17244,100.57788,Kedah
+12523750,Kampung Mata Ayer,6.16634,100.56767,Kedah
+12523751,Kampung Lubuk Pak Smat,6.15516,100.55982,Kedah
+12523752,Kampung Pendong,6.17274,100.56274,Kedah
+12523755,Taman Sinaran Indah,6.27084,100.40794,Kedah
+12523756,Taman Sinaran,6.26984,100.40957,Kedah
+12523757,Taman Desa Sinaran,6.26949,100.4108,Kedah
+12523758,Taman Sinaran Jaya,6.27224,100.40347,Kedah
+12523759,Taman Mentari,6.26838,100.41234,Kedah
+12523761,Taman Pelangi,6.27593,100.40481,Kedah
+12523762,Taman Suria,6.2771,100.41202,Kedah
+12523763,Taman Pasuu,6.27662,100.41578,Kedah
+12523764,Taman Muhibbah,6.27722,100.41853,Kedah
+12523765,Taman Desa Damai,6.2747,100.41865,Kedah
+12523766,Kampung Hijrah,6.27084,100.41637,Kedah
+12523767,Taman Permata,6.26871,100.41488,Kedah
+12523768,Taman Locik,6.26781,100.41417,Kedah
+12523769,Taman Ria,6.26595,100.42128,Kedah
+12523771,Taman Cempaka,6.26711,100.42243,Kedah
+12523773,Taman Kubang Pasu Dua,6.26855,100.42543,Kedah
+12523775,Taman Kubang Pasu Satu,6.26777,100.42388,Kedah
+12523777,Taman Rasa Sayang,6.26481,100.42555,Kedah
+12523781,Taman Jitra Jaya,6.26354,100.42157,Kedah
+12523782,Taman Darulaman,6.26254,100.42404,Kedah
+12523784,Taman Bunga Raya,6.26274,100.42578,Kedah
+12523786,Taman Permai,6.26083,100.42512,Kedah
+12523787,Taman Jitra Dua,6.25951,100.42707,Kedah
+12523788,Taman Indera,6.25899,100.42273,Kedah
+12523789,Taman Seri Jitra,6.25731,100.42479,Kedah
+12523792,Taman Ihsan,6.25857,100.42051,Kedah
+12523793,Taman Bahagia,6.25429,100.42199,Kedah
+12523912,Kampung Baru Changlun,6.43325,100.42998,Kedah
+12523913,Kampung Bendang Tok Leh,6.43149,100.43426,Kedah
+12523914,Taman Pertama,6.43125,100.43217,Kedah
+12523915,Taman Meranti,6.4336,100.43392,Kedah
+12523916,Taman Kempas,6.43587,100.43119,Kedah
+12523917,Taman Seri Meranti,6.43599,100.43537,Kedah
+12523918,Taman Resak,6.43613,100.43805,Kedah
+12523919,Taman Merbau,6.43973,100.43426,Kedah
+12523920,Taman Keruing,6.43778,100.44098,Kedah
+12523921,Taman Sri Changlun 3,6.43667,100.42519,Kedah
+12523922,Taman Sri Changlun 2,6.43663,100.42781,Kedah
+12523923,Taman Mahogany,6.43463,100.42069,Kedah
+12523924,Kampung Batu 21 Jalan Changlun,6.43223,100.42312,Kedah
+12523925,Taman Chengal,6.43316,100.42586,Kedah
+12523926,Taman Jati,6.43833,100.41769,Kedah
+12523927,Kampung Bendang Tok Chai,6.43927,100.4205,Kedah
+12523928,Taman Sena,6.44298,100.43158,Kedah
+12523929,Taman Teja,6.44304,100.42659,Kedah
+12523930,Taman Sayang,6.43239,100.41886,Kedah
+12523931,Kampung Paya Lantau,6.42899,100.41991,Kedah
+12523932,Taman Casuarina,6.42921,100.41827,Kedah
+12523933,Taman Merapuh,6.43002,100.41676,Kedah
+12523934,Kampung Padang Pasir,6.43009,100.41394,Kedah
+12523935,Kampung Pekan Lama Changlun,6.42765,100.42777,Kedah
+12523936,Taman Beringin,6.42775,100.42458,Kedah
+12524025,Taman Cengal,6.24506,100.60147,Kedah
+12524117,Kampung Tiras,6.25103,100.50565,Kedah
+12524119,Kampung Padang Kedemdai,6.24745,100.48695,Kedah
+12524120,Kampung Tanjong,6.24037,100.48163,Kedah
+12524121,Kampung Seberang Paya Empa,6.236,100.48514,Kedah
+12524122,Kampung Empa,6.22993,100.48936,Kedah
+12524125,Kampung Paya Perun,6.25575,100.48144,Kedah
+12524126,Kampung Tok Yom,6.25855,100.48642,Kedah
+12524127,Kampung Lembah Arang,6.25885,100.4961,Kedah
+12524128,Kampung Hulu,6.26674,100.49965,Kedah
+12524129,Kampung Charok Tok Latah,6.27262,100.49204,Kedah
+12524131,Taman Suasana Damai,6.23971,100.44057,Kedah
+12524132,Taman Suasana Permai,6.24142,100.43704,Kedah
+12524133,Kampung Pasir Tambun,6.24254,100.44318,Kedah
+12524137,Taman Suasana Indah,6.25288,100.44363,Kedah
+12524138,Kampung Kelubi Dalam,6.25715,100.44533,Kedah
+12524139,Kampung Kelubi Luar,6.26354,100.43716,Kedah
+12524140,Taman Pulasan,6.26898,100.43965,Kedah
+12524141,Taman Tunku Sarina,6.26146,100.4523,Kedah
+12524148,Taman Semarak,6.39704,100.14593,Perlis
+12524149,Taman Berlian,6.3953,100.14101,Perlis
+12524150,Taman Kuala Perlis,6.39179,100.13627,Perlis
+12524152,Taman Bukit Kubu,6.40537,100.13951,Perlis
+12524153,Taman Seberang Jaya,6.41089,100.13446,Perlis
+12524154,Taman Sejahtera,6.41774,100.13702,Perlis
+12524155,Taman Wai Permai,6.42062,100.1371,Perlis
+12524190,Kampong Hilir,6.23252,100.60429,Kedah
+12524209,FELDA Chuping,6.49239,100.34057,Perlis
+12750559,Kota Sarang Samut,5.94554,100.36453,Kedah

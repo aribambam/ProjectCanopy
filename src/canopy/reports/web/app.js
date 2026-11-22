@@ -47,7 +47,7 @@ const dipFact = pc => pc == null ? {t:"Radar dips", d:""}
   : {t:"Typical radar dips", d:""};
 const heldShort = why => why.startsWith("no planting flood") ? "no planting in the last two seasons"
   : /^only 0 /.test(why) ? "no completed seasons" : /^only 1 /.test(why) ? "only 1 completed season"
-  : why.startsWith("its square is held back") ? "block held back" : why;
+  : /^its (square|block) is held back/.test(why) ? "block held back" : why;
 /* What a lender should notice first about this block. */
 const standsOut = p => {
   if (p.route !== "auto") return {t:"Held back", d:heldShort(p.route_reasons)};
@@ -144,7 +144,7 @@ function decisionFor(p){
 }
 /* The list's colour key (12 Nov): one colour per kind of row, the same family as the pills and the map.
  * Dashed = not decided yet (held back) or not settled (record incomplete / no flood seen yet). */
-const KIND = {decline:"k-decline", approve:"k-approve", review:"k-held", record:"k-record",
+const KIND = {new:"k-new", decline:"k-decline", approve:"k-approve", review:"k-held", record:"k-record",
   "Falling behind":"k-behind", "Watch":"k-watch", "No planting flood yet":"k-noflood", "On track":"k-ontrack"};
 const kindCls = k => KIND[k] || "";
 const kindDot = k => KIND[k] ? `<i class="kdot ${KIND[k]}" aria-hidden="true"></i>` : "";
@@ -195,11 +195,15 @@ async function route(){
   const m = h.match(/^#\/field\/(.+)$/);
   const hw = h.match(/^#\/how\/([^/]+)(\/whatif)?$/);
   const hp = h.match(/^#\/phone(?:\/(.+))?$/);
+  const hd = h.match(/^#\/plot(?:\/([^/]+)(?:\/([^/]+))?)?$/);
+  const hn = h.match(/^#\/new(?:\/(new_\d{4})(\/edit)?)?$/);   /* #/new: a new applicant; #/new/<id>[/edit]: their page */   /* #/plot/<block>[/<field id>]: a case's own fields, from the case */
   try {
     if (!state.portfolio){
       state.portfolio = await getJSON("/api/portfolio");
       if (state.approval == null) state.approval = state.portfolio.default_approval_rate ?? 0.97;
       try { phone.data = await getJSON("/api/mobile"); } catch(e){ phone.data = null; }
+      try { people.data = await getJSON("/api/people"); } catch(e){ people.data = null; }
+      await Promise.all([loadOfficerFarms(), loadNewApplicants()]);
       try { state.refresh = await getJSON("/api/refresh"); } catch(e){ state.refresh = null; }
       try { state.stability = await getJSON("/api/stability"); } catch(e){ state.stability = null; }
       applyPhone();
@@ -222,7 +226,8 @@ async function route(){
     } else {
       setNav("portfolio");
       if (m) await workbench("case", decodeURIComponent(m[1]));
-      else if (h === "#/plot") await workbench("plot");
+      else if (hn) await workbench(hn[2] ? "new-edit" : "new", hn[1] || null);
+      else if (hd){ plotEdit.id = hd[2] ? decodeURIComponent(hd[2]) : null; await workbench("plot", hd[1] ? decodeURIComponent(hd[1]) : null); }
       else await workbench("overview");
     }
     window.scrollTo(0, 0);
@@ -266,7 +271,7 @@ function drawPolicyBar(n, nd){
 }
 
 /* ---------- table search and paging (portfolio and this-season lists) ---------- */
-const matchesQuery = (name, q) => !q.trim() || name.toLowerCase().includes(q.trim().toLowerCase());
+const matchesQuery = (name, q) => !q.trim() || whoSearch(name).toLowerCase().includes(q.trim().toLowerCase());
 function pageSlice(rows, page){
   const last = Math.max(0, Math.ceil(rows.length / PAGE) - 1), pg = Math.min(Math.max(page, 0), last);
   return {page: pg, rows: rows.slice(pg * PAGE, pg * PAGE + PAGE)};
@@ -376,7 +381,7 @@ function seasonNote(c, date){
   return h.distress ? ` · <span style="color:var(--bad)">recorded as a bad season (${h.reasons.map(r => REASONS[r] || r).join(", ")})</span>` : " · recorded as a normal season";
 }
 /* Part 2: this applicant's six answers and prepaid history, what each did, and why they came out this way. */
-function phonePart(c, app, parts, scored, inFold = false){
+function phonePart(c, app, parts, scored, inFold = false, whatIf = true){
   if (!app) return `<section class="card"><p class="note">No mobile data for this block.</p></section>`;
   const S = applicantShares(), used = phoneOn() && scored;
   const maxV = Math.max(...parts.map(x => Math.abs(x.v)), 1e-9);
@@ -391,7 +396,7 @@ function phonePart(c, app, parts, scored, inFold = false){
       <b>SIM ${app.sim_other ? "registered to someone else" : app.phone_use_frequency === 0 ? "none: no phone" : "in the applicant's own name"}</b>
 </div></div>`}
     ${noPhoneData(app) ? `<div class="check"><span class="ck ok"></span><div><b>No smartphone: satellite score only</b></div></div>` : ""}
-    <p class="note">% = share of current applicants with the same answer.${scored ? ` <a href="#/how/${encodeURIComponent(c.plot)}/whatif">Try other answers</a>` : ""}</p>
+    <p class="note">% = share of current applicants with the same answer.${scored && whatIf ? ` <a href="#/how/${encodeURIComponent(c.plot)}/whatif">Try other answers</a>` : ""}</p>
   </section>`;
 }
 
@@ -403,6 +408,12 @@ async function getCase(name){
 /* A case opens on Step 1 (Satellite); Step 2 is Mobile analytics. Both panes stay in the page so every chart and map
  * is drawn once; switching only shows one or the other. */
 const caseStep = {name:null, n:1};
+/* Outline the farmer's own field (2026-11-21): the plot check, opened on this case's block. Several farmers can share a
+ * block; their own outline gives their own planting record. Not in the static copy, nor on the Monitor desk. */
+const outlineBtn = name => window.CANOPY_STATIC || monitoring() ? ""
+  : `<a class="btn outline-btn" href="#/plot/${encodeURIComponent(name)}">${PEN_SVG}Outline the farmer's field</a>`;
+const PEN_SVG = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 13l1-3.5 6.5-6.5 2.5 2.5L6.5 12z"/><path d="M9.5 4l2.5 2.5"/></svg>`;
+
 function caseStepper(){
   const b = (k, t, tag) => `<button type="button" data-step="${k}" aria-current="${caseStep.n === k ? "step" : "false"}"><span class="sn">Step ${k}</span><span class="st">${t} <span class="tag">${tag}</span></span></button>`;
   return `<nav class="stepper" aria-label="Case steps">${b(1, "Satellite", "real data")}<span class="arr" aria-hidden="true">›</span>${b(2, "Mobile analytics", "simulated")}</nav>`;
@@ -422,7 +433,7 @@ function setCaseStep(k){
 async function renderCase(name){
   const tok = routeTok;
   if (caseStep.name !== name){ caseStep.name = name; caseStep.n = 1; }
-  if (!caseCache[name]) $app.innerHTML = `<p class="loading">Loading block ${esc(name)}…</p>`;
+  if (!caseCache[name]) $app.innerHTML = `<p class="loading">Loading ${esc(whoName(name))}…</p>`;
   const c = await getCase(name);
   if (tok !== routeTok) return;   /* the lender has already moved on */
   const P = state.portfolio;
@@ -437,13 +448,15 @@ async function renderCase(name){
     <div class="alert"><b>Season record incomplete.</b> No seasons found ${gapSpan(c.record)}.</div>` : "";
 
   if (!season.data){ try { await loadSeason(); } catch(e){} }
+  await loadOwnFields(name);
   if (tok !== routeTok) return;
   const mon = monitoring();
   $app.innerHTML = `
     <div class="case-head">
-      <div class="intro">
-        <h1>Block <span class="mono">${esc(c.plot)}</span> ${mon ? actionPill(actionFor(pp)) : `<span id="case-call">${callPill(officerCall(name), d)}</span>`}</h1>
-      </div>
+      <div class="intro case-id">${avatar(name)}<div>
+        <h1>${person(name) ? `<span class="${namesOn() ? "" : "mono"}">${esc(whoName(name))}</span>` : `Block <span class="mono">${esc(c.plot)}</span>`} ${mon ? actionPill(actionFor(pp)) : `<span id="case-call">${callPill(officerCall(name), d)}</span>`}</h1>
+        ${whoLine(name)}
+      </div></div>
       <div class="case-act"><a class="btn" href="#/" title="Close (Esc)">✕ Close</a></div>
     </div>
     ${mon ? monQueueBar(name) + monitorChain(pp) : queueBar(name)}
@@ -455,6 +468,7 @@ async function renderCase(name){
             <div class="minimap" id="cmap"></div>
       <p class="note" id="cmap-key" hidden>Dashed: block · Outlined: fields</p>
       <p class="coords mono">${fmt(c.lat,5)}° N, ${fmt(c.lon,5)}° E</p>
+      <div id="own-outline">${outlineBtn(name)}</div>
       <details class="more"><summary>Land cover</summary>${landCheck(c)}</details>
     </div></section>
     <section class="card step"><span class="n">2</span><div class="body">
@@ -476,7 +490,8 @@ async function renderCase(name){
     </div></details>
     <details class="card fold" id="step7"><summary><span class="n">6</span><span class="fold-t"><h2>Field scores</h2></span></summary><div class="body" id="plots">
       <p class="loading">Loading plots…</p>
-    </div></details>` : ""}
+    </div></details>` : `<section class="card step"><span class="n">5</span><div class="body"><h2>Field scores</h2>
+      <p class="note">None: held back, not scored.${outlineBtn(name) ? ` Outline the farmer's field to read its own planting record.` : ""}</p>${outlineBtn(name)}</div></section>`}
     <div class="stepnav"><span class="sub">${scored ? `Satellite alone: rank ${pp.sat_rank} of ${P.n_scored}${pp.sat_rank <= nDeclined() ? `, inside the decline zone (riskiest ${nDeclined()})` : ""}.` : "Held back: not scored."}</span>
       <button type="button" class="btn primary" data-step="2">Next: Mobile analytics ›</button></div>
     </div>
@@ -502,6 +517,7 @@ async function renderCase(name){
   drawMeasurements(c);
   if (scored) drawContributions(c);
   renderPlots(c, caseMap);
+  renderOwnOutline(c.plot, caseMap);
   renderNotes(c.plot);
 }
 
@@ -565,10 +581,16 @@ async function renderNotes(plot){
   catch(e){ el.innerHTML = `<p class="error">Couldn't load notes: ${esc(e.message)}</p>`; return; }
   if (!document.getElementById("notes")) return;
   const me = officer();
+  if (isAdmin()){   /* read only: the notes, no form */
+    el.innerHTML = notes.length ? `<ol class="note-list">${notes.map(n => `<li class="note-item">
+      <div class="note-meta"><b>${esc(n.author)}</b> <span class="sub">${noteTime(n.saved_at)}</span></div>
+      <p class="note-body">${esc(n.text)}</p></li>`).join("")}</ol>` : `<p class="sub">No notes yet.</p>`;
+    return;
+  }
   el.innerHTML = `
     <div class="note-form">
       <label class="note-name"><span>Officer</span><input type="text" id="note-author" maxlength="60" autocomplete="name" value="${esc(me)}" placeholder="Your name"></label>
-      <textarea id="note-text" rows="4" maxlength="5000" placeholder="Summary, findings and recommendation for ${esc(plot)}"></textarea>
+      <textarea id="note-text" rows="4" maxlength="5000" placeholder="Summary, findings and recommendation for ${esc(person(plot) ? whoShort(plot) : plot)}"></textarea>
       <div class="note-acts"><span class="error" id="note-err" role="alert"></span><button type="button" class="btn primary" id="note-save">Save note</button></div>
     </div>
     ${notes.length ? `<ol class="note-list">${notes.map(n => `<li class="note-item">
@@ -585,7 +607,6 @@ async function renderNotes(plot){
 }
 
 /* ---------- step 6: plots inside the box (field layer, 2026-10-16) ---------- */
-const plotNo = f => f.split("__")[1].slice(1);
 async function renderPlots(c, caseMap){
   const el = document.getElementById("plots");
   let r;
@@ -606,18 +627,18 @@ async function renderPlots(c, caseMap){
   if (!el) return;
   const rows = r.fields.map(f => f.scored ? `<tr>
       <td class="num">${f.rank_in_square}</td>
-      <td>Field ${esc(plotNo(f.field))}</td>
+      <td>${esc(outlineName(f.field, r.n_in_square))}</td>
       <td class="num">${fmt(f.area_ha, 2)} ha</td>
       <td class="num">${f.field_rank} of ${r.n_scored_total}</td>
       <td>${f.drivers.map(d => `${esc(fname(d.feature))} <span class="${d.logodds > 0 ? "dir-up" : "dir-down"}">${d.logodds > 0 ? "raises" : "lowers"}</span>`).join("; ")}</td>
     </tr>` : `<tr class="muted-row">
-      <td class="num">–</td><td>Plot ${esc(plotNo(f.field))}</td><td class="num">${fmt(f.area_ha, 2)} ha</td>
+      <td class="num">–</td><td>${esc(outlineName(f.field, r.n_in_square))}</td><td class="num">${fmt(f.area_ha, 2)} ha</td>
       <td colspan="2">Not scored: ${esc(heldShort(f.reason))}</td></tr>`).join("");
   el.innerHTML = `${lede}
     <div class="minimap" id="pmap2"></div>
-    <div class="legend"><span><span class="ramp"><b style="background:var(--r1)"></b><b style="background:var(--r2)"></b><b style="background:var(--r3)"></b><b style="background:var(--r4)"></b><b style="background:var(--r5)"></b></span>lower → higher risk</span><span><i class="ring"></i>not scored</span><span>1 = riskiest in block</span></div>
+    <div class="legend"><span><span class="ramp"><b style="background:var(--r1)"></b><b style="background:var(--r2)"></b><b style="background:var(--r3)"></b><b style="background:var(--r4)"></b><b style="background:var(--r5)"></b></span>lower → higher risk</span><span><i class="ring"></i>not scored</span></div>
     <div class="tbl-wrap"><table>
-      <thead><tr><th>#</th><th>Field</th><th>Area</th><th>Rank</th><th>Drivers</th></tr></thead>
+      <thead><tr><th title="1 = riskiest in the block">Order</th><th>Field</th><th>Area</th><th>Rank</th><th>Drivers</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
 `;
   /* Leaflet needs a visible container, so the map is drawn when the fold first opens. */
@@ -636,10 +657,10 @@ function drawPlotsMap(c, r){
       ? {color:"#111", weight:1, fillColor:rankColour(f.field_rank, r.n_scored_total), fillOpacity:.75}
       : {color:"#ffffff", weight:1.5, fillOpacity:0};
     const lyr = L.geoJSON(f.geometry, {style}).addTo(m);
-    if (f.scored) lyr.bindTooltip(String(f.rank_in_square), {permanent:true, direction:"center", className:"plot-num"});
+    lyr.bindTooltip(esc(outlineTag(f.field, r.n_in_square)), {permanent:true, direction:"center", className:"plot-num plot-name"});
     lyr.bindPopup(f.scored
-      ? `<b>Field ${esc(plotNo(f.field))}</b><br>${fmt(f.area_ha, 2)} ha<br>Order in block ${f.rank_in_square} of ${r.n_scored_in_square}<br>Rank ${f.field_rank} of ${r.n_scored_total} plots`
-      : `<b>Field ${esc(plotNo(f.field))}</b><br>Not scored: ${esc(heldShort(f.reason))}`);
+      ? `<b>${esc(outlineName(f.field, r.n_in_square))}</b><br>${fmt(f.area_ha, 2)} ha<br>Order in block ${f.rank_in_square} of ${r.n_scored_in_square}<br>Rank ${f.field_rank} of ${r.n_scored_total} plots`
+      : `<b>${esc(outlineName(f.field, r.n_in_square))}</b><br>Not scored: ${esc(heldShort(f.reason))}`);
   });
   m.fitBounds(box, {padding:[40, 40], maxZoom:17});
 }
@@ -661,7 +682,7 @@ function addPlotsToCaseMap({map, square}, r){
   if (!maps.includes(map)) return;
   square.setStyle({weight:1.5, dashArray:"4 4"});
   const outlines = r.fields.map(f => L.geoJSON(f.geometry, {style:{color:"#f6d28b", weight:1.5, fillOpacity:0}})
-    .bindTooltip(`Plot ${esc(plotNo(f.field))} · ${fmt(f.area_ha, 2)} ha`)
+    .bindTooltip(`${esc(outlineName(f.field, r.fields.length))} · ${fmt(f.area_ha, 2)} ha`)
     .on("click", () => {
       const fold = document.getElementById("step7");
       if (!fold) return;
@@ -671,6 +692,7 @@ function addPlotsToCaseMap({map, square}, r){
     })
     .addTo(map));
   map.fitBounds(L.featureGroup([square, ...outlines]).getBounds(), {padding:[20, 20], maxZoom:17});
+  if (savedLayer) savedLayer.bringToFront();   /* the officer's own outline stays on top */
   document.getElementById("cmap-key").hidden = false;
 }
 

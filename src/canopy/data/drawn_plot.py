@@ -6,9 +6,9 @@ both orbits). The only Earth Engine call the dashboard makes for drawn plots;
 results are cached under data/drawn/ by a hash of the outline, so a plot is
 pulled once.
 
-Also serves Fields of The World outlines near MADA, so the officer can pick a
-field instead of drawing one (FTW: CC-BY-4.0, AI-predicted, not surveyed
-parcels).
+The outlines the officer can pick instead of drawing are the project's own
+Sentinel-2 field outlines (canopy.evaluation.fields, served by /api/outlines).
+Fields of The World outlines were offered here until 2026-11-22.
 """
 
 import hashlib
@@ -23,8 +23,6 @@ import shapely
 from shapely.geometry import mapping, shape
 
 DRAWN_DIR = Path("data/drawn")
-FTW_ALL = Path("data/boundaries/ftw_malaysia.parquet")
-FTW_MADA = Path("data/boundaries/ftw_mada.parquet")
 ARCHIVE_START = "2021-01-01"
 CHUNK_DAYS = 180
 WORKERS = 4
@@ -80,35 +78,6 @@ def radar_series(geom, end: str) -> tuple:
     df.to_parquet(path)
     (DRAWN_DIR / f"{key}.json").write_text(json.dumps({"geometry": mapping(geom), "end": end}))
     return df, False
-
-
-_ftw = None
-
-
-def _ftw_index(extent):
-    """Fields of The World polygons inside extent (lon0, lat0, lon1, lat1),
-    cut once from the national file and cached."""
-    global _ftw
-    if _ftw is None:
-        if not FTW_MADA.exists():
-            ftw = pd.read_parquet(FTW_ALL, columns=["id", "metrics:area", "confidence", "geometry", "bbox"])
-            bb = pd.DataFrame(ftw["bbox"].tolist())
-            keep = (bb.xmin < extent[2]) & (bb.xmax > extent[0]) & (bb.ymin < extent[3]) & (bb.ymax > extent[1])
-            ftw[keep].drop(columns="bbox").reset_index(drop=True).to_parquet(FTW_MADA)
-        ftw = pd.read_parquet(FTW_MADA)
-        geoms = shapely.from_wkb(ftw["geometry"].to_numpy())
-        _ftw = (ftw.drop(columns="geometry"), geoms, shapely.STRtree(geoms))
-    return _ftw
-
-
-def ftw_outlines(view, extent, limit: int = 600) -> list:
-    """GeoJSON features for FTW outlines intersecting view (lon0, lat0, lon1, lat1)."""
-    meta, geoms, tree = _ftw_index(extent)
-    idx = tree.query(shapely.box(*view), predicate="intersects")[:limit]
-    return [{"type": "Feature", "geometry": mapping(geoms[i]),
-             "properties": {"ftw_id": str(meta.at[i, "id"]), "area_ha": round(float(meta.at[i, "metrics:area"]) / 1e4, 3),
-                            "confidence": None if pd.isna(meta.at[i, "confidence"]) else round(float(meta.at[i, "confidence"]), 1)}}
-            for i in idx]
 
 
 def parse_outline(geojson: dict):

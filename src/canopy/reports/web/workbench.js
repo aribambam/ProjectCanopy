@@ -31,12 +31,14 @@ async function workbench(kind, name){
   if (!wbBuilt()) await wbShell();
   if (kind === "case" && !canOpenCase(name)){ location.replace("#/"); return; }   /* no loan: not on the Monitor desk */
   $app = document.getElementById("wb-main");
-  wb.kind = kind; wb.sel = kind === "case" ? name : null;
+  wb.kind = kind; wb.sel = kind !== "overview" ? name || null : null;
   document.querySelector(".wb").classList.toggle("has-case", kind !== "overview");   /* narrow screens put the case above the list */
   if (wb.hero) wb.hero.select(wb.sel);
   wbQueue();
   if (kind === "case") await renderCase(name);
-  else if (kind === "plot") await renderCheckPlot();
+  else if (kind === "plot") await renderCheckPlot(name);
+  else if (kind === "new") await (name ? renderApplicant(name) : renderNewForm());
+  else if (kind === "new-edit") await renderNewForm(name);
   else if (monitoring()) monOverview();
   else wbOverview();
 }
@@ -216,6 +218,10 @@ function wbPolicyChanged(){
     const y = window.scrollY;
     renderCase(wb.sel).then(() => window.scrollTo(0, y));
   }
+  if (wb.kind === "new" && wb.sel){
+    const y = window.scrollY;
+    renderApplicant(wb.sel).then(() => window.scrollTo(0, y));
+  }
 }
 
 /* ---------- the queue: to-do list, or every block ---------- */
@@ -227,14 +233,14 @@ function wbQueue(){
   el.innerHTML = `
     <div class="q-top"><div class="q-tabs" role="group" aria-label="Which list">
       <button type="button" data-qt="todo" aria-pressed="${wb.qtab === "todo"}">To do <span class="q-count">${left.length}</span></button>
-      <button type="button" data-qt="all" aria-pressed="${wb.qtab === "all"}">All blocks <span class="q-count">${P.n_plots}</span></button>
+      <button type="button" data-qt="all" aria-pressed="${wb.qtab === "all"}">All farmers <span class="q-count">${P.n_plots}</span></button>
     </div>${wbPinBtn("list")}</div>
     ${wb.qtab === "todo" ? `
       <div class="q-head">
         <span class="sub">${q.length === 0 ? "Nothing to review." : left.length ? "" : "All reviewed."}</span>
         ${left.length ? `<a class="btn primary" href="#/field/${left[0].plot}">${left.length === q.length ? "Start" : "Continue"} ›</a>` : ""}
       </div>
-      <div class="q-list" id="q-list">${TODO_GROUPS.map(([g, title]) => {
+      <div class="q-list" id="q-list">${newQueueHTML()}${TODO_GROUPS.map(([g, title]) => {
         const rows = q.filter(p => todoGroup(p) === g);
         if (!rows.length) return "";
         const open = rows.filter(p => !done.has(p.plot)).length;
@@ -242,15 +248,15 @@ function wbQueue(){
         return `<h3 class="todo-h">${kindDot(k)}${title} <span class="todo-n">${open}</span></h3>` + rows.map(p => {
           const isDone = done.has(p.plot);
           return `<a class="todo-row ${kindCls(k)}${isDone ? " done" : ""}" href="#/field/${p.plot}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
-            <span class="mono">${p.plot}</span>
+            ${whoCell(p.plot)}
             <span class="sub">${isDone ? "Reviewed" : p.risk_rank != null ? `Rank ${p.risk_rank}` : ""}</span></a>`;
         }).join("");
       }).join("")}
-      ${done.size ? `<button type="button" class="linkish" id="todo-clear">Clear reviewed</button>` : ""}</div>` : `
-      <div class="filters q-filters" role="group" aria-label="Filter blocks">
+      ${done.size && !isAdmin() ? `<button type="button" class="linkish" id="todo-clear">Clear reviewed</button>` : ""}</div>` : `
+      <div class="filters q-filters" role="group" aria-label="Filter farmers">
         ${["all", "decline", "approve", "review"].map(f => `<button type="button" class="chip" data-f="${f}"></button>`).join("")}
       </div>
-      <input type="search" id="q" class="search q-search" placeholder="Search, e.g. mada_0241" aria-label="Search blocks" autocomplete="off">
+      <input type="search" id="q" class="search q-search" placeholder="Search name, village or block" aria-label="Search farmers" autocomplete="off">
       <div class="q-list" id="q-list"></div>
       <div class="pager" id="pager"></div>`}`;
 
@@ -288,7 +294,7 @@ function wbQueueList(follow){
   drawPager("pager", rows.length, shown.page, pg => { state.page = pg; wbQueueList(); });
   document.getElementById("q-list").innerHTML = shown.rows.map(({p, d}) => `<a class="q-row ${kindCls(d === "decline" && p.record ? "record" : d)}" href="#/field/${p.plot}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
       <span class="q-rank num">${p.risk_rank != null ? p.risk_rank : "–"}</span>
-      <span class="mono">${p.plot}</span>${decisionPill(d)}</a>`).join("") || `<p class="sub">No blocks match.</p>`;
+      ${whoCell(p.plot)}${decisionPill(d)}</a>`).join("") || `<p class="sub">No farmers match.</p>`;
   wbQueueHover();
 }
 

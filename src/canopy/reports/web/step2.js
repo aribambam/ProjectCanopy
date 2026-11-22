@@ -65,7 +65,7 @@ function phoneChecks(app){
       : c(!app.sim_other, app.sim_other ? "SIM in someone else's name" : "SIM in own name", app.sim_other ? "answers not linked to this record" : "matches the applicant")}
     ${app.sim_tenure_months == null ? "" : c(app.sim_tenure_months >= 12, `Same SIM for ${yrsText(app.sim_tenure_months)}`, app.sim_tenure_months >= 12 ? "not a new number" : "a new number")}
     ${app.days_since_last_topup == null ? "" : c(app.days_since_last_topup <= 30, `Topped up ${agoText(app.days_since_last_topup)}`, app.days_since_last_topup <= 30 ? "number is in use" : "number may be out of use")}
-  </div><p class="note">For the officer only, not part of the score.</p>`;
+  </div>`;
 }
 
 /* 4. Top-up history on the radar's timeline, with the same detected seasons and season outcomes. */
@@ -82,7 +82,7 @@ async function drawTopups(c){
   const y = v => plotB - v / max * (plotB - top), mw = (x("2021-02") - x("2021-01")) * .7;
   const first = t.months[0].month, asOf = (t.as_of || CASE_TL.t1).slice(0, 7);
   const y12 = `${+asOf.slice(0, 4) - 1}${asOf.slice(4)}`;
-  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Simulated monthly top-ups for ${esc(t.farmer_id)}, with the block's detected seasons">`;
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Simulated monthly top-ups for ${esc(whoName(c.plot))}, with the block's detected seasons">`;
   c.events.forEach(e => { const a = x(e.transplant_date), b = x(new Date(new Date(e.transplant_date).getTime() + e.length_days * 864e5).toISOString().slice(0, 10));
     s += `<rect x="${a}" y="${top}" width="${Math.max(2, b - a)}" height="${plotB - top}" fill="var(--accent-soft)"/>`; });
   for (let v = 0; v <= max; v += 50) s += `<line class="grid" x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}"/><text x="${l - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
@@ -99,9 +99,8 @@ async function drawTopups(c){
   s += `<rect x="${l}" y="${ly - 10}" width="12" height="10" rx="2" fill="var(--faint)"/><text x="${l + 18}" y="${ly}">top-ups that month</text>
     <rect x="${l + 160}" y="${ly - 10}" width="12" height="10" rx="2" fill="var(--accent)"/><text x="${l + 178}" y="${ly}">harvest month</text>
     <rect x="${l + 290}" y="${ly - 10}" width="14" height="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width=".5"/><text x="${l + 310}" y="${ly}">planting detected</text></svg>`;
-  const months = t.months.map(m => `<div class="${m.harvest ? "hv" : ""}"><span class="sub">${monthYear(m.month + "-01")}</span><b class="num">RM${m.rm.toFixed(2)}</b><span class="sub">${m.n} top-up${m.n === 1 ? "" : "s"}</span></div>`).join("");
-  el.innerHTML = `<div class="chart-wrap">${s}</div><div class="fr-months">${months}</div>
-    <p class="note">Simulated for ${esc(t.farmer_id)}. Green edge = harvest month.</p>`;
+  const months = t.months.map(m => `<div${m.harvest ? ` class="hv" title="Harvest month"` : ""}><span class="sub">${monthYear(m.month + "-01")}</span><b class="num">RM${m.rm.toFixed(2)}</b><span class="sub">${m.n} top-up${m.n === 1 ? "" : "s"}</span></div>`).join("");
+  el.innerHTML = `<div class="chart-wrap">${s}</div><div class="fr-months">${months}</div>`;
 }
 
 /* 4. Full record (2026-11-20, sampler option C): every factor with its arithmetic, every month of top-ups, and the same
@@ -127,7 +126,7 @@ function fullRecord(c, p, app, parts){
       <td class="num r">${sg(v)}</td><td>${bar(v)}</td></tr>`; }).join("");
   const moved = p.risk_rank - p.sat_rank;
   return `<div class="fr-h"><h2>Full record <span class="sub">simulated</span></h2>
-      ${window.CANOPY_STATIC ? "" : `<a class="btn" href="/api/plots/${encodeURIComponent(c.plot)}/phone.xlsx" download>Download this case (.xlsx)</a>`}</div>
+      ${window.CANOPY_STATIC ? "" : `<a class="btn" href="/api/plots/${encodeURIComponent(c.plot)}/phone.xlsx${namesOn() ? "" : "?names=0"}" download>Download this case (.xlsx)</a>`}</div>
     ${none ? `<p class="note">No smartphone, so no phone data is used: every push is 0.</p>` : ""}
     <div class="tbl-wrap"><table class="fr-tbl"><thead><tr><th>Factor</th><th>Applicant</th><th>Typical</th><th class="r">Same answer</th><th class="r">Weight</th><th class="r">Push</th><th></th></tr></thead>
       <tbody>${rows}<tr class="fr-tot"><td colspan="5">Phone data in total${phoneOn() ? ` · rank ${p.sat_rank} → ${p.risk_rank}${moved ? "" : " (same)"}` : ""}</td><td class="num r">${sg(total)}</td><td>${bar(Math.max(-maxV, Math.min(maxV, total)))}</td></tr></tbody></table></div>

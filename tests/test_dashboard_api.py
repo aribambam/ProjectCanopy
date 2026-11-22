@@ -321,7 +321,7 @@ def test_insights_season_verdicts_stay_behind_the_e4_seal(monkeypatch, tmp_path)
 
 @pytest.mark.parametrize("approval,phone", [(0.95, 0), (0.9, 1), (0.7, 0)])
 def test_book_xlsx_has_three_sheets_and_the_dashboard_decision(approval, phone):
-    """Download Excel: Blocks, Seasons and Notes; the decline count follows canopy.reports.decide for the policy passed
+    """Download Excel: Blocks, Seasons, Officer's fields and Notes; the decline count follows canopy.reports.decide for the policy passed
     (and, scoring with the satellite only, the very same blocks)."""
     import io
     import json
@@ -333,7 +333,7 @@ def test_book_xlsx_has_three_sheets_and_the_dashboard_decision(approval, phone):
     r = client.get(f"/api/book.xlsx?approval={approval}&phone={phone}")
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.openxmlformats")
     wb = load_workbook(io.BytesIO(r.content))
-    assert wb.sheetnames == ["Blocks", "Seasons", "Notes"]
+    assert wb.sheetnames == ["Blocks", "Seasons", "Officer's fields", "Notes"]
     head = [c.value for c in wb["Blocks"][1]]
     rows = [dict(zip(head, v)) for v in wb["Blocks"].iter_rows(min_row=2, values_only=True)]
     assert len(rows) == PORTFOLIO["n_plots"]

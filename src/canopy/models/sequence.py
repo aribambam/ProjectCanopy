@@ -259,7 +259,7 @@ def typical_curve(seqs: np.ndarray) -> np.ndarray:
 
 
 def explain(ens: SequenceEnsemble, seqs: np.ndarray, scalars: np.ndarray, scalar_names: list,
-            cutoff, n_stretches: int = 8) -> pd.DataFrame:
+            cutoff, n_stretches: int = 8, typical: np.ndarray = None) -> pd.DataFrame:
     """Occlusion explanation, log-odds scale, one row per field.
 
     Curve stretches: the 2-year curve is cut into n_stretches consecutive
@@ -268,10 +268,12 @@ def explain(ens: SequenceEnsemble, seqs: np.ndarray, scalars: np.ndarray, scalar
     score falls when it is (positive = this stretch raises risk compared
     with a typical field). Scalars: each is set in turn to its training
     average, same sign convention. Contributions are not additive (unlike
-    SHAP on trees); each answers "what if only this part were typical?"."""
+    SHAP on trees); each answers "what if only this part were typical?".
+    typical: the typical curve to compare with; by default the batch's own
+    (pass the scored batch's when explaining one field on its own)."""
     base = ens.margin(seqs, scalars)
     cols = {}
-    typical = typical_curve(seqs)
+    typical = typical_curve(seqs) if typical is None else typical
     start = pd.Timestamp(cutoff) - pd.Timedelta(days=SEQ_DAYS)
     edges = np.linspace(0, N_STEPS, n_stretches + 1).round().astype(int)
     for a, b in zip(edges[:-1], edges[1:]):

@@ -15,7 +15,7 @@ const LANDING = {
 const tile = (k, b, dot, foot, wide) => `<div class="w${wide ? " wide" : ""}"><span class="k">${k}</span>
   <b>${dot ? `<i class="wb-dot ${dot}" aria-hidden="true"></i>` : ""}${b}</b><span class="lfoot">${foot}</span></div>`;
 const chips = list => `<div class="chips">${list.map(([kind, t]) => `<span>${kindDot(kind) || `<i class="kdot" aria-hidden="true"></i>`}${t}</span>`).join("")}</div>`;
-const startBtn = (left, all) => left.length ? `<a class="btn primary pill-btn" href="#/field/${left[0].plot}">${left.length === all.length ? "Start" : "Continue"}: <span class="mono">${left[0].plot}</span> ›</a>` : "";
+const startBtn = (left, all) => left.length ? `<a class="btn primary pill-btn" href="#/field/${left[0].plot}">${left.length === all.length ? "Start" : "Continue"}: ${esc(whoName(left[0].plot))} ›</a>` : "";
 
 /* The model figures every role can trust: back-tests and the hold-out AUC range, from /api/stability. */
 function backtestFigures(){
@@ -31,13 +31,13 @@ function landingUnderwriter(){
   const B = backtestFigures();
   return {
     label:"Decide · Before planting",
-    lead:`<div class="big">${left.length || "All"} <small>${left.length ? `block${left.length === 1 ? "" : "s"} to review` : "reviewed"}</small></div>
-      <span class="sub">of ${P.n_plots} blocks</span>
+    lead:`<div class="big">${left.length || "All"} <small>${left.length ? `farmer${left.length === 1 ? "" : "s"} to review` : "reviewed"}</small></div>
+      <span class="sub">of ${P.n_plots} farmers</span>
       ${chips([["review", `${g.held || 0} held back`], ["record", `${g.record || 0} record incomplete`], ["decline", `${g.declined || 0} declined`]].filter(([, t]) => !t.startsWith("0 ")))}
-      <div>${startBtn(left, q)}</div>`,
+      <div class="land-acts">${startBtn(left, q)}${window.CANOPY_STATIC ? "" : `<a class="btn pill-btn" href="#/new">+ New applicant</a><a class="btn pill-btn outline-btn" href="#/plot">${PEN_SVG}Check a new plot</a>`}</div>`,
     tiles: (B ? tile("Back-tests", `${B.passed} of ${B.n} passed`, B.passed === B.n ? "ok" : "bad", B.live ? "live seasons" : "2024 and 2025 hold-out seasons")
       + tile("Hold-out AUC", `${B.lo.toFixed(2)} – ${B.hi.toFixed(2)}`, null, `${B.n} seasons`) : "")
-      + tile("Decline", esc(policyName()), null, `${nd} of ${P.n_scored} blocks`, true),
+      + tile("Decline", esc(policyName()), null, `${nd} of ${P.n_scored} farmers`, true),
   };
 }
 
@@ -63,7 +63,7 @@ function landingAdmin(){
   return {
     label:"Policy · The whole book",
     lead:`<div class="big">${Math.round(nd / P.n_scored * 100)}% <small>declined</small></div>
-      <span class="sub">${nd} of ${P.n_scored} blocks</span>
+      <span class="sub">${nd} of ${P.n_scored} farmers</span>
       ${chips([["approve", phoneOn() ? "Satellite + mobile" : "Satellite only"], ["decline", `Hold tranche: ${esc(trancheName())}`]])}
       <div><button type="button" class="btn pill-btn" id="land-opt">Change in Options</button></div>`,
     tiles: (B ? tile("Back-tests", `${B.passed} of ${B.n} passed`, B.passed === B.n ? "ok" : "bad", B.live ? "live seasons" : "2024 and 2025 hold-out seasons") : "")

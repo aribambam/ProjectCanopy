@@ -1,0 +1,341 @@
+/* New applicants (2026-11-22): a farmer who is not among the 584 (canopy.reports.new_applicants).
+ * #/new: the officer enters who they are (name, age, phone number, their village or a GPS pin).
+ * #/new/<id>: their page, in three steps. 1 Land: the officer saves their fields on the plot check (the same tools
+ * as a case). 2 Phone record: a filled-in phone sheet, or a simulated one for testing. 3 Score: the 250 m block
+ * around their largest field, scored by the same model as the 584, the phone push on top (phone.js, the same
+ * arithmetic as a case), and where that would fall among the 584 under the current decline policy.
+ * The 584 do not move: a new applicant is kept out of the Portfolio's counts, ranks and figures.
+ * Names, ages and phone numbers never feed the score and are not sent to the second opinion.
+ * Not in the saved online copy (no server). */
+
+const naApi = {
+  get: id => getJSON(`/api/applicants/${encodeURIComponent(id)}`),
+  create: body => postJSON("/api/applicants", body),
+  async send(method, url, body){
+    const r = await fetch(url, {method, headers: {"Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : `Error ${r.status}`);
+    return j;
+  },
+  edit(id, body){ return this.send("PATCH", `/api/applicants/${encodeURIComponent(id)}`, body); },
+  withdraw(id, who){ return this.send("DELETE", `/api/applicants/${encodeURIComponent(id)}?author=${encodeURIComponent(who)}`); },
+  phone: (id, body) => postJSON(`/api/applicants/${encodeURIComponent(id)}/phone`, body),
+  simulate: (id, author) => postJSON(`/api/applicants/${encodeURIComponent(id)}/phone/simulate`, {author}),
+  score: (id, author) => postJSON(`/api/applicants/${encodeURIComponent(id)}/score`, {author}),
+};
+const canAddApplicant = () => !window.CANOPY_STATIC && !monitoring() && !isAdmin();
+const NEW_TAG = `<span class="off-tag new-tag">New</span>`;
+
+/* ---------- where the applicant would fall among the 584 ---------- */
+/* The same rule as a case: satellite log-odds plus the phone push, ranked among the scored blocks as they stand
+ * (risk_rank, phone setting and decline policy as the Portfolio has them); declined if inside the decline zone. */
+function naDecision(a){
+  const b = a.block;
+  if (!b) return null;
+  const s = b.score;
+  if (s.p_distress == null) return {d: "review", why: s.route_reasons};
+  const ans = a.phone_data && a.phone_data.answers;
+  const push = ans && phone.data ? phoneShiftFor(ans, PHONE_DECISION_LEVEL) : null;
+  const L = logit(s.p_distress) + (phoneOn() && push != null ? push : 0);
+  const scored = state.portfolio.plots.filter(p => p.route === "auto");
+  const rank = 1 + scored.filter(p => p.L > L).length;
+  return {d: rank <= nDeclined() ? "decline" : "approve", rank, n: scored.length, push, satRank: b.sat_rank_if_added};
+}
+/* One line for the list. */
+function naStatus(s){
+  if (!s.farm) return "Needs fields";
+  if (!s.block) return s.phone_source ? "Ready to score" : "Needs phone record";
+  if (s.stale) return "Fields changed: score again";
+  if (s.block.p_distress == null) return "Held back";
+  return "Scored";
+}
+
+/* ---------- #/new: who they are ---------- */
+const villageList = {data: null};
+async function loadVillages(){
+  if (!villageList.data) villageList.data = (await getJSON("/api/villages")).villages;
+  return villageList.data;
+}
+const villageLabel = (v, dup) => `${v.name}, ${v.state}${dup ? ` (${v.lat.toFixed(3)}, ${v.lon.toFixed(3)})` : ""}`;
+function villageOptions(V){
+  const count = {};
+  V.forEach(v => { const k = `${v.name}|${v.state}`; count[k] = (count[k] || 0) + 1; });
+  const byLabel = {};
+  V.forEach(v => { byLabel[villageLabel(v, count[`${v.name}|${v.state}`] > 1)] = v.id; });
+  return byLabel;
+}
+function parsePin(t){
+  const m = String(t || "").trim().match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
+  return m ? {lat: +m[1], lon: +m[2]} : null;
+}
+
+async function renderNewForm(editId){
+  if (window.CANOPY_STATIC){ $app.innerHTML = `<p class="note">Available in the local version.</p>`; return; }
+  const tok = routeTok;
+  let V, a = null;
+  try { V = await loadVillages(); if (editId) a = await naApi.get(editId); }
+  catch(e){ $app.innerHTML = `<p class="error">Couldn't load: ${esc(e.message)}</p>`; return; }
+  if (tok !== routeTok) return;
+  const byLabel = villageOptions(V), labelOf = Object.fromEntries(Object.entries(byLabel).map(([k, v]) => [v, k]));
+  const vNow = a && !a.pin ? labelOf[a.village.geonameid] || "" : "";
+  const pinNow = a && a.pin ? `${a.pin.lat}, ${a.pin.lon}` : "";
+  const back = editId ? caseHref(editId) : "#/";
+  $app.innerHTML = `
+    <div class="case-head"><div class="intro"><h1>${editId ? `Edit ${esc(a.name)}’s details` : "New applicant"}</h1>
+      <p class="sub">${editId ? "Changes are kept in the applicant’s history." : "A farmer who is not among the 584. Next you save their fields, add their phone record and score them."}</p></div>
+      <div class="case-act"><a class="btn" href="${back}">✕ ${editId ? "Cancel" : "Close"}</a></div></div>
+    <section class="card"><form id="na-form" class="na-form" novalidate>
+      <div class="na-scan">
+        <label class="btn" for="na-ic">${CAM_SVG}Scan IC</label>
+        <input type="file" id="na-ic" accept="image/*" capture="environment" hidden>
+        <div class="sub" id="na-ic-msg" aria-live="polite">Fills in the name, age and village from a photo of their MyKad. Read on this computer; the photo and IC number are not kept.</div>
+      </div>
+      <label><span>Full name</span><input name="name" maxlength="80" autocomplete="off" required value="${esc(a ? a.name : "")}" placeholder="e.g. Rosli bin Hamid"></label>
+      <div class="na-row">
+        <label><span>Age</span><input name="age" type="number" min="18" max="100" inputmode="numeric" required value="${a ? a.age : ""}"></label>
+        <label><span>Phone number</span><input name="phone" type="tel" autocomplete="off" required value="${esc(a ? a.phone : "")}" placeholder="012-345 6789"></label>
+      </div>
+      <fieldset><legend>Where they farm</legend>
+        <div class="na-row">
+          <label><span>Village</span><input name="village" list="na-villages" autocomplete="off" value="${esc(vNow)}" placeholder="Start typing"></label>
+          <label><span>or GPS pin</span><input name="pin" autocomplete="off" value="${esc(pinNow)}" placeholder="6.1234, 100.3456"></label>
+        </div>
+        <datalist id="na-villages">${Object.keys(byLabel).map(k => `<option value="${esc(k)}">`).join("")}</datalist>
+        <p class="note">A pin is used if both are given; the village is then the nearest one. ${V.length.toLocaleString()} villages of the Muda plain (GeoNames, CC BY 4.0).</p>
+      </fieldset>
+      <label class="note-name"${officer() ? " hidden" : ""}><span>Officer</span><input name="author" maxlength="60" autocomplete="name" value="${esc(officer())}" placeholder="Your name"></label>
+      <p class="note">Name, age and phone number are kept for the file. They never feed the score and are not sent to the second opinion.</p>
+      <div class="own-acts"><button class="btn primary" type="submit">${editId ? "Save details" : "Add applicant"}</button><span class="error" id="na-err" role="alert"></span></div>
+    </form></section>`;
+  const form = document.getElementById("na-form"), $err = document.getElementById("na-err");
+  let fromIC = false;
+  document.getElementById("na-ic").addEventListener("change", async ev => {
+    const file = ev.target.files[0], $m = document.getElementById("na-ic-msg");
+    ev.target.value = "";
+    if (!file) return;
+    $m.textContent = "Reading the card…";
+    let r;
+    try { r = await postJSON("/api/ic-scan", {data: await photoData(file)}); }
+    catch(e){ $m.innerHTML = `<span class="error">${esc(e.message)}</span>`; return; }
+    const set = (n, v) => { if (v != null && v !== "") form.querySelector(`[name=${n}]`).value = v; };
+    set("name", r.name); set("age", r.age);
+    if (r.village && labelOf[r.village.id]){ set("village", labelOf[r.village.id]); form.querySelector("[name=pin]").value = ""; }
+    fromIC = true;
+    const born = r.born ? new Date(r.born + "T00:00").toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"}) : null;
+    $m.innerHTML = `<b>Read from the IC ending ${esc(r.ic_last4)}.</b> Check each field against the card.
+      ${born ? `Born ${esc(born)}. ` : ""}${r.address.length ? `Address: ${esc(r.address.join(", "))}${r.village ? ` → ${esc(r.village.name)}` : ""}.` : ""}
+      ${r.warnings.length ? `<ul class="na-warn">${r.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}`;
+  });
+  form.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const f = Object.fromEntries(new FormData(form)), body = {name: f.name, age: f.age, phone: f.phone, author: f.author.trim(), from_ic: fromIC};
+    if (!body.author){ form.querySelector(".note-name").hidden = false; $err.textContent = "Enter your name."; return; }
+    if (f.pin.trim()){
+      body.pin = parsePin(f.pin);
+      if (!body.pin){ $err.textContent = "Enter the pin as latitude, longitude, e.g. 6.1234, 100.3456."; return; }
+    } else if (byLabel[f.village.trim()] != null) body.village_id = byLabel[f.village.trim()];
+    else { $err.textContent = f.village.trim() ? "Pick the village from the list." : "Pick their village, or paste a GPS pin."; return; }
+    try { localStorage.setItem(OFFICER_KEY, body.author); } catch(e){}
+    const btn = form.querySelector("button[type=submit]");
+    btn.disabled = true; $err.textContent = "";
+    try {
+      const r = editId ? await naApi.edit(editId, body) : await naApi.create(body);
+      await loadNewApplicants();
+      wbQueue();
+      location.hash = caseHref(r.id);
+    } catch(e){ btn.disabled = false; $err.textContent = e.message; }
+  });
+  form.querySelector("[name=name]").focus();
+}
+
+/* A photo for the IC reader: shrunk to at most 2,000 px on its long side (a phone photo is several MB); a format the
+ * browser can't draw (HEIC in Chrome) is sent as it is, and the Mac reads it. */
+const CAM_SVG = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2 5h2.5L6 3.2h4L11.5 5H14v8H2z"/><circle cx="8" cy="8.8" r="2.4"/></svg>`;
+async function photoData(file){
+  try {
+    const bmp = await createImageBitmap(file), k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.9).split(",")[1];
+  } catch(e){
+    return await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = bad; r.readAsDataURL(file); });
+  }
+}
+
+/* ---------- #/new/<id>: the applicant's page ---------- */
+async function renderApplicant(id){
+  if (window.CANOPY_STATIC){ $app.innerHTML = `<p class="note">Available in the local version.</p>`; return; }
+  const tok = routeTok;
+  let a;
+  try { a = await naApi.get(id); }
+  catch(e){ $app.innerHTML = `<p class="error">Couldn't load this applicant: ${esc(e.message)}</p>`; return; }
+  if (tok !== routeTok) return;
+  if (!newApps.data[id] && a.status === "open") await loadNewApplicants();
+  ownFields[id] = {fields: a.fields, past: a.past, farm: a.farm};
+  const open = a.status === "open", edit = open && canAddApplicant();
+  const dec = naDecision(a);
+  $app.innerHTML = `
+    <div class="case-head">
+      <div class="intro case-id">${avatar(id)}<div>
+        <h1><span class="${namesOn() ? "" : "mono"}">${esc(whoName(id))}</span> ${NEW_TAG} ${dec && !a.stale ? decisionPill(dec.d) : ""}</h1>
+        ${whoLine(id)}
+        ${namesOn() ? `<p class="case-land">${esc(a.phone)} · added by ${esc(a.created_by)}, ${noteTime(a.created_at)}</p>` : ""}
+      </div></div>
+      <div class="case-act">${edit ? `<a class="btn" href="#/new/${encodeURIComponent(id)}/edit">Edit details</a>` : ""}<a class="btn" href="#/" title="Close (Esc)">✕ Close</a></div>
+    </div>
+    ${open ? "" : `<div class="alert"><b>Withdrawn</b> by ${esc(a.withdrawn_by)}, ${noteTime(a.withdrawn_at)}.</div>`}
+    <section class="card step"><span class="n">1</span><div class="body">
+      <h2>Land</h2>
+      <div class="minimap" id="amap"></div>
+      <p class="note" id="cmap-key" hidden></p>
+      <div id="own-outline">${open ? outlineBtn(id) : ""}</div>
+    </div></section>
+    <section class="card step"><span class="n">2</span><div class="body" id="na-phone">${phoneCard(a, edit)}</div></section>
+    <section class="card step"><span class="n">3</span><div class="body" id="na-score">${scoreCard(a, dec, edit)}</div></section>
+    <details class="card fold nonum"><summary><span class="fold-t"><h2>History</h2><span class="sub">${a.log.length} entr${a.log.length === 1 ? "y" : "ies"}</span></span></summary><div class="body">
+      <ul class="na-log">${a.log.slice().reverse().map(e => `<li>${noteTime(e.at)} · ${esc(e.by)} · ${esc(e.what)}</li>`).join("")}</ul>
+      ${edit ? `<p><button type="button" class="btn ghost" id="na-withdraw">Withdraw this application</button></p>` : ""}
+    </div></details>`;
+  const m = newMap("amap", {zoomControl: true});
+  if (m){
+    const c = a.block || a.pin || a.village;
+    m.setView([c.lat, c.lon], a.block || a.pin ? 16 : 15);
+    if (a.block){
+      const sq = L.geoJSON(a.block.geometry, {style: {color: "#ffffff", weight: 1.5, dashArray: "4 4", fill: false}}).addTo(m);
+      sq.bindTooltip("The block scored for this applicant (250 m)");
+    } else if (a.pin) L.circleMarker([a.pin.lat, a.pin.lon], {radius: 6, color: "#fff", weight: 2, fillOpacity: .6}).bindTooltip("GPS pin").addTo(m);
+    if (a.fields.length) m.fitBounds(L.featureGroup(a.fields.map(f => L.geoJSON(f.geometry))).getBounds().pad(a.block ? 1.2 : .8), {maxZoom: 17});
+    const key = document.getElementById("cmap-key");
+    key.textContent = a.block ? "Dashed: the block scored · Green: their fields" : a.fields.length ? "Green: their fields" : `Around ${a.village.village}`;
+    key.hidden = false;
+  }
+  if (open) await renderOwnOutline(id, m ? {map: m} : null);
+  const key = document.getElementById("cmap-key");
+  if (key && a.block) key.textContent = "Dashed: the block scored · Green: their fields";
+  if (!edit) document.querySelectorAll("#own-outline .own-row-acts, #own-outline .own-acts").forEach(e => e.remove());
+  wireApplicant(a, edit);
+}
+
+/* Step 2: the phone record. */
+function phoneCard(a, edit){
+  const P = a.phone_data;
+  const acts = edit ? `<div class="own-acts na-acts">
+      <label class="btn${P ? "" : " primary"}" for="na-file">${P ? "Upload another sheet" : "Upload phone sheet"}</label>
+      <input type="file" id="na-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+      <a class="btn ghost" href="/api/phone-template.xlsx" download>Blank phone sheet</a>
+      <button type="button" class="btn ghost" id="na-sim" title="For testing: the answers and top-ups of one simulated farmer, picked at random">${P && P.source === "simulated" ? "Simulate again" : "Simulate (testing)"}</button>
+      <span class="error" id="na-perr" role="alert"></span></div>` : "";
+  if (!P) return `<h2>Phone record</h2>
+    <p class="note">Fill in the phone sheet with the applicant (with their written consent) and upload it. A blank row of prepaid history counts as typical.</p>${acts}`;
+  const src = P.source === "upload" ? `Uploaded ${esc(P.file || "sheet")} by ${esc(P.by)}, ${noteTime(P.at)}`
+    : `<b>Simulated</b> by ${esc(P.by)}, ${noteTime(P.at)}`;
+  const ans = P.answers, parts = phone.data ? phonePartsFor(ans) : [];
+  const months = P.months || [], rm = months.reduce((s, m) => s + m.rm, 0);
+  return `<h2>Phone record <span class="sub">${P.source === "simulated" ? "simulated" : "from the applicant"}</span></h2>
+    <p class="note">${src}.</p>
+    ${P.warnings.length ? `<ul class="na-warn">${P.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
+    ${phone.data ? phonePart({plot: a.id}, {...ans, sim_other: P.sim_other}, parts, true, true, false) : ""}
+    ${months.length ? `<p class="note">Top-ups: ${months.length} month${months.length === 1 ? "" : "s"}, ${months[0].month} to ${months[months.length - 1].month}, RM${rm.toFixed(0)} in all.</p>` : ""}
+    ${acts}`;
+}
+
+/* Step 3: the score and the decision. */
+function scoreCard(a, dec, edit){
+  const n = state.portfolio.n_scored;
+  const btn = label => edit ? `<div class="own-acts"><button type="button" class="btn${a.block && !a.stale ? "" : " primary"}" id="na-go"${a.fields.length ? "" : " disabled"}>${label}</button><span class="error" id="na-serr" role="alert"></span></div>` : "";
+  const how = `<p class="note">Pulls radar for the 250 m block around their largest field (about a minute) and scores it with the same model as the 584. Each field is scored with the field model when it is saved.</p>`;
+  if (!a.block) return `<h2>Score</h2>
+    <p class="note">${a.fields.length ? "Not scored yet." : "Save at least one field first."}${a.phone_data ? "" : " Without a phone record the score is the satellite’s alone."}</p>
+    ${how}${btn(`Score ${esc(whoShort(a.id))}`)}`;
+  const b = a.block, s = b.score;
+  const stale = a.stale ? `<div class="alert"><b>Fields changed since scoring.</b> Score again to use them.</div>` : "";
+  const strip = b.history && b.history.length ? `<h3 class="draw-h3">Their block’s seasons</h3>${stripHTML(b.history)}` : "";
+  const at = `<p class="note">Scored by ${esc(b.scored_by)}, ${noteTime(b.scored_at)}, on radar to ${esc(s.cutoff)}.</p>`;
+  if (dec.d === "review") return `<h2>Score</h2>${stale}
+    <div class="answers two"><div class="answer"><span class="q">Decision</span><span class="a">${decisionPill("review")}</span><span class="d">${esc(heldShort(dec.why))}</span></div>
+      <div class="answer"><span class="q">Their block</span><span class="a">Planted ${b.planting.planted} of ${b.planting.decided} seasons</span><span class="d">Held back, as a block among the 584 would be: an officer inspects it.</span></div></div>
+    ${strip}${at}${btn("Score again")}`;
+  const bd = band(dec.rank, n), push = dec.push;
+  const phoneLine = !a.phone_data ? {a: "No phone record", d: "Satellite score only"}
+    : noPhoneData(a.phone_data.answers) ? {a: "No smartphone", d: "Satellite score only"}
+    : !phoneOn() ? {a: "Not used", d: "Phone data is off in Options"}
+    : {a: phoneTypical(push) ? "About typical" : push > 0 ? "Raises risk" : "Lowers risk", d: `${push > 0 ? "+" : ""}${push.toFixed(2)} on the log-odds`};
+  return `<h2>Score</h2>${stale}
+    <div class="answers">
+      <div class="answer"><span class="q">Decision</span><span class="a">${decisionPill(dec.d)}</span><span class="d">${esc(policyName())}: the riskiest ${nDeclined()} of ${n} declined</span></div>
+      <div class="answer"><span class="q">Would rank</span><span class="a">${dec.rank} of ${n}</span><span class="d">${bd.t} · ${bd.d}. Satellite alone: ${dec.satRank}</span></div>
+      <div class="answer"><span class="q">Phone</span><span class="a">${phoneLine.a}</span><span class="d">${phoneLine.d}</span></div>
+    </div>
+    <h3 class="draw-h3">What moved the score</h3>
+    <ul class="reasons">${s.drivers.map(([f, v]) => `<li>${reasonHTML(f, v)}</li>`).join("")}</ul>
+    ${strip}
+    <p class="note">Not added to the 584: this shows where ${esc(whoShort(a.id))} would fall among them. The 584 do not move. Planted ${b.planting.planted} of ${b.planting.decided} seasons on their block.</p>
+    ${at}${btn("Score again")}`;
+}
+/* The block's season strip (plot.js strip, with its season ticks). */
+function stripHTML(hist){
+  const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const ticks = hist.map(h => `${MON[+h.window_id.slice(5, 7) - 1]}<br>’${h.window_id.slice(2, 4)}`);
+  return strip(hist, "Block") + `<div class="hist"><span class="hist-l">Season</span><div class="hist-row hist-ticks" style="grid-template-columns:repeat(${ticks.length},minmax(0,1fr))">${ticks.map(t => `<span>${t}</span>`).join("")}</div></div>
+    <div class="legend">${Object.values(STATUS).slice(0, 3).map(v => `<span><i style="background:${v.c}"></i>${v.t}</span>`).join("")}</div>`;
+}
+
+function wireApplicant(a, edit){
+  if (!edit) return;
+  const id = a.id, who = () => officerName();
+  const refresh = async () => { await loadNewApplicants(); wbQueue(); await renderApplicant(id); };
+  const file = document.getElementById("na-file"), sim = document.getElementById("na-sim"), $perr = document.getElementById("na-perr");
+  if (file) file.addEventListener("change", async () => {
+    const f = file.files[0];
+    if (!f) return;
+    const author = who();
+    if (!author) return;
+    if (f.size > 1e6){ $perr.textContent = "The file is larger than 1 MB."; return; }
+    $perr.textContent = "Reading the sheet…";
+    const data = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = bad; r.readAsDataURL(f); });
+    const r = await fetch(`/api/applicants/${encodeURIComponent(id)}/phone`, {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({author, file_name: f.name, data})});
+    const j = await r.json().catch(() => ({}));
+    file.value = "";
+    if (!r.ok){
+      const probs = j.detail && j.detail.problems;
+      $perr.innerHTML = probs ? `The sheet wasn’t used:<ul>${probs.map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : esc(typeof j.detail === "string" ? j.detail : `Error ${r.status}`);
+      return;
+    }
+    try { localStorage.setItem(OFFICER_KEY, author); } catch(e){}
+    await refresh();
+  });
+  if (sim) sim.addEventListener("click", async () => {
+    const author = who();
+    if (!author) return;
+    sim.disabled = true;
+    try { await naApi.simulate(id, author); try { localStorage.setItem(OFFICER_KEY, author); } catch(e){} await refresh(); }
+    catch(e){ sim.disabled = false; $perr.textContent = e.message; }
+  });
+  const go = document.getElementById("na-go");
+  if (go) go.addEventListener("click", async () => {
+    const author = who();
+    if (!author) return;
+    go.disabled = true; go.textContent = "Pulling radar and scoring…";
+    try { await naApi.score(id, author); await refresh(); }
+    catch(e){ go.disabled = false; go.textContent = "Score"; document.getElementById("na-serr").textContent = e.message; }
+  });
+  const wd = document.getElementById("na-withdraw");
+  if (wd) wd.addEventListener("click", async () => {
+    const author = who();
+    if (!author || !confirm(`Withdraw ${a.name}’s application? It stays on file with who and when.`)) return;
+    try { await naApi.withdraw(id, author); await loadNewApplicants(); wbQueue(); location.hash = "#/"; }
+    catch(e){ alert(e.message); }
+  });
+}
+
+/* ---------- the list: new applicants first on the To do tab ---------- */
+function newQueueHTML(){
+  const L = Object.values(newApps.data);
+  const add = canAddApplicant() ? `<a class="btn q-new" href="#/new">+ New applicant</a>` : "";
+  if (!L.length) return add ? `<div class="q-newbar">${add}</div>` : "";
+  return `<div class="q-newbar">${add}</div><h3 class="todo-h">${kindDot("new")}New applicants <span class="todo-n">${L.length}</span></h3>` +
+    L.map(s => `<a class="todo-row k-new" href="#/new/${encodeURIComponent(s.id)}"${s.id === wb.sel ? ' aria-current="true"' : ""}>
+      ${whoCell(s.id)}<span class="sub">${esc(naStatus(s))}</span></a>`).join("");
+}

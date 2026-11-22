@@ -151,6 +151,7 @@ async function renderWhatIf(name){
           <li><b>Final score</b> = satellite score + adjustment; blocks are re-ranked and the decline rule applied.</li>
           <li><b>Phone data (simulated).</b> Six survey answers drawn in Global Findex 2024 shares for rural, low-income Malaysian adults; twelve months of prepaid top-ups following a telco's airtime-loan records (Kaggle, 2016), scaled to Malaysian prepaid spending (CelcomDigi, 2024).</li>
           <li><b>Link to the record.</b> Each simulated farmer's hidden reliability shapes both their seasons and their phone use, set so phone data alone reaches AUC ${(phone.data.applicant_draw || {}).phone_only_auc_target ?? "0.68"}, as in other countries' studies. SIMs in someone else's name (about 17%) have no link.</li>
+          <li><b>Farmers (simulated).</b> One farmer per block, with a made-up name and age that never feed the score; about 5% took the block over from someone else. Villages are the real places nearest each block (GeoNames, CC BY 4.0). In reality several farmers can share a block and its satellite record; tying a person to their own fields needs land records.</li>
         </ol>
       </details>
     </section>`;
