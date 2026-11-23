@@ -244,6 +244,7 @@ a.chip{text-decoration:none}
 .draw-map{height:540px}
 .draw-map.drawing{cursor:crosshair}
 .draw-map.drawing .leaflet-interactive{cursor:crosshair}
+.draw-map.drawing.can-close, .draw-map.drawing.can-close .leaflet-interactive{cursor:pointer}
 .draw-tools{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px}
 .btn[aria-pressed="true"]{background:var(--accent-soft); color:var(--accent); border-color:var(--accent)}
 .btn:disabled{opacity:.45; cursor:default}
@@ -1043,3 +1044,4 @@ details.draw-how{margin-top:10px}
 .na-scan .sub{font-size:13.5px; line-height:1.45; padding-top:6px}
 .na-scan label.btn{flex-direction:row; white-space:nowrap}
 .na-map{height:280px; cursor:crosshair}
+.draw-map.drawing path.leaflet-interactive:focus{outline:none}

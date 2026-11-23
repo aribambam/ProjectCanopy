@@ -108,6 +108,8 @@ function setupDrawMap(focus){
   tintBlocks();
   if (f || nw) loadFields();
   m.on("click", e => { if (draw.mode === "drawing") addVertex(e.latlng); });
+  m.on("mousemove", e => { if (draw && draw.mode === "drawing") trail(e.latlng); });
+  m.on("mouseout", () => trail(null));
 }
 
 /* The case's saved fields (saved.js), green and numbered. Clicking one opens it to adjust or remove. */
@@ -202,21 +204,40 @@ function startDrawing(){
   clearDrawing();
   draw.mode = "drawing";
   draw.map.getContainer().classList.add("drawing");
-  document.getElementById("d-hint").textContent = "Click each corner, then Finish. Esc cancels.";
+  document.getElementById("d-hint").textContent = "Click each corner; click the first corner again (or Finish) to close. Esc cancels.";
   setTools();
 }
+const CLOSE_PX = 12;   /* a click this close to the first corner closes the outline */
+const nearFirst = ll => draw.pts.length >= 3 && draw.map.latLngToContainerPoint(draw.pts[0]).distanceTo(draw.map.latLngToContainerPoint(ll)) < CLOSE_PX;
 function addVertex(ll){
-  const first = draw.pts[0];
-  if (first && draw.pts.length >= 3 && draw.map.latLngToContainerPoint(first).distanceTo(draw.map.latLngToContainerPoint(ll)) < 12){
-    finishDrawing(); return;
-  }
+  if (nearFirst(ll)){ finishDrawing(); return; }
   draw.pts.push(ll);
   if (draw.line) draw.line.remove();
-  draw.line = L.polyline(draw.pts, {color: "#7FB98F", weight: 2, dashArray: "4 4"}).addTo(draw.map);
+  draw.line = L.polyline(draw.pts, {color: "#7FB98F", weight: 2.5, interactive: false}).addTo(draw.map);
+  if (!draw.startMark) draw.startMark = L.circleMarker(ll, {radius: 5, color: "#ffffff", weight: 2, fillColor: "#7FB98F", fillOpacity: 1, interactive: false}).addTo(draw.map);
+  trail(ll);
   setTools();
+}
+/* While drawing (2026-11-23): a dashed line trails the cursor from the last corner and, from the second corner on,
+ * back to the first, so the shape shows before the click. Near the first corner its dot grows: a click there closes. */
+function trail(ll){
+  if (!draw || draw.mode !== "drawing" || !draw.pts.length || !ll){ if (draw && draw.ghost){ draw.ghost.remove(); draw.ghost = null; } return; }
+  const close = nearFirst(ll), pts = draw.pts, end = close ? pts[0] : ll;
+  const path = pts.length >= 2 && !close ? [pts[pts.length - 1], end, pts[0]] : [pts[pts.length - 1], end];
+  if (draw.ghost) draw.ghost.setLatLngs(path);
+  else draw.ghost = L.polyline(path, {color: "#7FB98F", weight: 2, dashArray: "5 5", opacity: .9, interactive: false}).addTo(draw.map);
+  if (draw.startMark) draw.startMark.setRadius(close ? 9 : 5);
+  draw.map.getContainer().classList.toggle("can-close", close);
+}
+function endTrail(){
+  if (!draw) return;
+  if (draw.ghost){ draw.ghost.remove(); draw.ghost = null; }
+  if (draw.startMark){ draw.startMark.remove(); draw.startMark = null; }
+  draw.map.getContainer().classList.remove("can-close");
 }
 function finishDrawing(){
   if (!draw || draw.pts.length < 3) return;
+  endTrail();
   const ring = draw.pts.map(p => [p.lng, p.lat]);
   ring.push(ring[0]);
   draw.pts = [];
@@ -278,6 +299,7 @@ function clearDrawing(){
   draw.mode = "idle";
   draw.pts = [];
   draw.map.getContainer().classList.remove("drawing");
+  endTrail();
   if (draw.line){ draw.line.remove(); draw.line = null; }
   if (draw.poly){ draw.poly.remove(); draw.poly = null; }
   if (draw.adjLayer){ draw.adjLayer.remove(); draw.adjLayer = null; }
@@ -321,6 +343,7 @@ async function useOutline(geometry, source, opts = {}){
   draw.unchanged = !!opts.unchanged;
   draw.source = source;
   if (draw.adjLayer) endAdjust();
+  endTrail();
   draw.mode = "idle";
   draw.map.getContainer().classList.remove("drawing");
   if (draw.line){ draw.line.remove(); draw.line = null; }

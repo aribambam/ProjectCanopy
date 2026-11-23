@@ -4275,3 +4275,6 @@ Code only; no data or model change.
   it up), the village, and the GPS pin confirmed on a satellite map: click where the fields are to drop the pin, a
   typed pin shows on the map, a village moves the map there; close in, the field outlines on record are drawn faintly.
   The lot number shows on the applicant's Land card and in the Excel New applicants sheet (Land title).
+- (later) Drawing an outline on the plot check: the corners placed so far are joined by a solid line, and a dashed
+  line trails the cursor from the last corner and back to the first, so the shape shows before the click; near the
+  first corner its dot grows and the cursor changes, and a click there closes the outline.
