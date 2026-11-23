@@ -4298,3 +4298,13 @@ Code only; no data or model change.
   adjusts each.
 - (later) Found fields can be taken off the map again (Hide found fields, shown while any are on it), as they can
   hide the imagery; Find fields here brings them back.
+- (later) Fields outside the scored block are flagged (case and new applicant): the Officer's fields table marks each
+  ("outside block": its centre lies outside the 250 m square the decision reads, judged when the page opens, so a new
+  applicant's fields are judged against the block they were scored on) and a note above it gives the farm's share
+  outside ("Rosli's field 2 (0.2 of 1.5 ha, 16% of the farm) ... the score reads only the block's radar"). The second
+  opinion gets outside_block per field and the share; with 25% or more outside, the sample's one thing to check is the
+  land outside the block. Today: mada_0476's one officer's field (1.67 ha) lies outside its block; new_0001 has 1 of 3.
+  Not done (future work): scoring a block around each cluster of fields; the combination rule would be untested.
+- (later) The applicant page's Satellite score card leads with the satellite rank among the 574 scored blocks and its
+  band (raw scores stay off the page, as everywhere: they are uncalibrated); the "Satellite alone" line under Step 1
+  is gone.

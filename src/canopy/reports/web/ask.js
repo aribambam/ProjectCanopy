@@ -30,7 +30,8 @@ function askFacts(c, p, d, app, parts, scored, call){
     /* fields the officer saved to the case (saved.js): their own planting record and field rank */
     officer_fields: ((ownFields[c.plot] || {}).fields || []).map(f => ({ref:`officer:${f.no}`, field:f.no, ha:f.area_ha,
       planted:f.planting.planted, seasons_read:f.planting.decided, field_rank:f.score.field_rank ?? null, of_fields:f.score.n_fields ?? null,
-      not_scored: f.score.p_distress == null ? heldShort(f.score.route_reasons) : null})),
+      not_scored: f.score.p_distress == null ? heldShort(f.score.route_reasons) : null, outside_block: f.in_block === false})),
+    outside_share: (() => { const F = (ownFields[c.plot] || {}).farm; return F && F.outside_n ? Math.round(F.outside_ha / F.ha * 100) / 100 : 0; })(),
     farmer: app ? {id:app.farmer_id, took_over: app.held_since || null, sim_other: !!app.sim_other,
       no_phone: app.phone_use_frequency === 0, days_since_topup: app.days_since_last_topup ?? null} : null,
   };
@@ -43,6 +44,11 @@ function scoreOpinion(F){
   const counted = F.seasons.filter(s => s.outcome !== "excluded"), bad = counted.filter(s => s.outcome === "bad"), last = counted[counted.length - 1];
   const drv = F.drivers[0], drvCite = drv ? [askCite(drv.ref, drv.label)] : [], win = drv ? drv.label.replace(/^Radar, /, "") : "";
   if (!F.scored) return heldOpinion(F, counted);
+  const out = (F.officer_fields || []).filter(f => f.outside_block);
+  if (out.length && F.outside_share >= 0.25) return {agrees:false, head:"Land outside the block",
+    say:`${Math.round(F.outside_share * 100)}% of the farm lies outside the block the score reads, so the ${F.score_decision} rests on part of the land.`,
+    cites: out.slice(0, 2).map(f => askCite(f.ref, `Field ${f.field}: planted ${f.planted} of ${f.seasons_read}`)),
+    check:"Weigh those fields’ own planting records, or visit them."};
   const nd = F.declined, sat = F.sat_rank, fin = F.final_rank, inZone = fin <= nd, satZone = sat <= nd;
   const rank = askCite("rank", `Rank ${sat} → ${fin}`), near = Math.max(5, Math.round(F.n * 0.02));
   if (F.phone_used && !F.no_smartphone && inZone !== satZone) return {agrees:false,

@@ -99,3 +99,15 @@ def test_the_plot_check_offers_our_own_outlines():
     r = client.get("/api/outlines", params={"w": f["lon"] - d, "s": f["lat"] - d, "e": f["lon"] + d, "n": f["lat"] + d}).json()
     assert "mada_0002__s7" in {x["properties"]["field"] for x in r["features"]}
     assert client.get("/api/ftw", params={"w": 100.3, "s": 6.0, "e": 100.31, "n": 6.01}).status_code == 404
+
+
+@needs
+def test_a_field_outside_the_block_is_flagged(saved):
+    """The decision reads only the block's radar: a field elsewhere is marked outside, and the farm says how much."""
+    url = "/api/plots/mada_0002/outlines"
+    client.post(url, json={"geometry": _geom("mada_0002__s7"), "author": "Aina"})
+    far = client.post(url, json={"geometry": _geom("mada_0100__s3"), "author": "Aina"}).json()
+    assert far["in_block"] is False
+    got = client.get(url).json()
+    assert [f["in_block"] for f in got["fields"]] == [True, False]
+    assert got["farm"]["outside_n"] == 1 and got["farm"]["outside_ha"] == pytest.approx(far["area_ha"], abs=0.01)

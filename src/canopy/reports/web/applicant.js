@@ -253,7 +253,7 @@ async function renderApplicant(id){
       ${seasonCard({history: a.block.score.history || []})}
     </div></section>` : ""}
     <section class="card step"><span class="n">${a.block && (a.radar || []).length ? 3 : 2}</span><div class="body" id="na-score">${satCard(a, dec, edit)}</div></section>
-    <div class="stepnav"><span class="sub">${dec && dec.d !== "review" ? `Satellite alone: rank ${dec.satRank} of ${state.portfolio.n_scored}${dec.satRank <= nDeclined() ? `, inside the decline zone (riskiest ${nDeclined()})` : ""}.` : dec ? "Held back: not scored." : "Not scored yet."}</span>
+    <div class="stepnav"><span></span>
       <button type="button" class="btn primary" data-step="2">Next: Mobile analytics ›</button></div>
     </div>
     <div class="step-pane" data-pane="2"${caseStep.n === 2 ? "" : " hidden"}>
@@ -325,7 +325,12 @@ function satCard(a, dec, edit){
   const at = `<p class="note">Scored by ${esc(b.scored_by)}, ${noteTime(b.scored_at)}, on radar to ${esc(s.cutoff)}.</p>`;
   if (dec.d === "review") return `<h2>Satellite score</h2>${stale}
     <p>Held back: ${esc(heldShort(dec.why))}. As for a block among the 584, an officer inspects it before any decision.</p>${at}${btn("Score again")}`;
+  const n = state.portfolio.n_scored, bd = band(dec.satRank, n);
   return `<h2>Satellite score</h2>${stale}
+    <div class="answers two na-sum">
+      <div class="answer"><span class="q" title="${esc(`Where the satellite score alone would put ${whoShort(a.id)} among the ${n} scored blocks (1 = riskiest); they do not move`)}">Satellite rank</span><span class="a">${dec.satRank} of ${n}</span></div>
+      <div class="answer"><span class="q" title="${esc(bd.d)}">Band</span><span class="a">${bd.t}${dec.satRank <= nDeclined() ? ` <span class="sub">· inside the decline zone</span>` : ""}</span></div>
+    </div>
     <h3 class="draw-h3">What moved the score</h3>
     <ul class="reasons" id="wf">${s.drivers.map(([f, v]) => `<li>${reasonHTML(f, v)}</li>`).join("")}</ul>
     ${at}${btn("Score again")}`;

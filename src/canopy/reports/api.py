@@ -1217,6 +1217,8 @@ the plot's record and the applicant facts (for example a field visit, and how to
 Never tell the officer to change their decision. Use only the facts given: never invent farm events, causes or numbers.
 When "new_applicant" is true the farmer is not among the lender's scored blocks: their block was scored the same way on
 radar pulled for it, and the ranks say where they would fall among the scored blocks; treat them like any other case.
+An officer's field with "outside_block": true lies outside the 250 m block the score reads: the decision does not see it;
+when much of the farm is outside, say so.
 "officer_fields" are fields a loan officer outlined for this farmer, each with its own planting record from its own radar
 and a field rank (1 = riskiest) from a field model tested on automatic outlines, not hand-drawn ones; the decision stays
 the block's. Keep "say" under 30 words and "check" (one concrete thing the officer can look at on the page; empty when agrees is
@@ -1412,6 +1414,20 @@ def _field_context(p: float) -> dict:
     return {"field_rank": int((fs["p_distress"] > p).sum()) + 1, "n_fields": int(len(fs))}
 
 
+def _case_square(name: str):
+    """The 250 m square whose radar a case's decision reads: a served block's, or a new applicant's once scored."""
+    from canopy.reports import new_applicants as NA
+    if NA.is_new(name):
+        rec = next((r for r in NA._read() if r["id"] == name), None)
+        if not rec or not rec.get("block"):
+            return None
+        from shapely.geometry import shape
+        return shape(rec["block"]["geometry"])
+    df = _portfolio_frame()
+    m = df[df["plot"] == name]
+    return None if m.empty else _box_square(m.iloc[0]["lat"], m.iloc[0]["lon"])
+
+
 def officer_fields(name: str) -> dict:
     """{fields: the case's current fields in save order, numbered, past: replaced or removed, farm: totals}."""
     rows = [r for r in _saved_read() if r["plot"] == name]
@@ -1423,11 +1439,18 @@ def officer_fields(name: str) -> dict:
             r = by_id[r["replaces"]]
         return pos[r["id"]]
     cur = sorted((r for r in rows if r["status"] == "current"), key=lambda r: (r["first_saved_at"], first(r)))
+    # inside or outside the block the decision reads, judged now (a new applicant's block is set when they are scored)
+    sq = _case_square(name)
     for i, r in enumerate(cur, 1):
         r["no"] = i
+        if sq is not None:
+            from shapely.geometry import shape
+            r["in_block"] = bool(sq.contains(shape(r["geometry"]).centroid))
     pl = [r["planting"] for r in cur]
+    out = [r for r in cur if r.get("in_block") is False]
     farm = {"n": len(cur), "ha": round(sum(r["area_ha"] for r in cur), 2),
-            "planted": sum(p["planted"] for p in pl), "decided": sum(p["decided"] for p in pl)} if cur else None
+            "planted": sum(p["planted"] for p in pl), "decided": sum(p["decided"] for p in pl),
+            "outside_n": len(out), "outside_ha": round(sum(r["area_ha"] for r in out), 2)} if cur else None
     past = sorted((r for r in rows if r["status"] != "current"), key=lambda r: r["ended_at"], reverse=True)
     return {"fields": cur, "past": past, "farm": farm}
 
