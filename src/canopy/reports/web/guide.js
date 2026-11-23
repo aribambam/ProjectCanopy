@@ -8,7 +8,7 @@ function renderGuide(){
     <p class="sub">A short guide to what the dashboard decides, what it leaves to an officer, and what it cannot see.</p>
 
     <h2>The score</h2>
-    <p>Each farmer on the book is scored on a 250 m block around their land, from Sentinel-1 radar since 2021: how
+    <p>Each farmer on the book is scored on the 250 m block they farm (squares placed across the plain, so their fields can run past its edge), from Sentinel-1 radar since 2021: how
     regularly the block was planted, how well the crop came up, and how its season compared with the plain's. The score
     ranks the ${n} scored farmers from riskiest (1) to safest. The decline policy, set by the Policy admin
     (now ${esc(policyName())}), declines the riskiest ${nd}. When phone data is on, each farmer's phone record moves
