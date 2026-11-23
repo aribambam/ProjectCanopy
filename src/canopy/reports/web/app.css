@@ -1055,3 +1055,8 @@ details.draw-how{margin-top:10px}
 .sh-auto .btn{margin-left:auto}
 .sh-by{margin:6px 0 0; font-size:13px}
 .sh-by:empty{display:none}
+/* How decisions work (2026-11-23): plain reading text */
+.guide{max-width:720px; margin:24px auto 48px; padding:0 16px; line-height:1.6}
+.guide h1{margin-bottom:4px}
+.guide h2{font-size:18px; margin:28px 0 6px}
+.guide p{margin:0 0 12px; color:var(--ink)}

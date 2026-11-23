@@ -4322,3 +4322,7 @@ Code only; no data or model change.
   original date kept) and cleared from the browser. The full table gains Officer's decision and Decided by (Blocks
   and New applicants sheets). "Clear reviewed" no longer clears decisions. The saved online copy (no server) still
   keeps them in the browser.
+- (later) "How decisions work" (web/guide.js, #/guide, linked from the footer): a plain-text read-me for users on
+  the score, who decides (straight-through approvals, officers on declines, held-back cases and every new applicant),
+  the officer's fields and the outside-block label, automatic outlines, new applicants and the IC scan, the second
+  opinion and the E4 seal. Figures (scored count, policy, declines) read from the data when it opens.

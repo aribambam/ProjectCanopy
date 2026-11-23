@@ -215,6 +215,7 @@ async function route(){
       wbSavePref(); wbTeardown(); location.replace("#/"); return;
     }
     if (hp){ location.replace(`#/how/${encodeURIComponent(hp[1] || defaultWhatIf())}/whatif`); return; }
+    if (h === "#/guide"){ wbTeardown(); setNav(null); renderGuide(); window.scrollTo(0, 0); return; }
     if (h === "#/book" || h === "#/brief"){   /* the full table and the Season brief (book.js): Policy admin only */
       if (!isAdmin()){ location.replace("#/"); return; }
       wbTeardown(); setNav("portfolio"); wb.kind = h.slice(2);
