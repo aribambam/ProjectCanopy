@@ -62,35 +62,37 @@ const PIPE_TIP = {approve: "Approved by the score with no officer override, or b
   decline: "Declines an officer confirmed; the score's own declines are not final until then"};
 function pipelineTile(f){
   const out = (k, label, v, need) => `<div class="pl-out${need ? " need" : ""}" title="${esc(PIPE_TIP[k])}">${kindDot(k)}${label}<b>${v.toLocaleString()}</b></div>`;
-  return `<div class="w wide pipeline"><span class="k">Applications</span>
+  /* what officers have done, only when there is something to report */
+  const notes = [f.visits ? `${f.visits} field visit${f.visits === 1 ? "" : "s"} pending` : "",
+                 f.overrides ? `${f.overrides} decision${f.overrides === 1 ? "" : "s"} against the score` : ""].filter(Boolean);
+  return `<div class="w wide pipeline"><span class="k" title="${f.calls} officer decision${f.calls === 1 ? "" : "s"} so far, ${f.overrides} against the score; ${f.visits} field visit${f.visits === 1 ? "" : "s"} pending">Applications</span>
     <div class="pl">
       <div class="pl-st" title="The farmers on the book plus new applicants"><b>${f.received.toLocaleString()}</b><span>received</span></div><span class="pl-arr" aria-hidden="true">›</span>
       <div class="pl-st" title="${f.held} held back: the score could not read them, so they went straight to an officer"><b>${f.screened.toLocaleString()}</b><span>pre-screened</span></div><span class="pl-arr" aria-hidden="true">›</span>
       <div class="pl-outs">${out("review", "Needs an officer", f.review, true)}${out("approve", "Approved", f.approve)}${out("decline", "Rejected", f.decline)}</div>
     </div>
-    <span class="lfoot">${f.calls} officer decision${f.calls === 1 ? "" : "s"} · <span title="Officer decisions that went the other way from the score">${f.overrides} against the score</span> · ${f.visits} field visit${f.visits === 1 ? "" : "s"} pending</span></div>`;
+    ${notes.length ? `<span class="lfoot">${notes.join(" · ")}</span>` : ""}</div>`;
 }
-/* Loans disbursed: the amount, the count, the approval rate and where the approvals sit by risk band. */
+/* Loans disbursed: the amount, with the count and approval rate under it; the average on hover. */
 function loansTile(f, principal){
-  const B = [["Low", "var(--r1)"], ["Moderate", "var(--r3)"], ["Elevated", "var(--r5)"]];
-  const bar = B.filter(([t]) => f.bands[t]).map(([t, c]) => `<i style="flex-grow:${f.bands[t]};background:${c}" title="${f.bands[t]} ${t}"></i>`).join("");
-  return `<div class="w loans"><span class="k" title="An approved loan is taken as paid out at planting, at the illustrative loan size: the prototype has no disbursement records">Loans disbursed</span>
-    <b>${rmShort(f.approve * principal)} <small>${f.approve.toLocaleString()} loans</small></b>
-    <span class="sub ln-line">${pctOf(f.approve, f.received)}% approved · average RM${principal.toLocaleString()}</span>
-    <div class="ln-bands"><div class="ln-bar" role="img" aria-label="${B.map(([t]) => `${f.bands[t]} ${t}`).join(", ")}">${bar}</div>
-      <span class="lfoot">${B.map(([t]) => `${f.bands[t]} ${t}`).join(" · ")}</span></div></div>`;
+  return `<div class="w loans"><span class="k" title="An approved loan is taken as paid out at planting, at the illustrative loan size (average RM${principal.toLocaleString()}): the prototype has no disbursement records">Loans disbursed</span>
+    <b>${rmShort(f.approve * principal)}</b>
+    <span class="sub">${f.approve.toLocaleString()} loans · ${pctOf(f.approve, f.received)}% approved</span></div>`;
 }
-/* Risk on the book: the bad seasons to expect among the approved loans (each band's rate in testing) and what they
- * would cost on the illustrative terms; the decline policy that produced the book. */
+/* Risk on the book: the expected loss on the approved loans, and where they sit by band. The working on hover. */
 function riskTile(f, P){
   const T = (P.holdout_policy || {}).terms || {}, principal = T.principal_rm ?? 3000, lgd = T.loss_in_bad_season ?? 0.4;
-  const rated = ["Low", "Moderate", "Elevated"].filter(t => bandRate(t) != null);
-  const expBad = rated.reduce((s, t) => s + f.bands[t] * bandRate(t) / 100, 0), banded = rated.reduce((s, t) => s + f.bands[t], 0);
+  const B = [["Low", "var(--r1)"], ["Moderate", "var(--r3)"], ["Elevated", "var(--r5)"]];
+  const rated = B.map(([t]) => t).filter(t => bandRate(t) != null);
   if (!rated.length) return tile("Decline", esc(policyName()), null, `${nDeclined()} of ${P.n_scored} farmers`);
-  return `<div class="w risk"><span class="k" title="From each band's bad-season rate in testing, applied to the approved loans; the loss uses the illustrative terms (${Math.round(lgd * 100)}% of the loan lost in a bad season)">Risk on the book</span>
-    <b>≈ ${Math.round(expBad)} <small>bad seasons expected</small></b>
-    <span class="sub ln-line">${(expBad / (banded || 1) * 100).toFixed(1)}% of loans · ≈ ${rmShort(expBad * principal * lgd)} loss</span>
-    <span class="lfoot">${esc(policyName())} policy: ${nDeclined()} of ${P.n_scored} declined</span></div>`;
+  const expBad = rated.reduce((s, t) => s + f.bands[t] * bandRate(t) / 100, 0), banded = rated.reduce((s, t) => s + f.bands[t], 0);
+  const why = `About ${Math.round(expBad)} bad seasons expected among the approved loans (${(expBad / (banded || 1) * 100).toFixed(1)}%), from each band's rate in testing; `
+    + `${Math.round(lgd * 100)}% of an RM${principal.toLocaleString()} loan lost in each (illustrative terms). Policy: ${policyName()}, ${nDeclined()} of ${P.n_scored} declined.`;
+  const bar = B.filter(([t]) => f.bands[t]).map(([t, c]) => `<i style="flex-grow:${f.bands[t]};background:${c}" title="${f.bands[t]} approved in the ${t} band"></i>`).join("");
+  return `<div class="w risk"><span class="k" title="${esc(why)}">Risk on the book</span>
+    <b>≈ ${rmShort(expBad * principal * lgd)}</b>
+    <span class="sub">expected loss</span>
+    <div class="ln-bar" role="img" aria-label="Approved loans by band: ${B.map(([t]) => `${f.bands[t]} ${t}`).join(", ")}">${bar}</div></div>`;
 }
 
 function landingUnderwriter(){

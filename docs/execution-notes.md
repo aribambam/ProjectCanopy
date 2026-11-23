@@ -4340,3 +4340,7 @@ Code only; no data or model change.
   pipeline (received > pre-screened > needs an officer / approved / rejected) with one line under it: officer
   decisions, how many went against the score, field visits pending. Close calls, approvals with 2+ bad seasons and
   phone-moved counts were left out (Arielle).
+- (later) The underwriter tiles trimmed to one number and one caption each (Arielle: too much small text): Loans
+  disbursed "RM1.64m / 546 loans · 93% approved"; Risk on the book "≈ RM21k / expected loss" over the band bar; the
+  pipeline without its footer line. The rest (average loan, expected bad seasons, band counts, policy, officer
+  decisions and overrides) is on hover; field visits pending and overrides show on the pipeline only when not zero.
