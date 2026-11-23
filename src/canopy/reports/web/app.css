@@ -1042,3 +1042,4 @@ details.draw-how{margin-top:10px}
 .na-scan label.btn{cursor:pointer; flex:none; display:inline-flex; align-items:center; gap:6px; color:var(--ink)}
 .na-scan .sub{font-size:13.5px; line-height:1.45; padding-top:6px}
 .na-scan label.btn{flex-direction:row; white-space:nowrap}
+.na-map{height:280px; cursor:crosshair}

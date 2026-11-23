@@ -1094,13 +1094,13 @@ def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1, name
                        f["saved_at"][:16].replace("T", " ")])
     na = wb.create_sheet("New applicants")
     na_head = ["Applicant ID"] + (["Name", "Age", "Phone number", "Address"] if names else []) + [
-        "Village", "Fields", "Area (ha)", "Phone record", "Would rank", "Of", "Band", "Decision", "Note", "Added by", "Added"]
+        "Village", "Land title", "Fields", "Area (ha)", "Phone record", "Would rank", "Of", "Band", "Decision", "Note", "Added by", "Added"]
     na.append(na_head)
     for nr in new_rows:
         r, F = nr["rec"], nr["farm"] or {}
         pdata = r.get("phone_data") or {}
         na.append([r["farmer_id"]] + ([r["name"], r["age"], r["phone"], r.get("address")] if names else []) + [
-            f"{r['village']['village']}, {r['village']['state']}".strip(", "), F.get("n"), F.get("ha"),
+            f"{r['village']['village']}, {r['village']['state']}".strip(", "), r.get("lot"), F.get("n"), F.get("ha"),
             {"upload": "Uploaded", "simulated": "Simulated"}.get(pdata.get("source"), "None"),
             nr["rank"], nr.get("n"), nr["band"], nr["decision"],
             "fields changed since scoring" if nr["stale"] else
@@ -1159,7 +1159,7 @@ def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1, name
              "Officer's fields": 15, "Officer's area (ha)": 18}
     for sheet, widths in ((ws, [width.get(h, 12) for h in head]), (notes, [14, 90]),
                           (of, [11, 16, 6, 10, 16, 13, 11, 10, 34, 26, 9, 16, 17]),
-                          (na, [14] + ([26, 6, 16, 40] if names else []) + [30, 8, 10, 14, 11, 6, 10, 11, 30, 16, 17])):
+                          (na, [14] + ([26, 6, 16, 40] if names else []) + [30, 24, 8, 10, 14, 11, 6, 10, 11, 30, 16, 17])):
         for i, w in enumerate(widths):
             sheet.column_dimensions[chr(65 + i)].width = w
     buf = BytesIO()

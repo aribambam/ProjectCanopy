@@ -110,13 +110,15 @@ async function renderNewForm(editId){
         <label><span>Phone number</span><input name="phone" type="tel" autocomplete="off" required value="${esc(a ? a.phone : "")}" placeholder="012-345 6789"></label>
       </div>
       <label><span>Address</span><input name="address" maxlength="200" autocomplete="off" value="${esc(a && a.address ? a.address : "")}" placeholder="As on the IC"></label>
-      <fieldset><legend>Where they farm</legend>
+      <fieldset><legend>Plot details</legend>
+        <label><span>Land title lot number <span class="sub">(optional)</span></span><input name="lot" maxlength="80" autocomplete="off" value="${esc(a && a.lot ? a.lot : "")}" placeholder="e.g. Lot 1234, Mukim Jitra"></label>
         <div class="na-row">
           <label><span>Village</span><input name="village" list="na-villages" autocomplete="off" value="${esc(vNow)}" placeholder="Start typing"></label>
-          <label><span>or GPS pin</span><input name="pin" autocomplete="off" value="${esc(pinNow)}" placeholder="6.1234, 100.3456"></label>
+          <label><span>GPS pin</span><input name="pin" autocomplete="off" value="${esc(pinNow)}" placeholder="Click the map, or 6.1234, 100.3456"></label>
         </div>
         <datalist id="na-villages">${Object.keys(byLabel).map(k => `<option value="${esc(k)}">`).join("")}</datalist>
-        <p class="note">Where their fields are, to open the map there. A pin is used if both are given. ${V.length.toLocaleString()} villages of the Muda plain (GeoNames, CC BY 4.0).</p>
+        <div class="minimap na-map" id="na-map" role="application" aria-label="Map: click where their fields are to drop the pin"></div>
+        <p class="note">Click the map where their fields are to drop the pin, or type it; a village moves the map there. The pin is used if both are given. Outlines: fields on record. Villages: GeoNames, CC BY 4.0.</p>
       </fieldset>
       <label class="note-name"${officer() ? " hidden" : ""}><span>Officer</span><input name="author" maxlength="60" autocomplete="name" value="${esc(officer())}" placeholder="Your name"></label>
       <div class="own-acts"><button class="btn primary" type="submit">${editId ? "Save details" : "Add applicant"}</button><span class="error" id="na-err" role="alert"></span></div>
@@ -139,13 +141,13 @@ async function renderNewForm(editId){
   });
   form.addEventListener("submit", async ev => {
     ev.preventDefault();
-    const f = Object.fromEntries(new FormData(form)), body = {name: f.name, age: f.age, phone: f.phone, address: f.address, author: f.author.trim(), from_ic: fromIC};
+    const f = Object.fromEntries(new FormData(form)), body = {name: f.name, age: f.age, phone: f.phone, address: f.address, lot: f.lot, author: f.author.trim(), from_ic: fromIC};
     if (!body.author){ form.querySelector(".note-name").hidden = false; $err.textContent = "Enter your name."; return; }
     if (f.pin.trim()){
       body.pin = parsePin(f.pin);
       if (!body.pin){ $err.textContent = "Enter the pin as latitude, longitude, e.g. 6.1234, 100.3456."; return; }
     } else if (byLabel[f.village.trim()] != null) body.village_id = byLabel[f.village.trim()];
-    else { $err.textContent = f.village.trim() ? "Pick the village from the list." : "Pick their village, or paste a GPS pin."; return; }
+    else { $err.textContent = f.village.trim() ? "Pick the village from the list." : "Click the map where their fields are, or pick their village."; return; }
     try { localStorage.setItem(OFFICER_KEY, body.author); } catch(e){}
     const btn = form.querySelector("button[type=submit]");
     btn.disabled = true; $err.textContent = "";
@@ -156,7 +158,47 @@ async function renderNewForm(editId){
       location.hash = caseHref(r.id);
     } catch(e){ btn.disabled = false; $err.textContent = e.message; }
   });
+  wirePinMap(form, V, byLabel, a);
   form.querySelector("[name=name]").focus();
+}
+
+/* The plot's location, confirmed on a map (2026-11-23): click to drop the pin (or type it, and the map shows it);
+ * picking a village moves the map there. Close in, the field outlines on record are drawn faintly, so the pin can go
+ * on the field itself. Satellite imagery as on the case pages (Esri Wayback, Dec 2025). */
+function wirePinMap(form, V, byLabel, a){
+  const m = newMap("na-map", {zoomControl: true, scrollWheelZoom: true, doubleClickZoom: false});
+  if (!m) return;
+  const $pin = form.querySelector("[name=pin]"), $vil = form.querySelector("[name=village]");
+  const fields = L.layerGroup().addTo(m);
+  let mark = null;
+  const show = (lat, lon, move) => {
+    if (mark) mark.setLatLng([lat, lon]);
+    else mark = L.circleMarker([lat, lon], {radius: 9, color: "#ffffff", weight: 3, fillColor: "#7FB98F", fillOpacity: .9}).addTo(m);
+    if (move) m.setView([lat, lon], Math.max(m.getZoom(), 17));
+  };
+  const v0 = a && !a.pin && a.village, pin0 = a && a.pin;
+  if (pin0){ m.setView([pin0.lat, pin0.lon], 17); show(pin0.lat, pin0.lon); }
+  else if (v0) m.setView([v0.lat, v0.lon], 15);
+  else m.fitBounds(L.latLngBounds(state.portfolio.plots.filter(p => p.lat != null).map(p => [p.lat, p.lon])), {padding: [10, 10]});
+  m.on("click", e => { $pin.value = `${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`; show(e.latlng.lat, e.latlng.lng); });
+  $pin.addEventListener("change", () => { const q = parsePin($pin.value); if (q) show(q.lat, q.lon, true); });
+  $vil.addEventListener("change", () => {
+    const id = byLabel[$vil.value.trim()], v = V.find(x => x.id === id);
+    if (v && !parsePin($pin.value)) m.setView([v.lat, v.lon], 15);
+  });
+  let seq = 0;
+  m.on("moveend", async () => {
+    const k = ++seq, b = m.getBounds();
+    fields.clearLayers();
+    if (m.getZoom() < 15) return;
+    try {
+      const r = await getJSON(`/api/outlines?w=${b.getWest()}&s=${b.getSouth()}&e=${b.getEast()}&n=${b.getNorth()}`);
+      if (k !== seq || r.too_wide) return;
+      r.features.forEach(f => L.geoJSON(f, {style: {color: "#f6d28b", weight: 1, opacity: .7, fillOpacity: 0}, interactive: false}).addTo(fields));
+      if (mark) mark.bringToFront();
+    } catch(e){}
+  });
+  m.fire("moveend");
 }
 
 /* A photo for the IC reader: shrunk to at most 2,000 px on its long side (a phone photo is several MB); a format the
@@ -197,7 +239,7 @@ async function renderApplicant(id){
     </div>
     ${open ? "" : `<div class="alert"><b>Withdrawn</b> by ${esc(a.withdrawn_by)}, ${noteTime(a.withdrawn_at)}.</div>`}
     <section class="card step"><span class="n">1</span><div class="body">
-      <h2>Land</h2>
+      <h2>Land${a.lot ? ` <span class="sub">${esc(a.lot)}</span>` : ""}</h2>
       <div class="minimap" id="amap"></div>
       <p class="note" id="cmap-key" hidden></p>
       <div id="own-outline">${open ? outlineBtn(id) : ""}</div>

@@ -124,7 +124,7 @@ def _place(body: dict) -> tuple:
     try:
         gid = int(body.get("village_id"))
     except (TypeError, ValueError):
-        raise HTTPException(422, "Pick their village from the list, or paste a GPS pin.")
+        raise HTTPException(422, "Click the map where their fields are, or pick their village from the list.")
     m = V[V["geonameid"] == gid]
     if m.empty:
         raise HTTPException(422, "That village isn't on the list.")
@@ -149,9 +149,12 @@ def _details(body: dict) -> dict:
     address = " ".join(str(body.get("address") or "").split())
     if len(address) > 200:
         raise HTTPException(422, "Keep the address under 200 characters.")
+    lot = " ".join(str(body.get("lot") or "").split())
+    if len(lot) > 80:
+        raise HTTPException(422, "Keep the land title lot number under 80 characters.")
     village, pin = _place(body)
     return {"name": name, "short": short_name(name), "age": age, "phone": phone_no, "address": address or None,
-            "village": village, "pin": pin}
+            "lot": lot or None, "village": village, "pin": pin}
 
 
 def applicant_ctx(aid: str) -> dict:
@@ -306,7 +309,7 @@ def edit_applicant(aid: str, body: dict):
     with _LOCK:
         rows = _read()
         rec = _find(rows, aid)
-        changed = [k for k in ("name", "age", "phone", "address", "village", "pin") if rec.get(k) != d[k]]
+        changed = [k for k in ("name", "age", "phone", "address", "lot", "village", "pin") if rec.get(k) != d[k]]
         if changed:
             rec.update(d)
             rec["log"].append({"at": _now(), "by": author, "what": "Details changed: " + ", ".join(changed)})

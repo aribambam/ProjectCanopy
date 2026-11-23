@@ -4270,3 +4270,8 @@ Code only; no data or model change.
   farm): where they farm stays the officer's village or GPS pin. Address lines must line up with the name on the left,
   so text beside them on the card is not read into the address; "Wilayah Persekutuan" is read as a state line. The
   scan message is now "Read from the IC ending NNNN", with warnings only when something is missing.
+- (later) "Where they farm" is now "Plot details": an optional land title lot number (e.g. "Lot 1234, Mukim
+  Jitra"; a paddy plot has no street address, its title names it by lot and mukim, and no registry is linked to look
+  it up), the village, and the GPS pin confirmed on a satellite map: click where the fields are to drop the pin, a
+  typed pin shows on the map, a village moves the map there; close in, the field outlines on record are drawn faintly.
+  The lot number shows on the applicant's Land card and in the Excel New applicants sheet (Land title).

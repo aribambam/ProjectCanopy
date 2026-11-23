@@ -93,7 +93,8 @@ def test_details_are_checked(store):
     assert client.post("/api/applicants", json={**WHO, "village_id": None, "pin": {"lat": 3.1, "lon": 101.7}}).status_code == 422
     a = client.post("/api/applicants", json={**WHO, "village_id": None, "pin": {"lat": 6.2, "lon": 100.35}}).json()
     assert a["id"] == "new_0001" and a["short"] == "Rosli" and a["village"]["village"] and a["pin"]["lat"] == 6.2
-    b = client.post("/api/applicants", json={**WHO, "address": "No 12  Kg Paya Sena, 06000 Jitra"}).json()
+    b = client.post("/api/applicants", json={**WHO, "address": "No 12  Kg Paya Sena, 06000 Jitra", "lot": " Lot 1234,  Mukim Jitra"}).json()
+    assert b["lot"] == "Lot 1234, Mukim Jitra" and a["lot"] is None
     assert b["id"] == "new_0002" and b["village"]["geonameid"] == VILLAGE and b["pin"] is None
     assert b["address"] == "No 12 Kg Paya Sena, 06000 Jitra" and a["address"] is None
 
