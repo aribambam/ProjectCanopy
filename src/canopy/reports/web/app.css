@@ -468,7 +468,8 @@ body.wb-on .foot{max-width:1480px}
 .wb-check{margin-left:auto; text-decoration:none; font-size:13.5px; padding:5px 12px}
 /* Three tracks: queue, case, map. Unpinned, the queue and the map wait just off the screen edges and slide in on
  * hover; pinned, they take their column. Either way they keep their width, so the map never redraws at zero size. */
-.wb{--qw:340px; --mw:clamp(340px, 30vw, 460px); --qt:0px; --mt:0px;
+.wb{--qw:300px; --mw:clamp(280px, 24vw, 380px);   /* pinned list and map kept to the sides (2026-11-24) */
+   --qt:0px; --mt:0px;
   display:grid; grid-template-columns:var(--qt) minmax(0,1fr) var(--mt); column-gap:0; align-items:start; overflow-x:clip;
   transition:grid-template-columns .3s ease}
 .wb[data-list="pin"]{--qt:calc(var(--qw) + 16px)}
@@ -1078,3 +1079,26 @@ details.draw-how{margin-top:10px}
 .pipeline .pl-out.need{border-color:var(--faint); background:var(--sunk)}
 .pipeline .lfoot{margin-top:2px}
 @media (max-width:560px){ .pipeline .pl{grid-template-columns:1fr} .pipeline .pl-arr{transform:rotate(90deg); justify-self:start} }
+/* The landing tiles follow the room the middle column has, not the window (2026-11-24): with the list or the map
+   pinned it can be narrow, so the grid drops to two columns, then one, instead of squeezing the tiles. */
+.wb > .wb-main{container-type:inline-size; container-name:wbmain}
+@container wbmain (max-width: 940px){
+  .lgrid{grid-template-columns:repeat(2, minmax(0, 1fr))}
+  .lgrid .w.lead{grid-column:span 2; grid-row:auto}
+  .ins-wrap{grid-template-columns:repeat(2, minmax(0, 1fr))}
+}
+@container wbmain (max-width: 560px){
+  .lgrid{grid-template-columns:1fr}
+  .lgrid .w.lead, .lgrid .w.wide{grid-column:auto}
+  .ins-wrap{grid-template-columns:1fr}
+  .ins-card.wide{grid-column:auto}
+}
+/* the pipeline itself: when its tile is narrow, the outcomes go under the two stages */
+.lgrid .w.pipeline{container-type:inline-size; container-name:pipe}
+@container pipe (max-width: 520px){
+  .pipeline .pl{display:flex; flex-wrap:wrap; align-items:stretch}
+  .pipeline .pl-st{flex:1 1 0}
+  .pipeline .pl > span.pl-arr:nth-of-type(2){display:none}
+  .pipeline .pl-outs{flex:1 1 100%}
+}
+.pipeline .pl-out{white-space:nowrap; min-width:0}

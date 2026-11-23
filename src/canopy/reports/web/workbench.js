@@ -232,7 +232,7 @@ function wbQueue(){
   const P = state.portfolio, q = todoQueue(), done = reviewed(), left = q.filter(p => !done.has(p.plot));
   el.innerHTML = `
     <div class="q-top"><div class="q-tabs" role="group" aria-label="Which list">
-      <button type="button" data-qt="todo" aria-pressed="${wb.qtab === "todo"}">To do <span class="q-count">${left.length}</span></button>
+      <button type="button" data-qt="todo" aria-pressed="${wb.qtab === "todo"}">To do <span class="q-count">${left.length + Object.values(newApps.data).filter(x => !officerCall(x.id)).length}</span></button>
       <button type="button" data-qt="all" aria-pressed="${wb.qtab === "all"}">All farmers <span class="q-count">${P.n_plots}</span></button>
     </div>${wbPinBtn("list")}</div>
     ${wb.qtab === "todo" ? `

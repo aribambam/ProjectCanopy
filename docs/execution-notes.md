@@ -4348,3 +4348,7 @@ Code only; no data or model change.
   style, one figure each with its source tag and the working on hover: approval rate, average loan (placeholder),
   expected bad seasons (with the expected loss), approved by band (stacked bar with counts), officer decisions (and
   how many went against the score), field visits pending.
+- (2026-11-24) Pinned list and map kept to the sides (list 300 px, map at most 380 px), and the landing tiles follow
+  the room the middle column has (container queries): four columns, then two, then one; the pipeline puts its
+  outcomes under the two stages when its tile is narrow. The list's To do count now includes new applicants awaiting
+  a decision, as the landing's "farmers to review" does.
