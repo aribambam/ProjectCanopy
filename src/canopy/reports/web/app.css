@@ -1050,5 +1050,4 @@ details.draw-how{margin-top:10px}
 .na-sum .answer .a{display:flex; align-items:center; min-height:30px}
 .na-sum .answer .pill{font-size:15px; padding:3px 12px}
 .na-sum .answer .q[title]{cursor:help}
-.out-alert{margin:10px 0; font-size:14px; border-color:var(--watch); background:color-mix(in srgb, var(--watch) 9%, var(--surface))}
-.out-tag{border-color:var(--watch); color:var(--ink)}
+.out-tag{border-color:var(--watch); color:var(--ink); cursor:help}
