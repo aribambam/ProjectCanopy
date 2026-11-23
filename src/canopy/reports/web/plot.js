@@ -5,7 +5,6 @@
  * separately, the score of the scored 250 m block it sits in. The block score
  * is never presented as the plot's score. Uses helpers from app.js. */
 
-const EXAMPLE = {lat: 5.949385, lon: 100.367943, field: "mada_0002__s7", label: "a field in block mada_0002"};
 const OUTLINE_SRC = "Field outline (Sentinel-2)";
 const STATUS = {
   planted:     {t: "Planted",          c: "var(--good)"},
@@ -44,7 +43,6 @@ async function renderCheckPlot(focus){
         <button class="btn" id="d-adjust" disabled>Adjust corners</button>
         <button class="btn" id="d-finish" disabled>Finish</button>
         <button class="btn ghost" id="d-clear" disabled>Clear</button>
-        <button class="btn ghost" id="d-example">Try an example</button>
       </div>
       <p class="note" id="d-hint">Draw outline, click each corner, then Finish.</p>
       <div id="dmap" class="map draw-map"></div>
@@ -56,7 +54,6 @@ async function renderCheckPlot(focus){
   document.getElementById("d-adjust").addEventListener("click", startAdjust);
   document.getElementById("d-finish").addEventListener("click", () => draw && draw.mode === "adjusting" ? finishAdjust() : finishDrawing());
   document.getElementById("d-clear").addEventListener("click", clearDrawing);
-  document.getElementById("d-example").addEventListener("click", loadExample);
 }
 
 /* The result card stays hidden until a plot is checked; the map takes the full width meanwhile. */
@@ -314,25 +311,6 @@ document.addEventListener("keydown", e => {
   if (draw.mode === "drawing") clearDrawing();
   else if (draw.mode === "adjusting") cancelAdjust();
 });
-
-async function loadExample(){
-  if (!draw) return;
-  clearDrawing();
-  draw.map.setView([EXAMPLE.lat, EXAMPLE.lon], 17);
-  const d = .002;
-  const res = await getJSON(`/api/outlines?w=${EXAMPLE.lon - d}&s=${EXAMPLE.lat - d}&e=${EXAMPLE.lon + d}&n=${EXAMPLE.lat + d}`);
-  const hit = res.features.find(f => f.properties.field === EXAMPLE.field)
-    || res.features.find(f => pointInRing([EXAMPLE.lon, EXAMPLE.lat], f.geometry.coordinates[0]));
-  if (hit) useOutline(hit.geometry, "Example: " + EXAMPLE.label);
-}
-function pointInRing(pt, ring){
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++){
-    const [xi, yi] = ring[i], [xj, yj] = ring[j];
-    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
 
 /* ---------- checking ---------- */
 /* opts: target (a saved field being looked at or adjusted; else a new field), base (our outline it started from),
