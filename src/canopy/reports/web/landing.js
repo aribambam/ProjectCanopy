@@ -42,16 +42,18 @@ function applicationFunnel(){
   return f;
 }
 const rmShort = v => v >= 1e6 ? `RM${(v / 1e6).toFixed(2)}m` : `RM${Math.round(v / 1e3)}k`;
+const FUNNEL_TIP = {approve: "Approved by the score with no officer override, or by an officer",
+  review: "Still waiting for an officer: score declines not yet confirmed, held-back cases, field visits and new applicants",
+  decline: "Declines an officer confirmed; the score's own declines are not final until then"};
 function funnelTile(f){
   const parts = [["approve", f.approve, "approved"], ["review", f.review, "in review"], ["decline", f.decline, "rejected"]];
   const bar = parts.filter(([, v]) => v).map(([k, v, t]) =>
     `<i class="fn-seg ${kindCls(k)}" style="flex-grow:${v}" title="${v.toLocaleString()} ${t}"></i>`).join("");
   return `<div class="w wide funnel"><span class="k">Applications</span>
     <div class="fn-steps"><span><b>${f.received.toLocaleString()}</b> received</span><span class="fn-arr" aria-hidden="true">›</span>
-      <span><b>${f.screened.toLocaleString()}</b> pre-screened by the score</span></div>
+      <span title="${f.held} held back: the score could not read them, so they went straight to an officer"><b>${f.screened.toLocaleString()}</b> pre-screened by the score</span></div>
     <div class="fn-bar" role="img" aria-label="${parts.map(([, v, t]) => `${v} ${t}`).join(", ")}">${bar}</div>
-    ${chips(parts.map(([k, v, t]) => [k, `${v.toLocaleString()} ${t}`]))}
-    <span class="lfoot">${f.held} held back went straight to an officer · rejected: declines an officer confirmed</span></div>`;
+    ${chips(parts.map(([k, v, t]) => [k, `<span title="${esc(FUNNEL_TIP[k])}">${v.toLocaleString()} ${t}</span>`]))}</div>`;
 }
 
 function landingUnderwriter(){
@@ -65,9 +67,9 @@ function landingUnderwriter(){
       <span class="sub">of ${F.received} applications</span>
       ${chips([["new", `${F.newWaiting} new applicant${F.newWaiting === 1 ? "" : "s"}`], ["review", `${g.held || 0} held back`], ["record", `${g.record || 0} record incomplete`], ["decline", `${g.declined || 0} declined`]].filter(([, t]) => !t.startsWith("0 ")))}
       <div class="land-acts">${startBtn(left, q)}${window.CANOPY_STATIC ? "" : `<a class="btn pill-btn" href="#/new">+ New applicant</a><a class="btn pill-btn outline-btn" href="#/plot">${PEN_SVG}Check a new plot</a>`}</div>`,
-    tiles: tile(`<span title="An approved loan is taken as paid out at planting: the prototype has no disbursement records">Loans disbursed</span>`,
+    tiles: tile(`<span title="An approved loan is taken as paid out at planting, at the illustrative loan size: the prototype has no disbursement records">Loans disbursed</span>`,
                `${rmShort(F.approve * principal)} <small>${F.approve.toLocaleString()} loans</small>`, null,
-               `RM${principal.toLocaleString()} each (illustrative terms)`)
+               `Average loan RM${principal.toLocaleString()}`)   /* every loan is the placeholder size until real amounts exist */
       + tile("Decline", esc(policyName()), null, `${nd} of ${P.n_scored} farmers`)
       + funnelTile(F),
   };
