@@ -30,34 +30,71 @@ function backtestFigures(){
  * approved (by the score with no officer override, or by an officer), rejected (a decline an officer confirmed; a
  * score's decline is not final until then) or in review (everything still waiting, a field visit included). */
 function applicationFunnel(){
-  const P = state.portfolio, apps = Object.values(newApps.data);
-  const f = {received: P.n_plots + apps.length, screened: 0, approve: 0, review: 0, decline: 0, held: 0, newWaiting: 0};
-  const place = (k, scoreApproves) => f[k === "approve" || (!k && scoreApproves) ? "approve" : k === "decline" ? "decline" : "review"]++;
-  P.plots.forEach(p => { p.route === "auto" ? f.screened++ : f.held++; place(officerCall(p.plot), decisionFor(p) === "approve"); });
+  const P = state.portfolio, n = P.n_scored, apps = Object.values(newApps.data);
+  const f = {received: P.n_plots + apps.length, screened: 0, approve: 0, review: 0, decline: 0, held: 0, newWaiting: 0,
+             bands: {Low: 0, Moderate: 0, Elevated: 0}, unbanded: 0, calls: 0, overrides: 0, visits: 0};
+  /* one application: k the officer's call, d the score's decision, rank its place among the scored (null if held back) */
+  const place = (k, d, rank, scoreDecides) => {
+    const out = k === "approve" || (!k && scoreDecides && d === "approve") ? "approve" : k === "decline" ? "decline" : "review";
+    f[out]++;
+    if (k){ f.calls++; if (k === "visit") f.visits++; else if (d !== "review" && (k === "approve") !== (d === "approve")) f.overrides++; }
+    if (out === "approve"){ if (rank) f.bands[band(rank, n).t]++; else f.unbanded++; }
+  };
+  P.plots.forEach(p => { p.route === "auto" ? f.screened++ : f.held++;
+    place(officerCall(p.plot), decisionFor(p), p.route === "auto" ? p.risk_rank : null, true); });
   apps.forEach(a => {
-    if (a.block && a.block.p_distress != null) f.screened++; else f.held++;
+    const scored = a.block && a.block.p_distress != null;
+    scored ? f.screened++ : f.held++;
     if (!officerCall(a.id)) f.newWaiting++;
-    place(officerCall(a.id), false);   /* a new applicant is never approved by the score alone */
+    const dec = a.block ? naDecision({block: {score: {p_distress: a.block.p_distress, route_reasons: a.block.route_reasons}},
+                                      phone_data: a.phone_answers ? {answers: a.phone_answers} : null}) : null;
+    place(officerCall(a.id), dec ? dec.d : "review", dec && dec.rank ? dec.rank : null, false);   /* never approved by the score alone */
   });
   return f;
 }
 const rmShort = v => v >= 1e6 ? `RM${(v / 1e6).toFixed(2)}m` : `RM${Math.round(v / 1e3)}k`;
-const FUNNEL_TIP = {approve: "Approved by the score with no officer override, or by an officer",
-  review: "Still waiting for an officer: score declines not yet confirmed, held-back cases, field visits and new applicants",
+const pctOf = (a, b) => b ? Math.round(a / b * 100) : 0;
+
+/* The pipeline (sampler option C, 23 Nov): stages left to right, the outcomes stacked at the end, the one waiting for
+ * an officer outlined; under it, what officers have done. */
+const PIPE_TIP = {approve: "Approved by the score with no officer override, or by an officer",
+  review: "Waiting for an officer: score declines to confirm, held-back cases, field visits and new applicants",
   decline: "Declines an officer confirmed; the score's own declines are not final until then"};
-function funnelTile(f){
-  const parts = [["approve", f.approve, "approved"], ["review", f.review, "in review"], ["decline", f.decline, "rejected"]];
-  const bar = parts.filter(([, v]) => v).map(([k, v, t]) =>
-    `<i class="fn-seg ${kindCls(k)}" style="flex-grow:${v}" title="${v.toLocaleString()} ${t}"></i>`).join("");
-  return `<div class="w wide funnel"><span class="k">Applications</span>
-    <div class="fn-steps"><span><b>${f.received.toLocaleString()}</b> received</span><span class="fn-arr" aria-hidden="true">›</span>
-      <span title="${f.held} held back: the score could not read them, so they went straight to an officer"><b>${f.screened.toLocaleString()}</b> pre-screened by the score</span></div>
-    <div class="fn-bar" role="img" aria-label="${parts.map(([, v, t]) => `${v} ${t}`).join(", ")}">${bar}</div>
-    ${chips(parts.map(([k, v, t]) => [k, `<span title="${esc(FUNNEL_TIP[k])}">${v.toLocaleString()} ${t}</span>`]))}</div>`;
+function pipelineTile(f){
+  const out = (k, label, v, need) => `<div class="pl-out${need ? " need" : ""}" title="${esc(PIPE_TIP[k])}">${kindDot(k)}${label}<b>${v.toLocaleString()}</b></div>`;
+  return `<div class="w wide pipeline"><span class="k">Applications</span>
+    <div class="pl">
+      <div class="pl-st" title="The farmers on the book plus new applicants"><b>${f.received.toLocaleString()}</b><span>received</span></div><span class="pl-arr" aria-hidden="true">›</span>
+      <div class="pl-st" title="${f.held} held back: the score could not read them, so they went straight to an officer"><b>${f.screened.toLocaleString()}</b><span>pre-screened</span></div><span class="pl-arr" aria-hidden="true">›</span>
+      <div class="pl-outs">${out("review", "Needs an officer", f.review, true)}${out("approve", "Approved", f.approve)}${out("decline", "Rejected", f.decline)}</div>
+    </div>
+    <span class="lfoot">${f.calls} officer decision${f.calls === 1 ? "" : "s"} · <span title="Officer decisions that went the other way from the score">${f.overrides} against the score</span> · ${f.visits} field visit${f.visits === 1 ? "" : "s"} pending</span></div>`;
+}
+/* Loans disbursed: the amount, the count, the approval rate and where the approvals sit by risk band. */
+function loansTile(f, principal){
+  const B = [["Low", "var(--r1)"], ["Moderate", "var(--r3)"], ["Elevated", "var(--r5)"]];
+  const bar = B.filter(([t]) => f.bands[t]).map(([t, c]) => `<i style="flex-grow:${f.bands[t]};background:${c}" title="${f.bands[t]} ${t}"></i>`).join("");
+  return `<div class="w loans"><span class="k" title="An approved loan is taken as paid out at planting, at the illustrative loan size: the prototype has no disbursement records">Loans disbursed</span>
+    <b>${rmShort(f.approve * principal)} <small>${f.approve.toLocaleString()} loans</small></b>
+    <span class="sub ln-line">${pctOf(f.approve, f.received)}% approved · average RM${principal.toLocaleString()}</span>
+    <div class="ln-bands"><div class="ln-bar" role="img" aria-label="${B.map(([t]) => `${f.bands[t]} ${t}`).join(", ")}">${bar}</div>
+      <span class="lfoot">${B.map(([t]) => `${f.bands[t]} ${t}`).join(" · ")}</span></div></div>`;
+}
+/* Risk on the book: the bad seasons to expect among the approved loans (each band's rate in testing) and what they
+ * would cost on the illustrative terms; the decline policy that produced the book. */
+function riskTile(f, P){
+  const T = (P.holdout_policy || {}).terms || {}, principal = T.principal_rm ?? 3000, lgd = T.loss_in_bad_season ?? 0.4;
+  const rated = ["Low", "Moderate", "Elevated"].filter(t => bandRate(t) != null);
+  const expBad = rated.reduce((s, t) => s + f.bands[t] * bandRate(t) / 100, 0), banded = rated.reduce((s, t) => s + f.bands[t], 0);
+  if (!rated.length) return tile("Decline", esc(policyName()), null, `${nDeclined()} of ${P.n_scored} farmers`);
+  return `<div class="w risk"><span class="k" title="From each band's bad-season rate in testing, applied to the approved loans; the loss uses the illustrative terms (${Math.round(lgd * 100)}% of the loan lost in a bad season)">Risk on the book</span>
+    <b>≈ ${Math.round(expBad)} <small>bad seasons expected</small></b>
+    <span class="sub ln-line">${(expBad / (banded || 1) * 100).toFixed(1)}% of loans · ≈ ${rmShort(expBad * principal * lgd)} loss</span>
+    <span class="lfoot">${esc(policyName())} policy: ${nDeclined()} of ${P.n_scored} declined</span></div>`;
 }
 
 function landingUnderwriter(){
-  const P = state.portfolio, q = todoQueue(), done = reviewed(), left = q.filter(p => !done.has(p.plot)), nd = nDeclined();
+  const P = state.portfolio, q = todoQueue(), done = reviewed(), left = q.filter(p => !done.has(p.plot));
   const g = {}; left.forEach(p => { const k = todoGroup(p); g[k] = (g[k] || 0) + 1; });
   const F = applicationFunnel(), waiting = left.length + F.newWaiting;
   const principal = ((P.holdout_policy || {}).terms || {}).principal_rm ?? 3000;
@@ -67,11 +104,7 @@ function landingUnderwriter(){
       <span class="sub">of ${F.received} applications</span>
       ${chips([["new", `${F.newWaiting} new applicant${F.newWaiting === 1 ? "" : "s"}`], ["review", `${g.held || 0} held back`], ["record", `${g.record || 0} record incomplete`], ["decline", `${g.declined || 0} declined`]].filter(([, t]) => !t.startsWith("0 ")))}
       <div class="land-acts">${startBtn(left, q)}${window.CANOPY_STATIC ? "" : `<a class="btn pill-btn" href="#/new">+ New applicant</a><a class="btn pill-btn outline-btn" href="#/plot">${PEN_SVG}Check a new plot</a>`}</div>`,
-    tiles: tile(`<span title="An approved loan is taken as paid out at planting, at the illustrative loan size: the prototype has no disbursement records">Loans disbursed</span>`,
-               `${rmShort(F.approve * principal)} <small>${F.approve.toLocaleString()} loans</small>`, null,
-               `Average loan RM${principal.toLocaleString()}`)   /* every loan is the placeholder size until real amounts exist */
-      + tile("Decline", esc(policyName()), null, `${nd} of ${P.n_scored} farmers`)
-      + funnelTile(F),
+    tiles: loansTile(F, principal) + riskTile(F, P) + pipelineTile(F),
   };
 }
 

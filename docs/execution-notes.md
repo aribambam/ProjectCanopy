@@ -4332,3 +4332,11 @@ Code only; no data or model change.
   ones go straight to an officer) > approved (by the score with no override, or by an officer) / in review (still
   waiting, field visits included) / rejected (declines an officer confirmed). "Farmers to review" now counts new
   applicants awaiting a decision. Back-tests and the hold-out AUC stay on the Policy admin's page.
+- (later) Underwriter landing, after the funnel sampler (Arielle picked the pipeline): three tiles beside "farmers to
+  review". Loans disbursed: amount, count, approval rate (approved / received), average loan, and a thin bar of the
+  approved loans by risk band (Low / Moderate / Elevated by rank, as everywhere). Risk on the book (replaces Decline):
+  expected bad seasons among the approved loans (each band's bad-season rate in testing x its approved count), their
+  share, the expected loss on the illustrative terms (x RM3,000 x 40%), and the policy line. Applications: the
+  pipeline (received > pre-screened > needs an officer / approved / rejected) with one line under it: officer
+  decisions, how many went against the score, field visits pending. Close calls, approvals with 2+ bad seasons and
+  phone-moved counts were left out (Arielle).

@@ -1060,11 +1060,22 @@ details.draw-how{margin-top:10px}
 .guide h1{margin-bottom:4px}
 .guide h2{font-size:18px; margin:28px 0 6px}
 .guide p{margin:0 0 12px; color:var(--ink)}
-/* the underwriter's application funnel (2026-11-23) */
+/* the underwriter's tiles (2026-11-23): loans, risk on the book, the application pipeline */
 .lgrid .w > b small{font-size:15px; color:var(--soft); font-weight:400; letter-spacing:0; align-self:flex-end; margin-bottom:3px}
-.funnel .fn-steps{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; font-size:14px; color:var(--soft)}
-.funnel .fn-steps b{font-size:24px; font-weight:500; color:var(--ink); letter-spacing:-.02em; margin-right:4px; font-variant-numeric:tabular-nums}
-.funnel .fn-arr{color:var(--faint); font-size:20px}
-.funnel .fn-bar{display:flex; gap:2px; height:12px; margin:2px 0}
-.funnel .fn-seg{display:block; min-width:4px; border-radius:4px; background:var(--k)}
-.funnel .fn-seg.k-held{background:repeating-linear-gradient(135deg, var(--k) 0 3px, transparent 3px 6px); box-shadow:inset 0 0 0 1.5px var(--k)}
+.lgrid .ln-line{font-size:13.5px}
+.lgrid .ln-bands{margin-top:auto; display:flex; flex-direction:column; gap:6px}
+.lgrid .ln-bands .lfoot{margin-top:0}
+.ln-bar{display:flex; gap:2px; height:8px}
+.ln-bar i{display:block; min-width:4px; border-radius:4px}
+.lgrid .k[title]{cursor:help}
+.pipeline .pl{display:grid; grid-template-columns:auto auto auto auto minmax(0, 1fr); gap:10px; align-items:stretch}
+.pipeline .pl-st{display:flex; flex-direction:column; justify-content:center; gap:2px; padding:10px 14px; border-radius:12px; background:var(--sunk); min-width:0; cursor:help}
+.pipeline .pl-st b{font-size:24px; font-weight:500; letter-spacing:-.02em; line-height:1.1; font-variant-numeric:tabular-nums}
+.pipeline .pl-st span{font-size:12.5px; color:var(--soft)}
+.pipeline .pl-arr{align-self:center; color:var(--faint); font-size:20px}
+.pipeline .pl-outs{display:flex; flex-direction:column; gap:6px; min-width:0}
+.pipeline .pl-out{display:flex; align-items:center; padding:6px 10px; border-radius:10px; border:1px solid var(--line); font-size:13.5px; cursor:help}
+.pipeline .pl-out b{font-size:16px; font-weight:600; margin-left:auto; font-variant-numeric:tabular-nums}
+.pipeline .pl-out.need{border-color:var(--faint); background:var(--sunk)}
+.pipeline .lfoot{margin-top:2px}
+@media (max-width:560px){ .pipeline .pl{grid-template-columns:1fr} .pipeline .pl-arr{transform:rotate(90deg); justify-self:start} }
