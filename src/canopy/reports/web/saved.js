@@ -41,12 +41,8 @@ function ownPast(past){
 }
 
 /* Fields outside the block (2026-11-23): each has its own planting record, but the decision reads only the block's
- * radar. A label on the row; hovering it says what that means and how much of the farm is outside. */
-function outsideTip(r){
-  const F = r.farm, share = Math.round(F.outside_ha / F.ha * 100);
-  return `This field lies outside the 250 m block the score reads. Its own planting record is shown here, but the score `
-    + `and the decision do not see it. Outside the block: ${fmt(F.outside_ha, 1)} of ${fmt(F.ha, 1)} ha, ${share}% of the farm.`;
-}
+ * radar. A label on the row, explained on hover. */
+const OUTSIDE_TIP = "This field lies outside the 250 m block and does not count towards the decision.";
 
 async function renderOwnOutline(plot, caseMap){
   const el = document.getElementById("own-outline");
@@ -70,7 +66,7 @@ async function renderOwnOutline(plot, caseMap){
     <div class="tbl-wrap"><table class="own-tbl">
       <thead><tr><th>Field</th><th class="num">Area</th><th>Planted</th><th>Field rank</th><th>Top driver</th><th>Saved</th>${edit ? "<th></th>" : ""}</tr></thead>
       <tbody>${r.fields.map(f => `<tr data-ref="officer:${f.no}">
-        <td>${esc(fieldName(plot, f.no, r.fields.length))}${f.in_block === false ? ` <span class="off-tag out-tag" tabindex="0" title="${esc(outsideTip(r))}">outside block</span>` : ""}</td><td class="num">${fmt(f.area_ha, 2)} ha</td>
+        <td>${esc(fieldName(plot, f.no, r.fields.length))}${f.in_block === false ? ` <span class="off-tag out-tag" tabindex="0" title="${OUTSIDE_TIP}">outside block</span>` : ""}</td><td class="num">${fmt(f.area_ha, 2)} ha</td>
         <td>${f.planting.planted} of ${f.planting.decided}</td><td>${ownScore(f.score)}</td><td>${ownDriver(f.score)}</td>
         <td class="sub" title="${esc(f.source)}${f.in_block ? "" : " · outside the block"}">${esc(f.author)}, ${noteTime(f.saved_at)}</td>
         ${edit ? `<td class="own-row-acts"><a href="#/plot/${enc}/${encodeURIComponent(f.id)}">Adjust</a><button type="button" class="linkish" data-rm="${f.id}" data-no="${esc(fieldName(plot, f.no, r.fields.length))}">Remove</button></td>` : ""}
