@@ -4260,3 +4260,7 @@ Code only; no data or model change.
   rebuilt every series exactly, 10 s. Earth Engine is answering; no quota limit hit.
 - Report material: plot check text updated in docs/dashboard-glossary.md (Sentinel-2 outlines, not Fields of the
   World); report and dashboard briefs updated with the new features and their caveats.
+- (later) A held-back block's fields are shown by number, not by the farmer's name ("Field 0072-2"; Arielle: a plot
+  nobody can lend on under a name keeps a number), as are fields with no farmer and a new applicant's fields when
+  their block is held back. The case itself still shows the farmer. Defaulted borrowers would join these, but no
+  repayment record exists in the prototype.

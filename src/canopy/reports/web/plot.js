@@ -391,7 +391,7 @@ function resultActs(res, b){
   const F = draw.focus, owner = draw.base && outlineOwner(draw.base);
   /* an outline on record as another farmer's: say whose before it is saved to this case */
   const other = owner && owner !== F && person(owner)
-    ? `<p class="note warn-note">On record as ${esc(outlineName(draw.base))} (block ${esc(owner)}). Save it only if ${esc(whoShort(F))} farms it now.</p>`
+    ? `<p class="note warn-note">On record as ${esc(outlineName(draw.base))} (block ${esc(owner)}${heldBack(owner) ? ", held back" : ""}). Save it only if ${esc(whoShort(F))} farms it now.</p>`
     : !isNewId(F) && b.inside && b.plot !== F ? `<p class="note">This outline sits in another block, ${esc(b.plot)}.</p>` : "";
   if (!F) return b.inside ? `<p class="draw-act"><a href="#/field/${encodeURIComponent(b.plot)}">Open ${esc(whoName(b.plot))}’s case →</a></p>` : "";
   const back = `<a href="${caseHref(F)}">Back to ${esc(whoShort(F))}’s ${isNewId(F) ? "application" : "case"}</a>`;

@@ -24,15 +24,25 @@ const person = plot => isNewId(plot) ? (newApps.data[plot] ? newPerson(newApps.d
 const caseHref = id => isNewId(id) ? `#/new/${encodeURIComponent(id)}` : `#/field/${encodeURIComponent(id)}`;
 
 /* A field's name (2026-11-22): its farmer's, with a number only when they have more than one ("Rosli's field 2").
- * A field with no farmer (outside the lender's blocks, or no current holder) keeps a number: "Unclaimed field
- * d00001-3". k: the field's number on the farm, n: how many the farm has. */
+ * A field keeps a number when nobody can lend on it under a name (Arielle, 23 Nov):
+ *   - no farmer: outside the lender's blocks, or no current holder ("Unclaimed field d00001-3");
+ *   - its block is held back, as a new applicant's held-back block is ("Field 0027-3"): no decision is made on it.
+ * A defaulted borrower would join these, but no repayment record exists in this prototype to tell.
+ * k: the field's number on the farm, n: how many the farm has. */
+const fieldNo = (owner, k) => `${String(owner || "").replace(/^mada_/, "").replace(/^new_/, "N")}-${k}`;
+function heldBack(owner){
+  if (isNewId(owner)){ const a = newApps.data[owner]; return !!(a && a.block && a.block.route !== "auto"); }
+  const p = state.portfolio && state.portfolio.plots.find(x => x.plot === owner);
+  return !!(p && p.route !== "auto");
+}
 function fieldName(owner, k, n){
-  if (!person(owner)) return `Unclaimed field ${String(owner || "").replace(/^mada_/, "")}-${k}`;
+  if (!person(owner)) return `Unclaimed field ${fieldNo(owner, k)}`;
+  if (heldBack(owner)) return `Field ${fieldNo(owner, k)}`;
   return `${whoShort(owner)}’s field${n > 1 ? ` ${k}` : ""}`;
 }
 /* The same, short, for a label on a map. */
 function fieldTag(owner, k, n){
-  if (!person(owner)) return `${String(owner || "").replace(/^mada_/, "")}-${k}`;
+  if (!person(owner) || heldBack(owner)) return fieldNo(owner, k);
   return n > 1 ? `${whoShort(owner)} ${k}` : whoShort(owner);
 }
 /* One of the project's outlines (mada_0002__s7): its farmer is its block's, its number the outline's. */
