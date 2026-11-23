@@ -149,7 +149,7 @@ async function askLive(){
 
 /* Evidence chips: go to the evidence (switching step, opening its fold) and highlight it. */
 function askTarget(ref){
-  if (ref === "rank") return document.querySelector(".ranks");
+  if (ref === "rank") return document.querySelector(".ranks") || document.querySelector('[data-ref="rank"]');
   if (ref.startsWith("season:")) return document.querySelector(`.seasons [data-season="${CSS.escape(ref)}"]`) || document.querySelector(`#radar [data-ref="${CSS.escape(ref)}"]`);
   if (ref.startsWith("window:")) return document.getElementById("radar");
   if (ref.startsWith("phone:")) return document.querySelector(`.rsn [data-ref="${CSS.escape(ref)}"]`) || document.querySelector(`.fr-tbl [data-ref="${CSS.escape(ref)}"]`) || document.querySelector(`.ph-case [data-ref="${CSS.escape(ref)}"]`);

@@ -114,6 +114,26 @@ def season_history(labels: pd.DataFrame) -> list:
              "excluded_from_training": r.window_id in EXCLUDED_WINDOWS} for r in lab.itertuples()]
 
 
+def planting_events(events: list) -> list:
+    """The plantings detected on the block, as a case's radar chart draws them; those from 2026 stay sealed (E4)."""
+    from canopy.reports.served import before_seal
+    out = []
+    for e in events:
+        d = str(e.get("transplant_date"))[:10]
+        if before_seal(d):
+            out.append({"transplant_date": d, "length_days": float(e.get("length_days") or 0), "status": e.get("status")})
+    return out
+
+
+def block_events(ts: pd.DataFrame) -> list:
+    """The detected plantings alone (for a block scored before they were kept with the score, 2026-11-23)."""
+    from canopy.labels import training as TR
+    C = _setup()
+    plots = pd.DataFrame({"name": [NAME], "role": ["paddy_candidate"], "note": [""]})
+    _, per_plot, _ = TR.compute_trailing_features(plots, {}, {NAME: ts}, pd.Timestamp(C["cal"]["cutoff"]))
+    return planting_events(per_plot[NAME].get("events", []))
+
+
 def score_block(ts: pd.DataFrame) -> dict:
     """{route, route_reasons, p_distress, drivers[(feature, log-odds)], cutoff} for one block's radar series."""
     from canopy.evaluation import fields as FL
@@ -123,7 +143,7 @@ def score_block(ts: pd.DataFrame) -> dict:
     series = {NAME: ts}
     plots = pd.DataFrame({"name": [NAME], "role": ["paddy_candidate"], "note": [""]})
     with FL._pooled_synchrony() as (events, _):
-        feats, _, max_used = TR.compute_trailing_features(plots, {}, series, cutoff)
+        feats, per_plot, max_used = TR.compute_trailing_features(plots, {}, series, cutoff)
     TR.assert_no_leakage(max_used, cutoff, context="new applicant block features")
     devs = [min(abs(e["transplant_date"].toordinal() - m) for m in C["cal"]["medians"]) for e in events[cutoff][NAME]]
     feats["calendar_synchrony_days"] = float(np.mean(devs)) if devs else 0.0
@@ -133,7 +153,7 @@ def score_block(ts: pd.DataFrame) -> dict:
     plantings = sorted(e["transplant_date"] for e in events[cutoff][NAME])
     out = {"route": route["route"], "route_reasons": route["route_reasons"], "p_distress": None, "drivers": [],
            "cutoff": C["cal"]["cutoff"], "seasons": int(feats["n_canonical_events"].iloc[0]),
-           "history": season_history(labels),
+           "history": season_history(labels), "events": planting_events(per_plot[NAME].get("events", [])),
            "last_planting": plantings[-1].date().isoformat() if plantings else None}
     if out["route"] != ROUTE_AUTO:
         return out

@@ -1045,3 +1045,8 @@ details.draw-how{margin-top:10px}
 .na-scan label.btn{flex-direction:row; white-space:nowrap}
 .na-map{height:280px; cursor:crosshair}
 .draw-map.drawing path.leaflet-interactive:focus{outline:none}
+/* a new applicant's score boxes: one line each, aligned (2026-11-23) */
+.na-sum .answer{justify-content:flex-start; gap:10px}
+.na-sum .answer .a{display:flex; align-items:center; min-height:30px}
+.na-sum .answer .pill{font-size:15px; padding:3px 12px}
+.na-sum .answer .q[title]{cursor:help}

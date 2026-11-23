@@ -195,12 +195,29 @@ def _stale(rec: dict, of: dict = None) -> bool:
     return sorted(f["id"] for f in of["fields"]) != sorted(b.get("fields_at_score", []))
 
 
+def _block_radar(b: dict) -> tuple:
+    """The block's radar readings, as a case's radar chart takes them (the series pulled when it was scored, cached)."""
+    from shapely.geometry import shape
+    from canopy.data.drawn_plot import DRAWN_DIR, outline_key
+    path = DRAWN_DIR / f"{outline_key(shape(b['geometry']))}_{b['score']['cutoff']}.parquet"
+    if not path.exists():
+        return [], None
+    ts = pd.read_parquet(path)
+    return [{"date": d.strftime("%Y-%m-%d"), "vh": round(float(vh), 3), "orbit": f"{op}_{ro}"}
+            for d, vh, op, ro in zip(ts["date"], ts["VH"], ts["orbit_pass"], ts["relative_orbit"])], ts
+
+
 def _full(rec: dict) -> dict:
     A = _A()
     of = A.officer_fields(rec["id"])
     out = dict(rec)
     out.update(fields=of["fields"], past=of["past"], farm=of["farm"], stale=_stale(rec, of))
     b = rec.get("block")
+    if b:
+        out["radar"], ts = _block_radar(b)
+        if "events" not in b["score"] and ts is not None:   # scored before plantings were kept: worked out, not written
+            from canopy.reports.block_scoring import block_events
+            out["block"] = b = {**b, "score": {**b["score"], "events": block_events(ts)}}
     if b and b["score"]["p_distress"] is not None:
         df = A._portfolio_frame()
         p = df.loc[df["route"] == "auto", "p_distress"].astype(float)

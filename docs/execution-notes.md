@@ -4278,3 +4278,11 @@ Code only; no data or model change.
 - (later) Drawing an outline on the plot check: the corners placed so far are joined by a solid line, and a dashed
   line trails the cursor from the last corner and back to the first, so the shape shows before the click; near the
   first corner its dot grows and the cursor changes, and a click there closes the outline.
+- (later) A new applicant's page now has a case's two steps. Step 1 Satellite: land and fields, the block's radar time
+  series with its detected plantings and season chips (as a case's radar chart; plantings from 2026 stay sealed),
+  and the satellite score (what moved it, Score / Score again); Step 2 Mobile analytics: the phone record, the score
+  boxes (Decision, Ranking, Phone; one line each, the detail on hover) and the officer's decision. The block's
+  plantings are kept with the score from now on; for a block scored earlier they are worked out from its cached
+  radar when the page opens (not written back).
+- Checked, not a fault: drawn outlines read "planted 10 of 10" because most Muda paddy is planted every season (70%
+  of a 400-field sample of our outlines; drawn outlines so far range from 0 to 10 of 10).

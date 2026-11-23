@@ -228,6 +228,7 @@ async function renderApplicant(id){
   ownFields[id] = {fields: a.fields, past: a.past, farm: a.farm};
   const open = a.status === "open", edit = open && canAddApplicant();
   const dec = naDecision(a);
+  if (caseStep.name !== id){ caseStep.name = id; caseStep.n = 1; }
   $app.innerHTML = `
     <div class="case-head">
       <div class="intro case-id">${avatar(id)}<div>
@@ -238,19 +239,36 @@ async function renderApplicant(id){
       <div class="case-act">${edit ? `<a class="btn" href="#/new/${encodeURIComponent(id)}/edit">Edit details</a>` : ""}<a class="btn" href="#/" title="Close (Esc)">✕ Close</a></div>
     </div>
     ${open ? "" : `<div class="alert"><b>Withdrawn</b> by ${esc(a.withdrawn_by)}, ${noteTime(a.withdrawn_at)}.</div>`}
+    ${caseStepper()}
+    <div class="step-pane" data-pane="1"${caseStep.n === 1 ? "" : " hidden"}>
     <section class="card step"><span class="n">1</span><div class="body">
       <h2>Land${a.lot ? ` <span class="sub">${esc(a.lot)}</span>` : ""}</h2>
       <div class="minimap" id="amap"></div>
       <p class="note" id="cmap-key" hidden></p>
       <div id="own-outline">${open ? outlineBtn(id) : ""}</div>
     </div></section>
-    <section class="card step"><span class="n">2</span><div class="body" id="na-phone">${phoneCard(a, edit)}</div></section>
-    <section class="card step"><span class="n">3</span><div class="body" id="na-score">${scoreCard(a, dec, edit)}</div></section>
+    ${a.block && (a.radar || []).length ? `<section class="card step"><span class="n">2</span><div class="body">
+      <h2>Radar time series <span class="sub">their block, to ${esc(a.radar[a.radar.length - 1].date)}</span></h2>
+      <div class="chart-wrap" id="radar"></div>
+      ${seasonCard({history: a.block.score.history || []})}
+    </div></section>` : ""}
+    <section class="card step"><span class="n">${a.block && (a.radar || []).length ? 3 : 2}</span><div class="body" id="na-score">${satCard(a, dec, edit)}</div></section>
+    <div class="stepnav"><span class="sub">${dec && dec.d !== "review" ? `Satellite alone: rank ${dec.satRank} of ${state.portfolio.n_scored}${dec.satRank <= nDeclined() ? `, inside the decline zone (riskiest ${nDeclined()})` : ""}.` : dec ? "Held back: not scored." : "Not scored yet."}</span>
+      <button type="button" class="btn primary" data-step="2">Next: Mobile analytics ›</button></div>
+    </div>
+    <div class="step-pane" data-pane="2"${caseStep.n === 2 ? "" : " hidden"}>
+    <section class="card step"><span class="n">1</span><div class="body" id="na-phone">${phoneCard(a, edit)}</div></section>
+    ${dec && !a.stale ? `<section class="card step"><span class="n">2</span><div class="body">${summaryCard(a, dec)}</div></section>` : ""}
     ${dec && !a.stale && open && !monitoring() ? decideSection(...naCaseArgs(a, dec)) : ""}
+    <div class="stepnav"><button type="button" class="btn" data-step="1">‹ Back: Satellite</button></div>
+    </div>
     <details class="card fold nonum"><summary><span class="fold-t"><h2>History</h2><span class="sub">${a.log.length} entr${a.log.length === 1 ? "y" : "ies"}</span></span></summary><div class="body">
       <ul class="na-log">${a.log.slice().reverse().map(e => `<li>${noteTime(e.at)} · ${esc(e.by)} · ${esc(e.what)}</li>`).join("")}</ul>
       ${edit ? `<p><button type="button" class="btn ghost" id="na-withdraw">Withdraw this application</button></p>` : ""}
     </div></details>`;
+  document.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => {
+    setCaseStep(+b.dataset.step); const st = document.querySelector(`.stepper [data-step="${caseStep.n}"]`); if (st) st.focus({preventScroll: true}); }));
+  if (document.getElementById("radar")) drawRadar({plot: id, radar: a.radar, history: a.block.score.history || [], events: a.block.score.events || []});
   const m = newMap("amap", {zoomControl: true});
   if (m){
     const c = a.block || a.pin || a.village;
@@ -269,7 +287,8 @@ async function renderApplicant(id){
   if (key && a.block) key.textContent = "Dashed: the block scored · Green: their fields";
   if (!edit) document.querySelectorAll("#own-outline .own-row-acts, #own-outline .own-acts").forEach(e => e.remove());
   wireApplicant(a, edit);
-  if (document.getElementById("decide")){ wireDecide(id); renderNotes(id); wireSeasons(); }
+  wireSeasons();
+  if (document.getElementById("decide")){ wireDecide(id); renderNotes(id); }
 }
 
 /* Step 2: the phone record. */
@@ -295,48 +314,37 @@ function phoneCard(a, edit){
     ${acts}`;
 }
 
-/* Step 3: the score and the decision. */
-function scoreCard(a, dec, edit){
-  const n = state.portfolio.n_scored;
+/* Step 1, last card: the satellite score, what moved it, and Score / Score again. */
+function satCard(a, dec, edit){
   const btn = label => edit ? `<div class="own-acts"><button type="button" class="btn${a.block && !a.stale ? "" : " primary"}" id="na-go"${a.fields.length ? "" : " disabled"}>${label}</button><span class="error" id="na-serr" role="alert"></span></div>` : "";
-  const how = `<p class="note">Pulls radar for the 250 m block around their largest field (about a minute) and scores it with the same model as the 584. Each field is scored with the field model when it is saved.</p>`;
-  if (!a.block) return `<h2>Score</h2>
-    <p class="note">${a.fields.length ? "Not scored yet." : "Save at least one field first."}${a.phone_data ? "" : " Without a phone record the score is the satellite’s alone."}</p>
-    ${how}${btn(`Score ${esc(whoShort(a.id))}`)}`;
+  if (!a.block) return `<h2>Satellite score</h2>
+    <p class="note">${a.fields.length ? "Not scored yet." : "Save at least one field first."} Scoring pulls radar for the 250 m block around their largest field (about a minute) and scores it with the same model as the 584.</p>
+    ${btn(`Score ${esc(whoShort(a.id))}`)}`;
   const b = a.block, s = b.score;
   const stale = a.stale ? `<div class="alert"><b>Fields changed since scoring.</b> Score again to use them.</div>` : "";
-  const strip = s.history && s.history.length ? `<div id="radar">${seasonCard({history: s.history})}</div>`
-    : b.history && b.history.length ? `<h3 class="draw-h3">Their block’s seasons</h3>${stripHTML(b.history)}` : "";
   const at = `<p class="note">Scored by ${esc(b.scored_by)}, ${noteTime(b.scored_at)}, on radar to ${esc(s.cutoff)}.</p>`;
-  if (dec.d === "review") return `<h2>Score</h2>${stale}
-    <div class="answers two"><div class="answer"><span class="q">Decision</span><span class="a">${decisionPill("review")}</span><span class="d">${esc(heldShort(dec.why))}</span></div>
-      <div class="answer"><span class="q">Their block</span><span class="a">Planted ${b.planting.planted} of ${b.planting.decided} seasons</span><span class="d">Held back, as a block among the 584 would be: an officer inspects it.</span></div></div>
-    ${strip}${at}${btn("Score again")}`;
-  const bd = band(dec.rank, n), push = dec.push;
-  const phoneLine = !a.phone_data ? {a: "No phone record", d: "Satellite score only"}
-    : noPhoneData(a.phone_data.answers) ? {a: "No smartphone", d: "Satellite score only"}
-    : !phoneOn() ? {a: "Not used", d: "Phone data is off in Options"}
-    : {a: phoneTypical(push) ? "About typical" : push > 0 ? "Raises risk" : "Lowers risk", d: `${push > 0 ? "+" : ""}${push.toFixed(2)} on the log-odds`};
-  return `<h2>Score</h2>${stale}
-    <div class="answers">
-      <div class="answer"><span class="q">Decision</span><span class="a">${decisionPill(dec.d)}</span><span class="d">${esc(policyName())}: the riskiest ${nDeclined()} of ${n} declined</span></div>
-      <div class="answer ranks"><span class="q">Would rank</span><span class="a">${dec.rank} of ${n}</span><span class="d">${bd.t} · ${bd.d}. Satellite alone: ${dec.satRank}</span></div>
-      <div class="answer"><span class="q">Phone</span><span class="a">${phoneLine.a}</span><span class="d">${phoneLine.d}</span></div>
-    </div>
+  if (dec.d === "review") return `<h2>Satellite score</h2>${stale}
+    <p>Held back: ${esc(heldShort(dec.why))}. As for a block among the 584, an officer inspects it before any decision.</p>${at}${btn("Score again")}`;
+  return `<h2>Satellite score</h2>${stale}
     <h3 class="draw-h3">What moved the score</h3>
     <ul class="reasons" id="wf">${s.drivers.map(([f, v]) => `<li>${reasonHTML(f, v)}</li>`).join("")}</ul>
-    ${strip}
-    <p class="note">Not added to the 584: this shows where ${esc(whoShort(a.id))} would fall among them. The 584 do not move. Planted ${b.planting.planted} of ${b.planting.decided} seasons on their block.</p>
     ${at}${btn("Score again")}`;
 }
-/* The block's season strip (plot.js strip, with its season ticks). */
-function stripHTML(hist){
-  const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-  const ticks = hist.map(h => `${MON[+h.window_id.slice(5, 7) - 1]}<br>’${h.window_id.slice(2, 4)}`);
-  return strip(hist, "Block") + `<div class="hist"><span class="hist-l">Season</span><div class="hist-row hist-ticks" style="grid-template-columns:repeat(${ticks.length},minmax(0,1fr))">${ticks.map(t => `<span>${t}</span>`).join("")}</div></div>
-    <div class="legend">${Object.values(STATUS).slice(0, 3).map(v => `<span><i style="background:${v.c}"></i>${v.t}</span>`).join("")}</div>`;
+/* Step 2: where the score and the phone record put them. Hover a heading for the detail. */
+function summaryCard(a, dec){
+  const n = state.portfolio.n_scored, push = dec.push, who = whoShort(a.id);
+  const phoneA = !a.phone_data ? "No phone record" : noPhoneData(a.phone_data.answers) ? "No smartphone"
+    : !phoneOn() ? "Not used" : phoneTypical(push) ? "About typical" : push > 0 ? "Raises risk" : "Lowers risk";
+  const phoneTip = !a.phone_data || noPhoneData(a.phone_data.answers) ? "Satellite score only"
+    : !phoneOn() ? "Phone data is off in Options" : `${push > 0 ? "+" : ""}${push.toFixed(2)} on the log-odds`;
+  const held = dec.d === "review";
+  return `<h2>Score</h2>
+    <div class="answers na-sum">
+      <div class="answer"><span class="q" title="${esc(`${policyName()}: the riskiest ${nDeclined()} of ${n} declined`)}">Decision</span><span class="a">${decisionPill(dec.d)}</span></div>
+      <div class="answer" data-ref="rank"><span class="q" title="${esc(held ? "Held back: not ranked" : `Where ${who} would fall among the ${n} scored blocks, which do not move. ${band(dec.rank, n).t} band. Satellite alone: ${dec.satRank}`)}">Ranking</span><span class="a">${held ? "Not ranked" : `${dec.rank} of ${n}`}</span></div>
+      <div class="answer"><span class="q" title="${esc(phoneTip)}">Phone</span><span class="a">${phoneA}</span></div>
+    </div>`;
 }
-
 function wireApplicant(a, edit){
   if (!edit) return;
   const id = a.id, who = () => officerName();
