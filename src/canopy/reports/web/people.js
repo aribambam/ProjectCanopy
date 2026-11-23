@@ -90,7 +90,7 @@ function whoLine(plot){
 }
 function landLine(plot){
   const p = person(plot) || {}, o = officerFarm(plot);
-  return [o ? `${farmText(o.n, o.ha)} <span class="off-tag">officer’s</span>` : p.fields ? farmText(p.fields, p.ha) : "",
+  return [o ? farmText(o.n, o.ha) : p.fields ? farmText(p.fields, p.ha) : "",
           isNewId(plot) ? "" : `block ${esc(plot)}`].filter(Boolean).join(" · ") || "No fields saved yet";
 }
 
