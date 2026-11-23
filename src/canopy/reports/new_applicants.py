@@ -146,8 +146,12 @@ def _details(body: dict) -> dict:
     phone_no = " ".join(str(body.get("phone") or "").split())
     if not PHONE_NO_RE.match(phone_no):
         raise HTTPException(422, "Enter a phone number of 8 to 15 digits, e.g. 012-345 6789 or +60 12-345 6789.")
+    address = " ".join(str(body.get("address") or "").split())
+    if len(address) > 200:
+        raise HTTPException(422, "Keep the address under 200 characters.")
     village, pin = _place(body)
-    return {"name": name, "short": short_name(name), "age": age, "phone": phone_no, "village": village, "pin": pin}
+    return {"name": name, "short": short_name(name), "age": age, "phone": phone_no, "address": address or None,
+            "village": village, "pin": pin}
 
 
 def applicant_ctx(aid: str) -> dict:
@@ -253,14 +257,14 @@ def villages():
 @router.post("/api/ic-scan")
 def ic_scan(body: dict):
     """body: data (a photo of the IC, base64). Read on this Mac and not kept (canopy.reports.ic_scan): returns the
-    name, date of birth, age, the address and its village, and the IC number's last four digits only."""
+    name, date of birth, age, the address (where they live), and the IC number's last four digits only."""
     from canopy.reports.ic_scan import ScanError, scan
     try:
         image = base64.b64decode(str(body.get("data") or ""), validate=True)
     except Exception:
         raise HTTPException(422, "Couldn't read the photo. Try again.")
     try:
-        return scan(image, _villages())
+        return scan(image)
     except ScanError as exc:
         raise HTTPException(422, str(exc))
 
@@ -302,7 +306,7 @@ def edit_applicant(aid: str, body: dict):
     with _LOCK:
         rows = _read()
         rec = _find(rows, aid)
-        changed = [k for k in ("name", "age", "phone", "village", "pin") if rec.get(k) != d[k]]
+        changed = [k for k in ("name", "age", "phone", "address", "village", "pin") if rec.get(k) != d[k]]
         if changed:
             rec.update(d)
             rec["log"].append({"at": _now(), "by": author, "what": "Details changed: " + ", ".join(changed)})

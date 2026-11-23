@@ -1,7 +1,7 @@
 """Scanning an IC to fill in a new applicant's details (canopy.reports.ic_scan), 2026-11-22.
 
-Asserts: (a) the card's text is read into name, age (from the IC number's date of birth) and village (from the
-address), and the IC number is not returned; (b) a tilted, soft or sideways photo still reads; (c) a photo with no IC
+Asserts: (a) the card's text is read into name, age (from the IC number's date of birth) and address, and the IC
+number is not returned; (b) a tilted, soft or sideways photo still reads; (c) a photo with no IC
 number is refused; (d) the endpoint keeps nothing. The cards are made-up specimens drawn here (marked SPECIMEN); no
 real card is used. Reading needs macOS (Apple's Vision framework); the parsing tests run anywhere."""
 
@@ -21,7 +21,6 @@ from canopy.reports import ic_scan as IC
 from canopy.reports import new_applicants as NA
 
 mac = pytest.mark.skipif(platform.system() != "Darwin" or not shutil.which("swiftc"), reason="needs macOS + Swift")
-VILLAGES = pd.read_csv(api.VILLAGES, comment="#").fillna({"state": ""})
 TODAY = date(2026, 11, 22)
 FONT = "/System/Library/Fonts/Supplemental/Arial.ttf"
 BOLD = "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
@@ -63,30 +62,30 @@ def lines(*texts):
 
 def test_card_text_becomes_the_details():
     r = IC.parse_card(lines("KAD PENGENALAN", "MALAYSIA", "790312-02-5671", "ROSLI BIN HAMID", "NO 12 KG PAYA SENA",
-                            "06000 JITRA", "KEDAH", "WARGANEGARA", "LELAKI"), VILLAGES, TODAY)
+                            "06000 JITRA", "KEDAH", "WARGANEGARA", "LELAKI"), TODAY)
     assert r["name"] == "Rosli bin Hamid" and r["born"] == "1979-03-12" and r["age"] == 47
-    assert r["village"]["name"] == "Kampung Paya Sena" and r["address"][-1] == "KEDAH"
+    assert r["address"] == "No 12 Kg Paya Sena, 06000 Jitra, Kedah" and not r["warnings"]
     assert r["ic_last4"] == "5671" and "790312" not in json.dumps(r)
 
 
 def test_a_long_name_on_two_lines_and_a_young_applicant():
     r = IC.parse_card(lines("040101021234", "NUR AISYAH BINTI", "MOHD FIRDAUS", "LOT 5 JALAN BESAR", "06000 JITRA",
-                            "KEDAH"), VILLAGES, TODAY)
-    assert r["name"] == "Nur Aisyah binti Mohd Firdaus" and r["age"] == 22 and r["village"]["name"] == "Jitra"
-    r = IC.parse_card(lines("100101-02-1234", "SITI HAJAR"), VILLAGES, TODAY)
+                            "KEDAH"), TODAY)
+    assert r["name"] == "Nur Aisyah binti Mohd Firdaus" and r["age"] == 22 and r["address"].startswith("Lot 5 Jalan Besar")
+    r = IC.parse_card(lines("100101-02-1234", "SITI HAJAR"), TODAY)
     assert r["age"] == 16 and any("under 18" in w for w in r["warnings"])
 
 
 def test_no_ic_number_is_refused():
     with pytest.raises(IC.ScanError, match="No IC number"):
-        IC.parse_card(lines("KAD PENGENALAN", "ROSLI BIN HAMID"), VILLAGES, TODAY)
+        IC.parse_card(lines("KAD PENGENALAN", "ROSLI BIN HAMID"), TODAY)
 
 
 @mac
 @pytest.mark.parametrize("kw", [{}, {"tilt": 4, "blur": 1.2}, {"turn": 90}, {"turn": 180}])
 def test_a_photo_of_a_card_is_read(kw):
-    r = IC.scan(specimen(**kw), VILLAGES, TODAY)
-    assert r["name"] == "Rosli bin Hamid" and r["age"] == 47 and r["village"]["name"] == "Kampung Paya Sena"
+    r = IC.scan(specimen(**kw), TODAY)
+    assert r["name"] == "Rosli bin Hamid" and r["age"] == 47 and r["address"] == "No 12 Kg Paya Sena, 06000 Jitra, Kedah"
 
 
 @mac

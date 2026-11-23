@@ -1,5 +1,5 @@
 /* New applicants (2026-11-22): a farmer who is not among the 584 (canopy.reports.new_applicants).
- * #/new: the officer enters who they are (name, age, phone number, their village or a GPS pin).
+ * #/new: the officer enters who they are (name, age, phone number, address, and where they farm: a village or a GPS pin).
  * #/new/<id>: their page, in three steps. 1 Land: the officer saves their fields on the plot check (the same tools
  * as a case). 2 Phone record: a filled-in phone sheet, or a simulated one for testing. 3 Score: the 250 m block
  * around their largest field, scored by the same model as the 584, the phone push on top (phone.js, the same
@@ -102,23 +102,23 @@ async function renderNewForm(editId){
       <div class="na-scan">
         <label class="btn" for="na-ic">${CAM_SVG}Scan IC</label>
         <input type="file" id="na-ic" accept="image/*" capture="environment" hidden>
-        <div class="sub" id="na-ic-msg" aria-live="polite">Fills in the name, age and village from a photo of their MyKad. Read on this computer; the photo and IC number are not kept.</div>
+        <div class="sub" id="na-ic-msg" aria-live="polite">Fills in the name, age and address from a photo of their MyKad. Read on this computer; the photo and IC number are not kept.</div>
       </div>
       <label><span>Full name</span><input name="name" maxlength="80" autocomplete="off" required value="${esc(a ? a.name : "")}" placeholder="e.g. Rosli bin Hamid"></label>
       <div class="na-row">
         <label><span>Age</span><input name="age" type="number" min="18" max="100" inputmode="numeric" required value="${a ? a.age : ""}"></label>
         <label><span>Phone number</span><input name="phone" type="tel" autocomplete="off" required value="${esc(a ? a.phone : "")}" placeholder="012-345 6789"></label>
       </div>
+      <label><span>Address</span><input name="address" maxlength="200" autocomplete="off" value="${esc(a && a.address ? a.address : "")}" placeholder="As on the IC"></label>
       <fieldset><legend>Where they farm</legend>
         <div class="na-row">
           <label><span>Village</span><input name="village" list="na-villages" autocomplete="off" value="${esc(vNow)}" placeholder="Start typing"></label>
           <label><span>or GPS pin</span><input name="pin" autocomplete="off" value="${esc(pinNow)}" placeholder="6.1234, 100.3456"></label>
         </div>
         <datalist id="na-villages">${Object.keys(byLabel).map(k => `<option value="${esc(k)}">`).join("")}</datalist>
-        <p class="note">A pin is used if both are given; the village is then the nearest one. ${V.length.toLocaleString()} villages of the Muda plain (GeoNames, CC BY 4.0).</p>
+        <p class="note">Where their fields are, to open the map there. A pin is used if both are given. ${V.length.toLocaleString()} villages of the Muda plain (GeoNames, CC BY 4.0).</p>
       </fieldset>
       <label class="note-name"${officer() ? " hidden" : ""}><span>Officer</span><input name="author" maxlength="60" autocomplete="name" value="${esc(officer())}" placeholder="Your name"></label>
-      <p class="note">Name, age and phone number are kept for the file. They never feed the score and are not sent to the second opinion.</p>
       <div class="own-acts"><button class="btn primary" type="submit">${editId ? "Save details" : "Add applicant"}</button><span class="error" id="na-err" role="alert"></span></div>
     </form></section>`;
   const form = document.getElementById("na-form"), $err = document.getElementById("na-err");
@@ -132,17 +132,14 @@ async function renderNewForm(editId){
     try { r = await postJSON("/api/ic-scan", {data: await photoData(file)}); }
     catch(e){ $m.innerHTML = `<span class="error">${esc(e.message)}</span>`; return; }
     const set = (n, v) => { if (v != null && v !== "") form.querySelector(`[name=${n}]`).value = v; };
-    set("name", r.name); set("age", r.age);
-    if (r.village && labelOf[r.village.id]){ set("village", labelOf[r.village.id]); form.querySelector("[name=pin]").value = ""; }
+    set("name", r.name); set("age", r.age); set("address", r.address);
     fromIC = true;
-    const born = r.born ? new Date(r.born + "T00:00").toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"}) : null;
-    $m.innerHTML = `<b>Read from the IC ending ${esc(r.ic_last4)}.</b> Check each field against the card.
-      ${born ? `Born ${esc(born)}. ` : ""}${r.address.length ? `Address: ${esc(r.address.join(", "))}${r.village ? ` → ${esc(r.village.name)}` : ""}.` : ""}
+    $m.innerHTML = `<b>Read from the IC ending ${esc(r.ic_last4)}.</b>
       ${r.warnings.length ? `<ul class="na-warn">${r.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}`;
   });
   form.addEventListener("submit", async ev => {
     ev.preventDefault();
-    const f = Object.fromEntries(new FormData(form)), body = {name: f.name, age: f.age, phone: f.phone, author: f.author.trim(), from_ic: fromIC};
+    const f = Object.fromEntries(new FormData(form)), body = {name: f.name, age: f.age, phone: f.phone, address: f.address, author: f.author.trim(), from_ic: fromIC};
     if (!body.author){ form.querySelector(".note-name").hidden = false; $err.textContent = "Enter your name."; return; }
     if (f.pin.trim()){
       body.pin = parsePin(f.pin);
@@ -194,7 +191,7 @@ async function renderApplicant(id){
       <div class="intro case-id">${avatar(id)}<div>
         <h1><span class="${namesOn() ? "" : "mono"}">${esc(whoName(id))}</span> ${NEW_TAG} ${dec && !a.stale ? `<span id="case-call">${callPill(officerCall(id), dec.d)}</span>` : ""}</h1>
         ${whoLine(id)}
-        ${namesOn() ? `<p class="case-land">${esc(a.phone)} · added by ${esc(a.created_by)}, ${noteTime(a.created_at)}</p>` : ""}
+        ${namesOn() ? `<p class="case-land">${a.address ? `${esc(a.address)} · ` : ""}${esc(a.phone)} · added by ${esc(a.created_by)}, ${noteTime(a.created_at)}</p>` : ""}
       </div></div>
       <div class="case-act">${edit ? `<a class="btn" href="#/new/${encodeURIComponent(id)}/edit">Edit details</a>` : ""}<a class="btn" href="#/" title="Close (Esc)">✕ Close</a></div>
     </div>

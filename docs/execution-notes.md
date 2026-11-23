@@ -4264,3 +4264,9 @@ Code only; no data or model change.
   nobody can lend on under a name keeps a number), as are fields with no farmer and a new applicant's fields when
   their block is held back. The case itself still shows the farmer. Defaulted borrowers would join these, but no
   repayment record exists in the prototype.
+- (later) Scan IC fills in the name, age and full address (title case, "No 12 Kg Paya Sena, 06000 Jitra, Kedah"),
+  kept on the applicant's file (form, page, Excel when names are shown). It no longer guesses the village from the
+  address (Arielle: a keyword match can pick the wrong one; the IC address is also where they live, not where they
+  farm): where they farm stays the officer's village or GPS pin. Address lines must line up with the name on the left,
+  so text beside them on the card is not read into the address; "Wilayah Persekutuan" is read as a state line. The
+  scan message is now "Read from the IC ending NNNN", with warnings only when something is missing.

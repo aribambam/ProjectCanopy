@@ -1,7 +1,7 @@
 """Faux identity cards for testing "Scan IC" on the New applicant form (UAT), 2026-11-22.
 
 Writes docs/uat/ic-cards/: photos of made-up cards (clean, photographed on a table, sideways, upside down, a long
-name, an under-18, an address off the village list, and a photo with no card) and a printable A4 sheet of the cards
+name, an under-18, an address outside the plain, and a photo with no card) and a printable A4 sheet of the cards
 at real card size (85.6 x 54 mm), to print and photograph with a phone.
 
 These are NOT identity documents and are made so they can't pass for one: no crest, no official title, no chip,
@@ -35,7 +35,7 @@ CARDS = {
                              address=["LOT 88 TAMAN SERI JITRA", "06000 JITRA", "KEDAH"]),
     "03-chinese-name": dict(ic="680405-00-5133", name=["TAN KOK SENG"], address=["NO 3 JALAN BESAR", "06100 KODIANG", "KEDAH"]),
     "04-under-18": dict(ic="100618-00-1238", name=["SITI HAJAR BINTI ISMAIL"], address=["NO 7 KG PAYA SENA", "06000 JITRA", "KEDAH"]),
-    "05-address-off-the-list": dict(ic="720101-00-5011", name=["KAMAL BIN JUSOH"],
+    "05-outside-the-plain": dict(ic="720101-00-5011", name=["KAMAL BIN JUSOH"],
                                     address=["NO 21 JALAN AMPANG", "50450 KUALA LUMPUR", "WILAYAH PERSEKUTUAN"]),
 }
 # photos of the cards: how each is taken
@@ -44,7 +44,7 @@ PHOTOS = {
     "02-two-line-name": [("02-two-line-name.jpg", {"table": True, "tilt": -5})],
     "03-chinese-name": [("03-chinese-name.jpg", {"table": True, "tilt": 3, "skew": 0.06, "glare": True})],
     "04-under-18": [("04-under-18.jpg", {"table": True, "tilt": 2})],
-    "05-address-off-the-list": [("05-address-off-the-list.jpg", {"table": True})],
+    "05-outside-the-plain": [("05-outside-the-plain.jpg", {"table": True})],
 }
 EXTRA = [("06-on-a-table-glare-blur.jpg", "01-clear", {"table": True, "tilt": 7, "skew": 0.08, "glare": True, "blur": 1.4}),
          ("07-sideways.jpg", "01-clear", {"table": True, "turn": 90}),
@@ -161,13 +161,11 @@ if __name__ == "__main__":
         (OUT / fname).write_bytes(data)
     print_sheet(cards)
 
-    from canopy.mobile.people import read_villages
     from canopy.reports.ic_scan import ScanError, scan
-    V = read_villages("config/villages_mada.csv").fillna({"state": ""})
     for fname, data in sorted(files.items()):
         try:
-            r = scan(data, V, date(2026, 11, 22))
-            print(f"{fname}: {r['name']} | age {r['age']} | {r['village']['name'] if r['village'] else '-'} | "
+            r = scan(data, date(2026, 11, 22))
+            print(f"{fname}: {r['name']} | age {r['age']} | {r['address']} | "
                   f"…{r['ic_last4']} | {'; '.join(r['warnings']) or 'no warnings'}")
         except ScanError as exc:
             print(f"{fname}: refused: {exc}")

@@ -8,8 +8,9 @@ From the card's text:
   - the IC number gives the date of birth (YYMMDD), hence the age. The number itself is not stored or returned;
     the page shows only its last four digits, so the officer can check the right card was read;
   - the name is the line(s) under the number, before the address, in title case ("Rosli bin Hamid");
-  - the address gives the village: the longest village name on the GeoNames list (config/villages_mada.csv) found
-    in it, "KG" read as Kampung. The address itself is shown to the officer, not stored.
+  - the address is the lines after the name, to the postcode and state, in title case. It is where they live, not
+    necessarily where they farm, so it is not used to place them on the map (until 23 Nov it was matched to a
+    village; Arielle: a keyword match can pick the wrong one).
 Every field stays editable; the officer checks them against the card. A card the reader can't make sense of says so.
 """
 
@@ -34,7 +35,8 @@ CARD_WORDS = {"KAD PENGENALAN", "MALAYSIA", "MYKAD", "IDENTITY CARD", "WARGANEGA
               "LELAKI", "PEREMPUAN", "BUDDHA", "HINDU", "KRISTIAN", "TIADA MAKLUMAT", "SPECIMEN", "TEST CARD"}
 ADDRESS_START = re.compile(r"^(NO\.?\s|LOT\s|JALAN|JLN|KG\.?\s|KAMPUNG|KAMPONG|KPG|TAMAN|TMN|LORONG|LRG|BATU|MUKIM|POS\s|"
                            r"PEJABAT|BLOK|FELDA|PEKAN|SIMPANG|LADANG)", re.I)
-STATES = {"KEDAH", "PERLIS", "PULAU PINANG", "PENANG", "PERAK", "SELANGOR", "KELANTAN", "TERENGGANU", "PAHANG", "JOHOR",
+COLUMN_TOLERANCE = 0.1     # share of the image width a name or address line may sit off the name's left edge
+STATES = {"WILAYAH PERSEKUTUAN", "W.P. KUALA LUMPUR", "WP KUALA LUMPUR", "W.P. PUTRAJAYA", "W.P. LABUAN", "KEDAH", "PERLIS", "PULAU PINANG", "PENANG", "PERAK", "SELANGOR", "KELANTAN", "TERENGGANU", "PAHANG", "JOHOR",
           "MELAKA", "NEGERI SEMBILAN", "SABAH", "SARAWAK", "KUALA LUMPUR", "PUTRAJAYA", "LABUAN"}
 LOWER_WORDS = {"bin", "binti", "bt", "bte", "a/l", "a/p", "s/o", "d/o"}
 
@@ -86,33 +88,12 @@ def _birth(m, today: date):
     return born, age
 
 
-def _norm(s: str) -> str:
-    s = " " + re.sub(r"[^a-z0-9 ]", " ", s.lower()) + " "
-    s = re.sub(r" (kg|kpg|kampong) ", " kampung ", s)
-    return re.sub(r"\s+", " ", s)
+def title_address(lines: list) -> str:
+    """"NO 12 KG PAYA SENA", "06000 JITRA", "KEDAH" -> "No 12 Kg Paya Sena, 06000 Jitra, Kedah"."""
+    return ", ".join(" ".join(w if w[:1].isdigit() else w[:1].upper() + w[1:].lower() for w in t.split()) for t in lines)
 
 
-def match_village(address: list, villages) -> dict:
-    """The longest village name on the list found in the address (whole words), "Kampung" optional."""
-    text = _norm(" ".join(address))
-    state = next((s.title() for s in STATES if s.lower() in text), None)
-    best = None
-    for v in villages.itertuples():
-        full = _norm(v.name).strip()
-        core = full[len("kampung "):] if full.startswith("kampung ") else full
-        for key, bonus in ((full, 1), (core, 0)):
-            if len(key) >= 4 and f" {key} " in text:
-                score = (len(key) + bonus, v.state == state)
-                if best is None or score > best[0]:
-                    best = (score, v)
-                break
-    if best is None:
-        return None
-    v = best[1]
-    return {"id": int(v.geonameid), "name": v.name, "state": v.state}
-
-
-def parse_card(lines: list, villages=None, today: date = None) -> dict:
+def parse_card(lines: list, today: date = None) -> dict:
     """The applicant's details from a card's text lines (read_lines). Raises ScanError if no IC number is found."""
     today = today or date.today()
     texts = [x["text"].strip() for x in lines]
@@ -124,34 +105,37 @@ def parse_card(lines: list, villages=None, today: date = None) -> dict:
     warnings = []
     if b is None:
         warnings.append("The IC number's date of birth isn't a real date. Type the age.")
-    rest = [t for t in texts[at + 1:] if t.upper() not in CARD_WORDS and not IC_RE.search(t)]
-    name, address = [], []
-    for t in rest:
+    rest = [x for x in lines[at + 1:] if x["text"].strip().upper() not in CARD_WORDS and not IC_RE.search(x["text"])]
+    name, address, left = [], [], None
+    for i, x in enumerate(rest):
+        t = x["text"].strip()
+        # name and address sit in one column on the left; text beside them (on the right) is not part of them
+        if left is not None and abs(x.get("x", left) - left) > COLUMN_TOLERANCE:
+            continue
         if not address and not name and not re.search(r"[A-Za-z]{2}", t):
             continue
         if not address and len(name) < 2 and not re.search(r"\d", t) and not ADDRESS_START.match(t) \
                 and re.fullmatch(r"[A-Za-z@'/.\- ]+", t):
             name.append(t)
+            left = x.get("x") if left is None else left
             continue
         if not name:
             continue
         address.append(t)
         if POSTCODE_RE.search(t):
-            nxt = rest[rest.index(t) + 1] if rest.index(t) + 1 < len(rest) else ""
+            nxt = next((y["text"].strip() for y in rest[i + 1:] if abs(y.get("x", left) - left) <= COLUMN_TOLERANCE), "")
             if nxt.upper() in STATES:
                 address.append(nxt)
             break
     out = {"name": title_name(" ".join(name)) if name else None,
            "born": b[0].isoformat() if b else None, "age": b[1] if b else None,
-           "ic_last4": m.group(5), "address": address, "village": None, "warnings": warnings}
+           "ic_last4": m.group(5), "address": title_address(address) if address else None, "warnings": warnings}
     if not name:
         warnings.append("Couldn't find the name. Type it.")
     if b and b[1] < MIN_AGE:
         warnings.append(f"By the IC the applicant is {b[1]}, under {MIN_AGE}.")
-    if address and villages is not None:
-        out["village"] = match_village(address, villages)
-    if not out["village"]:
-        warnings.append("Couldn't match the address to a village on the list. Pick it, or paste a GPS pin.")
+    if not address:
+        warnings.append("Couldn't find the address. Type it.")
     return out
 
 
@@ -166,7 +150,7 @@ def _upright(lines: list) -> list:
     return sorted(flipped, key=lambda x: (round(x["y"] / 0.02), x["x"]))
 
 
-def scan(image: bytes, villages=None, today: date = None) -> dict:
+def scan(image: bytes, today: date = None) -> dict:
     """Reads a card photo. The recogniser also reads a sideways card, but then its lines come out of order: the turn
     used is the one where the IC number reads as a long, flat line (width over 3x its height in pixels)."""
     if not image or len(image) > MAX_IMAGE_BYTES:
@@ -178,9 +162,9 @@ def scan(image: bytes, villages=None, today: date = None) -> dict:
         if ic is None:
             continue
         if ic.get("ratio", 99) >= 3:
-            return parse_card(lines, villages, today)
+            return parse_card(lines, today)
         if best is None or ic.get("ratio", 0) > best[0]:
             best = (ic.get("ratio", 0), lines)
     if best is None:
         raise ScanError("No IC number found on the photo. Take it again, flat and in focus, or type the details.")
-    return parse_card(best[1], villages, today)
+    return parse_card(best[1], today)
