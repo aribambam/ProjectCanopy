@@ -80,12 +80,17 @@ function loansTile(f, principal){
     <span class="sub">${f.approve.toLocaleString()} loans · ${pctOf(f.approve, f.received)}% approved</span></div>`;
 }
 /* Risk on the book: the expected loss on the approved loans, and where they sit by band. The working on hover. */
-function riskTile(f, P){
+const BANDS = [["Low", "var(--r1)"], ["Moderate", "var(--r3)"], ["Elevated", "var(--r5)"]];
+/* Expected bad seasons among the approved loans: each band's bad-season rate in testing x its approved count. */
+function riskFigures(f, P){
   const T = (P.holdout_policy || {}).terms || {}, principal = T.principal_rm ?? 3000, lgd = T.loss_in_bad_season ?? 0.4;
-  const B = [["Low", "var(--r1)"], ["Moderate", "var(--r3)"], ["Elevated", "var(--r5)"]];
-  const rated = B.map(([t]) => t).filter(t => bandRate(t) != null);
-  if (!rated.length) return tile("Decline", esc(policyName()), null, `${nDeclined()} of ${P.n_scored} farmers`);
+  const rated = BANDS.map(([t]) => t).filter(t => bandRate(t) != null);
   const expBad = rated.reduce((s, t) => s + f.bands[t] * bandRate(t) / 100, 0), banded = rated.reduce((s, t) => s + f.bands[t], 0);
+  return {rated, expBad, banded, principal, lgd, loss: expBad * principal * lgd};
+}
+function riskTile(f, P){
+  const {rated, expBad, banded, principal, lgd} = riskFigures(f, P), B = BANDS;
+  if (!rated.length) return tile("Decline", esc(policyName()), null, `${nDeclined()} of ${P.n_scored} farmers`);
   const why = `About ${Math.round(expBad)} bad seasons expected among the approved loans (${(expBad / (banded || 1) * 100).toFixed(1)}%), from each band's rate in testing; `
     + `${Math.round(lgd * 100)}% of an RM${principal.toLocaleString()} loan lost in each (illustrative terms). Policy: ${policyName()}, ${nDeclined()} of ${P.n_scored} declined.`;
   const bar = B.filter(([t]) => f.bands[t]).map(([t, c]) => `<i style="flex-grow:${f.bands[t]};background:${c}" title="${f.bands[t]} approved in the ${t} band"></i>`).join("");
@@ -93,6 +98,26 @@ function riskTile(f, P){
     <b>≈ ${rmShort(expBad * principal * lgd)}</b>
     <span class="sub">expected loss</span>
     <div class="ln-bar" role="img" aria-label="Approved loans by band: ${B.map(([t]) => `${f.bands[t]} ${t}`).join(", ")}">${bar}</div></div>`;
+}
+
+/* This season's book (2026-11-23, Arielle: a longer page with room for more numbers), under the tiles, in the Policy
+ * admin's Insights cards: one figure each, tagged by how solid it is. */
+function underwriterBook(f, P){
+  const R = riskFigures(f, P), n = P.n_scored;
+  const hk = (k, why) => `<span title="${esc(why)}" style="cursor:help">${k}</span>`;   /* the explanation on hover */
+  const cards = [
+    insCard(hk("Approval rate", "Approved by the score with no officer override, or by an officer"), `${pctOf(f.approve, f.received)}%`,
+      `${f.approve.toLocaleString()} of ${f.received.toLocaleString()} applications`, "", "", ["real"]),
+    insCard(hk("Average loan", "The placeholder loan size: every loan is the same until real amounts exist"), `RM${R.principal.toLocaleString()}`,
+      `${rmShort(f.approve * R.principal)} across ${f.approve.toLocaleString()} loans`, "", "", ["est"]),
+    R.rated.length ? insCard(hk("Expected bad seasons", `Each band's bad-season rate in testing, applied to its approved loans; ${Math.round(R.lgd * 100)}% of a loan lost in a bad season (illustrative terms)`),
+      `≈ ${Math.round(R.expBad)}`, `${(R.expBad / (R.banded || 1) * 100).toFixed(1)}% of approved loans · ≈ ${rmShort(R.loss)} lost`, "", "", ["est"]) : "",
+    insCard(hk("Approved by band", `Bands by rank among the ${n} scored: Low = safest 70%, Moderate = next 20%, Elevated = riskiest 10%${f.unbanded ? `. ${f.unbanded} approved after being held back ${f.unbanded === 1 ? "has" : "have"} no band` : ""}`),
+      `${pctOf(f.bands.Low, f.approve)}% <small>Low</small>`, "", stackBar(BANDS.map(([t, c]) => [f.bands[t], c, t])), "", ["real"]),
+    insCard(hk("Officer decisions", "Approve, decline or field visit, signed by an officer"), `${f.calls}`, `${f.overrides} against the score`, "", "", ["real"]),
+    insCard("Field visits pending", `${f.visits}`, f.visits ? "asked for, not closed yet" : "none waiting", "", "", ["real"])];
+  return `<div class="insights"><div class="ins-h"><h2>This season's book</h2><span class="sub">Under the ${esc(policyName())} policy</span></div>
+    <div class="ins-wrap">${cards.join("")}</div></div>`;
 }
 
 function landingUnderwriter(){
@@ -107,6 +132,7 @@ function landingUnderwriter(){
       ${chips([["new", `${F.newWaiting} new applicant${F.newWaiting === 1 ? "" : "s"}`], ["review", `${g.held || 0} held back`], ["record", `${g.record || 0} record incomplete`], ["decline", `${g.declined || 0} declined`]].filter(([, t]) => !t.startsWith("0 ")))}
       <div class="land-acts">${startBtn(left, q)}${window.CANOPY_STATIC ? "" : `<a class="btn pill-btn" href="#/new">+ New applicant</a><a class="btn pill-btn outline-btn" href="#/plot">${PEN_SVG}Check a new plot</a>`}</div>`,
     tiles: loansTile(F, principal) + riskTile(F, P) + pipelineTile(F),
+    book: underwriterBook(F, P),
   };
 }
 
@@ -153,6 +179,7 @@ function landingPage(){
       <section class="w lead"><span class="k">${v.label}</span>${v.lead}</section>
       ${v.tiles}
     </div>
+    ${v.book || ""}
     ${role === "admin" ? `<div class="insights" id="insights"><p class="loading">Loading insights…</p></div>` : ""}</div>`;
   if (role === "admin") drawInsights();
   const o = document.getElementById("land-opt");

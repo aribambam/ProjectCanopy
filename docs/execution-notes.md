@@ -4344,3 +4344,7 @@ Code only; no data or model change.
   disbursed "RM1.64m / 546 loans · 93% approved"; Risk on the book "≈ RM21k / expected loss" over the band bar; the
   pipeline without its footer line. The rest (average loan, expected bad seasons, band counts, policy, officer
   decisions and overrides) is on hover; field visits pending and overrides show on the pipeline only when not zero.
+- (later) Underwriter landing is longer (Arielle): under the tiles, "This season's book", six cards in the Insights
+  style, one figure each with its source tag and the working on hover: approval rate, average loan (placeholder),
+  expected bad seasons (with the expected loss), approved by band (stacked bar with counts), officer decisions (and
+  how many went against the score), field visits pending.
