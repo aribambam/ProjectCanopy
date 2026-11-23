@@ -58,10 +58,8 @@ function naStatus(s){
   if (!s.block) return s.phone_source ? "Ready to score" : "Needs phone record";
   if (s.stale) return "Fields changed: score again";
   if (s.block.p_distress == null) return "Held back";
-  const d = naDecision({block: {score: {p_distress: s.block.p_distress, route_reasons: s.block.route_reasons}},
-                        phone_data: s.phone_answers ? {answers: s.phone_answers} : null});
   const call = officerCall(s.id);
-  return call ? CALL_DONE[call] : `${d.d === "decline" ? "Decline" : "Approve"} · rank ${d.rank}`;
+  return call ? CALL_DONE[call] : "Awaiting decision";
 }
 
 /* ---------- #/new: who they are ---------- */
@@ -232,7 +230,7 @@ async function renderApplicant(id){
   $app.innerHTML = `
     <div class="case-head">
       <div class="intro case-id">${avatar(id)}<div>
-        <h1><span class="${namesOn() ? "" : "mono"}">${esc(whoName(id))}</span> ${NEW_TAG} ${dec && !a.stale ? `<span id="case-call">${callPill(officerCall(id), dec.d)}</span>` : ""}</h1>
+        <h1><span class="${namesOn() ? "" : "mono"}">${esc(whoName(id))}</span> ${NEW_TAG} ${dec && !a.stale ? `<span id="case-call">${callPill(officerCall(id), dec.d, id)}</span>` : ""}</h1>
         ${whoLine(id)}
         ${namesOn() ? `<p class="case-land">${a.address ? `${esc(a.address)} · ` : ""}${esc(a.phone)} · added by ${esc(a.created_by)}, ${noteTime(a.created_at)}</p>` : ""}
       </div></div>

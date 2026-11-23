@@ -454,7 +454,7 @@ async function renderCase(name){
   $app.innerHTML = `
     <div class="case-head">
       <div class="intro case-id">${avatar(name)}<div>
-        <h1>${person(name) ? `<span class="${namesOn() ? "" : "mono"}">${esc(whoName(name))}</span>` : `Block <span class="mono">${esc(c.plot)}</span>`} ${mon ? actionPill(actionFor(pp)) : `<span id="case-call">${callPill(officerCall(name), d)}</span>`}</h1>
+        <h1>${person(name) ? `<span class="${namesOn() ? "" : "mono"}">${esc(whoName(name))}</span>` : `Block <span class="mono">${esc(c.plot)}</span>`} ${mon ? actionPill(actionFor(pp)) : `<span id="case-call">${callPill(officerCall(name), d, name)}</span>`}</h1>
         ${whoLine(name)}
       </div></div>
       <div class="case-act"><a class="btn" href="#/" title="Close (Esc)">✕ Close</a></div>

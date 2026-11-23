@@ -1051,3 +1051,5 @@ details.draw-how{margin-top:10px}
 .na-sum .answer .pill{font-size:15px; padding:3px 12px}
 .na-sum .answer .q[title]{cursor:help}
 .out-tag{border-color:var(--watch); color:var(--ink); cursor:help}
+.sh-auto{display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:6px 0 14px}
+.sh-auto .btn{margin-left:auto}

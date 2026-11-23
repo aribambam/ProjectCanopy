@@ -153,10 +153,10 @@ def test_withdrawn_applicants_leave_the_list_and_new_ones_stay_out_of_the_book(s
     assert not any(str(c.value).startswith(("new_", "NEW-")) for name in ("Blocks", "Seasons")
                    for row in wb[name].iter_rows() for c in row if c.value)
     na = list(wb["New applicants"].iter_rows(values_only=True))
-    assert na[1][0] == "NEW-0001" and na[1][1] == "Rosli bin Hamid" and na[1][na[0].index("Decision")] == "Not scored yet"
+    assert na[1][0] == "NEW-0001" and na[1][1] == "Rosli bin Hamid" and na[1][na[0].index("Score's decision")] == "Not scored yet"
     client.post(f"/api/applicants/{aid}/score", json={"author": "Aina"})
     na = list(load_workbook(io.BytesIO(client.get("/api/book.xlsx").content))["New applicants"].iter_rows(values_only=True))
-    assert na[1][na[0].index("Decision")] in ("Approve", "Decline") and na[1][na[0].index("Would rank")] >= 1
+    assert na[1][na[0].index("Score's decision")] in ("Approve", "Decline") and na[1][na[0].index("Ranking")] >= 1
     assert client.delete(f"/api/applicants/{aid}", params={"author": "Aina"}).status_code == 200
     assert client.get("/api/applicants").json() == {"applicants": [], "withdrawn": 1}
     assert client.post(f"/api/plots/{aid}/outlines", json={"geometry": geom, "author": "Aina"}).status_code == 409

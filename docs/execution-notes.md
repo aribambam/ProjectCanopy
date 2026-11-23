@@ -4308,3 +4308,10 @@ Code only; no data or model change.
 - (later) The applicant page's Satellite score card leads with the satellite rank among the 574 scored blocks and its
   band (raw scores stay off the page, as everywhere: they are uncalibrated); the "Satellite alone" line under Step 1
   is gone.
+- (later) Straight-through approvals: a block the score approves needs no officer (it was already outside the to-do
+  list), so its decision sheet is one line, "Approved by score · No officer decision needed · Override"; Override opens
+  the full choice and the second opinion; case notes stay. Declined and held-back cases keep the full sheet. A new
+  applicant is never approved by the score alone: the header reads "Awaiting officer decision" and the list "Awaiting
+  decision" until an officer decides (their fields may be hand-drawn, which the field model was not tested on, and
+  their phone record is uploaded or simulated). The Excel's New applicants sheet calls the column "Score's decision"
+  and "Would rank" is now "Ranking", as on the page. Officer decisions are still kept in the browser only.

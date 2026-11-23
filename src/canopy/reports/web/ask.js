@@ -233,8 +233,15 @@ function decideRows(name){
 }
 /* The case header shows the officer's own decision. Without one: blocks the score approves go through without an officer
  * (they are not in the to-do list), so "Approved by score"; declined and held-back blocks wait, so "No decision". */
-const callPill = (k, d) => k ? `<span class="pill ${k === "visit" ? "visit" : k}">${CALL_DONE[k]}</span>`
+const callPill = (k, d, name) => k ? `<span class="pill ${k === "visit" ? "visit" : k}">${CALL_DONE[k]}</span>`
+  : isNewId(name) ? `<span class="pill none">Awaiting officer decision</span>`   /* a new applicant always needs an officer */
   : d === "approve" ? `<span class="pill approve">Approved by score</span>` : `<span class="pill none">No decision</span>`;
+/* Straight through (2026-11-23): one of the 584 the score approves needs no officer, so its sheet is one line with
+ * Override; overriding opens the full choice and the second opinion. Declined and held-back cases, and every new
+ * applicant (entered by an officer, on hand-drawn fields and an uploaded or simulated phone record), get the full
+ * sheet. Kept open for the visit once overridden. */
+const overrideOpen = new Set();
+const straightThrough = (name, d) => d === "approve" && !isNewId(name) && !officerCall(name) && !overrideOpen.has(name);
 function decideSection(c, p, d, app, parts, scored){
   askState.ctx = [c, p, d, app, parts, scored];
   /* Policy admin (2026-11-20): segregation of duties. Whoever sets the rules sees every decision but signs none. */
@@ -246,6 +253,12 @@ function decideSection(c, p, d, app, parts, scored){
         <span class="sub sh-why">Read only: decisions are signed by an underwriter.</span></div>
       <div class="sh-notes"><h3>Case notes</h3><div id="notes"><p class="loading">Loading notes…</p></div></div></section>`;
   }
+  if (straightThrough(c.plot, d)) return `<section class="card sheet" id="decide" aria-label="Officer decision">
+    <h2>Officer decision</h2>
+    <div class="sh-auto"><span class="pill approve">Approved by score</span><span class="sub">No officer decision needed.</span>
+      <button type="button" class="btn ghost" id="decide-override">Override</button></div>
+    <div class="sh-notes"><h3>Case notes</h3><div id="notes"><p class="loading">Loading notes…</p></div></div>
+  </section>`;
   return `<section class="card sheet" id="decide" aria-label="Officer decision">
     <h2>Officer decision</h2>
     <div class="sh-rows" id="decide-rows" role="radiogroup" aria-label="Your decision">${decideRows(c.plot)}</div>
@@ -254,6 +267,13 @@ function decideSection(c, p, d, app, parts, scored){
   </section>`;
 }
 function wireDecide(name){
+  const ov = document.getElementById("decide-override");
+  if (ov) ov.addEventListener("click", () => {
+    overrideOpen.add(name);
+    document.getElementById("decide").outerHTML = decideSection(...askState.ctx);
+    wireDecide(name); renderNotes(name);
+    const r = document.getElementById("decide-rows"); if (r) r.scrollIntoView({behavior: "smooth", block: "nearest"});
+  });
   const rows = document.getElementById("decide-rows");
   if (!rows) return;
   rows.addEventListener("click", e => {
@@ -262,7 +282,7 @@ function wireDecide(name){
     setOfficerCall(name, officerCall(name) === b.dataset.call ? null : b.dataset.call);
     rows.innerHTML = decideRows(name);
     wbQueue();   /* the list shows the call (a new applicant) or marks the case reviewed */
-    const hp = document.getElementById("case-call"); if (hp) hp.innerHTML = callPill(officerCall(name), askState.ctx[2]);
+    const hp = document.getElementById("case-call"); if (hp) hp.innerHTML = callPill(officerCall(name), askState.ctx[2], name);
     const slot = document.getElementById("ask-slot"), call = officerCall(name);
     slot.innerHTML = askSection(...askState.ctx, call);
     wireAsk();

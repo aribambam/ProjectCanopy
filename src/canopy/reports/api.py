@@ -1119,7 +1119,7 @@ def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1, name
                        f["saved_at"][:16].replace("T", " ")])
     na = wb.create_sheet("New applicants")
     na_head = ["Applicant ID"] + (["Name", "Age", "Phone number", "Address"] if names else []) + [
-        "Village", "Land title", "Fields", "Area (ha)", "Phone record", "Would rank", "Of", "Band", "Decision", "Note", "Added by", "Added"]
+        "Village", "Land title", "Fields", "Area (ha)", "Phone record", "Ranking", "Of", "Band", "Score's decision", "Note", "Added by", "Added"]
     na.append(na_head)
     for nr in new_rows:
         r, F = nr["rec"], nr["farm"] or {}
@@ -1162,8 +1162,9 @@ def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1, name
         ["Officer's", "Officer's fields, Officer's area (ha) and the Officer's fields sheet: fields loan officers saved to the "
          "case; planting record and field rank from each field's own radar; not used in Rank, Band or Decision"],
         ["New applicants", "farmers not among the scored blocks, added by an officer: their own block (250 m around "
-         "their largest field) scored by the same model; Would rank = where they would fall among the scored blocks under "
-         "the policy above (the blocks' ranks do not move); phone record uploaded by the officer or simulated for testing"],
+         "their largest field) scored by the same model; Ranking = where they would fall among the scored blocks under "
+         "the policy above (the blocks' ranks do not move); phone record uploaded by the officer or simulated for testing; "
+         "Score's decision is the score's alone: an officer decides every new applicant"],
         ["Experimental", "This season: the mid-season score at day " + str(days)
          + ("" if mon.get("live") else ", an archived example")],
         [],
