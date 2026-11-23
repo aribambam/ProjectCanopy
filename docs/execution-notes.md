@@ -4286,3 +4286,13 @@ Code only; no data or model change.
   radar when the page opens (not written back).
 - Checked, not a fault: drawn outlines read "planted 10 of 10" because most Muda paddy is planted every season (70%
   of a 400-field sample of our outlines; drawn outlines so far range from 0 to 10 of 10).
+- (later) "Find fields here" on the plot check (canopy.reports.find_fields, /api/find-fields): the outline method of
+  notebooks/s2_outlines.py (same features, split setting k, paddy rule, 0.2 ha minimum) run on the 2 km tile under the
+  map's centre, returning the paddy fields within 400 m, dashed blue; fields that repeat a stored outline (overlap
+  >= 0.7 of their union) are left out, as the stored one is already shown. Only tiles on disk (329 of the 580 in the
+  grid, around every block); elsewhere it says so. About 2 s the first time on a tile, then cached. E4 seal: only
+  images before 20 Mar 2026 are opened (tests/test_find_fields.py checks that no later file is read; the tiles hold
+  dates to Oct 2026 from the E4 pull). So a found field can differ from the stored one in the same place (the closest
+  found field overlaps stored mada_0002__s7 by 63% of their union). Same weakness as the stored outlines: strips
+  farmed on one calendar can merge into one field; never checked against surveyed boundaries; the officer checks and
+  adjusts each.

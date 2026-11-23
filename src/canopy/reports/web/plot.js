@@ -6,6 +6,9 @@
  * is never presented as the plot's score. Uses helpers from app.js. */
 
 const OUTLINE_SRC = "Field outline (Sentinel-2)";
+const FOUND_SRC = "Found automatically (Sentinel-2)";
+const FOUND_STYLE = {color: "#8EC5FF", weight: 2, dashArray: "5 4", opacity: 1, fillOpacity: .06};
+const DRAW_HINT = "Draw outline, or centre the map on their fields and Find fields here.";
 const STATUS = {
   planted:     {t: "Planted",          c: "var(--good)"},
   not_planted: {t: "Not planted",      c: "var(--bad)"},
@@ -43,8 +46,9 @@ async function renderCheckPlot(focus){
         <button class="btn" id="d-adjust" disabled>Adjust corners</button>
         <button class="btn" id="d-finish" disabled>Finish</button>
         <button class="btn ghost" id="d-clear" disabled>Clear</button>
+        <button class="btn" id="d-find" title="Finds the paddy fields within 400 m of the map's centre, from the satellite images">Find fields here</button>
       </div>
-      <p class="note" id="d-hint">Draw outline, click each corner, then Finish.</p>
+      <p class="note" id="d-hint">${DRAW_HINT}</p>
       <div id="dmap" class="map draw-map"></div>
     </div>
     <div class="card" id="d-result" aria-live="polite"></div>
@@ -54,6 +58,7 @@ async function renderCheckPlot(focus){
   document.getElementById("d-adjust").addEventListener("click", startAdjust);
   document.getElementById("d-finish").addEventListener("click", () => draw && draw.mode === "adjusting" ? finishAdjust() : finishDrawing());
   document.getElementById("d-clear").addEventListener("click", clearDrawing);
+  document.getElementById("d-find").addEventListener("click", findHere);
 }
 
 /* The result card stays hidden until a plot is checked; the map takes the full width meanwhile. */
@@ -71,7 +76,7 @@ function setupDrawMap(focus){
   if (!m) return;
   draw = {map: m, mode: "idle", pts: [], line: null, poly: null, fieldLayer: L.layerGroup().addTo(m),
           boxLayer: L.layerGroup().addTo(m), picked: null, focus: focus || null,
-          savedLayer: L.layerGroup().addTo(m), savedFields: [], target: {kind: "new"}, base: null, source: "", unchanged: false};
+          savedLayer: L.layerGroup().addTo(m), foundLayer: L.layerGroup().addTo(m), savedFields: [], target: {kind: "new"}, base: null, source: "", unchanged: false};
   const P = state.portfolio;
   const pts = P.plots.filter(p => p.lat != null);
   pts.forEach(p => {
@@ -188,12 +193,40 @@ async function loadFields(){
   if (draw.nOwn == null){ draw.nOwn = n; updateNote(); }
 }
 
+/* ---------- finding fields (2026-11-23) ----------
+ * The outline method run on the satellite images around the map's centre (canopy.reports.find_fields): the paddy
+ * fields within 400 m, dashed blue, for where no outline was kept. Fields that repeat an outline already shown are
+ * left out. Each is checked like any outline and can be adjusted before it is saved. */
+async function findHere(){
+  if (!draw) return;
+  const btn = document.getElementById("d-find"), $h = document.getElementById("d-hint"), m = draw.map;
+  if (m.getZoom() < 15){ $h.textContent = "Zoom in on their fields first, then Find fields here."; return; }
+  const c = m.getCenter();
+  btn.disabled = true; btn.textContent = "Finding fields…";
+  let r;
+  try { r = await getJSON(`/api/find-fields?lat=${c.lat.toFixed(6)}&lon=${c.lng.toFixed(6)}`); }
+  catch(e){ $h.textContent = `Couldn't find fields: ${e.message}`; btn.textContent = "Find fields here"; setTools(); return; }
+  btn.textContent = "Find fields here"; setTools();
+  if (!draw || draw.map !== m) return;
+  draw.foundLayer.clearLayers();
+  if (!r.tile){ $h.textContent = "No satellite images on file for this spot. Draw the field instead."; return; }
+  r.features.forEach(f => L.geoJSON(f, {style: FOUND_STYLE})
+    .bindTooltip(`Found automatically · ${f.properties.area_ha.toFixed(2)} ha<br>Click to check it`, {sticky: true})
+    .on("click", ev => { if (draw.mode !== "idle") return; L.DomEvent.stopPropagation(ev); useOutline(f.geometry, FOUND_SRC); })
+    .addTo(draw.foundLayer));
+  draw.savedLayer.eachLayer(l => l.bringToFront());
+  const n = r.features.length, rep = r.repeats_stored;
+  $h.textContent = (n ? `Found ${n} more field${n === 1 ? "" : "s"} within ${r.radius_m} m (dashed blue). Click one to check it; adjust its corners if it is off.`
+    : `No more paddy fields found within ${r.radius_m} m.`) + (rep ? ` ${rep} other${rep === 1 ? " is an outline" : "s are outlines"} already shown.` : "");
+}
+
 /* ---------- drawing ---------- */
 function setTools(){
   const n = draw ? draw.pts.length : 0;
   document.getElementById("d-finish").disabled = !(draw && (draw.mode === "drawing" && n >= 3 || draw.mode === "adjusting"));
   document.getElementById("d-clear").disabled = !(draw && (n || draw.poly || draw.mode === "adjusting"));
   document.getElementById("d-adjust").disabled = !(draw && draw.mode === "idle" && draw.picked);
+  document.getElementById("d-find").disabled = !(draw && draw.mode === "idle");
   document.getElementById("d-draw").setAttribute("aria-pressed", draw && draw.mode === "drawing" ? "true" : "false");
 }
 function startDrawing(){
@@ -277,7 +310,7 @@ function drawAdjust(){
 function endAdjust(){
   if (draw.adjLayer){ draw.adjLayer.remove(); draw.adjLayer = null; }
   draw.mode = "idle";
-  document.getElementById("d-hint").textContent = "Draw outline, click each corner, then Finish.";
+  document.getElementById("d-hint").textContent = DRAW_HINT;
 }
 function finishAdjust(){
   const ring = draw.adj.map(p => [p.lng, p.lat]);
@@ -302,7 +335,7 @@ function clearDrawing(){
   if (draw.adjLayer){ draw.adjLayer.remove(); draw.adjLayer = null; }
   draw.picked = null;
   draw.target = {kind: "new"}; draw.base = null; draw.unchanged = false;
-  document.getElementById("d-hint").textContent = 'Draw outline, click each corner, then Finish.';
+  document.getElementById("d-hint").textContent = DRAW_HINT;
   setResult("");
   setTools();
 }

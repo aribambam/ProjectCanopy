@@ -573,6 +573,31 @@ def pick_outlines(w: float, s: float, e: float, n: float):
         for i in sorted(idx)]}
 
 
+SAME_FIELD_IOU = 0.7    # a found field this similar to a stored outline is that outline: not shown twice
+
+
+@app.get("/api/find-fields")
+def find_fields_api(lat: float, lon: float):
+    """Paddy fields around a point, found by the outline method on imagery already on disk (canopy.reports.find_fields;
+    images before the E4 seal only). Those that repeat a stored outline are left out: it is on the map already."""
+    import shapely
+    from shapely.geometry import shape
+    from canopy.reports.find_fields import RADIUS_M, find_fields
+
+    x0, y0, x1, y1 = _mada_extent()
+    if not (x0 <= lon <= x1 and y0 <= lat <= y1):
+        raise HTTPException(422, "That point is outside the MADA area this prototype covers.")
+    r = find_fields(lat, lon)
+    X, kept = _pick_index(), []
+    for f in r["features"]:
+        g = shape(f["geometry"])
+        same = any(shapely.area(shapely.intersection(g, X["geoms"][i])) / shapely.area(shapely.union(g, X["geoms"][i]))
+                   >= SAME_FIELD_IOU for i in X["tree"].query(g, predicate="intersects"))
+        if not same:
+            kept.append(f)
+    return {**r, "radius_m": RADIUS_M, "repeats_stored": len(r["features"]) - len(kept), "features": kept}
+
+
 @app.post("/api/drawn-plot")
 def drawn_plot(body: dict):
     from canopy.data.drawn_plot import area_ha, parse_outline, radar_series
