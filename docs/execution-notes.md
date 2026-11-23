@@ -4296,3 +4296,5 @@ Code only; no data or model change.
   found field overlaps stored mada_0002__s7 by 63% of their union). Same weakness as the stored outlines: strips
   farmed on one calendar can merge into one field; never checked against surveyed boundaries; the officer checks and
   adjusts each.
+- (later) Found fields can be taken off the map again (Hide found fields, shown while any are on it), as they can
+  hide the imagery; Find fields here brings them back.

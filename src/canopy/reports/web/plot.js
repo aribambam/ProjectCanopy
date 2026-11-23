@@ -47,6 +47,7 @@ async function renderCheckPlot(focus){
         <button class="btn" id="d-finish" disabled>Finish</button>
         <button class="btn ghost" id="d-clear" disabled>Clear</button>
         <button class="btn" id="d-find" title="Finds the paddy fields within 400 m of the map's centre, from the satellite images">Find fields here</button>
+        <button class="btn ghost" id="d-unfind" hidden>Hide found fields</button>
       </div>
       <p class="note" id="d-hint">${DRAW_HINT}</p>
       <div id="dmap" class="map draw-map"></div>
@@ -59,6 +60,7 @@ async function renderCheckPlot(focus){
   document.getElementById("d-finish").addEventListener("click", () => draw && draw.mode === "adjusting" ? finishAdjust() : finishDrawing());
   document.getElementById("d-clear").addEventListener("click", clearDrawing);
   document.getElementById("d-find").addEventListener("click", findHere);
+  document.getElementById("d-unfind").addEventListener("click", hideFound);
 }
 
 /* The result card stays hidden until a plot is checked; the map takes the full width meanwhile. */
@@ -209,15 +211,25 @@ async function findHere(){
   btn.textContent = "Find fields here"; setTools();
   if (!draw || draw.map !== m) return;
   draw.foundLayer.clearLayers();
+  document.getElementById("d-unfind").hidden = true;
   if (!r.tile){ $h.textContent = "No satellite images on file for this spot. Draw the field instead."; return; }
   r.features.forEach(f => L.geoJSON(f, {style: FOUND_STYLE})
     .bindTooltip(`Found automatically · ${f.properties.area_ha.toFixed(2)} ha<br>Click to check it`, {sticky: true})
     .on("click", ev => { if (draw.mode !== "idle") return; L.DomEvent.stopPropagation(ev); useOutline(f.geometry, FOUND_SRC); })
     .addTo(draw.foundLayer));
   draw.savedLayer.eachLayer(l => l.bringToFront());
+  document.getElementById("d-unfind").hidden = !r.features.length;
   const n = r.features.length, rep = r.repeats_stored;
   $h.textContent = (n ? `Found ${n} more field${n === 1 ? "" : "s"} within ${r.radius_m} m (dashed blue). Click one to check it; adjust its corners if it is off.`
     : `No more paddy fields found within ${r.radius_m} m.`) + (rep ? ` ${rep} other${rep === 1 ? " is an outline" : "s are outlines"} already shown.` : "");
+}
+
+/* The found fields come off the map (they can hide the imagery); Find fields here brings them back. */
+function hideFound(){
+  if (!draw) return;
+  draw.foundLayer.clearLayers();
+  document.getElementById("d-unfind").hidden = true;
+  document.getElementById("d-hint").textContent = DRAW_HINT;
 }
 
 /* ---------- drawing ---------- */
