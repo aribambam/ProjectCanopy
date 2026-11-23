@@ -25,19 +25,51 @@ function backtestFigures(){
   return {passed, n:shown.length, lo:Math.min(...aucs), hi:Math.max(...aucs), live:!!live.length};
 }
 
+/* Every application and where it stands (2026-11-23): the 584 on the book plus new applicants.
+ * Pre-screened: the score could read them (held-back ones go straight to an officer). Then each lands in one place:
+ * approved (by the score with no officer override, or by an officer), rejected (a decline an officer confirmed; a
+ * score's decline is not final until then) or in review (everything still waiting, a field visit included). */
+function applicationFunnel(){
+  const P = state.portfolio, apps = Object.values(newApps.data);
+  const f = {received: P.n_plots + apps.length, screened: 0, approve: 0, review: 0, decline: 0, held: 0, newWaiting: 0};
+  const place = (k, scoreApproves) => f[k === "approve" || (!k && scoreApproves) ? "approve" : k === "decline" ? "decline" : "review"]++;
+  P.plots.forEach(p => { p.route === "auto" ? f.screened++ : f.held++; place(officerCall(p.plot), decisionFor(p) === "approve"); });
+  apps.forEach(a => {
+    if (a.block && a.block.p_distress != null) f.screened++; else f.held++;
+    if (!officerCall(a.id)) f.newWaiting++;
+    place(officerCall(a.id), false);   /* a new applicant is never approved by the score alone */
+  });
+  return f;
+}
+const rmShort = v => v >= 1e6 ? `RM${(v / 1e6).toFixed(2)}m` : `RM${Math.round(v / 1e3)}k`;
+function funnelTile(f){
+  const parts = [["approve", f.approve, "approved"], ["review", f.review, "in review"], ["decline", f.decline, "rejected"]];
+  const bar = parts.filter(([, v]) => v).map(([k, v, t]) =>
+    `<i class="fn-seg ${kindCls(k)}" style="flex-grow:${v}" title="${v.toLocaleString()} ${t}"></i>`).join("");
+  return `<div class="w wide funnel"><span class="k">Applications</span>
+    <div class="fn-steps"><span><b>${f.received.toLocaleString()}</b> received</span><span class="fn-arr" aria-hidden="true">›</span>
+      <span><b>${f.screened.toLocaleString()}</b> pre-screened by the score</span></div>
+    <div class="fn-bar" role="img" aria-label="${parts.map(([, v, t]) => `${v} ${t}`).join(", ")}">${bar}</div>
+    ${chips(parts.map(([k, v, t]) => [k, `${v.toLocaleString()} ${t}`]))}
+    <span class="lfoot">${f.held} held back went straight to an officer · rejected: declines an officer confirmed</span></div>`;
+}
+
 function landingUnderwriter(){
   const P = state.portfolio, q = todoQueue(), done = reviewed(), left = q.filter(p => !done.has(p.plot)), nd = nDeclined();
   const g = {}; left.forEach(p => { const k = todoGroup(p); g[k] = (g[k] || 0) + 1; });
-  const B = backtestFigures();
+  const F = applicationFunnel(), waiting = left.length + F.newWaiting;
+  const principal = ((P.holdout_policy || {}).terms || {}).principal_rm ?? 3000;
   return {
     label:"Decide · Before planting",
-    lead:`<div class="big">${left.length || "All"} <small>${left.length ? `farmer${left.length === 1 ? "" : "s"} to review` : "reviewed"}</small></div>
-      <span class="sub">of ${P.n_plots} farmers</span>
-      ${chips([["review", `${g.held || 0} held back`], ["record", `${g.record || 0} record incomplete`], ["decline", `${g.declined || 0} declined`]].filter(([, t]) => !t.startsWith("0 ")))}
+    lead:`<div class="big">${waiting || "All"} <small>${waiting ? `farmer${waiting === 1 ? "" : "s"} to review` : "reviewed"}</small></div>
+      <span class="sub">of ${F.received} applications</span>
+      ${chips([["new", `${F.newWaiting} new applicant${F.newWaiting === 1 ? "" : "s"}`], ["review", `${g.held || 0} held back`], ["record", `${g.record || 0} record incomplete`], ["decline", `${g.declined || 0} declined`]].filter(([, t]) => !t.startsWith("0 ")))}
       <div class="land-acts">${startBtn(left, q)}${window.CANOPY_STATIC ? "" : `<a class="btn pill-btn" href="#/new">+ New applicant</a><a class="btn pill-btn outline-btn" href="#/plot">${PEN_SVG}Check a new plot</a>`}</div>`,
-    tiles: (B ? tile("Back-tests", `${B.passed} of ${B.n} passed`, B.passed === B.n ? "ok" : "bad", B.live ? "live seasons" : "2024 and 2025 hold-out seasons")
-      + tile("Hold-out AUC", `${B.lo.toFixed(2)} – ${B.hi.toFixed(2)}`, null, `${B.n} seasons`) : "")
-      + tile("Decline", esc(policyName()), null, `${nd} of ${P.n_scored} farmers`, true),
+    tiles: tile(`<span title="An approved loan is taken as paid out at planting: the prototype has no disbursement records">Loans disbursed</span>`,
+               `${rmShort(F.approve * principal)} <small>${F.approve.toLocaleString()} loans</small>`, null,
+               `RM${principal.toLocaleString()} each (illustrative terms)`)
+      + tile("Decline", esc(policyName()), null, `${nd} of ${P.n_scored} farmers`)
+      + funnelTile(F),
   };
 }
 

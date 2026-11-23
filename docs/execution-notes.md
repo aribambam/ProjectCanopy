@@ -4326,3 +4326,9 @@ Code only; no data or model change.
   the score, who decides (straight-through approvals, officers on declines, held-back cases and every new applicant),
   the officer's fields and the outside-block label, automatic outlines, new applicants and the IC scan, the second
   opinion and the E4 seal. Figures (scored count, policy, declines) read from the data when it opens.
+- (later) Underwriter landing: Back-tests and Hold-out AUC are replaced by Loans disbursed (approved loans x the
+  illustrative RM3,000 loan; an approved loan is taken as paid out at planting, the prototype has no disbursement
+  records) and an Applications funnel: received (the 584 + new applicants) > pre-screened by the score (held-back
+  ones go straight to an officer) > approved (by the score with no override, or by an officer) / in review (still
+  waiting, field visits included) / rejected (declines an officer confirmed). "Farmers to review" now counts new
+  applicants awaiting a decision. Back-tests and the hold-out AUC stay on the Policy admin's page.
