@@ -1053,3 +1053,5 @@ details.draw-how{margin-top:10px}
 .out-tag{border-color:var(--watch); color:var(--ink); cursor:help}
 .sh-auto{display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:6px 0 14px}
 .sh-auto .btn{margin-left:auto}
+.sh-by{margin:6px 0 0; font-size:13px}
+.sh-by:empty{display:none}

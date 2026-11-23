@@ -1087,13 +1087,17 @@ def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1, name
     # The farmer first (2026-11-21): cases are people. Name and Age are left out when the page hides names.
     who = ["Farmer ID"] + (["Name", "Age"] if names else []) + ["Village"]
     head = who + ["Block", "Area", "Field area (ha)", "Fields", "Officer's fields", "Officer's area (ha)", "Rank", "Band",
-                  "Decision", "Missed", "Weak", "This season", "Smartphone", "Top-ups per month (RM)"]
+                  "Decision", "Officer's decision", "Decided by", "Missed", "Weak", "This season", "Smartphone",
+                  "Top-ups per month (RM)"]
+    calls = officer_calls_current()
+    call_word = lambda p: {"approve": "Approve", "decline": "Decline", "visit": "Field visit"}.get((calls.get(p) or {}).get("k"))
     head[head.index("Field area (ha)")] = "Field area in block (ha)"
     ws.append(head)
     for r in rows:
         f = person(r["block"], bool(names))
         ws.append([r["farmer"]] + ([f.get("name"), f.get("age")] if names else []) + [f.get("village")]
                   + [r["block"], r["area"], r["ha"], r["fields"], r["off_n"], r["off_ha"], r["rank"], r["band"], r["decision"],
+                     call_word(r["block"]), (calls.get(r["block"]) or {}).get("by"),
                      r["missed"], r["weak"], r["status"], r["smartphone"], r["topup"]])
     of = wb.create_sheet("Officer's fields")
     of.append(["Farmer ID", "Block", "Field", "Area (ha)", "Seasons planted", "Seasons read", "Field rank", "Of fields",
@@ -1119,7 +1123,8 @@ def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1, name
                        f["saved_at"][:16].replace("T", " ")])
     na = wb.create_sheet("New applicants")
     na_head = ["Applicant ID"] + (["Name", "Age", "Phone number", "Address"] if names else []) + [
-        "Village", "Land title", "Fields", "Area (ha)", "Phone record", "Ranking", "Of", "Band", "Score's decision", "Note", "Added by", "Added"]
+        "Village", "Land title", "Fields", "Area (ha)", "Phone record", "Ranking", "Of", "Band", "Score's decision", "Officer's decision", "Decided by", "Note", "Added by",
+        "Added"]
     na.append(na_head)
     for nr in new_rows:
         r, F = nr["rec"], nr["farm"] or {}
@@ -1127,7 +1132,8 @@ def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1, name
         na.append([r["farmer_id"]] + ([r["name"], r["age"], r["phone"], r.get("address")] if names else []) + [
             f"{r['village']['village']}, {r['village']['state']}".strip(", "), r.get("lot"), F.get("n"), F.get("ha"),
             {"upload": "Uploaded", "simulated": "Simulated"}.get(pdata.get("source"), "None"),
-            nr["rank"], nr.get("n"), nr["band"], nr["decision"],
+            nr["rank"], nr.get("n"), nr["band"], nr["decision"], call_word(r["id"]) or "Awaiting decision",
+            (calls.get(r["id"]) or {}).get("by"),
             "fields changed since scoring" if nr["stale"] else
             (r["block"]["score"]["route_reasons"] if nr["decision"] == "Held back" else None),
             r["created_by"], r["created_at"][:16].replace("T", " ")])
@@ -1159,6 +1165,8 @@ def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1, name
         ["Simulated", "Farmer ID, " + ("Name, Age, " if names else "") + "Smartphone, Top-ups per month (RM): no farmer's "
          "phone data exists; names and ages are made up and never feed the score"],
         ["", "Village: the real village nearest the block (GeoNames, geonames.org, CC BY 4.0); one simulated farmer per block"],
+        ["Officer's decision", "Approve, Decline or Field visit signed by a loan officer, and who; blank: none (a block "
+         "the score approves needs none)"],
         ["Officer's", "Officer's fields, Officer's area (ha) and the Officer's fields sheet: fields loan officers saved to the "
          "case; planting record and field rank from each field's own radar; not used in Rank, Band or Decision"],
         ["New applicants", "farmers not among the scored blocks, added by an officer: their own block (250 m around "
@@ -1181,11 +1189,11 @@ def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1, name
     for c in ("A1", "A4", "A10"):   # title, Policy, Columns
         notes[c].font = Font(bold=True)
     width = {"Farmer ID": 11, "Name": 28, "Age": 6, "Village": 30, "Field area in block (ha)": 22, "Fields": 8, "Rank": 8,
-             "Decision": 11, "Missed": 8, "Weak": 8, "This season": 22, "Top-ups per month (RM)": 22,
+             "Decision": 11, "Officer's decision": 18, "Decided by": 16, "Missed": 8, "Weak": 8, "This season": 22, "Top-ups per month (RM)": 22,
              "Officer's fields": 15, "Officer's area (ha)": 18}
     for sheet, widths in ((ws, [width.get(h, 12) for h in head]), (notes, [14, 90]),
                           (of, [11, 16, 6, 10, 16, 13, 11, 10, 34, 26, 9, 16, 17]),
-                          (na, [14] + ([26, 6, 16, 40] if names else []) + [30, 24, 8, 10, 14, 11, 6, 10, 11, 30, 16, 17])):
+                          (na, [14] + ([26, 6, 16, 40] if names else []) + [30, 24, 8, 10, 14, 9, 6, 10, 16, 18, 16, 30, 16, 17])):
         for i, w in enumerate(widths):
             sheet.column_dimensions[chr(65 + i)].width = w
     buf = BytesIO()
@@ -1353,6 +1361,67 @@ def add_case_note(name: str, body: dict):
         _notes_write(notes)
     return note
 
+
+
+# ---------- officer decisions (2026-11-23) ----------
+# Approve, Decline or Field visit on a case or a new applicant, signed with the officer's name. Kept on the server
+# beside the case notes, so every browser sees the same decision and it reaches the full table; until 23 Nov they
+# were kept in one browser only. Append-only: a changed or cleared decision is a new entry, so the history stays.
+CALLS_FILE = Path("data/notes/officer_calls.json")
+_CALLS_LOCK = threading.Lock()
+CALL_KINDS = ("approve", "decline", "visit")
+
+
+def _calls_read() -> list:
+    return json.loads(CALLS_FILE.read_text()) if CALLS_FILE.exists() else []
+
+
+def officer_calls_current() -> dict:
+    """{case: {k, at, by}} for every case whose latest entry is a decision (not a clearing)."""
+    cur = {}
+    for c in _calls_read():          # append-only, so the file's order is the order they were made
+        cur[c["plot"]] = c
+    return {p: {"k": c["call"], "at": c["at"], "by": c["author"]} for p, c in cur.items() if c["call"]}
+
+
+@app.get("/api/officer-calls")
+def officer_calls():
+    return officer_calls_current()
+
+
+@app.get("/api/plots/{name}/calls")
+def case_calls(name: str):
+    if not _NAME_RE.match(name):
+        raise HTTPException(404, "Unknown case.")
+    return {"calls": [c for c in reversed(_calls_read()) if c["plot"] == name]}
+
+
+@app.post("/api/plots/{name}/call")
+def set_officer_call(name: str, body: dict):
+    """body: call (approve | decline | visit, or null to clear), author; browser_date: the date a decision copied
+    over from a browser was first made there (one-off, 23 Nov)."""
+    from canopy.reports import new_applicants as NA
+    if NA.is_new(name):
+        NA._find(NA._read(), name)
+    else:
+        _case_row(name)
+    author, call = _officer(body.get("author")), body.get("call")
+    if call is not None and call not in CALL_KINDS:
+        raise HTTPException(422, "The decision must be approve, decline or visit.")
+    entry = {"id": uuid.uuid4().hex[:12], "plot": name, "call": call, "author": author,
+             "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    if body.get("browser_date"):
+        entry["browser_date"] = str(body["browser_date"])[:10]
+    with _CALLS_LOCK:
+        rows = _calls_read()
+        prev = next((c for c in reversed(rows) if c["plot"] == name), None)
+        entry["was"] = prev["call"] if prev else None
+        rows.append(entry)
+        CALLS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = CALLS_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(rows, indent=1, ensure_ascii=False))
+        tmp.replace(CALLS_FILE)
+    return entry
 
 
 # ---------- the officer's fields for a case (2026-11-22) ----------

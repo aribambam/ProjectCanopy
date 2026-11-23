@@ -262,7 +262,7 @@ function wbQueue(){
 
   el.querySelectorAll("[data-qt]").forEach(b => b.addEventListener("click", () => { wb.qtab = b.dataset.qt; wbSavePref(); wbQueue(); }));
   const clear = document.getElementById("todo-clear");
-  if (clear) clear.addEventListener("click", () => { try { localStorage.removeItem(REVIEWED_KEY); localStorage.removeItem(CALL_KEY); } catch(e){} wbQueue(); });
+  if (clear) clear.addEventListener("click", () => { try { localStorage.removeItem(REVIEWED_KEY); } catch(e){} wbQueue(); });   /* decisions stay: they are signed records */
   if (wb.qtab === "all"){
     el.querySelectorAll(".chip[data-f]").forEach(b => b.addEventListener("click", () => { state.filter = b.dataset.f; state.page = 0; wbQueueList(); }));
     const s = document.getElementById("q");

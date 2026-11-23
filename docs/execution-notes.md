@@ -4315,3 +4315,10 @@ Code only; no data or model change.
   decision" until an officer decides (their fields may be hand-drawn, which the field model was not tested on, and
   their phone record is uploaded or simulated). The Excel's New applicants sheet calls the column "Score's decision"
   and "Would rank" is now "Ranking", as on the page. Officer decisions are still kept in the browser only.
+- (later) Officer decisions are kept on the server (data/notes/officer_calls.json, /api/plots/{name}/call,
+  /api/officer-calls), signed with the officer's name, so every browser sees the same decision; append-only, a change
+  or clearing is a new entry with the decision it replaced. The sheet shows "Decided by <name>, <time>". Decisions
+  left in a browser from before are copied over once on first load (signed with that browser's officer name, the
+  original date kept) and cleared from the browser. The full table gains Officer's decision and Decided by (Blocks
+  and New applicants sheets). "Clear reviewed" no longer clears decisions. The saved online copy (no server) still
+  keeps them in the browser.

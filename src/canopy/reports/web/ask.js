@@ -211,18 +211,49 @@ function wireAsk(){
 }
 
 /* ---------- the officer's decision (2026-11-20) ---------- */
-/* Kept in this browser only, like "reviewed"; a call also marks the block reviewed. Nothing is sent to the farmer. */
+/* Kept on the server since 23 Nov (/api/officer-calls, data/notes/officer_calls.json), signed with the officer's name,
+ * so every browser sees the same decision and it reaches the full table; a change is a new entry, the history stays.
+ * Until then they lived in one browser: those are copied over once, on first load. The saved online copy has no
+ * server and keeps them in the browser. A call also marks the case reviewed. Nothing is sent to the farmer. */
 const CALL_KEY = "canopy.officerCall";
 const CALLS = [["approve", "Approve"], ["decline", "Decline"], ["visit", "Field visit"]];
 const CALL_DONE = {approve:"Approved", decline:"Declined", visit:"Field visit"};
-/* Stored as {k, at}; an older plain string still reads as the call, with no date. */
-function officerCalls(){ try { return JSON.parse(localStorage.getItem(CALL_KEY)) || {}; } catch(e){ return {}; } }
-const officerEntry = name => { const v = officerCalls()[name]; return !v ? null : typeof v === "string" ? {k:v, at:null} : v; };
+const calls = {data:{}};
+function browserCalls(){
+  try {
+    const m = JSON.parse(localStorage.getItem(CALL_KEY)) || {};
+    return Object.fromEntries(Object.entries(m).map(([n, v]) => [n, typeof v === "string" ? {k:v, at:null} : v]));
+  } catch(e){ return {}; }
+}
+async function loadOfficerCalls(){
+  if (window.CANOPY_STATIC){ calls.data = browserCalls(); return; }
+  try { calls.data = await getJSON("/api/officer-calls"); } catch(e){ calls.data = {}; return; }
+  const local = browserCalls(), todo = Object.entries(local).filter(([n]) => !calls.data[n]);
+  if (!Object.keys(local).length) return;
+  for (const [n, v] of todo){
+    try { await postJSON(`/api/plots/${encodeURIComponent(n)}/call`, {call:v.k, author:officer() || "Earlier, in this browser", browser_date:v.at}); }
+    catch(e){ /* a case that no longer exists: dropped */ }
+  }
+  try { localStorage.removeItem(CALL_KEY); } catch(e){}
+  try { calls.data = await getJSON("/api/officer-calls"); } catch(e){}
+}
+const officerEntry = name => calls.data[name] || null;
 const officerCall = name => (officerEntry(name) || {}).k || null;
-function setOfficerCall(name, v){
-  const m = officerCalls(); v ? m[name] = {k:v, at:new Date().toISOString().slice(0, 10)} : delete m[name];
-  try { localStorage.setItem(CALL_KEY, JSON.stringify(m)); } catch(e){}
+/* Saves the decision (or clears it with null). Returns false if it couldn't be saved; the page stays as it was. */
+async function setOfficerCall(name, v){
+  if (window.CANOPY_STATIC){
+    v ? calls.data[name] = {k:v, at:new Date().toISOString().slice(0, 10)} : delete calls.data[name];
+    try { localStorage.setItem(CALL_KEY, JSON.stringify(calls.data)); } catch(e){}
+    setReviewed(name, !!v); return true;
+  }
+  const who = officerName();
+  if (!who) return false;
+  try { await postJSON(`/api/plots/${encodeURIComponent(name)}/call`, {call:v, author:who}); }
+  catch(e){ alert(`Couldn't save the decision: ${e.message}`); return false; }
+  try { localStorage.setItem(OFFICER_KEY, who); } catch(e){}
+  v ? calls.data[name] = {k:v, at:new Date().toISOString(), by:who} : delete calls.data[name];
   setReviewed(name, !!v);
+  return true;
 }
 /* The sign-off sheet (2026-11-20, sampler option C): reads like a credit memo. The officer picks a row, the second
  * opinion answers it, and the case notes sit on the same sheet. Replaced the "Officer" section. */
@@ -231,6 +262,8 @@ function decideRows(name){
   return CALLS.map(([k, t]) => `<button type="button" class="sh-row sh-${k}" data-call="${k}" role="radio" aria-checked="${call === k}">
     <span class="sh-r" aria-hidden="true"></span><span class="sh-t">${t}</span></button>`).join("");
 }
+/* Who signed the decision, and when. */
+const decidedBy = name => { const E = officerEntry(name); return E && E.by ? `Decided by ${esc(E.by)}, ${noteTime(E.at)}` : ""; };
 /* The case header shows the officer's own decision. Without one: blocks the score approves go through without an officer
  * (they are not in the to-do list), so "Approved by score"; declined and held-back blocks wait, so "No decision". */
 const callPill = (k, d, name) => k ? `<span class="pill ${k === "visit" ? "visit" : k}">${CALL_DONE[k]}</span>`
@@ -249,7 +282,8 @@ function decideSection(c, p, d, app, parts, scored){
     const E = officerEntry(c.plot);
     return `<section class="card sheet" id="decide" aria-label="Officer decision"><h2>Officer decision</h2>
       <div class="sh-ro">${E ? `<span class="sh-t sh-${E.k}">${CALL_DONE[E.k]}</span>${E.at ? `<span class="sub">${esc(wbDate(E.at))}</span>` : ""}`
-        : `<span class="sh-t">${d === "approve" ? "Approved by score" : "Not decided yet"}</span>`}
+        : `<span class="sh-t">${d === "approve" && !isNewId(c.plot) ? "Approved by score" : "Not decided yet"}</span>`}
+        ${E && E.by ? `<span class="sub">by ${esc(E.by)}</span>` : ""}
         <span class="sub sh-why">Read only: decisions are signed by an underwriter.</span></div>
       <div class="sh-notes"><h3>Case notes</h3><div id="notes"><p class="loading">Loading notes…</p></div></div></section>`;
   }
@@ -262,6 +296,7 @@ function decideSection(c, p, d, app, parts, scored){
   return `<section class="card sheet" id="decide" aria-label="Officer decision">
     <h2>Officer decision</h2>
     <div class="sh-rows" id="decide-rows" role="radiogroup" aria-label="Your decision">${decideRows(c.plot)}</div>
+    <p class="sub sh-by" id="sh-by">${decidedBy(c.plot)}</p>
     <div id="ask-slot">${askSection(c, p, d, app, parts, scored, officerCall(c.plot))}</div>
     <div class="sh-notes"><h3>Case notes</h3><div id="notes"><p class="loading">Loading notes…</p></div></div>
   </section>`;
@@ -276,11 +311,12 @@ function wireDecide(name){
   });
   const rows = document.getElementById("decide-rows");
   if (!rows) return;
-  rows.addEventListener("click", e => {
+  rows.addEventListener("click", async e => {
     const b = e.target.closest("[data-call]");
     if (!b) return;
-    setOfficerCall(name, officerCall(name) === b.dataset.call ? null : b.dataset.call);
+    if (!await setOfficerCall(name, officerCall(name) === b.dataset.call ? null : b.dataset.call)) return;
     rows.innerHTML = decideRows(name);
+    const by = document.getElementById("sh-by"); if (by) by.innerHTML = decidedBy(name);
     wbQueue();   /* the list shows the call (a new applicant) or marks the case reviewed */
     const hp = document.getElementById("case-call"); if (hp) hp.innerHTML = callPill(officerCall(name), askState.ctx[2], name);
     const slot = document.getElementById("ask-slot"), call = officerCall(name);
