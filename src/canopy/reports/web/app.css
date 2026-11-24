@@ -707,14 +707,13 @@ body:not([data-role="admin"]) .hdr-phase, body:not(.wb-on) .hdr-phase{display:no
 .msep{height:1px; background:var(--hair); margin:5px 6px}
 /* the pop-out: to the left, since the menu sits at the right edge of the screen */
 .msub{position:absolute; right:calc(100% + 4px); top:-6px; min-width:220px; padding:6px; display:none; flex-direction:column; box-shadow:0 10px 30px rgba(0,0,0,.16); z-index:1}
-.mi:not(.locked):hover > .msub, .mi.open > .msub{display:flex}
-.mi:not(.locked)::after{content:""; position:absolute; top:0; bottom:0; right:100%; width:8px}   /* keeps hover while crossing the gap */
+.mi.open > .msub{display:flex}   /* opened from options.js, with a short wait so a pointer crossing another row on its way in doesn't switch it */
 .mo{display:flex; align-items:center; gap:8px; padding:7px 10px; border:0; border-radius:7px; background:transparent; font:inherit; font-size:13.5px; color:var(--ink); text-align:left; cursor:pointer; white-space:nowrap}
 .mo:hover, .mo:focus-visible{background:var(--sunk); outline:0}
-.mo .ck{width:12px; color:var(--accent); visibility:hidden} .mo[aria-checked="true"] .ck{visibility:visible}
+.mo .ck{width:12px; height:auto; margin-top:0; border-radius:0; line-height:1; color:var(--accent); visibility:hidden}   /* not the checklist dot (.ck above) */ .mo[aria-checked="true"] .ck{visibility:visible}
 .mo .tag{margin-left:6px}
 .mtext{display:flex; flex-direction:column; gap:4px; padding:6px 10px; font-size:13px; color:var(--soft); white-space:nowrap}
-@media (max-width:560px){ .msub{position:static; box-shadow:none; border:0; padding:0 0 0 14px} .mi:not(.locked):hover > .msub{display:none} .mi.open > .msub{display:flex} }
+@media (max-width:560px){ .msub{position:static; box-shadow:none; border:0; padding:0 0 0 14px} }
 .sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
 @media print{ .bar-r, .hdr-phase{display:none!important} }
 

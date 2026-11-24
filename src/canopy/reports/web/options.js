@@ -72,9 +72,19 @@ function optionsSync(){
   roleLine();
 }
 
+/* Which pop-out is open. Kept across a redraw, so choosing an item leaves its list in view with the new tick. */
+let optOpenSub = null, optHoverT = null;
+function optSub(mi){
+  const p = document.getElementById("opt-panel");
+  clearTimeout(optHoverT);
+  p.querySelectorAll(".mi.open").forEach(x => { if (x !== mi){ x.classList.remove("open"); x.querySelector(".mr").setAttribute("aria-expanded", "false"); } });
+  if (mi){ mi.classList.add("open"); mi.querySelector(".mr").setAttribute("aria-expanded", "true"); }
+  optOpenSub = mi ? mi.dataset.sub : null;
+}
 function optionsOpen(on){
   const p = document.getElementById("opt-panel"), b = document.getElementById("opt-btn");
-  if (on){ p.innerHTML = optionsPanel(); optionsSync(); }
+  if (on){ p.innerHTML = optionsPanel(); optionsSync(); const mi = optOpenSub && p.querySelector(`.mi[data-sub="${optOpenSub}"]:not(.locked)`); optSub(mi || null); }
+  else { clearTimeout(optHoverT); optOpenSub = null; }
   p.hidden = !on; b.setAttribute("aria-expanded", String(on));
 }
 
@@ -106,15 +116,24 @@ function buildOptions(){
   /* composedPath: a click on a button the panel has just redrawn still counts as inside it */
   document.addEventListener("click", e => { if (!panel.hidden && !e.composedPath().some(n => n === panel || n === btn)) optionsOpen(false); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !panel.hidden){ optionsOpen(false); btn.focus(); } });
+  /* Hover opens a row's pop-out: at once when none is open, after a short wait when another is, and never while the
+   * pointer is inside the open one (the diagonal from "Viewing as" to its list crosses the rows below it). */
+  panel.addEventListener("pointerover", e => {
+    if (e.pointerType === "touch") return;
+    if (e.target.closest(".msub")){ clearTimeout(optHoverT); return; }
+    const mi = e.target.closest(".mi");
+    clearTimeout(optHoverT);
+    if (!mi || mi.classList.contains("open")) return;
+    const target = mi.classList.contains("locked") ? null : mi;
+    optHoverT = setTimeout(() => optSub(target), panel.querySelector(".mi.open") ? 300 : 60);
+  });
   panel.addEventListener("click", async e => {
     const b = e.target.closest("button, a");
     if (!b || b.disabled) return;
     if (b.dataset.close != null){ optionsOpen(false); return; }
     if (b.classList.contains("mr")){
       const mi = b.closest(".mi"); if (mi.classList.contains("locked")) return;
-      const open = !mi.classList.contains("open");
-      panel.querySelectorAll(".mi.open").forEach(x => { x.classList.remove("open"); x.querySelector(".mr").setAttribute("aria-expanded", "false"); });
-      if (open){ mi.classList.add("open"); b.setAttribute("aria-expanded", "true"); }
+      optSub(mi.classList.contains("open") ? null : mi);
       return;
     }
     if (b.dataset.role){
