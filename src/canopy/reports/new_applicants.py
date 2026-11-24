@@ -214,7 +214,7 @@ def _block_radar(b: dict) -> tuple:
     path = DRAWN_DIR / f"{outline_key(shape(b['geometry']))}_{b['score']['cutoff']}.parquet"
     if not path.exists():
         return [], None
-    ts = pd.read_parquet(path)
+    ts = pd.read_parquet(path).sort_values("date", kind="stable")   # by date, not grouped by orbit (pre-UAT 2026-11-25)
     return [{"date": d.strftime("%Y-%m-%d"), "vh": round(float(vh), 3), "orbit": f"{op}_{ro}"}
             for d, vh, op, ro in zip(ts["date"], ts["VH"], ts["orbit_pass"], ts["relative_orbit"])], ts
 

@@ -71,9 +71,14 @@ function setLayer(which){
 }
 
 /* A browser can drop the 3D graphics at any time. Without this the map is just a black box. */
-function showDrawProblem(show){
+/* noGL: the browser has no WebGL at all (graphics acceleration off), as against graphics that stopped working */
+function showDrawProblem(show, noGL){
   const el = document.getElementById("m3-problem");
-  if (el) el.hidden = !show;
+  if (!el) return;
+  el.hidden = !show;
+  const p = el.querySelector("p");
+  if (p && show) p.textContent = noGL ? "This browser has graphics acceleration turned off, so it can't draw in 3D. Use the 2D map."
+    : "Its graphics stopped working. Try again, or restart the browser.";
 }
 
 /* One drop can recover by itself. Repeated drops never do, so stop the map and leave the message up. */
@@ -109,7 +114,7 @@ function buildMap3D(el){
     });
   } catch (e) {
     m3.map = null;
-    showDrawProblem(true);
+    showDrawProblem(true, true);
     return null;
   }
   m3.map = map;
@@ -119,7 +124,8 @@ function buildMap3D(el){
   let selected = null;
   const colour = () => selected ? ["case", ["==", ["get", "plot"], selected], "#FFFFFF", ["get", "c"]] : ["get", "c"];
   const ready = () => map.style && map.getLayer && map.getLayer("blocks");
-  map.on("load", () => {
+  /* the blocks go on once the style is in, not after every imagery and terrain tile (pre-UAT 25 Nov: an empty overview) */
+  map.once("style.load", () => {
     map.addSource("outside", {type:"geojson", data:D.outside});
     map.addLayer({id:"outside", type:"fill", source:"outside", paint:{"fill-color":"#111114", "fill-opacity":.68}});
     map.addSource("blocks", {type:"geojson", data:blockData(D)});

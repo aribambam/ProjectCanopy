@@ -11,8 +11,10 @@ const caseX = d => CASE_TL.l + (new Date(d.length === 7 ? d + "-01" : d).getTime
 /* A year's label goes under the middle of that year (the last year ends where the timeline does). */
 const yearMid = yr => (caseX(`${yr}-01-01`) + caseX(yr + 1 > +CASE_TL.t1.slice(0, 4) ? CASE_TL.t1 : `${yr + 1}-01-01`)) / 2;
 const FREQ = ["never", "less than monthly", "monthly", "weekly", "daily"];
-const yrsText = m => { if (m < 12) return `${Math.round(m)} month${Math.round(m) === 1 ? "" : "s"}`;
-  const h = Math.round(m / 6) / 2; return `${Math.floor(h)}${h % 1 ? "½" : ""} year${h === 1 ? "" : "s"}`; };
+/* under two years in months, as the record shows them; after that, rounded down to the half year (pre-UAT 25 Nov:
+ * 21 months read "2 years") */
+const yrsText = m => { if (m < 24) return `${Math.round(m)} month${Math.round(m) === 1 ? "" : "s"}`;
+  const h = Math.floor(m / 6) / 2; return `${Math.floor(h)}${h % 1 ? "½" : ""} year${h === 1 ? "" : "s"}`; };
 const agoText = d => d <= 0 ? "today" : d === 1 ? "yesterday" : `${Math.round(d)} days ago`;
 /* Each phone input as a plain sentence about this applicant. */
 const PLAIN = {

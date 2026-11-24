@@ -9,6 +9,10 @@ const OUTLINE_SRC = "Field outline (Sentinel-2)";
 const FOUND_SRC = "Found automatically (Sentinel-2)";
 const FOUND_STYLE = {color: "#8EC5FF", weight: 2, dashArray: "5 4", opacity: 1, fillOpacity: .06};
 const DRAW_HINT = "Draw outline, or centre the map on their fields and Find fields here.";
+/* the outline being checked, not yet saved: white and dashed, so it never looks like a saved (green) field (pre-UAT 25 Nov) */
+const WORK_STYLE = {color: "#ffffff", weight: 3, dashArray: "7 5", fillOpacity: .12};
+const SAVED_LOOK = {color: "#7FB98F", weight: 3, fillOpacity: .15};
+const PICKED_HINT = "Adjust corners to fix it, save it, or Clear to start again.";
 const STATUS = {
   planted:     {t: "Planted",          c: "var(--good)"},
   not_planted: {t: "Not planted",      c: "var(--bad)"},
@@ -51,7 +55,11 @@ async function renderCheckPlot(focus){
         <button class="btn ghost" id="d-unfind" hidden>Hide found fields</button>
       </div>
       <p class="note" id="d-hint">${DRAW_HINT}</p>
+      ${focus ? "" : `<form class="d-goto" id="d-goto"><label><span class="sr">Go to a village or GPS point</span>
+        <input id="d-goto-q" list="d-goto-v" autocomplete="off" placeholder="Go to: village, or 6.1234, 100.3456"></label>
+        <datalist id="d-goto-v"></datalist><button class="btn" type="submit">Go</button><span class="error" id="d-goto-err" role="alert"></span></form>`}
       <div id="dmap" class="map draw-map"></div>
+      <p class="note d-key">Coloured squares: scored blocks · White dashed square: ${focus ? "this case’s block" : "a case’s block"} · Yellow: field outlines · Blue dashed: found fields · Green: saved fields · White dashed outline: the one being checked</p>
       <details class="d-list" id="d-list"><summary>The fields on this map, as a list</summary><div id="d-list-body"><p class="sub">Zoom in to list the fields.</p></div></details>
     </div>
     <div class="card" id="d-result" aria-live="polite"></div>
@@ -71,6 +79,21 @@ async function renderCheckPlot(focus){
   });
   document.getElementById("d-find").addEventListener("click", findHere);
   document.getElementById("d-unfind").addEventListener("click", hideFound);
+  if (!focus) wireGoto();
+}
+/* Check a new plot with no case: go to a village or a GPS point (pre-UAT 25 Nov: only panning from the whole plain). */
+async function wireGoto(){
+  const f = document.getElementById("d-goto"), q = document.getElementById("d-goto-q"), $e = document.getElementById("d-goto-err");
+  let V = [], byLabel = {};
+  try { V = await loadVillages(); byLabel = villageOptions(V); document.getElementById("d-goto-v").innerHTML = Object.keys(byLabel).map(k => `<option value="${esc(k)}">`).join(""); } catch(e){}
+  f.addEventListener("submit", e => {
+    e.preventDefault(); $e.textContent = "";
+    const pin = parsePin(q.value);
+    if (pin){ draw.map.setView([pin.lat, pin.lon], 17); return; }
+    const v = findVillage(byLabel, q.value), hit = v.id != null && V.find(x => x.id === v.id);
+    if (hit) draw.map.setView([hit.lat, hit.lon], 16);
+    else $e.textContent = v.many ? "Several places have that name: pick one from the list." : "Not found. Pick a village from the list, or type latitude, longitude.";
+  });
 }
 
 /* The result card stays hidden until a plot is checked; the map takes the full width meanwhile. */
@@ -78,7 +101,13 @@ function setResult(html){
   const $r = document.getElementById("d-result");
   $r.innerHTML = html;
   $r.closest(".draw-split").classList.toggle("no-result", !html);
-  if (draw && draw.map) draw.map.invalidateSize();
+  if (draw && draw.map){
+    draw.map.invalidateSize();
+    /* the map narrows when the result opens: keep the field being checked in view (pre-UAT 25 Nov) */
+    if (draw.poly && html) draw.map.fitBounds(draw.poly.getBounds(), {padding: [40, 40], maxZoom: Math.max(draw.map.getZoom(), 16)});
+  }
+  /* on a phone the result is below the map: bring it into view */
+  if (html && matchMedia("(max-width:760px)").matches) $r.scrollIntoView({behavior: "smooth", block: "start"});
   return $r;
 }
 
@@ -202,6 +231,7 @@ async function loadFields(){
     lyr.addTo(draw.fieldLayer);
   });
   draw.savedLayer.eachLayer(l => l.bringToFront());
+  if (draw.poly) draw.poly.bringToFront();   /* the field being checked stays on top of the outlines */
   if (draw.nOwn == null){ draw.nOwn = n; updateNote(); }
   draw.listed = [...res.features].sort((x, y) => own(y) - own(x)).slice(0, 40)
     .map(f => ({geometry:f.geometry, src:OUTLINE_SRC, base:f.properties.field, t:`${outlineName(f.properties.field)} · ${f.properties.area_ha.toFixed(2)} ha`}));
@@ -332,6 +362,7 @@ const VX_ICON = L.divIcon({className: "vx", iconSize: [12, 12]}), VX_MID = L.div
 function startAdjust(){
   if (!draw || !draw.picked || draw.mode !== "idle") return;
   draw.mode = "adjusting";
+  draw.map.getContainer().classList.add("drawing");
   draw.adj = draw.picked.coordinates[0].slice(0, -1).map(([x, y]) => L.latLng(y, x));
   if (draw.poly){ draw.poly.remove(); draw.poly = null; }
   draw.adjLayer = L.layerGroup().addTo(draw.map);
@@ -342,7 +373,7 @@ function startAdjust(){
 function drawAdjust(){
   const pts = draw.adj, L0 = draw.adjLayer;
   L0.clearLayers();
-  const poly = L.polygon(pts, {color: "#7FB98F", weight: 2.5, fillOpacity: .12, interactive: false}).addTo(L0);
+  const poly = L.polygon(pts, {...WORK_STYLE, weight: 2.5, interactive: false}).addTo(L0);
   pts.forEach((p, i) => {
     const v = L.marker(p, {draggable: true, icon: VX_ICON, keyboard: false, title: "Drag to move; double-click to remove"}).addTo(L0);
     v.on("drag", e => { pts[i] = e.target.getLatLng(); poly.setLatLngs(pts); });
@@ -360,18 +391,22 @@ function drawAdjust(){
 function endAdjust(){
   if (draw.adjLayer){ draw.adjLayer.remove(); draw.adjLayer = null; }
   draw.mode = "idle";
+  draw.map.getContainer().classList.remove("drawing");
   document.getElementById("d-hint").textContent = DRAW_HINT;
 }
 function finishAdjust(){
   const ring = draw.adj.map(p => [p.lng, p.lat]);
   ring.push(ring[0]);
+  /* no corner moved: keep it as it was, with nothing new to save (pre-UAT 25 Nov) */
+  const was = draw.picked.coordinates[0];
+  if (was.length === ring.length && was.every(([x, y], i) => Math.abs(x - ring[i][0]) < 1e-9 && Math.abs(y - ring[i][1]) < 1e-9)){ cancelAdjust(); return; }
   endAdjust();
   const src = /adjusted/.test(draw.source) ? draw.source : `${draw.source} (adjusted)`;
   useOutline({type: "Polygon", coordinates: [ring]}, src, {target: draw.target, base: draw.base, unchanged: false});
 }
 function cancelAdjust(){
   endAdjust();
-  draw.poly = L.geoJSON(draw.picked, {style: {color: "#7FB98F", weight: 3, fillOpacity: .15}}).addTo(draw.map);
+  draw.poly = L.geoJSON(draw.picked, {style: draw.unchanged ? SAVED_LOOK : WORK_STYLE}).addTo(draw.map);
   setTools();
 }
 function clearDrawing(){
@@ -414,8 +449,9 @@ async function useOutline(geometry, source, opts = {}){
   draw.map.getContainer().classList.remove("drawing");
   if (draw.line){ draw.line.remove(); draw.line = null; }
   if (draw.poly) draw.poly.remove();
-  draw.poly = L.geoJSON(geometry, {style: {color: "#7FB98F", weight: 3, fillOpacity: .15}}).addTo(draw.map);
+  draw.poly = L.geoJSON(geometry, {style: draw.unchanged ? SAVED_LOOK : WORK_STYLE}).addTo(draw.map);
   draw.picked = geometry;
+  document.getElementById("d-hint").textContent = draw.unchanged ? DRAW_HINT : PICKED_HINT;
   setTools();
   const $r = setResult(`<h2>Checking the plot…</h2><p class="sub">${esc(source)}</p>`);
   let res;
@@ -425,9 +461,22 @@ async function useOutline(geometry, source, opts = {}){
   renderResult(res, source);
 }
 
+/* A found or picked outline that may not be one farmer's paddy field (pre-UAT 25 Nov: built-up land and 28 ha blocks
+ * were offered as fields): say so, and let the officer judge. */
+function fieldDoubts(res, source){
+  const s = res.summary || {}, w = [];
+  if (res.area_ha > 5) w.push(`${res.area_ha.toFixed(1)} ha is large for one smallholding: it may be several fields merged. Adjust its corners or draw the farmer’s own field.`);
+  if (!res.too_small && s.decided >= 6 && s.planted <= Math.floor(s.decided / 3)) w.push(`Planted in only ${s.planted} of ${s.decided} seasons: it may not be a paddy field.`);
+  return w.length ? `<div class="alert warn">${w.map(esc).join(" ")}</div>` : "";
+}
+
 function blockAnswer(b){
   if (!b.inside) return {a: "No scored block here", d: `Nearest: ${esc(b.plot)}, ${b.distance_m.toLocaleString()} m`};
   if (b.route !== "auto") return {a: "Block held back", d: esc(b.plot)};
+  /* the block's rank as the map and the case show it, with the current policy and phone setting (pre-UAT 25 Nov) */
+  const pp = state.portfolio.plots.find(p => p.plot === b.plot);
+  if (pp && pp.risk_rank != null){ const n = state.portfolio.n_scored;
+    return {a: `${band(pp.risk_rank, n).t} · rank ${pp.risk_rank} of ${n}`, d: `${esc(b.plot)} · ${Math.round(b.overlap_share * 100)}% overlap`}; }
   return {a: `${esc(b.risk_level)} · rank ${b.risk_rank} of ${b.n_scored}`,
           d: `${esc(b.plot)} · ${Math.round(b.overlap_share * 100)}% overlap`};
 }
@@ -454,6 +503,7 @@ function renderResult(res, source){
   document.getElementById("d-result").innerHTML = `
     <h2>Result</h2>
     <p class="sub">${esc(source)} · ${res.area_ha.toFixed(2)} ha</p>
+    ${fieldDoubts(res, source)}
     <div class="answers draw-answers">
       <div class="answer"><span class="q">This plot</span><span class="a">${plantAns.a}</span><span class="d">${plantAns.d}</span></div>
       <div class="answer"><span class="q">Its block</span><span class="a">${ba.a}</span><span class="d">${ba.d}</span></div>
@@ -482,7 +532,7 @@ function resultActs(res, b){
   const other = owner && owner !== F && person(owner)
     ? `<p class="note warn-note">On record as ${esc(outlineName(draw.base))} (block ${esc(owner)}${heldBack(owner) ? ", held back" : ""}). Save it only if ${esc(whoShort(F))} farms it now.</p>`
     : !isNewId(F) && b.inside && b.plot !== F ? `<p class="note">This outline sits in another block, ${esc(b.plot)}.</p>` : "";
-  if (!F) return b.inside ? `<p class="draw-act"><a href="#/field/${encodeURIComponent(b.plot)}">Open ${esc(whoName(b.plot))}’s case →</a></p>` : "";
+  if (!F) return `<p class="draw-act">${b.inside ? `<a href="#/field/${encodeURIComponent(b.plot)}">Open ${esc(whoName(b.plot))}’s case →</a> · ` : ""}Fields are saved from a case or a <a href="#/new">new applicant</a>.</p>`;
   const back = `<a href="${caseHref(F)}">Back to ${esc(whoShort(F))}’s ${isNewId(F) ? "application" : "case"}</a>`;
   if (!canEditOutline()) return `<p class="draw-act"><a class="btn primary" href="${caseHref(F)}">Back to ${esc(whoName(F))} ›</a></p>${other}`;
   const t = draw.target, err = `<span class="error" id="d-err" role="alert"></span>`;
@@ -535,7 +585,7 @@ function drawPlotChart(res){
   const t0 = new Date(res.archive_start).getTime(), t1 = new Date(res.archive_end).getTime();
   const x = d => pad.l + (new Date(d).getTime() - t0) / (t1 - t0) * (W - pad.l - pad.r);
   const asc = arr => arr.filter(r => r.orbit.startsWith("ASCENDING"));
-  const plot = asc(res.series), box = asc(res.box_series || []);
+  const plot = asc(res.series), box = res.block && res.block.inside ? asc(res.box_series || []) : [];   /* no block here: no block line */
   const vals = plot.concat(box).map(r => r.vh);
   const lo = Math.floor(Math.min(...vals, res.rule.dip_db)) - 1, hi = Math.ceil(Math.max(...vals)) + 1;
   const y = v => pad.t + (hi - v) / (hi - lo) * (H - pad.b - pad.t);
@@ -553,6 +603,6 @@ function drawPlotChart(res){
   s += `<text x="${pad.l + 4}" y="${H - pad.b - 4}" style="fill:var(--bad)">- - flood level (${res.rule.dip_db} dB)</text>`;
   if (box.length) s += `<polyline fill="none" stroke="var(--faint)" stroke-width="1.2" stroke-dasharray="3 3" points="${box.map(r => `${x(r.date).toFixed(1)},${y(r.vh).toFixed(1)}`).join(" ")}"/>`;
   s += `<polyline fill="none" stroke="var(--ink)" stroke-width="1.5" points="${plot.map(r => `${x(r.date).toFixed(1)},${y(r.vh).toFixed(1)}`).join(" ")}"/>`;
-  s += `</svg><p class="note">Solid: plot · Dashed: 250 m block · Bands: planting seasons</p>`;
+  s += `</svg><p class="note">Solid: plot${box.length ? " · Dashed: its 250 m block" : ""} · Bands: planting seasons</p>`;
   document.getElementById("d-chart").innerHTML = s;
 }

@@ -31,7 +31,7 @@ function backtestFigures(){
  * score's decline is not final until then) or in review (everything still waiting, a field visit included). */
 function applicationFunnel(){
   const P = state.portfolio, n = P.n_scored, apps = Object.values(newApps.data);
-  const f = {received: P.n_plots + apps.length, screened: 0, approve: 0, review: 0, decline: 0, held: 0, newWaiting: 0,
+  const f = {received: P.n_plots + apps.length, screened: 0, approve: 0, review: 0, decline: 0, held: 0, unscoredNew: 0, newWaiting: 0,
              bands: {Low: 0, Moderate: 0, Elevated: 0}, unbanded: 0, calls: 0, overrides: 0, visits: 0};
   /* one application: k the officer's call, d the score's decision, rank its place among the scored (null if held back) */
   const place = (k, d, rank, scoreDecides) => {
@@ -44,7 +44,7 @@ function applicationFunnel(){
     place(officerCall(p.plot), decisionFor(p), p.route === "auto" ? p.risk_rank : null, true); });
   apps.forEach(a => {
     const scored = a.block && a.block.p_distress != null;
-    scored ? f.screened++ : f.held++;
+    scored ? f.screened++ : a.block ? f.held++ : f.unscoredNew++;   /* not scored yet is not "held back" (pre-UAT 25 Nov) */
     if (!officerCall(a.id)) f.newWaiting++;
     const dec = a.block ? naDecision({block: {score: {p_distress: a.block.p_distress, route_reasons: a.block.route_reasons}},
                                       phone_data: a.phone_answers ? {answers: a.phone_answers} : null}) : null;
@@ -68,7 +68,7 @@ function pipelineTile(f){
   return `<div class="w wide pipeline"><span class="k" title="${f.calls} officer decision${f.calls === 1 ? "" : "s"} so far, ${f.overrides} against the score; ${f.visits} field visit${f.visits === 1 ? "" : "s"} pending">Applications</span>
     <div class="pl">
       <div class="pl-st" title="The farmers on the book plus new applicants"><b>${f.received.toLocaleString()}</b><span>received</span></div><span class="pl-arr" aria-hidden="true">›</span>
-      <div class="pl-st" title="${f.held} held back: the score could not read them, so they went straight to an officer"><b>${f.screened.toLocaleString()}</b><span>pre-screened</span></div><span class="pl-arr" aria-hidden="true">›</span>
+      <div class="pl-st" title="${esc(`${f.held} held back: the score could not read them, so they went straight to an officer${f.unscoredNew ? ` · ${f.unscoredNew} new applicant${f.unscoredNew === 1 ? "" : "s"} not scored yet` : ""}`)}"><b>${f.screened.toLocaleString()}</b><span>pre-screened</span></div><span class="pl-arr" aria-hidden="true">›</span>
       <div class="pl-outs">${out("review", "Needs an officer", f.review, true)}${out("approve", "Approved", f.approve)}${out("decline", "Rejected", f.decline)}</div>
     </div>
     ${notes.length ? `<span class="lfoot">${notes.join(" · ")}</span>` : ""}</div>`;
@@ -208,7 +208,7 @@ async function drawMonitorBook(){
       "", ["exp"], true),
     insCard(hk("Calls to make", `Loans held by the rule (now: ${trancheName()}), with no planting flood yet, or not read this season, split by why`), `${m.by.hold + m.by.call + m.by.check}`,
       `${m.by.hold} before holding a tranche${m.by.call ? ` · ${m.by.call} to ask about planting` : ""}${m.by.check ? ` · ${m.by.check} not read` : ""}`, "", "", ["exp"]),
-    top ? insCard(hk("Where help is needed most", `Each district's loans falling behind or with no planting flood yet, as a share of its loans. Districts with under 20 loans are not ranked${few.length ? ` (${few.map(d => `${d.z}, ${d.n}`).join("; ")})` : ""}.`),
+    top ? insCard(hk("Where calls are needed", `Each district's loans falling behind or with no planting flood yet, as a share of its loans. Districts with under 20 loans are not ranked${few.length ? ` (${few.map(d => `${d.z}, ${d.n}`).join("; ")})` : ""}.`),
       esc(top.z), `${top.help.length} of ${top.n} loans falling behind or not flooded${villages.length ? ` · most near ${villages.slice(0, 2).map(([v, k]) => `${esc(v)} (${k})`).join(", ")}` : ""}`,
       distList(ranked.map(d => [d.z, d.help.length / d.n / maxS, `${d.help.length} of ${d.n} loans · ${pctOf(d.help.length, d.n)}%`]), "mshowq"), "", ["exp"], true) : "",
     insCard(hk("Tranche held", `Loans whose second tranche waits on a call; the rule is set in Options (now: ${trancheName()}). The tranche is taken as ${Math.round(TRANCHE_SHARE * 100)}% of an RM${m.principal.toLocaleString()} loan until real terms exist`),

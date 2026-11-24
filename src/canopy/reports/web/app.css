@@ -1206,3 +1206,10 @@ button.pl-out:hover{border-color:var(--accent)}
 .mc-phone .q{font-size:12.5px; color:var(--soft)}
 .print-only{display:none}
 @media print{ .print-only{display:inline} .no-print{display:none!important} @page{size:A4; margin:12mm} }
+/* plot check (pre-UAT 25 Nov) */
+.drawing .leaflet-tooltip-pane{display:none}
+.leaflet-interactive:focus:not(:focus-visible){outline:none}
+.d-key{margin-top:6px}
+.d-goto{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0 0 8px}
+.d-goto input{font:inherit; font-size:14px; padding:6px 9px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink); min-width:260px}
+.draw-save .note-name input{font:inherit; font-size:14px; padding:6px 9px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink); width:100%; max-width:320px}

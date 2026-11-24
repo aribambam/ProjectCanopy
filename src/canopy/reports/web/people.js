@@ -96,7 +96,10 @@ function whoLine(plot){
 }
 function landLine(plot){
   const p = person(plot) || {}, o = officerFarm(plot);
-  return [o ? farmText(o.n, o.ha) : p.fields ? farmText(p.fields, p.ha) : "",
+  /* say whose count it is: the officer's saved fields (whole outlines, outside the block too) or the outlines found in the
+   * block (pre-UAT 25 Nov: the two swapped with no label) */
+  return [o ? `<span title="Fields an officer saved to this case, whole outlines, any outside the block included">Officer’s fields: ${farmText(o.n, o.ha)}</span>`
+            : p.fields ? `<span title="Field outlines found in the block, the land inside the block only">${farmText(p.fields, p.ha)} in the block</span>` : "",
           isNewId(plot) ? "" : `block ${esc(plot)}`].filter(Boolean).join(" · ") || "No fields saved yet";
 }
 

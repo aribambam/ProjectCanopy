@@ -143,7 +143,7 @@ async function renderBrief(){
   const rows = BK_CHECKS.map(([d, t]) => ({d, t}));
   if (now && !rows.some(r => r.d === now.days)) rows.push({d:now.days, t:"Latest"});
   rows.sort((a, b) => a.d - b.d);
-  const parts = now ? [[now.on, "var(--good)", "On track"], [now.watch, "var(--r2)", "Watch"], [now.behind, "var(--bad)", "Falling behind"], [now.noflood, "var(--faint)", "No flood yet"]] : [];
+  const parts = now ? [[now.on, "var(--accent)", "On track"], [now.watch, "var(--watch)", "Watch"], [now.behind, "var(--bad)", "Falling behind"], [now.noflood, "var(--faint)", "No flood yet"]] : [];
   const check = r => now && r.d === now.days
     ? `<tr><td>${r.t}</td><td class="num">${r.d}</td><td><div class="br-stack">${parts.map(([v, c, l]) => v ? `<i style="flex:${v}; background:${c}" title="${l}: ${v}"></i>` : "").join("")}</div>
         <span class="br-dim">${parts.map(([v]) => v).join(" · ")}</span></td><td>${now.hold ? `Call ${now.hold} farmer${now.hold === 1 ? "" : "s"} before holding their second tranche` : "Release every second tranche"}</td></tr>`
@@ -166,7 +166,7 @@ async function renderBrief(){
           <tbody>${rows.map(check).join("")}</tbody></table></div>
         <p class="br-note">The weekly refresh adds each row as the season reaches that day.</p></section>
       <div class="br-two">
-        <section class="br-sec"><h3>Where help is needed most ${brTag("real")}${brTag("exp")}</h3>
+        <section class="br-sec"><h3>Districts to watch ${brTag("real")}${brTag("exp")}</h3>
           <ol class="br-zones">${F.ranked.slice(0, 3).map(x => `<li><b>${x.z}</b><span>${zoneLine(x)}</span></li>`).join("")}</ol></section>
         <section class="br-sec"><h3>Season by season ${brTag("real")}</h3>
           <div class="br-bars">${S.map(s => `<div title="${monthYear(s.start)}: ${s.bad} of ${s.n} bad"><i style="height:${Math.max(3, s.bad / s.n / mx * 80)}%"></i><span>${MONTHS[+s.start.slice(5, 7) - 1]}<br>’${s.start.slice(2, 4)}</span></div>`).join("")}</div>

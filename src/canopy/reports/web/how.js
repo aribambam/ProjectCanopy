@@ -105,7 +105,7 @@ async function renderHow(name){
 
     <section class="card step"><span class="n">7</span><div class="body">
       <h2>${M.served_model === "dip" ? "Hold-out test" : "Training and hold-out test"}</h2>
-      ${M.served_model === "dip" ? `<p class="lede">Hold-out seasons: 2024 and 2025.</p>` : `<p class="lede">${state.portfolio ? state.portfolio.n_plots : ""} blocks plus ${M.served ? (M.served.n_boxes - M.served.n_production_boxes).toLocaleString() : "4,756"} training-only blocks. Train to Oct 2023 → test 2024; train to Oct 2024 → test 2025.</p>`}
+      ${M.served_model === "dip" ? `<p class="lede">Hold-out seasons: 2024 and 2025.</p>` : `<p class="lede">${state.portfolio ? state.portfolio.n_plots : ""} blocks${M.served ? ` (${M.served.n_production_boxes} with labelled seasons)` : ""} plus ${M.served ? (M.served.n_boxes - M.served.n_production_boxes).toLocaleString() : "4,756"} training-only blocks. Train to Oct 2023 → test 2024; train to Oct 2024 → test 2025.</p>`}
       <div class="chart-wrap" id="how-pool"></div>
       <div class="facts" id="model-facts"></div>
       <div class="callout" id="obs-years"></div>
@@ -254,7 +254,7 @@ function drawWindows(){
     s += `<rect x="${x(w.start)}" y="${yy+3}" width="${Math.max(4, x(w.end)-x(w.start))}" height="16" rx="3" fill="${col}"><title>${w.start} to ${w.end}: ${w.label ? "bad season (" + w.reasons.join(", ") + ")" : "normal season"}${w.in_training_table ? "" : " · no training row (fewer than 2 finished seasons before it)"}</title></rect>`;
     s += `<text x="${x(w.end)+8}" y="${yy+15}">${w.split === "test" ? "test" : w.split === "excluded" ? "excluded" : w.in_training_table ? "train" : "too early"}</text>`;
   });
-  s += `</svg><p class="note">Grey: visible history · Tick: cut-off · Block: outcome (green normal, orange bad, grey excluded)</p>`;
+  s += `</svg><p class="note">Grey bar: visible history · Tick: cut-off (the season’s start) · Block: outcome (green normal, purple bad, light grey excluded). Rows are named by the plain’s season (regional window). This chart shows one test split (2025); the served model was also tested on 2024.</p>`;
   document.getElementById("how-windows").innerHTML = s;
 
   const feats = ["cycles_per_year", "peak_amplitude_mean_db", "growth_rate_mean_db_per_day", "n_canonical_events", "observed_years"];
@@ -281,7 +281,7 @@ function drawPool(){
     s += `<text x="${xx+w/2}" y="${H-pad.b+16}" text-anchor="middle" class="mono">${p.window_id}</text>`;
     s += `<text x="${xx+w/2}" y="${H-pad.b+32}" text-anchor="middle">${p.split === "test" ? "test" : p.split === "excluded" ? "excluded" : "train"} · ${p.rows}</text>`;
   });
-  s += `</svg><p class="note">Bad-season rate per season · Teal: train · Black: test · Grey: excluded</p>`;
+  s += `</svg><p class="note">Bad-season rate per season, over the training rows (blocks with 2+ finished seasons before the cut-off; the Policy admin’s Insights count every block with a season verdict) · Green: train · Black: test · Grey: excluded</p>`;
   document.getElementById("how-pool").innerHTML = s;
 
   const sv = M.served || {}, ho = M.holdout || {};

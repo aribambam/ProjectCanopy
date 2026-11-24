@@ -71,20 +71,20 @@ async function drawInsights(){
   /* 1. how the season is going */
   if (now){
     cards.push(insCard("This season", `${pctf(now.on, F.loans.length)}% <small>of loans on track</small>`, `Day ${now.days} · ${F.loans.length} loans`,
-      stackBar([[now.on, "var(--good)", "On track"], [now.watch, "var(--r2)", "Watch"], [now.behind, "var(--bad)", "Falling behind"], [now.noflood, "var(--faint)", "No flood yet"], [now.notread, "var(--line)", "Not read"]]),
+      stackBar([[now.on, "var(--accent)", "On track"], [now.watch, "var(--watch)", "Watch"], [now.behind, "var(--bad)", "Falling behind"], [now.noflood, "var(--faint)", "No flood yet"], [now.notread, "var(--line)", "Not read"]]),
       now.live ? "" : "archived example", ["exp"]));
   }
 
   /* 2. where help is needed most: districts, ranked (2026-11-24: by name, where a 3 x 3 grid once said "South-east") */
   const maxS = Math.max(...ranked.map(x => x.fbShare + x.repShare), .01), few = zones.filter(x => x.n < 20);
-  cards.push(insCard("Where help is needed most", esc(ranked[0] ? ranked[0].z : "–"), "districts, ranked by both measures",
+  cards.push(insCard("Districts to watch", esc(ranked[0] ? ranked[0].z : "–"), "scored blocks falling behind this season, plus those with 2+ bad seasons before",
     distList(ranked.map(x => [x.z, (x.fbShare + x.repShare) / maxS, zoneLine(x)])),
     few.length ? `${few.map(x => esc(x.z)).join(", ")}: under 20 blocks, not ranked` : "", ["real", "exp"], true));
 
   /* 3. better or worse than past years */
   const maxR = Math.max(...S.map(s => s.bad / s.n), .01);
   cards.push(insCard("Season by season", `${pctf(last.bad, last.n)}% <small>bad in the ${monthYear(last.start)} season</small>`,
-    `${S.length} seasons, ${monthYear(first.start)} to ${monthYear(last.start)}`,
+    `${S.length} seasons, ${monthYear(first.start)} to ${monthYear(last.start)} · every block with a season verdict`,
     `<div class="ins-bars">${S.map(s => `<i style="height:${Math.max(3, s.bad / s.n / maxR * 100)}%" title="${monthYear(s.start)} season: ${s.bad} of ${s.n} bad (${s.missed} missed, ${s.weak} weak)"></i>`).join("")}</div>
      <div class="ins-axis"><span>${first.start.slice(0, 4)}</span><span>${last.start.slice(0, 4)}</span></div>`,
     "2026 stays sealed", ["real"], true));
@@ -95,7 +95,7 @@ async function drawInsights(){
 
   /* 5. money at risk */
   cards.push(insCard("Money at risk", `${rm(F.out)} <small>lent</small>`, `${F.fun.approve} loans of RM${T.principal_rm.toLocaleString()} · expected loss about ${rm(F.loss)}`,
-    stackBar(bands.map((b, i) => [byBand[b], ["var(--bad)", "var(--r2)", "var(--good)"][i], b])),
+    stackBar(bands.map(b => [byBand[b], BANDS.find(([t]) => t === b)[1], b])),   /* the landing's band colours (pre-UAT 25 Nov) */
     `${Math.round(T.lgd * 100)}% lost in a bad season`, ["est"], true));
 
   /* 6. what the model saves */
@@ -128,7 +128,7 @@ async function drawInsights(){
 /* Districts ranked, each with a bar on one scale (s, 0 to 1) and a line under its name. */
 const distList = (rows, link) => `<ol class="ins-dist">${rows.map(([z, s, line]) => `<li><b>${link ? `<button type="button" class="linkish" data-${link}="${esc(z)}" title="List this district's loans">${esc(z)}</button>` : esc(z)}</b><i style="--s:${s.toFixed(3)}" aria-hidden="true"></i><span>${line}</span></li>`).join("")}</ol>`;
 /* Wording shared with the Season brief. */
-const zoneLine = x => `${pctf(x.fbShare * 1000, 1000)}% falling behind · ${pctf(x.repShare * 1000, 1000)}% with 2+ bad seasons`;
+const zoneLine = x => `of ${x.n} scored blocks: ${pctf(x.fbShare * 1000, 1000)}% falling behind · ${pctf(x.repShare * 1000, 1000)}% with 2+ bad seasons`;
 const caughtText = H => Object.keys(H.caught).map(y => Math.round(H.caught[y] * 100) + "%").join(" / ");
 const liftText = H => Object.keys(H.caught).map(y => (H.profit_lift[y] > 0 ? "+" : "") + Math.round(H.profit_lift[y] * 100) + "%").join(" / ");
 const tonnes = t => (Math.round(t / 100) * 100).toLocaleString();

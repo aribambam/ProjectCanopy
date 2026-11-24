@@ -79,7 +79,7 @@ async function wbShell(){
           <div class="hero-map" id="hero-map"></div>
           <div id="m3-problem" class="map3d-problem" role="alert" hidden>
             <b>The 3D map can't draw in this browser</b>
-            <p>Its graphics stopped working. Try restarting the browser, or open this page in Chrome.</p>
+            <p>Its graphics stopped working. Try again, or restart the browser.</p>
             <div><button type="button" class="btn" id="m3-retry">Try again</button> <button type="button" class="btn" id="m3-to2d">Use the 2D map</button></div>
           </div>
           <div class="hero-ov hero-top">
@@ -398,7 +398,7 @@ function wbSeasonCard(){
   d.plots.forEach(p => counts[p.status] = (counts[p.status] || 0) + 1);
   return `<section class="card wb-season">
     <h2>This season <span class="tag sim">${seasonLabel()}</span></h2>
-    <p class="sub">${seasonDayNote()}</p>
+    <p class="sub">${seasonDayNote()} · all ${d.plots.length} blocks read, loans or not (the Monitor desk counts loans only)</p>
     <div class="wb-season-list">${Object.keys(SEASON_STATUS).filter(s => counts[s]).map(s =>
       `<p><b>${esc(s)}</b> <span class="num">${counts[s]}</span> <span class="sub">${esc(SEASON_STATUS[s].help)}</span></p>`).join("")}</div>
       </section>`;

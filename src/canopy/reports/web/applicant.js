@@ -325,7 +325,7 @@ async function renderApplicant(id){
       <div id="own-outline">${open ? outlineBtn(id) : ""}</div>
     </div></section>
     ${a.block && (a.radar || []).length ? `<section class="card step"><span class="n">2</span><div class="body">
-      <h2>Radar time series <span class="sub">their block, to ${esc(a.radar[a.radar.length - 1].date)}</span></h2>
+      <h2>Radar time series <span class="sub">their block, to ${wbDate(a.radar.reduce((m, r) => r.date > m ? r.date : m, ""))}</span></h2>
       <div class="chart-wrap" id="radar"></div>
       ${seasonCard({history: a.block.score.history || []})}
     </div></section>` : ""}
@@ -355,13 +355,14 @@ async function renderApplicant(id){
       sq.bindTooltip("The block scored for this applicant (250 m)");
     } else if (a.pin) L.circleMarker([a.pin.lat, a.pin.lon], {radius: 6, color: "#fff", weight: 2, fillOpacity: .6}).bindTooltip("GPS pin").addTo(m);
     if (a.fields.length) m.fitBounds(L.featureGroup(a.fields.map(f => L.geoJSON(f.geometry))).getBounds().pad(a.block ? 1.2 : .8), {maxZoom: 17});
-    const key = document.getElementById("cmap-key");
-    key.textContent = a.block ? "Dashed: the block scored · Green: their fields" : a.fields.length ? "Green: their fields" : `Around ${a.village.village}`;
-    key.hidden = false;
   }
   if (open) await renderOwnOutline(id, m ? {map: m} : null);
+  /* the applicant's own key, set after the case code (which writes the 584's key) (pre-UAT 25 Nov) */
   const key = document.getElementById("cmap-key");
-  if (key && a.block) key.textContent = "Dashed: the block scored · Green: their fields";
+  if (key && m){
+    key.textContent = [a.block ? "White dashed: the block scored" : a.pin ? "White dot: GPS pin" : `Around ${a.village.village}`, a.fields.length ? "Green: their fields" : ""].filter(Boolean).join(" · ");
+    key.hidden = false;
+  }
   if (!edit) document.querySelectorAll("#own-outline .own-row-acts, #own-outline .own-acts").forEach(e => e.remove());
   wireApplicant(a, edit);
   wireSeasons();
@@ -411,7 +412,7 @@ function satCard(a, dec, edit){
     ${btn(`Score ${esc(whoShort(a.id))}`)}`;
   const b = a.block, s = b.score;
   const stale = (a.stale ? `<div class="alert"><b>Fields changed since scoring.</b> Score again to use them.</div>` : "") + blockMismatch(a);
-  const at = `<p class="note">Scored by ${esc(b.scored_by)}, ${noteTime(b.scored_at)}, on radar to ${esc(s.cutoff)}.</p>`;
+  const at = `<p class="note">Scored by ${esc(b.scored_by)}, ${noteTime(b.scored_at)}, on radar to ${wbDate(new Date(new Date(s.cutoff).getTime() - 864e5).toISOString().slice(0, 10))}.</p>`;   /* the cutoff is the day after the last reading */
   if (dec.d === "review") return `<h2>Satellite score</h2>${stale}
     <p>Held back: ${esc(heldShort(dec.why))}. As for a block among the 584, an officer inspects it before any decision.</p>${at}${btn("Score again")}`;
   const n = state.portfolio.n_scored, bd = band(dec.satRank, n);

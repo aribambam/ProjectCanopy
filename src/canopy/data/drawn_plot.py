@@ -26,7 +26,8 @@ DRAWN_DIR = Path("data/drawn")
 ARCHIVE_START = "2021-01-01"
 CHUNK_DAYS = 180
 WORKERS = 4
-M_PER_DEG = 111_320
+M_PER_DEG = 111_320        # per degree of longitude at the equator
+M_PER_DEG_LAT = 110_574    # per degree of latitude near the equator (pre-UAT 2026-11-25: 111,320 overstated areas ~0.7%)
 
 
 def area_ha(geom) -> float:
@@ -34,7 +35,7 @@ def area_ha(geom) -> float:
     projection at its centroid; error well under 1% at plot size)."""
     lat0 = geom.centroid.y
     k = np.cos(np.radians(lat0))
-    proj = shapely.transform(geom, lambda xy: np.column_stack([xy[:, 0] * M_PER_DEG * k, xy[:, 1] * M_PER_DEG]))
+    proj = shapely.transform(geom, lambda xy: np.column_stack([xy[:, 0] * M_PER_DEG * k, xy[:, 1] * M_PER_DEG_LAT]))
     return float(proj.area / 1e4)
 
 
