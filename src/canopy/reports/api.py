@@ -952,11 +952,20 @@ def phone_xlsx(name: str, names: int = 1):
 
 # ---------- Insights for the Policy admin (2026-11-19) ----------
 # The figures that don't depend on the decline policy: season results by season (2021-2025 only: 2026 stays sealed,
-# E4), a 3 x 3 grid of areas over the plain, each block's repeat bad seasons, field area, the illustrative loan terms
+# E4), each block's district, repeat bad seasons, field area, the illustrative loan terms
 # and a published yield. Everything that depends on the policy (who is approved) is worked out on the page.
 INSIGHT_YIELD = {"t_per_ha": 5.0, "source": "MADA: about 5 t/ha a season (4.9 in 2023, 5.1 in 2024; The Star, 27 Apr 2025). "
                                             "MADA used 5 t/ha to estimate flood losses (Malay Mail, 6 Oct 2025)."}
-ZONE_NAMES = [["North-west", "North", "North-east"], ["West", "Centre", "East"], ["South-west", "South", "South-east"]]
+
+
+def _districts() -> dict:
+    """Each block's district (2026-11-24): the district of the village nearest the block (GeoNames admin2), so the
+    pages name places an officer knows (Kubang Pasu, Pendang) where they once said "South-east". Empty without the
+    farmer register."""
+    try:
+        return {b: p.get("district") or None for b, p in people_api()["blocks"].items()}
+    except HTTPException:
+        return {}
 
 
 _LAND = {}
@@ -1005,18 +1014,17 @@ def insights():
     repeat = lab.groupby("plot").bad.sum().to_dict()
     counted = lab.groupby("plot").size().to_dict()
     df = _portfolio_frame()
-    lat0, lat1, lon0, lon1 = df.lat.min(), df.lat.max(), df.lon.min(), df.lon.max()
-    cell = lambda v, a, b: min(2, int((v - a) / ((b - a) / 3 or 1)))
+    district = _districts()
     # field area inside each block, as on the case page and in the full table (the part the block's radar sees);
     # whole outlines until 2026-11-23, which counted land past the block's edge (3,486 ha then)
     area, nfield = _farm_land()
     blocks = {}
     for r in df.itertuples():
-        row, col = 2 - cell(r.lat, lat0, lat1), cell(r.lon, lon0, lon1)   # row 0 = north
-        blocks[r.plot] = {"zone": ZONE_NAMES[row][col], "repeat_bad": int(repeat.get(r.plot, 0)), "seasons": int(counted.get(r.plot, 0)),
+        blocks[r.plot] = {"zone": district.get(r.plot), "repeat_bad": int(repeat.get(r.plot, 0)), "seasons": int(counted.get(r.plot, 0)),
                           "area_ha": round(area.get(r.plot, 0), 2), "fields": nfield.get(r.plot, 0),
                           "grid": "".join(verdict.get((r.plot, w), "-") for w in wins)}
-    return {"seasons": seasons, "blocks": blocks, "zones": [z for row in ZONE_NAMES for z in row],
+    zones = pd.Series([b["zone"] for b in blocks.values() if b["zone"]]).value_counts()   # most blocks first
+    return {"seasons": seasons, "blocks": blocks, "zones": list(zones.index),
             "windows": [{"start": w, "excluded": w in excluded} for w in wins],
             "terms": {"principal_rm": E.PRINCIPAL_RM, "margin": E.MARGIN, "lgd": E.LGD_DISTRESS},
             "yield": INSIGHT_YIELD, "sealed_from": E4_SEAL_FROM}
@@ -1086,7 +1094,7 @@ def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1, name
     ws.title = "Blocks"
     # The farmer first (2026-11-21): cases are people. Name and Age are left out when the page hides names.
     who = ["Farmer ID"] + (["Name", "Age"] if names else []) + ["Village"]
-    head = who + ["Block", "Area", "Field area (ha)", "Fields", "Officer's fields", "Officer's area (ha)", "Rank", "Band",
+    head = who + ["Block", "District", "Field area (ha)", "Fields", "Officer's fields", "Officer's area (ha)", "Rank", "Band",
                   "Decision", "Officer's decision", "Decided by", "Missed", "Weak", "This season", "Smartphone",
                   "Top-ups per month (RM)"]
     calls = officer_calls_current()
@@ -1140,7 +1148,7 @@ def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1, name
     if not new_rows:
         na.append(["None open"])
     ss = wb.create_sheet("Seasons")
-    ss.append(["Block", "Area"] + [month(w["start"]) + (" (left out of training)" if w["excluded"] else "") for w in windows]
+    ss.append(["Block", "District"] + [month(w["start"]) + (" (left out of training)" if w["excluded"] else "") for w in windows]
               + ["Missed", "Weak"])
     for r in rows:
         ss.append([r["block"], r["area"]] + [BOOK_VERDICT[c] for c in r["grid"].ljust(len(windows), "-")]

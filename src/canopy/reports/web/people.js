@@ -17,7 +17,7 @@ async function loadNewApplicants(){
   catch(e){ newApps.data = {}; }
 }
 const newPerson = a => ({id:a.farmer_id, name:a.name, short:a.short, age:a.age, village:a.village.village,
-                         state:a.village.state, isNew:true, fields:null, ha:null, prev:null});
+                         district:a.village.district || "", state:a.village.state, isNew:true, fields:null, ha:null, prev:null});
 const person = plot => isNewId(plot) ? (newApps.data[plot] ? newPerson(newApps.data[plot]) : null)
   : people.data && people.data.blocks ? people.data.blocks[plot] || null : null;
 /* A case's page: a block's case file, or a new applicant's page. */

@@ -37,7 +37,7 @@ function insFigures(){
   const now = season.data ? {days:season.data.meta.days, start:season.data.meta.season_start, live:!!season.data.meta.live,
     on:st("On track"), watch:st("Watch"), behind:st("Falling behind"), noflood:st("No planting flood yet"),
     hold:loans.filter(p => actionFor(p) === "hold").length} : null;
-  /* where help is needed most: areas of the plain, ranked by loans falling behind plus blocks with 2+ bad seasons */
+  /* where help is needed most: districts, ranked by loans falling behind plus blocks with 2+ bad seasons */
   const zones = D.zones.map(z => {
     const blocks = scored.filter(p => (D.blocks[p.plot] || {}).zone === z), zl = blocks.filter(hasLoan);
     const fb = season.data ? zl.filter(p => (seasonOf(p.plot) || {}).status === "Falling behind").length : 0;
@@ -71,12 +71,11 @@ async function drawInsights(){
       now.live ? "" : "archived example", ["exp"]));
   }
 
-  /* 2. where help is needed most: areas of the plain, ranked */
-  const maxS = Math.max(...zones.map(x => x.fbShare + x.repShare), .01);
-  const grid = `<div class="ins-grid">${zones.map(x => `<span class="${x.n < 20 ? "few" : ""}" style="--s:${x.n < 20 ? 0 : (x.fbShare + x.repShare) / maxS}" title="${x.z}: ${x.n} blocks">${x.n < 20 ? "" : x.z.split("-").map(w => w[0].toUpperCase()).join("")}</span>`).join("")}</div>`;
-  cards.push(insCard("Where help is needed most", esc(ranked[0] ? ranked[0].z : "–"), "areas of the plain, ranked by both measures below",
-    `<div class="ins-zones">${grid}<ol>${ranked.slice(0, 3).map(x => `<li><b>${x.z}</b><span>${zoneLine(x)}</span></li>`).join("")}</ol></div>`,
-    "areas with under 20 blocks are not ranked", ["real", "exp"], true));
+  /* 2. where help is needed most: districts, ranked (2026-11-24: by name, where a 3 x 3 grid once said "South-east") */
+  const maxS = Math.max(...ranked.map(x => x.fbShare + x.repShare), .01), few = zones.filter(x => x.n < 20);
+  cards.push(insCard("Where help is needed most", esc(ranked[0] ? ranked[0].z : "–"), "districts, ranked by both measures",
+    distList(ranked.map(x => [x.z, (x.fbShare + x.repShare) / maxS, zoneLine(x)])),
+    few.length ? `${few.map(x => esc(x.z)).join(", ")}: under 20 blocks, not ranked` : "", ["real", "exp"], true));
 
   /* 3. better or worse than past years */
   const maxR = Math.max(...S.map(s => s.bad / s.n), .01);
@@ -122,6 +121,8 @@ async function drawInsights(){
   el.innerHTML = `<div class="ins-h"><h2>Insights</h2><span class="sub">The whole book under the current policy</span></div><div class="ins-wrap">${cards.join("")}</div>
     <div class="ins-links"><a class="btn pill-btn" href="#/book">Open the full table ›</a><a class="btn pill-btn" href="#/brief">Season brief ›</a></div>`;
 }
+/* Districts ranked, each with a bar on one scale (s, 0 to 1) and a line under its name. */
+const distList = rows => `<ol class="ins-dist">${rows.map(([z, s, line]) => `<li><b>${esc(z)}</b><i style="--s:${s.toFixed(3)}" aria-hidden="true"></i><span>${line}</span></li>`).join("")}</ol>`;
 /* Wording shared with the Season brief. */
 const zoneLine = x => `${pctf(x.fbShare * 1000, 1000)}% falling behind · ${pctf(x.repShare * 1000, 1000)}% with 2+ bad seasons`;
 const caughtText = H => Object.keys(H.caught).map(y => Math.round(H.caught[y] * 100) + "%").join(" / ");

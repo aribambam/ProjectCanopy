@@ -15,7 +15,9 @@ const MON_KEY = "canopy.reviewed.monitor";
 
 const seasonBy = () => season.data ? (season.by || (season.by = Object.fromEntries(season.data.plots.map(p => [p.plot, p])))) : {};
 const seasonOf = name => seasonBy()[name] || null;
-const hasLoan = p => decisionFor(p) === "approve";
+/* A loan is out when the score approved and no officer overrode it, or an officer approved (2026-11-24: an officer's
+ * approval of a held-back farmer counts, a decline or a field visit keeps it in, as on the underwriter's page). */
+const hasLoan = p => { const k = officerCall(p.plot); return k ? k === "approve" : decisionFor(p) === "approve"; };
 /* The Monitor desk works loans only: a block with no loan can't be opened there (map, list or address). */
 const canOpenCase = name => { if (!monitoring()) return true; const p = state.portfolio.plots.find(x => x.plot === name); return !!p && hasLoan(p); };
 const timingHeld = () => !(state.refresh && state.refresh.on_hold === false);

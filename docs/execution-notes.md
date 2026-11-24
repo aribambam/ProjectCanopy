@@ -4352,3 +4352,10 @@ Code only; no data or model change.
   the room the middle column has (container queries): four columns, then two, then one; the pipeline puts its
   outcomes under the two stages when its tile is narrow. The list's To do count now includes new applicants awaiting
   a decision, as the landing's "farmers to review" does.
+- (2026-11-24) Monitoring landing built from sampler option A (Arielle's pick): Season and Exposure at risk tiles, the
+  action pipeline, and six cards under "This season's loans". Areas are now districts, not compass sectors (Arielle:
+  "normally it isn't exactly called south-east, rather a specific location"): config/villages_mada.csv gains each
+  place's district (GeoNames admin2, notebooks/villages.py), each block takes its nearest village's district
+  (Kubang Pasu 184, Kota Setar 175, Perlis 104, Pendang 70, Pokok Sena 36, Yan 15); a village holds at most 7 loans,
+  too few to compare. Insights, the full table and the Excel export say District. The Monitor desk's loan count now
+  follows officer decisions, as the underwriter's page does: 546 on both (was 545 vs 546).

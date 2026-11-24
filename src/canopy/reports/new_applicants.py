@@ -101,7 +101,7 @@ _VILLAGES = {}
 def _villages() -> pd.DataFrame:
     if "df" not in _VILLAGES:
         from canopy.mobile.people import read_villages
-        _VILLAGES["df"] = read_villages(_A().VILLAGES).fillna({"state": ""})   # a few places have no state
+        _VILLAGES["df"] = read_villages(_A().VILLAGES)
     return _VILLAGES["df"]
 
 
@@ -129,7 +129,7 @@ def _place(body: dict) -> tuple:
     if m.empty:
         raise HTTPException(422, "That village isn't on the list.")
     r = m.iloc[0]
-    return {"village": r["name"], "state": r["state"], "km": 0.0, "geonameid": gid,
+    return {"village": r["name"], "district": r["district"], "state": r["state"], "km": 0.0, "geonameid": gid,
             "lat": float(r["lat"]), "lon": float(r["lon"])}, None
 
 
@@ -176,8 +176,12 @@ def _summary(rec: dict) -> dict:
     A = _A()
     of = A.officer_fields(rec["id"])
     b = rec.get("block")
-    return {k: rec[k] for k in ("id", "farmer_id", "name", "short", "age", "village", "pin", "created_at", "created_by",
-                                 "status")} | {
+    v = rec["village"]
+    if v and "district" not in v:   # saved before districts were kept (2026-11-24)
+        m = _villages()[_villages()["geonameid"] == v.get("geonameid")]
+        v = {**v, "district": m.iloc[0]["district"] if len(m) else ""}
+    return {k: rec[k] for k in ("id", "farmer_id", "name", "short", "age", "pin", "created_at", "created_by",
+                                 "status")} | {"village": v,
         "farm": of["farm"], "phone_source": (rec.get("phone_data") or {}).get("source"),
         "phone_answers": (rec.get("phone_data") or {}).get("answers"),
         "block": None if not b else {"lat": b["lat"], "lon": b["lon"], "p_distress": b["score"]["p_distress"],

@@ -865,15 +865,15 @@ button.sv:hover, button.sv:focus-visible{border-color:var(--ink); outline:none}
 .ins-bars i{flex:1; background:var(--bad); opacity:.8; border-radius:3px 3px 0 0; min-height:3px}
 .ins-axis{display:flex; justify-content:space-between; font-size:11px; color:var(--faint)}
 .ins-line{margin:2px 0 0; font-size:13.5px; color:var(--ink)}
-.ins-zones{display:grid; grid-template-columns:auto minmax(0,1fr); gap:18px; align-items:center; margin-top:4px}
-.ins-grid{display:grid; grid-template-columns:repeat(3, 34px); grid-auto-rows:34px; gap:3px}
-.ins-grid span{border-radius:6px; display:grid; place-items:center; font:600 10.5px var(--mono); color:var(--ink);
-  background:color-mix(in srgb, var(--bad) calc(var(--s) * 70%), var(--sunk))}
-.ins-grid span.few{background:transparent; border:1px dashed var(--line)}
-.ins-zones ol{margin:0; padding-left:18px; display:flex; flex-direction:column; gap:6px; font-size:13.5px}
-.ins-zones li span{display:block; font-size:12.5px; color:var(--soft)}
+/* districts ranked (2026-11-24): name, a bar on one scale, the reason under the bar */
+.ins-dist{margin:4px 0 0; padding:0; list-style:none; font-size:13.5px}
+.ins-dist{display:grid; grid-template-columns:max-content minmax(40px, 1fr) max-content; gap:8px 14px; align-items:center}
+.ins-dist li{display:contents}
+.ins-dist li i{display:block; height:6px; border-radius:3px; width:max(4px, calc(var(--s) * 100%)); background:color-mix(in srgb, var(--bad) 70%, var(--sunk))}
+.ins-dist li span{font-size:12.5px; color:var(--soft); font-variant-numeric:tabular-nums}
+@container wbmain (max-width: 560px){ .ins-dist{grid-template-columns:max-content minmax(0, 1fr)} .ins-dist li span{grid-column:2} }
 @media (max-width:900px){ .ins-wrap{grid-template-columns:repeat(2, minmax(0,1fr))} }
-@media (max-width:600px){ .ins-wrap{grid-template-columns:1fr} .ins-card.wide{grid-column:auto} .ins-zones{grid-template-columns:1fr} }
+@media (max-width:600px){ .ins-wrap{grid-template-columns:1fr} .ins-card.wide{grid-column:auto} }
 
 /* ---------- the full table and the Season brief (book.js, 2026-11-19) ---------- */
 .ins-links{display:flex; flex-wrap:wrap; gap:10px}

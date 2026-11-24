@@ -88,7 +88,7 @@ def persona(farmer_id: str, kind: str = "start", taken: set = None) -> dict:
 
 
 def read_villages(path) -> pd.DataFrame:
-    return pd.read_csv(path, comment="#")
+    return pd.read_csv(path, comment="#").fillna({"state": "", "district": ""})   # a few places have neither
 
 
 def nearest_village(lat: float, lon: float, villages: pd.DataFrame) -> dict:
@@ -96,7 +96,8 @@ def nearest_village(lat: float, lon: float, villages: pd.DataFrame) -> dict:
     d = np.hypot((villages["lon"].to_numpy() - lon) * 111.32 * k, (villages["lat"].to_numpy() - lat) * 111.32)
     i = int(d.argmin())
     v = villages.iloc[i]
-    return {"village": v["name"], "state": v["state"], "km": round(float(d[i]), 1), "geonameid": int(v["geonameid"])}
+    return {"village": v["name"], "district": v["district"], "state": v["state"], "km": round(float(d[i]), 1),
+            "geonameid": int(v["geonameid"])}
 
 
 def people(holdings: pd.DataFrame, registry: pd.DataFrame, villages: pd.DataFrame) -> dict:

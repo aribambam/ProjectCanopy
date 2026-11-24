@@ -52,7 +52,7 @@ function bookFiltered(){
 
 function bookCols(){
   const W = ins.data.windows, y = i => W.length ? W[i].start.slice(0, 4) : "";
-  return [["who", "Farmer"], ...(namesOn() ? [["age", "Age", "num"]] : []), ["village", "Near"], ["b", "Block"], ["zone", "Area"], ["ha", "Area in block (ha)", "num"], ["f", "Fields", "num"], ["offha", "Officer’s (ha)", "num"], ["rank", "Rank", "num"], ["band", "Band"],
+  return [["who", "Farmer"], ...(namesOn() ? [["age", "Age", "num"]] : []), ["village", "Near"], ["b", "Block"], ["zone", "District"], ["ha", "Area in block (ha)", "num"], ["f", "Fields", "num"], ["offha", "Officer’s (ha)", "num"], ["rank", "Rank", "num"], ["band", "Band"],
     ["d", "Decision"], ["g", `Seasons ${y(0)}–${y(W.length - 1).slice(2)}`], ["missed", "Missed", "num"], ["weak", "Weak", "num"],
     ["st", "This season"], ["smart", "Smartphone"], ["topup", "Top-ups / mo", "num"]];
 }
@@ -73,7 +73,7 @@ function bookTable(){
       <td>${x.smart == null ? dash : x.smart ? "Yes" : "No"}</td>
       <td class="num">${x.topup != null ? "RM" + Math.round(x.topup) : dash}</td></tr>`).join("");
   } else {
-    head = bkTh("who", "Farmer") + bkTh("b", "Block") + bkTh("zone", "Area") + W.map(w => `<th class="bk-c" title="${monthYear(w.start)}${w.excluded ? " (left out of training)" : ""}">${MONTHS[+w.start.slice(5, 7) - 1]} ’${w.start.slice(2, 4)}${w.excluded ? "*" : ""}</th>`).join("")
+    head = bkTh("who", "Farmer") + bkTh("b", "Block") + bkTh("zone", "District") + W.map(w => `<th class="bk-c" title="${monthYear(w.start)}${w.excluded ? " (left out of training)" : ""}">${MONTHS[+w.start.slice(5, 7) - 1]} ’${w.start.slice(2, 4)}${w.excluded ? "*" : ""}</th>`).join("")
       + bkTh("missed", "Missed", "num") + bkTh("weak", "Weak", "num");
     body = r.map(x => `<tr data-b="${x.b}" tabindex="0">${bkWho(x)}<td class="bk-id">${x.b}</td><td>${esc(x.zone || dash)}</td>
       ${[...x.g].map((c, i) => `<td class="bk-c"><span class="bk-sv">${bkCell(c, W[i])}</span></td>`).join("")}<td class="num">${x.missed}</td><td class="num">${x.weak}</td></tr>`).join("");
@@ -101,7 +101,7 @@ async function renderBook(){
     <div class="bk-bar">
       <span class="bk-seg" id="bk-tabs" role="group" aria-label="Tab"><button type="button" data-t="blocks">Farmers</button><button type="button" data-t="seasons">Seasons</button></span>
       <input type="search" id="bk-q" placeholder="Search farmers" value="${esc(bk.f.q)}" aria-label="Search farmers">
-      ${sel("zone", "Area", D.zones.filter(z => has("zone", z)).map(z => [z, z]))}
+      ${sel("zone", "District", D.zones.filter(z => has("zone", z)).map(z => [z, z]))}
       ${sel("band", "Band", BK_BANDS.filter(b => has("band", b)).map(b => [b, b]))}
       ${sel("d", "Decision", Object.entries(BK_DEC).filter(([v]) => has("d", v)))}
       ${sel("st", "This season", Object.keys(SEASON_STATUS).filter(s => has("st", s)).map(s => [s, s]))}
