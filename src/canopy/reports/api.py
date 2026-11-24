@@ -1092,7 +1092,7 @@ def book_rows(approval: float, phone: bool):
 
 
 @app.get("/api/book.xlsx")
-def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1, names: int = 1):
+def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1, names: int = 1, tranche: str = ""):
     from io import BytesIO
 
     from fastapi.responses import Response
@@ -1147,7 +1147,7 @@ def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1, name
                        f["saved_at"][:16].replace("T", " ")])
     na = wb.create_sheet("New applicants")
     na_head = ["Applicant ID"] + (["Name", "Age", "Phone number", "Address"] if names else []) + [
-        "Village", "Land title", "Fields", "Area (ha)", "Phone record", "Ranking", "Of", "Band", "Score's decision", "Officer's decision", "Decided by", "Note", "Added by",
+        "Village", "Land title", "Fields", "Area (ha)", "Phone record", "Ranking", "Of", "Band", "Score's decision", "Officer's decision", "Decided by", "Scoring note", "Added by",
         "Added"]
     na.append(na_head)
     for nr in new_rows:
@@ -1178,7 +1178,8 @@ def book_xlsx(approval: float = 1 - HEADLINE_DECLINE_SHARE, phone: int = 1, name
         ["Made", datetime.now().strftime("%d %b %Y %H:%M")],
         [],
         ["Policy"],
-        ["Decline", f"the riskiest {1 - approval:.0%} of scored blocks ({nd} of {pol['n_scored']})"],
+        ["Decline", f"the riskiest {1 - approval:.0%} of scored blocks ({nd} of {pol['n_scored']})" if nd else "no one on the score alone (policy: None)"],
+        *([["Hold second tranche for", tranche[:120]]] if tranche else []),
         ["Score with", "Satellite + mobile (mobile simulated)" if pol["phone"] else "Satellite only"],
         ["Rank", "1 = riskiest scored block, under the policy above"],
         ["Band", "Elevated = riskiest 10% by rank, Moderate = next 20%, Low = safest 70%"],

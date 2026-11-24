@@ -246,7 +246,7 @@ async function findHere(){
   drawFieldList();
   document.getElementById("d-unfind").hidden = !r.features.length;
   const n = r.features.length, rep = r.repeats_stored;
-  $h.textContent = (n ? `Found ${n} more field${n === 1 ? "" : "s"} within ${r.radius_m} m (dashed blue). Click one to check it; adjust its corners if it is off.`
+  $h.textContent = (n ? `Found ${n} field${n === 1 ? "" : "s"} within ${r.radius_m} m not already outlined (dashed blue). Click one to check it; adjust its corners if it is off.`
     : `No more paddy fields found within ${r.radius_m} m.`) + (rep ? ` ${rep} other${rep === 1 ? " is an outline" : "s are outlines"} already shown.` : "");
 }
 

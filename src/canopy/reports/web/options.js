@@ -24,7 +24,7 @@ function dataStatus(){
   if (R && R.alarm) return {dot:"bad", t:"Model alarm"};
   if (R && R.state === "failed") return {dot:"bad", t:"Refresh failed"};
   if (v === "shifted") return {dot:"bad", t:"Inputs shifted"};
-  if (v === "watch") return {dot:"hold", t:"Inputs: watch"};
+  if (v === "watch") return {dot:"hold", t:"Data OK, inputs on watch"};
   return {dot:"ok", t:"Data OK"};
 }
 
@@ -64,7 +64,7 @@ function optionsPanel(){
     ${row("tr", "Hold tranche for", esc(trancheName()), TRANCHE_RULES.map(([v, t]) => item("data-tr", v, `Hold for ${t.replace(/^\+ /, "+ ")}`, v === wb.tranche)).join(""), lock)}
     ${state.policyMeta && state.policyMeta.by ? `<div class="mtext"><span>Policy last changed by ${esc(state.policyMeta.by)}, ${noteTime(state.policyMeta.at)}</span></div>` : ""}
     ${R || I ? `<div class="msep" role="separator"></div>${row("data", "Data", dataStatus().t,
-        `<div class="mtext">${R ? `<span>Radar to ${wbDate(R.radar_to)}</span>${R.ran_at && !window.CANOPY_STATIC ? `<span>Last refresh ${wbDate(R.ran_at)}${R.state === "failed" ? " (failed)" : ""}</span>` : ""}` : ""}${I ? `<span>Inputs: ${MON_WORD[I.verdict].toLowerCase()}</span>` : ""}</div>`, false)}` : ""}
+        `<div class="mtext">${R ? `<span>Radar to ${wbDate(R.radar_to)}</span>${R.ran_at && !window.CANOPY_STATIC ? `<span>Last refresh ${wbDate(R.ran_at)}${R.state === "failed" ? " (failed)" : ""}</span>` : ""}` : ""}${I ? `<span>${I.verdict === "watch" ? "Some inputs differ a little from training. No action needed; the Policy admin keeps an eye on it." : `Inputs: ${MON_WORD[I.verdict].toLowerCase()}`}</span>` : ""}</div>`, false)}` : ""}
     ${window.CANOPY_STATIC || state.role === "monitoring" ? "" : `<div class="msep" role="separator"></div><a class="mr mlink" href="#/plot" data-close>Check a new plot</a>`}`;
 }
 
@@ -143,11 +143,14 @@ function buildOptions(){
   bar.querySelector(".brand").insertAdjacentHTML("afterend", `<div class="hdr-phase" role="group" aria-label="Desk">
     <button type="button" data-phase="decide" title="Before planting">Decide</button><button type="button" data-phase="monitor" title="This season">Monitor</button></div>`);
   bar.insertAdjacentHTML("beforeend", `<div class="bar-r">
-    <span class="hdr-role" id="hdr-role" title="Viewing as"></span>
+    <button type="button" class="hdr-role" id="hdr-role" title="Change who you are viewing as"></button>
     <div class="opt"><button type="button" class="btn opt-btn" id="opt-btn" aria-haspopup="true" aria-expanded="false" aria-controls="opt-panel">Options<i id="opt-dot" class="wb-dot" hidden></i></button>
       <div class="card opt-panel" id="opt-panel" role="dialog" aria-label="Options" hidden></div></div></div>`);
   const btn = document.getElementById("opt-btn"), panel = document.getElementById("opt-panel");
   btn.addEventListener("click", () => optionsOpen(panel.hidden));
+  /* the role label opens the role list (pre-UAT 25 Nov: it looked clickable and wasn't) */
+  document.getElementById("hdr-role").addEventListener("click", e => { e.stopPropagation(); optOpenSub = "role"; optionsOpen(true);
+    const f = panel.querySelector('[data-sub="role"] .msub [aria-pressed="true"]'); if (f) f.focus(); });
   bar.querySelectorAll("[data-phase]").forEach(b => b.addEventListener("click", () => { if (isAdmin() && wbBuilt() && wb.phase !== b.dataset.phase) wbSetPhase(b.dataset.phase); }));
   /* composedPath: a click on a button the panel has just redrawn still counts as inside it */
   document.addEventListener("click", e => { if (!panel.hidden && !e.composedPath().some(n => n === panel || n === btn)) optionsOpen(false); });

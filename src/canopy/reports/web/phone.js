@@ -121,7 +121,7 @@ async function renderWhatIf(name){
         </div>
       </section>
       <section class="card phone-form">
-        <h2>Mobile</h2>
+        <h2>Mobile <span class="tag sim">simulated</span></h2>
         <div class="seg ph-presets" role="group" aria-label="Fill in answers">
           ${applicant(phone.block) ? `<button type="button" class="chip" data-preset="applicant">This applicant</button>` : ""}
           ${Object.entries(PHONE_PRESETS).map(([k, v]) => `<button type="button" class="chip" data-preset="${k}">${v.t}</button>`).join("")}
@@ -139,7 +139,7 @@ async function renderWhatIf(name){
           <div class="seg" role="group" aria-label="Assumed strength of phone data">
             ${phoneLevels().map(([k, t]) => `<button type="button" class="segb" data-level="${k}">${t}</button>`).join("")}
           </div>
-          <p class="note">Weak: AUC 0.60 · Middle: AUC 0.68</p>
+          <p class="note">How well phone data alone would tell bad seasons apart, as set for the simulation (AUC: 0.5 is a coin toss, 1 is perfect). Weak: 0.60 · Middle: 0.68</p>
         </div>
       </section>
     </div>
@@ -172,7 +172,7 @@ function drawPhoneTelco(){
   const el = document.getElementById("ph-telco");
   if (!el || !telcoOn()) return;
   const set = TELCO_Q.some(q => phone.ans[q.f] != null);
-  el.innerHTML = `<h3 class="draw-h3">Prepaid history, last 12 months</h3>
+  el.innerHTML = `<h3 class="draw-h3">Prepaid history, last 12 months <span class="tag sim">simulated</span></h3>
     ${set ? `<dl class="ph-telco">${TELCO_Q.map(q => `<dt>${q.q}</dt><dd>${esc(answerText(q, phone.ans))}</dd>`).join("")}</dl>`
       : `<p class="sub">Typical values. Select "This applicant" for their history.</p>`}`;
 }

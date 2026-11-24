@@ -19,7 +19,8 @@ const BK_ORDER = {
 const bk = {tab:"blocks", sort:{k:"rank", dir:1}, f:{q:"", zone:"", band:"", d:"", st:""}, rows:null};
 const BK_CHECKS = [[30, "Planting floods seen"], [60, "Crop rising"], [100, "Mid-season score"], [130, "Second tranche decided"], [160, "Harvest"]];
 
-const bkPolicy = () => `Decline: ${esc(policyName())} · ${phoneOn() ? "Satellite + mobile" : "Satellite only"}`;
+const bkPolicy = () => `Decline: ${esc(policyName())} · ${phoneOn() ? "Satellite + mobile" : "Satellite only"} · Hold tranche: ${esc(trancheName())}`;
+const bkXlsx = () => `/api/book.xlsx?approval=${state.approval}&phone=${phoneOn() ? 1 : 0}&tranche=${encodeURIComponent(trancheName())}${namesOn() ? "" : "&names=0"}`;
 const bkViews = which => `<nav class="bk-views" aria-label="View">
   <a href="#/book"${which === "book" ? ' aria-current="page"' : ""}>Table</a><a href="#/brief"${which === "brief" ? ' aria-current="page"' : ""}>Season brief</a></nav>`;
 const bkCell = (c, w) => `<i class="bk-${c === "-" ? "n" : c}${w.excluded ? " bk-e" : ""}" title="${monthYear(w.start)}: ${BK_CELL[c][1]}${w.excluded ? " (left out of training)" : ""}">${BK_CELL[c][0]}</i>`;
@@ -95,7 +96,7 @@ async function renderBook(){
   const sel = (k, label, opts) => `<select data-f="${k}" aria-label="${label}"><option value="">${label}: all</option>${opts.map(([v, t]) =>
     `<option value="${esc(v)}"${bk.f[k] === v ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
   const has = (k, v) => bk.rows.some(r => r[k] === v);
-  const xlsx = `/api/book.xlsx?approval=${state.approval}&phone=${phoneOn() ? 1 : 0}${namesOn() ? "" : "&names=0"}`;
+  const xlsx = bkXlsx();
   $app.innerHTML = `<div class="bk">
     <div class="bk-head">${bkViews("book")}<span class="bk-pol">${bkPolicy()}</span></div>
     <div class="bk-bar">
@@ -106,7 +107,7 @@ async function renderBook(){
       ${sel("d", "Decision", Object.entries(BK_DEC).filter(([v]) => has("d", v)))}
       ${sel("st", "This season", Object.keys(SEASON_STATUS).filter(s => has("st", s)).map(s => [s, s]))}
       <span class="bk-count" id="bk-count"></span>
-      ${window.CANOPY_STATIC ? "" : `<a class="btn bk-dl" id="bk-dl" href="${xlsx}" download>Download Excel</a>`}
+      ${window.CANOPY_STATIC ? "" : `<a class="btn bk-dl" id="bk-dl" href="${xlsx}" download title="Every farmer, whatever the filters above">Download full table (Excel)</a>`}
     </div>
     <div class="bk-tbl" id="bk-tbl"></div>
     <div class="bk-legend"><span class="bk-sv"><i class="bk-o"></i></span>normal <span class="bk-sv"><i class="bk-x">✗</i></span>missed
@@ -131,7 +132,7 @@ async function renderBook(){
 /* ---------- the Season brief ---------- */
 /* Same naming rule as the hand-check (evaluation/handcheck.py): a season opened by June is the off-season. */
 const briefSeasonName = iso => `${iso.slice(0, 4)} ${+iso.slice(5, 7) <= 6 ? "off-season" : "main season"}`;
-const brTag = k => `<span class="ins-src ins-${SRC[k][0]}">${SRC[k][1]}</span>`;
+const brTag = k => `<span class="ins-src ins-${SRC[k][0]}" title="${esc(SRC_MEANS[k])}">${SRC[k][1]}</span>`;
 
 async function renderBrief(){
   $app.innerHTML = `<p class="loading">Loading the brief…</p>`;
@@ -174,7 +175,7 @@ async function renderBrief(){
       ${yrs.length ? `<section class="br-sec"><h3>What the model is worth ${brTag("real")}${brTag("est")}</h3>
         <p>In back-tests, declining the riskiest ${Math.round(H.declined_share * 100)}% caught ${caughtText(H)} of bad seasons (${yrs.join(" / ")}),
           with profit ${liftText(H)} against lending to every block.</p></section>` : ""}
-      <p class="br-note">${window.CANOPY_STATIC ? "" : "Attached: the full table (.xlsx). "}Estimates use illustrative loan terms (RM${T.principal_rm.toLocaleString()}, ${Math.round(T.lgd * 100)}% lost in a bad season) and MADA's ~${F.tph} t/ha. ${phoneOn() ? "Phone data is simulated." : ""}</p>
+      <p class="br-note">${window.CANOPY_STATIC ? "" : `<a class="no-print" href="${bkXlsx()}" download>Download the full table (.xlsx)</a><span class="print-only">Full table: Table › Download full table (Excel)</span>. `}Estimates use illustrative loan terms (RM${T.principal_rm.toLocaleString()}, ${Math.round(T.lgd * 100)}% lost in a bad season) and MADA's ~${F.tph} t/ha. ${phoneOn() ? "Phone data is simulated." : ""}</p>
     </article></div>`;
   document.getElementById("br-print").addEventListener("click", () => window.print());
 }

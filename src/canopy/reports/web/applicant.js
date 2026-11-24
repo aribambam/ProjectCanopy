@@ -286,6 +286,8 @@ async function photoData(file){
     c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
     return c.toDataURL("image/jpeg", 0.9).split(",")[1];
   } catch(e){
+    /* a format the browser can't shrink goes as it is, so it must be under the server's 8 MB (pre-UAT 25 Nov) */
+    if (file.size > 8e6) throw new Error("This browser can't shrink that photo and it is over 8 MB. Take it again as a JPEG.");
     return await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = bad; r.readAsDataURL(file); });
   }
 }
@@ -428,7 +430,7 @@ function summaryCard(a, dec){
   const phoneA = !a.phone_data ? "No phone record" : noPhoneData(a.phone_data.answers) ? "No smartphone"
     : !phoneOn() ? "Not used" : phoneTypical(push) ? "About typical" : push > 0 ? "Raises risk" : "Lowers risk";
   const phoneTip = !a.phone_data || noPhoneData(a.phone_data.answers) ? "Satellite score only"
-    : !phoneOn() ? "Phone data is off in Options" : `${push > 0 ? "+" : ""}${push.toFixed(2)} on the log-odds`;
+    : !phoneOn() ? "Phone data is off in Options" : dec.rank != null && dec.satRank != null ? `Moves the ranking from ${dec.satRank} to ${dec.rank} of ${n}` : "Moves the score";
   const held = dec.d === "review";
   return `<h2>Score</h2>
     <div class="answers na-sum">

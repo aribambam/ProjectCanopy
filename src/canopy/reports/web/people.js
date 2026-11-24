@@ -74,7 +74,7 @@ function whoCell(plot){
 /* Search text for a case: block, farmer ID, village, and the name when names are shown. */
 function whoSearch(plot){
   const p = person(plot);
-  return [plot, p && p.id, p && p.village, p && namesOn() && p.name].filter(Boolean).join(" ");
+  return [plot, p && p.id, p && p.village, p && p.district, p && namesOn() && p.name].filter(Boolean).join(" ");
 }
 
 /* The officer's fields per case (/api/officer-fields, saved.js): when an officer has saved a farmer's fields, the
@@ -105,8 +105,9 @@ const PERSON_SVG = `<svg viewBox="0 0 16 16" width="55%" height="55%" aria-hidde
 function initials(plot){
   const p = person(plot);
   if (!p) return "";
-  const w = p.name.replace(/\b(bin|binti|a\/l|a\/p|Mohd)\b/g, " ").split(/\s+/).filter(Boolean);
-  return (w[0][0] + (w.length > 1 ? w[w.length - 1][0] : "")).toUpperCase();
+  /* words that start with a letter only: "(edited)" or "-" never become an initial (pre-UAT 25 Nov) */
+  const w = p.name.replace(/\([^)]*\)/g, " ").replace(/\b(bin|binti|a\/l|a\/p|Mohd)\b/g, " ").split(/\s+/).filter(x => /^\p{L}/u.test(x));
+  return w.length ? (w[0][0] + (w.length > 1 ? w[w.length - 1][0] : "")).toUpperCase() : "?";
 }
 function avatar(plot, size = "lg"){
   if (!person(plot)) return "";

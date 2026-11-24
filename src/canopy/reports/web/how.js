@@ -12,8 +12,8 @@ function howFields(P){
   const out = HOW_EXAMPLES.filter(n => by[n]).map(n => [n, `worked example · ${lbl(by[n])}`]);
   const scored = P.plots.filter(p => p.route === "auto").sort((a, b) => (a.sat_rank ?? a.risk_rank) - (b.sat_rank ?? b.risk_rank));
   if (scored.length){
-    out.push([scored[0].plot, "riskiest block today"]);
-    out.push([scored[scored.length - 1].plot, "lowest-risk block today"]);
+    out.push([scored[0].plot, "riskiest by satellite today"]);
+    out.push([scored[scored.length - 1].plot, "lowest-risk by satellite today"]);
   }
   return out;
 }

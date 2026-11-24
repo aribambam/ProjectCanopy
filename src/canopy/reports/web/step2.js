@@ -54,7 +54,7 @@ function phoneReasons(app, parts){
   const moving = parts.filter(x => !phoneTypical(x.v)).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)), top = moving.slice(0, 3);
   if (!top.length) return `<p>Every answer is about typical, so phone data barely moves this case.</p>`;
   return `<div class="rsn">${top.map((x, i) => `<div data-ref="phone:${x.q.f}"><span class="ix">${i + 1}</span><span>${esc(plainReason(x.q, app))}</span>${phoneTag(x.v)}</div>`).join("")}</div>
-    <p class="note">The ${top.length === 1 ? "largest effect" : `${top.length} largest effects`} in the full record below; under ±${(0.1 * phone.data.score_sd).toFixed(2)} counts as typical.</p>`;
+    <p class="note">The ${top.length === 1 ? "largest effect" : `${top.length} largest effects`} in the full record below; smaller effects count as about typical.</p>`;
 }
 
 /* 3. Quick checks: shown for the officer, not part of the score. */
@@ -115,7 +115,7 @@ function fullRecord(c, p, app, parts){
   const sg = v => `${v > 0.0005 ? "+" : v < -0.0005 ? "−" : ""}${Math.abs(v).toFixed(3)}`;
   /* Ringgit to the sen here (the summary rounds), so the table matches the download. */
   const exact = (q, v) => /_rm/.test(q.f) ? `RM${v.toFixed(2)}` : q.fmt(v);
-  const typ = q => { const t = D.typical[q.f]; if (!q.fmt) return `avg ${t.toFixed(2)}`;
+  const typ = q => { const t = D.typical[q.f]; if (!q.fmt) return `about ${q.opts[Math.max(0, Math.min(q.opts.length - 1, Math.round(t)))]}`;   /* the nearest answer, not "avg 3.87" (pre-UAT 25 Nov) */
     return exact(q, D.telco.transform[q.f] === "log1p" ? Math.expm1(t) : t); };
   const val = q => { if (q.fmt) return app[q.f] == null ? "No data" : exact(q, app[q.f]);
     const a = answerText(q, app); return a === String(app[q.f]) ? a : `${a} (${app[q.f]})`; };
@@ -133,7 +133,7 @@ function fullRecord(c, p, app, parts){
     ${none ? `<p class="note">No smartphone, so no phone data is used: every push is 0.</p>` : ""}
     <div class="tbl-wrap"><table class="fr-tbl"><thead><tr><th>Factor</th><th>Applicant</th><th>Typical</th><th class="r">Same answer</th><th class="r">Weight</th><th class="r">Push</th><th></th></tr></thead>
       <tbody>${rows}<tr class="fr-tot"><td colspan="5">Phone data in total${phoneOn() ? ` · rank ${p.sat_rank} → ${p.risk_rank}${moved ? "" : " (same)"}` : ""}</td><td class="num r">${sg(total)}</td><td>${bar(Math.max(-maxV, Math.min(maxV, total)))}</td></tr></tbody></table></div>
-    <p class="note">Typical = the average applicant (answers coded 0, 1, 2…). Push = score spread × weight × (applicant − typical), in log-odds; + raises risk. Prepaid values are compared on a log scale. Weight 0: no signal found at this strength. <a href="#/how/${encodeURIComponent(c.plot)}/whatif">Try other answers</a></p>
+    <p class="note">Typical = the nearest answer to the average applicant’s. Push = how far this answer moves the score from typical (+ raises risk, − lowers it); Weight = how strongly that factor counts. Prepaid values are compared on a log scale. Weight 0: no signal found at this strength. <a href="#/how/${encodeURIComponent(c.plot)}/whatif">Try other answers</a></p>
     <h3 class="fr-sub">Top-ups, month by month</h3>
     <div id="topups"><p class="loading">Loading top-ups…</p></div>`;
 }

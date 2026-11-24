@@ -107,16 +107,16 @@ function underwriterBook(f, P){
   const hk = (k, why) => `<span title="${esc(why)}" style="cursor:help">${k}</span>`;   /* the explanation on hover */
   const cards = [
     insCard(hk("Approval rate", "Approved by the score with no officer override, or by an officer"), `${pctOf(f.approve, f.received)}%`,
-      `${f.approve.toLocaleString()} of ${f.received.toLocaleString()} applications`, "", "", ["real"]),
+      `${f.approve.toLocaleString()} of ${f.received.toLocaleString()} applications`, "", "", phoneOn() ? ["real", "sim"] : ["real"]),
     insCard(hk("Average loan", "The placeholder loan size: every loan is the same until real amounts exist"), `RM${R.principal.toLocaleString()}`,
       `${rmShort(f.approve * R.principal)} across ${f.approve.toLocaleString()} loans`, "", "", ["est"]),
     R.rated.length ? insCard(hk("Expected bad seasons", `Each band's bad-season rate in testing, applied to its approved loans; ${Math.round(R.lgd * 100)}% of a loan lost in a bad season (illustrative terms)`),
       `≈ ${Math.round(R.expBad)}`, `${(R.expBad / (R.banded || 1) * 100).toFixed(1)}% of approved loans · ≈ ${rmShort(R.loss)} lost`, "", "", ["est"]) : "",
     insCard(hk("Approved by band", `Bands by rank among the ${n} scored: Low = safest 70%, Moderate = next 20%, Elevated = riskiest 10%${f.unbanded ? `. ${f.unbanded} approved after being held back ${f.unbanded === 1 ? "has" : "have"} no band` : ""}`),
-      `${pctOf(f.bands.Low, f.approve)}% <small>Low</small>`, "", stackBar(BANDS.map(([t, c]) => [f.bands[t], c, t])), "", ["real"]),
+      `${pctOf(f.bands.Low, f.approve)}% <small>Low</small>`, "", stackBar(BANDS.map(([t, c]) => [f.bands[t], c, t])), "", phoneOn() ? ["real", "sim"] : ["real"]),
     insCard(hk("Officer decisions", "Approve, decline or field visit, signed by an officer"), `${f.calls}`, `${f.overrides} against the score`, "", "", ["real"]),
     insCard("Field visits pending", `${f.visits}`, f.visits ? "asked for, not closed yet" : "none waiting", "", "", ["real"])];
-  return `<div class="insights"><div class="ins-h"><h2>This season's book</h2><span class="sub">Under the ${esc(policyName())} policy</span></div>
+  return `<div class="insights"><div class="ins-h"><h2>This season's book</h2><span class="sub">${nDeclined() ? `Under the ${esc(policyName())} policy` : "No declines by score"}</span></div>
     <div class="ins-wrap">${cards.join("")}</div></div>`;
 }
 
@@ -152,11 +152,12 @@ function monitorFigures(){
   return {loans, by, help, principal, T, days:M.days, start:M.season_start, radarTo:M.archive_end, live:!!M.live,
     on:st("On track"), watch:st("Watch"), behind:st("Falling behind"), noflood:st("No planting flood yet"), notread:st(NOT_READ)};
 }
-const MON_TIP = {hold:"Falling behind: call the farmer, then hold the second tranche (the rule is set in Options)",
+const MON_TIP = {get hold(){ return `Held by the rule (now: ${trancheName()}): call the farmer, then hold the second tranche. Falling behind = the riskiest 10% of read loans this season, a fixed share`; },
   call:"No planting flood seen yet: worth asking why", check:"Not read this season (held back by the mid-season score, or a new applicant): check by hand before releasing anything",
   watch:"Slower than most: keep in view", release:"On track: release the second tranche"};
 function monPipelineTile(m){
-  const out = (a, need) => `<div class="pl-out${need ? " need" : ""}" title="${esc(MON_TIP[a])}">${kindDot(ACTION_STATUS[a])}${ACTIONS[a][0]}<b>${m.by[a].toLocaleString()}</b></div>`;
+  /* each outcome opens the list filtered to it (pre-UAT 25 Nov: they looked like buttons and weren't) */
+  const out = (a, need) => `<button type="button" class="pl-out${need ? " need" : ""}" data-mshow="${esc(ACTION_STATUS[a])}" title="${esc(MON_TIP[a])}. Click to list them">${kindDot(ACTION_STATUS[a])}${ACTIONS[a][0]}<b>${m.by[a].toLocaleString()}</b></button>`;
   return `<div class="w wide pipeline"><span class="k" title="What to do with each loan, from its status at day ${m.days}. Statuses come from the mid-season score: experimental.">Loans this season</span>
     <div class="pl">
       <div class="pl-st" title="Approved by the score with no officer override, or by an officer"><b>${m.loans.length.toLocaleString()}</b><span>loans out</span></div><span class="pl-arr" aria-hidden="true">›</span>
@@ -205,11 +206,11 @@ async function drawMonitorBook(){
     insCard(hk("On track", "Planted and growing as expected, by the mid-season score"), `${pctOf(m.on, m.loans.length)}%`, `${m.on.toLocaleString()} of ${m.loans.length.toLocaleString()} loans at day ${m.days}`,
       stackBar([[m.on, "var(--accent)", "On track"], [m.watch, "var(--watch)", "Watch"], [m.behind, "var(--bad)", "Falling behind"], [m.noflood, "var(--faint)", "No flood yet"], [m.notread, "var(--line)", "Not read"]]),
       "", ["exp"], true),
-    insCard(hk("Calls to make", "Loans falling behind, with no planting flood yet, or not read this season, split by why"), `${m.by.hold + m.by.call + m.by.check}`,
+    insCard(hk("Calls to make", `Loans held by the rule (now: ${trancheName()}), with no planting flood yet, or not read this season, split by why`), `${m.by.hold + m.by.call + m.by.check}`,
       `${m.by.hold} before holding a tranche${m.by.call ? ` · ${m.by.call} to ask about planting` : ""}${m.by.check ? ` · ${m.by.check} not read` : ""}`, "", "", ["exp"]),
     top ? insCard(hk("Where help is needed most", `Each district's loans falling behind or with no planting flood yet, as a share of its loans. Districts with under 20 loans are not ranked${few.length ? ` (${few.map(d => `${d.z}, ${d.n}`).join("; ")})` : ""}.`),
       esc(top.z), `${top.help.length} of ${top.n} loans falling behind or not flooded${villages.length ? ` · most near ${villages.slice(0, 2).map(([v, k]) => `${esc(v)} (${k})`).join(", ")}` : ""}`,
-      distList(ranked.map(d => [d.z, d.help.length / d.n / maxS, `${d.help.length} of ${d.n} loans · ${pctOf(d.help.length, d.n)}%`])), "", ["exp"], true) : "",
+      distList(ranked.map(d => [d.z, d.help.length / d.n / maxS, `${d.help.length} of ${d.n} loans · ${pctOf(d.help.length, d.n)}%`]), "mshowq"), "", ["exp"], true) : "",
     insCard(hk("Tranche held", `Loans whose second tranche waits on a call; the rule is set in Options (now: ${trancheName()}). The tranche is taken as ${Math.round(TRANCHE_SHARE * 100)}% of an RM${m.principal.toLocaleString()} loan until real terms exist`),
       `${m.by.hold}`, `≈ ${rmShort(tranche)} waiting`, "", "", ["est"]),
     insCard(hk("Repeat record", "Loans falling behind or not yet flooded this season that also had 2 or more bad seasons from 2021 to 2025: the calls to make first"),

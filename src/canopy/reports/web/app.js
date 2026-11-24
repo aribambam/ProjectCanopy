@@ -591,11 +591,12 @@ async function renderCase(name){
     <div class="step-pane" data-pane="2"${caseStep.n === 2 ? "" : " hidden"}>
     ${mobileStep(c, pp, d, app, parts, scored)}
     ${outcomeChain(pp, d, app, scored)}
-    ${mon ? `<details class="card fold nonum" id="step6" open><summary><span class="fold-t"><h2>Case notes</h2></span></summary><div class="body" id="notes">
-      <p class="loading">Loading notes…</p>
-    </div></details>` : decideSection(c, pp, d, app, parts, scored)}
+    ${mon ? "" : decideSection(c, pp, d, app, parts, scored)}
     <div class="stepnav"><button type="button" class="btn" data-step="1">‹ Back: Satellite</button></div>
     </div>
+    ${mon ? `<details class="card fold nonum" id="step6" open><summary><span class="fold-t"><h2>Case notes</h2></span></summary><div class="body" id="notes">
+      <p class="loading">Loading notes…</p>
+    </div></details>` : ""}
     ${historyFold(name)}`;
 
   if (mon) wireMonQueueBar(name);
@@ -864,7 +865,7 @@ function drawRadar(c){
   for (let v = Math.ceil(lo); v <= hi; v += 2){
     s += `<line class="grid" x1="${pad.l}" x2="${W-pad.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${pad.l-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
   }
-  s += `<text x="14" y="${(pad.t+plotB)/2}" transform="rotate(-90 14 ${(pad.t+plotB)/2})" text-anchor="middle">VH backscatter (dB)</text>`;
+  s += `<text x="14" y="${(pad.t+plotB)/2}" transform="rotate(-90 14 ${(pad.t+plotB)/2})" text-anchor="middle"><title>Sentinel-1 VH backscatter, in decibels: higher = more crop, lower = water</title>Radar signal (dB)</text>`;
   for (let yr = 2021; yr <= 2026; yr++){
     const xx = x(`${yr}-01-01`);
     s += `<line class="axis" x1="${xx}" x2="${xx}" y1="${pad.t}" y2="${plotB}" stroke-dasharray="2 4"/><text x="${yearMid(yr)}" y="${plotB+18}" text-anchor="middle">${yr}</text>`;
@@ -968,6 +969,9 @@ function notFound(what){
  * heading rather than back at the top of the list (not on the first load, so the page opens as before). */
 let routedOnce = false;
 function afterRoute(){
+  /* the header's How it's built follows the case in view, else a scored worked example (pre-UAT 25 Nov) */
+  const hl = document.querySelector('header a[data-view="how"], a[data-view="how"]'), hc = location.hash.match(/^#\/(?:field|how)\/(mada_\d{4})/);
+  if (hl) hl.setAttribute("href", `#/how/${hc ? hc[1] : HOW_EXAMPLES[0]}`);
   const h = document.querySelector("#app h1");
   const nameEl = h && (h.querySelector(":scope > span:first-child") || h);   /* a case's name, not its pills */
   const name = nameEl ? nameEl.textContent.replace(/\s+/g, " ").trim() : "";

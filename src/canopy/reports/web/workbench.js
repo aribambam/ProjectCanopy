@@ -248,7 +248,7 @@ function wbQueue(){
         return `<h3 class="todo-h">${kindDot(k)}${title} <span class="todo-n">${rows.length}</span></h3>` + rows.map(p =>
           `<a class="todo-row ${kindCls(k)}" href="#/field/${p.plot}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
             ${whoCell(p.plot)}
-            <span class="sub">${p.risk_rank != null ? `Rank ${p.risk_rank}` : ""}</span></a>`).join("");
+            <span class="sub"${p.risk_rank != null ? ` title="Approval rank, 1 = riskiest of ${state.portfolio.n_scored}"` : ""}>${p.risk_rank != null ? `Rank ${p.risk_rank}` : ""}</span></a>`).join("");
       }).join("")}</div>` : `
       <div class="filters q-filters" role="group" aria-label="Filter farmers">
         ${["all", "decline", "approve", "review", ...(Object.keys(newApps.gone || {}).length ? ["gone"] : [])].map(f => `<button type="button" class="chip" data-f="${f}"></button>`).join("")}
@@ -299,7 +299,7 @@ function wbQueueList(follow){
   state.page = shown.page;
   drawPager("pager", rows.length, shown.page, pg => { state.page = pg; wbQueueList(); });
   document.getElementById("q-list").innerHTML = shown.rows.map(({p, d, f}) => `<a class="q-row ${kindCls(p.isNew ? "new" : f === "decline" && p.record ? "record" : f)}" href="${caseHref(p.plot)}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
-      <span class="q-rank num">${p.risk_rank != null ? p.risk_rank : "–"}</span>
+      <span class="q-rank num" title="Approval rank, 1 = riskiest">${p.risk_rank != null ? p.risk_rank : "–"}</span>
       ${whoCell(p.plot)}${listPill(p, d)}</a>`).join("") || `<p class="sub">No farmers match.</p>`;
   wbQueueHover();
 }
@@ -381,8 +381,8 @@ function wbMonitorCard(){
         <td><i class="wb-dot ${monDot(b.verdict)}"></i> ${MON_WORD[b.verdict] || esc(b.verdict)}</td></tr>`; }).join("")}</tbody></table></div>
       <p class="note">Pass: AUC ≥ 0.60 and the Elevated band has a higher bad rate than Low.</p></details>` : ""}
     ${M ? `<details class="more"><summary>Regime-change replay</summary>
-      <p class="note">On past seasons only: a model trained on 2018–2020 and scored on 2024–2025, against one trained on 2021 onwards. It lost ${Math.abs(M.xgb_bagged.difference).toFixed(2)} AUC as a tree model (${M.xgb_bagged.in_regime_auc.toFixed(2)} → ${M.xgb_bagged.old_regime_auc.toFixed(2)}) and ${Math.abs(M.logreg_fixed.difference).toFixed(2)} as a logistic model (${M.logreg_fixed.in_regime_auc.toFixed(2)} → ${M.logreg_fixed.old_regime_auc.toFixed(2)}).
-      The input check read "shifted" in ${R.psi_old_regime.logreg_fixed.shifted} of ${Object.values(R.psi_old_regime.logreg_fixed).reduce((a, b) => a + b, 0)} later seasons, starting with the first, before any outcome was known; in normal years it never did. The back-test failed ${R.backtest_old_regime.xgb_bagged.failed} and ${R.backtest_old_regime.logreg_fixed.failed} of 9 seasons.</p></details>` : ""}
+      <p class="note">On past seasons only, with an older radar extract (2017–2020) of the same blocks and two simpler models than the served CNN: a model trained on 2018–2020 and scored on 2024–2025, against one trained on 2021 onwards. It lost ${Math.abs(M.xgb_bagged.difference).toFixed(2)} AUC as a tree model (${M.xgb_bagged.in_regime_auc.toFixed(2)} → ${M.xgb_bagged.old_regime_auc.toFixed(2)}) and ${Math.abs(M.logreg_fixed.difference).toFixed(2)} as a logistic model (${M.logreg_fixed.in_regime_auc.toFixed(2)} → ${M.logreg_fixed.old_regime_auc.toFixed(2)}).
+      The input check read "shifted" in ${R.psi_old_regime.logreg_fixed.shifted} of ${Object.values(R.psi_old_regime.logreg_fixed).reduce((a, b) => a + b, 0)} later seasons, starting with the first, before any outcome was known; in normal years it never did. The back-test failed ${R.backtest_old_regime.xgb_bagged.failed} of 9 seasons (tree model) and ${R.backtest_old_regime.logreg_fixed.failed} of 9 (logistic).</p></details>` : ""}
   </section>`;
 }
 

@@ -7,7 +7,11 @@ const ins = {data:null};
 const rm = v => v >= 1e6 ? `RM${(v / 1e6).toFixed(2)}m` : v >= 1e3 ? `RM${Math.round(v / 1e3)}k` : `RM${Math.round(v)}`;
 const pctf = (a, b) => b ? Math.round(a / b * 100) : 0;
 const SRC = {real:["real", "Real data"], sim:["sim", "Simulated"], est:["est", "Estimate"], exp:["exp", "Experimental"]};
-const srcChips = list => list.map(k => `<span class="ins-src ins-${SRC[k][0]}">${SRC[k][1]}</span>`).join("");
+/* what each source chip means, on hover and focus (pre-UAT 25 Nov) */
+const SRC_MEANS = {real:"Real data: Sentinel radar and imagery, and decisions recorded in this dashboard",
+  sim:"Simulated: made-up phone data (and names); no farmer's phone record exists", est:"Estimate: illustrative loan terms or assumptions, not real figures",
+  exp:"Experimental: from the mid-season score, not yet re-tested"};
+const srcChips = list => list.map(k => `<span class="ins-src ins-${SRC[k][0]}" tabindex="0" data-tip="${esc(SRC_MEANS[k])}">${SRC[k][1]}</span>`).join("");
 const insCard = (k, big, sub, viz, foot, chips, wide) => `<section class="ins-card${wide ? " wide" : ""}"><span class="k">${k}</span>
   <div class="ins-big">${big}</div>${sub ? `<span class="sub">${sub}</span>` : ""}${viz || ""}
   <div class="ins-foot">${srcChips(chips)}${foot ? `<span>${foot}</span>` : ""}</div></section>`;
@@ -122,7 +126,7 @@ async function drawInsights(){
     <div class="ins-links"><a class="btn pill-btn" href="#/book">Open the full table ›</a><a class="btn pill-btn" href="#/brief">Season brief ›</a></div>`;
 }
 /* Districts ranked, each with a bar on one scale (s, 0 to 1) and a line under its name. */
-const distList = rows => `<ol class="ins-dist">${rows.map(([z, s, line]) => `<li><b>${esc(z)}</b><i style="--s:${s.toFixed(3)}" aria-hidden="true"></i><span>${line}</span></li>`).join("")}</ol>`;
+const distList = (rows, link) => `<ol class="ins-dist">${rows.map(([z, s, line]) => `<li><b>${link ? `<button type="button" class="linkish" data-${link}="${esc(z)}" title="List this district's loans">${esc(z)}</button>` : esc(z)}</b><i style="--s:${s.toFixed(3)}" aria-hidden="true"></i><span>${line}</span></li>`).join("")}</ol>`;
 /* Wording shared with the Season brief. */
 const zoneLine = x => `${pctf(x.fbShare * 1000, 1000)}% falling behind · ${pctf(x.repShare * 1000, 1000)}% with 2+ bad seasons`;
 const caughtText = H => Object.keys(H.caught).map(y => Math.round(H.caught[y] * 100) + "%").join(" / ");

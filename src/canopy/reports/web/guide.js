@@ -11,7 +11,7 @@ function renderGuide(){
     <p>Each farmer on the book is scored on the 250 m block they farm (squares placed across the plain, so their fields can run past its edge), from Sentinel-1 radar since 2021: how
     regularly the block was planted, how well the crop came up, and how its season compared with the plain's. The score
     ranks the ${n} scored farmers from riskiest (1) to safest. The decline policy, set by the Policy admin
-    (now ${esc(policyName())}), declines the riskiest ${nd}. When phone data is on, each farmer's phone record moves
+    (now ${esc(policyName())}), ${nd ? `declines the riskiest ${nd}` : "declines no one on the score alone"}. When phone data is on, each farmer's phone record moves
     their place up or down before the policy is applied. The phone data is simulated: no real farmer's phone data
     exists.</p>
     <p>A farmer is held back, with no score, when the record is too thin to read: too few completed seasons, too few
@@ -24,8 +24,25 @@ function renderGuide(){
     <p>A new applicant is never approved by the score alone. Their fields were drawn or picked by an officer and their
     phone record was uploaded or simulated, so an officer always decides, even when the score would approve. Their
     ranking shows where they would fall among the ${n} scored farmers; adding them never moves anyone else.</p>
-    <p>Decisions and case notes are signed with the officer's name and kept on the server, with every change. Ticking a
-    case as reviewed is only a bookmark in your own browser.</p>
+    <p>Decisions and case notes are signed with the officer's name and kept on the server, with every change. A decided
+    case leaves the To do list for everyone. Going against the score asks for a reason, kept with the decision.</p>
+
+    <h2>Bands and groups</h2>
+    <p>The scored farmers fall into three bands by rank: Elevated is the riskiest 10%, Moderate the next 20%, Low the
+    safest 70%. The bands are fixed shares, so every season roughly the same number lands in each; how many are declined
+    is the policy's choice, not the band's. "Declined, record incomplete" marks a decline whose record has gaps (a
+    season the radar could not read), so an officer looks before the farmer is told.</p>
+
+    <h2>Monitoring a loan</h2>
+    <p>During the season the Monitoring officer works the loans already out. The mid-season score (experimental) reads
+    each block's radar and gives it a status: <b>Falling behind</b> is the riskiest 10% of the read loans, a fixed share;
+    <b>Watch</b> the next 20%; <b>On track</b> the rest. <b>No planting flood yet</b> means the radar has not seen the
+    field flooded for planting, and <b>Not read this season</b> a loan the score could not read.</p>
+    <p>The Policy admin sets which statuses hold the second tranche (now: ${esc(trancheName())}). A held loan is called
+    first, then its tranche held; a loan with no flood yet is called to ask why, and its tranche is released unless the
+    call says otherwise; a loan not read is checked by hand before anything is released. Each call is recorded on the
+    case (reached or not, tranche held or released, a note) and leaves the To call list for everyone. The To call list
+    can be downloaded as a call sheet.</p>
 
     <h2>The officer's fields</h2>
     <p>An officer can save a farmer's fields from the plot check: one of the outlines on the map, one adjusted, or one
