@@ -52,6 +52,7 @@ async function renderCheckPlot(focus){
       </div>
       <p class="note" id="d-hint">${DRAW_HINT}</p>
       <div id="dmap" class="map draw-map"></div>
+      <details class="d-list" id="d-list"><summary>The fields on this map, as a list</summary><div id="d-list-body"><p class="sub">Zoom in to list the fields.</p></div></details>
     </div>
     <div class="card" id="d-result" aria-live="polite"></div>
   </section>`;
@@ -61,6 +62,13 @@ async function renderCheckPlot(focus){
   document.getElementById("d-finish").addEventListener("click", () => draw && draw.mode === "adjusting" ? finishAdjust() : finishDrawing());
   document.getElementById("d-clear").addEventListener("click", clearDrawing);
   document.getElementById("d-undo").addEventListener("click", undoVertex);
+  document.getElementById("d-list").addEventListener("click", e => {
+    const b = e.target.closest("[data-li]");
+    if (!b || !draw || draw.mode !== "idle") return;
+    const x = draw.listItems[+b.dataset.li];
+    useOutline(x.geometry, x.src, x.base ? {base:x.base} : {});
+    const r = document.getElementById("d-result"); if (r){ r.setAttribute("tabindex", "-1"); r.focus(); }
+  });
   document.getElementById("d-find").addEventListener("click", findHere);
   document.getElementById("d-unfind").addEventListener("click", hideFound);
 }
@@ -195,6 +203,20 @@ async function loadFields(){
   });
   draw.savedLayer.eachLayer(l => l.bringToFront());
   if (draw.nOwn == null){ draw.nOwn = n; updateNote(); }
+  draw.listed = [...res.features].sort((x, y) => own(y) - own(x)).slice(0, 40)
+    .map(f => ({geometry:f.geometry, src:OUTLINE_SRC, base:f.properties.field, t:`${outlineName(f.properties.field)} · ${f.properties.area_ha.toFixed(2)} ha`}));
+  drawFieldList();
+}
+
+/* The same fields as buttons, for keyboard and screen-reader users (pre-UAT 25 Nov: the map's outlines could only be
+ * clicked): the outlines in view (the farmer's own first) and any found automatically. */
+function drawFieldList(){
+  const el = document.getElementById("d-list-body");
+  if (!el || !draw) return;
+  const items = [...(draw.found || []), ...(draw.listed || [])];
+  draw.listItems = items;
+  el.innerHTML = items.length ? `<ul class="d-list-items">${items.map((x, i) => `<li><button type="button" class="linkish" data-li="${i}">${esc(x.t)}</button></li>`).join("")}</ul>`
+    : `<p class="sub">${draw.map && draw.map.getZoom() < 15 ? "Zoom in to list the fields." : "No fields in view. Draw one, or Find fields here."}</p>`;
 }
 
 /* ---------- finding fields (2026-11-23) ----------
@@ -220,6 +242,8 @@ async function findHere(){
     .on("click", ev => { if (draw.mode !== "idle") return; L.DomEvent.stopPropagation(ev); useOutline(f.geometry, FOUND_SRC); })
     .addTo(draw.foundLayer));
   draw.savedLayer.eachLayer(l => l.bringToFront());
+  draw.found = r.features.map(f => ({geometry:f.geometry, src:FOUND_SRC, base:null, t:`Found automatically · ${f.properties.area_ha.toFixed(2)} ha`}));
+  drawFieldList();
   document.getElementById("d-unfind").hidden = !r.features.length;
   const n = r.features.length, rep = r.repeats_stored;
   $h.textContent = (n ? `Found ${n} more field${n === 1 ? "" : "s"} within ${r.radius_m} m (dashed blue). Click one to check it; adjust its corners if it is off.`
@@ -230,6 +254,7 @@ async function findHere(){
 function hideFound(){
   if (!draw) return;
   draw.foundLayer.clearLayers();
+  draw.found = []; drawFieldList();
   document.getElementById("d-unfind").hidden = true;
   document.getElementById("d-hint").textContent = DRAW_HINT;
 }

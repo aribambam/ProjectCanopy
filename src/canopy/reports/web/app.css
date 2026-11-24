@@ -1143,3 +1143,6 @@ details.draw-how{margin-top:10px}
 #mc-note{font:inherit; font-size:14px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink)}
 .mc-acts{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
 .mc-last{margin:0}
+.d-list{margin-top:10px; font-size:13.5px}
+.d-list summary{cursor:pointer; color:var(--soft)}
+.d-list-items{margin:8px 0 0; padding:0; list-style:none; display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:4px 14px}
