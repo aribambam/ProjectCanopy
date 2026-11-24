@@ -21,7 +21,7 @@ const seasonOf = name => seasonBy()[name] || null;
 /* A loan is out when the score approved and no officer overrode it, or an officer approved (2026-11-24: an officer's
  * approval of a held-back farmer counts; a decline or a field visit keeps it out, as on the underwriter's page).
  * A new applicant has a loan only when an officer approved them. */
-const hasLoan = p => { const k = officerCall(p.plot); return p.isNew ? k === "approve" : k ? k === "approve" : decisionFor(p) === "approve"; };
+const hasLoan = p => { const k = officerCall(p.plot); return p.isNew ? k === "approve" : k ? k === "approve" : seasonDecision(p) === "approve"; };
 /* Every loan out, one set for every desk (pre-UAT 25 Nov: the desks counted 545, 547 and 550): the book's blocks and the
  * new applicants an officer approved, the latter as plain records with no rank. */
 const newLoan = a => ({plot:a.id, isNew:true, route:"new", risk_rank:null});

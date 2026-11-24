@@ -57,11 +57,13 @@ def test_a_case_holds_several_fields_and_keeps_every_version(saved):
     two = client.post(url, json={"geometry": _geom("mada_0002__s6"), "author": "Aina"}).json()
     # a new field on top of a saved one is refused: adjust that one instead
     r = client.post(url, json={"geometry": _geom("mada_0002__s7"), "author": "Aina"})
-    assert r.status_code == 409 and "field 1" in r.json()["detail"]
-    # adjusting field 1 replaces it in place (same number), the old version goes to the history
+    # (numbered as the outline it came from, mada_0002__s7 = field 7; a drawn one after the block's outlines)
+    assert r.status_code == 409 and "field 7" in r.json()["detail"]
+    # adjusting field 7 replaces it in place (same number), the old version goes to the history
     adj = client.post(url, json={"geometry": _geom("mada_0002__s7"), "author": "Ben", "replaces": one["id"]}).json()
     got = client.get(url).json()
-    assert [(f["id"], f["no"]) for f in got["fields"]] == [(adj["id"], 1), (two["id"], 2)]
+    top = api._outline_top("mada_0002")
+    assert [(f["id"], f["no"]) for f in got["fields"]] == [(adj["id"], 7), (two["id"], top + 1)] and got["next_no"] == top + 2
     assert got["farm"]["n"] == 2 and got["farm"]["ha"] == pytest.approx(one["area_ha"] + two["area_ha"], abs=0.02)
     assert [(p["status"], p["ended_by"]) for p in got["past"]] == [("adjusted", "Ben")]
     assert client.post(url, json={"geometry": _geom("mada_0002__s7"), "author": "Ben", "replaces": one["id"]}).status_code == 409
@@ -111,3 +113,12 @@ def test_a_field_outside_the_block_is_flagged(saved):
     got = client.get(url).json()
     assert [f["in_block"] for f in got["fields"]] == [True, False]
     assert got["farm"]["outside_n"] == 1 and got["farm"]["outside_ha"] == pytest.approx(far["area_ha"], abs=0.01)
+
+
+@needs
+def test_the_same_land_cannot_be_saved_to_two_cases(saved):
+    """Pre-UAT 2026-11-25: one field could be pledged on two applications with no warning."""
+    g = _geom("mada_0002__s7")
+    assert client.post("/api/plots/mada_0002/outlines", json={"geometry": g, "author": "Aina", "base": "mada_0002__s7"}).status_code == 200
+    r = client.post("/api/plots/mada_0003/outlines", json={"geometry": g, "author": "Ben"})
+    assert r.status_code == 409 and "already saved to" in r.json()["detail"] and "mada_0002" in r.json()["detail"]

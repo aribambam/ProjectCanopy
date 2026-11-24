@@ -400,7 +400,7 @@ function wbSeasonCard(){
 
 /* Keys: L pins the list, M pins the map, F focus (clears both; again, brings back the last L/M layout). Escape closes the open case. */
 document.addEventListener("keydown", e => {
-  if (!wbBuilt() || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!wbBuilt() || e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.target.closest && e.target.closest("input, select, textarea, [contenteditable]")) return;
   const k = e.key.toLowerCase();
   if (k === "l") wbPin("list");

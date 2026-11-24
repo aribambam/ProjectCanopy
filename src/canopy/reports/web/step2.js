@@ -44,7 +44,8 @@ function phoneScoreCard(p, d, app){
   return `<div class="ranks">
       <div><span class="k">Satellite alone</span><b>Rank ${sat}</b>${zone(sat)}</div>
       <span class="to" aria-hidden="true">→</span>
-      <div><span class="k">${none ? "No smartphone" : "With phone data"}</span><b>Rank ${fin} <small>of ${n}</small></b>${zone(fin)}</div></div>`;
+      <div><span class="k">${none ? "No smartphone" : "With phone data"}</span><b>Rank ${fin} <small>of ${n}</small></b>${zone(fin)}</div></div>
+    ${none && fin !== sat ? `<p class="note">No phone data, so this farmer's score is unchanged. The rank moved because other farmers' phone data moved them.</p>` : ""}`;
 }
 
 /* 2. Top reasons: the three answers that moved the score most, in plain words. */
@@ -136,11 +137,14 @@ function fullRecord(c, p, app, parts){
 }
 
 /* The whole of Step 2. */
+/* Under the Satellite only policy, phone data plays no part in any decision (pre-UAT 25 Nov: the case still read as if it
+ * did): the record is shown for reference, under a banner. */
+const phoneOffBanner = () => phoneOn() ? "" : `<div class="alert"><b>Phone data is not used under the current policy (satellite only).</b> The record below is shown for reference; it moves no rank and no decision.</div>`;
 function mobileStep(c, p, d, app, parts, scored){
   if (!scored) return `<section class="card"><p class="note">This block is held back, so it has no score for phone data to move.</p></section>
     ${phonePart(c, app, parts, scored)}`;
   if (!app) return `<section class="card"><p class="note">No mobile data for this block.</p></section>`;
-  return `
+  return `${phoneOffBanner()}
     <section class="card step"><span class="n">1</span><div class="body"><h2>Phone score <span class="sub">simulated</span></h2>${phoneScoreCard(p, d, app)}</div></section>
     <section class="card step"><span class="n">2</span><div class="body"><h2>Top reasons</h2>${phoneReasons(app, parts)}</div></section>
     <section class="card step"><span class="n">3</span><div class="body"><h2>Quick checks</h2>${phoneChecks(app)}</div></section>
@@ -151,9 +155,9 @@ function mobileStep(c, p, d, app, parts, scored){
 function outcomeChain(p, d, app, scored){
   const n = state.portfolio.n_scored, on = phoneOn() && !!app && scored, none = app && noPhoneData(app);
   const step = (q, a) => `<li><span class="q">${q}</span><span class="a">${a}</span></li>`;
-  return `<section class="card chain"><h2>Outcome <span class="sub">Satellite + Mobile</span></h2><ol class="chain-steps">
+  return `<section class="card chain"><h2>Outcome <span class="sub">${phoneOn() ? "Satellite + Mobile" : "Satellite only"}</span></h2><ol class="chain-steps">
     ${scored ? step("Satellite rank", `${p.sat_rank} <span class="sub">of ${n}</span>`) : step("Satellite rank", "–")}
-    ${on ? step("Mobile", none ? "No smartphone" : placesText(p.risk_rank - p.sat_rank)) : ""}
+    ${on ? step("Mobile", none ? (p.risk_rank !== p.sat_rank ? "No phone data · others re-ranked" : "No phone data") : placesText(p.risk_rank - p.sat_rank)) : ""}
     ${on ? step("Final rank", `${p.risk_rank} <span class="sub">of ${n}</span>`) : ""}
     ${step("Recommended", decisionPill(d))}
   </ol></section>`;

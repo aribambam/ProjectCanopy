@@ -103,6 +103,8 @@ async function renderWhatIf(name){
       <h1>Scenario analysis <span class="mono">${esc(phone.block)}</span></h1>
     </div>
     ${held ? `<p class="callout">${esc(name)} is held back. Showing ${esc(phone.block)}.</p>` : ""}
+    ${phoneOffBanner()}
+    <p class="note">Phone answers and prepaid history here are <span class="tag sim">Simulated</span>: no real farmer's phone data exists.</p>
     <div class="split phone-split">
       <div class="wi-left">
       <section class="card phone-form">
@@ -192,10 +194,11 @@ function drawPhoneQs(){
 }
 
 const phoneParts = () => phonePartsFor(phone.ans, phone.level);
-/* Another block's score as the Portfolio sees it: with its own applicant's answers when phone data is on. */
+/* Another block's score as the Portfolio sees it: with its own applicant's answers when phone data is on, at the
+ * strength the Portfolio uses (pre-UAT 25 Nov: the scenario's strength toggle also moved the CURRENT rank). */
 function otherL(p){
   const a = phoneOn() && applicant(p.plot);
-  return logit(p.p_distress) + (a ? phoneShiftFor(a, phone.level) : 0);
+  return logit(p.p_distress) + (a ? phoneShiftFor(a, PHONE_DECISION_LEVEL) : 0);
 }
 
 function drawPhone(){
@@ -204,8 +207,10 @@ function drawPhone(){
   const b = scored.find(p => p.plot === phone.block);
   const parts = phoneParts(), shift = parts.reduce((s, x) => s + x.v, 0);
   const swap = phone.swap && phone.case ? (phone.case.contributions || []).find(x => x.feature === phone.swap) : null;
-  const own = phoneOn() && applicant(b.plot) ? phoneShiftFor(applicant(b.plot), phone.level) : 0;
-  const L0 = logit(b.p_distress) + own, L1 = logit(b.p_distress) - (swap ? swap.logodds : 0) + shift;
+  /* CURRENT is the case as the Portfolio has it; the SCENARIO changes only this farmer's answers (and the strength, if
+   * picked), and uses no phone data under the Satellite only policy */
+  const own = phoneOn() && applicant(b.plot) ? phoneShiftFor(applicant(b.plot), PHONE_DECISION_LEVEL) : 0;
+  const L0 = logit(b.p_distress) + own, L1 = logit(b.p_distress) - (swap ? swap.logodds : 0) + (phoneOn() ? shift : 0);
   const rankOf = L => 1 + scored.filter(p => p.plot !== b.plot && otherL(p) > L).length;
   const rank0 = rankOf(L0), rank1 = rankOf(L1);
   const dec = r => r <= nd ? "decline" : "approve";

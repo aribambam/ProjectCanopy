@@ -4383,3 +4383,15 @@ Code only; no data or model change.
     record or a re-score clears an earlier approve/decline (with the reason), so the applicant returns to To do. Adding
     an applicant who matches an open applicant (name + age, or phone) or a farmer on the book asks before adding.
     Held-back cases say why they were held back and what to do.
+  - Policy (g2, g76, g77, g39, g143): the decline share, phone on/off and the second-tranche rule are kept on the server
+    (/api/policy, data/notes/policy.json) with a log of who changed what; every officer loads it. A change shows what it
+    does (e.g. "Decline the riskiest 57 of 574 (now 29)") and waits for Apply. Decline and phone changes apply to
+    decisions from then on: this season's loans keep the policy they were made under (season_book; seasonDecision), so
+    the Monitor desk's book no longer moves with the intake policy. Under Satellite only, Step 2 says phone data is not
+    used and the Outcome says "Satellite only"; the scenario page uses no phone data then. A farmer with no phone data
+    is told their score didn't change and the rank moved because others' did. The scenario's strength toggle no longer
+    moves the CURRENT rank (the Portfolio's strength is fixed). Decline options show how many each declines.
+  - Maps (g36, g130, g97, g113): Esc while drawing cancels the outline only (it also closed the page); Backspace,
+    Ctrl/Cmd+Z or "Undo corner" removes the last corner. A saved field keeps its outline's number (mada_0224__s2 is
+    field 2, adjusted versions too); drawn or found ones take the next number after the block's outlines, so names never
+    clash with the outlines on the map. Land already saved to another case is refused, naming that case.

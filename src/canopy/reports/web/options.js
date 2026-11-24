@@ -54,13 +54,45 @@ function optionsPanel(){
     ${people.data ? row("nm", "Names", namesOn() ? "Shown" : "Hidden", item("data-nm", "shown", "Shown", namesOn())
         + item("data-nm", "hidden", "Hidden", !namesOn()), false) : ""}
     <div class="msep" role="separator"></div>
-    ${row("ap", "Decline", esc(policyName()), POLICIES.map(([v, t]) => item("data-ap", v, t, Math.abs(v - state.approval) < 1e-9)).join(""), lock)}
+    ${row("ap", "Decline", esc(policyName()), POLICIES.map(([v, t]) => item("data-ap", v, `${t} <span class="sub">${declinedAt(v)} declined</span>`, Math.abs(v - state.approval) < 1e-9)).join(""), lock)}
     ${hasPhone ? row("ph", "Score with", phoneOn() ? "Satellite + mobile" : "Satellite only",
         item("data-ph", 1, `Satellite + mobile <span class="tag sim">Simulated</span>`, phoneOn()) + item("data-ph", 0, "Satellite only", !phoneOn()), lock) : ""}
     ${row("tr", "Hold tranche for", esc(trancheName()), TRANCHE_RULES.map(([v, t]) => item("data-tr", v, `Hold for ${t.replace(/^\+ /, "+ ")}`, v === wb.tranche)).join(""), lock)}
+    ${state.policyMeta && state.policyMeta.by ? `<div class="mtext"><span>Policy last changed by ${esc(state.policyMeta.by)}, ${noteTime(state.policyMeta.at)}</span></div>` : ""}
     ${R || I ? `<div class="msep" role="separator"></div>${row("data", "Data", dataStatus().t,
         `<div class="mtext">${R ? `<span>Radar to ${wbDate(R.radar_to)}</span>${R.ran_at && !window.CANOPY_STATIC ? `<span>Last refresh ${wbDate(R.ran_at)}${R.state === "failed" ? " (failed)" : ""}</span>` : ""}` : ""}${I ? `<span>Inputs: ${MON_WORD[I.verdict].toLowerCase()}</span>` : ""}</div>`, false)}` : ""}
     ${window.CANOPY_STATIC || state.role === "monitoring" ? "" : `<div class="msep" role="separator"></div><a class="mr mlink" href="#/plot" data-close>Check a new plot</a>`}`;
+}
+
+/* ---------- changing the policy (pre-UAT 25 Nov): a preview of what changes, then Apply; saved on the server with
+ * who and when, for every officer. A decline or phone change applies to decisions from now on; this season's loans keep
+ * the policy they were made under. ---------- */
+const declinedAt = v => { const n = state.portfolio.n_scored; return n - Math.round(n * v); };
+let optPending = null;
+function policyPreview(c){
+  const n = state.portfolio.n_scored, sb = state.seasonBook;
+  const book = sb ? ` This season's loans keep the policy they were made under (${esc((POLICIES.find(([v]) => Math.abs(v - sb.approval) < 1e-9) || [0, ""])[1])}${sb.phone ? ", satellite + mobile" : ", satellite only"}).` : "";
+  if ("approval" in c) return `Decline the riskiest <b>${declinedAt(c.approval)}</b> of ${n} farmers (now ${nDeclined()}). Applies to decisions from now on.${book}`;
+  if ("phone" in c){
+    const was = state.withPhone, before = state.portfolio.plots.map(decisionFor);
+    state.withPhone = c.phone; applyPhone();
+    const k = state.portfolio.plots.filter((p, i) => decisionFor(p) !== before[i]).length;
+    state.withPhone = was; applyPhone();
+    return `${c.phone ? "Score with satellite + mobile" : "Score with satellite only"}: <b>${k}</b> farmer${k === 1 ? "'s" : "s'"} decision${k === 1 ? "" : "s"} change. Applies to decisions from now on.${book}`;
+  }
+  const held = v => loansOut().filter(p => HOLD_FOR[v].includes(seasonRow(p).status)).length;
+  return `Hold the second tranche for <b>${held(c.tranche)}</b> loans (now ${held(wb.tranche)}). Applies to this season's tranches now.`;
+}
+async function applyPolicy(c){
+  const who = officerName();
+  if (!who) return false;
+  const r = await fetch("/api/policy", {method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({...c, author:who})});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok){ alert(`The policy wasn't changed: ${typeof j.detail === "string" ? j.detail : "server error"}`); return false; }
+  try { localStorage.setItem(OFFICER_KEY, who); } catch(e){}
+  state.approval = j.approval; state.withPhone = j.phone; state.seasonBook = j.season_book; state.policyMeta = {at:j.at, by:j.by, log:j.log};
+  if (wb.tranche !== j.tranche){ wb.tranche = j.tranche; wbSavePref(); }
+  return true;
 }
 
 function optionsSync(){
@@ -157,10 +189,27 @@ function buildOptions(){
       optionsOpen(true); return;
     }
     if (!isAdmin()) return;
-    if (b.dataset.ap){ state.approval = +b.dataset.ap; wbPolicyChanged(); }
-    else if (b.dataset.ph){ state.withPhone = b.dataset.ph === "1"; applyPhone(); wbPolicyChanged(); }
-    else if (b.dataset.tr){
-      wb.tranche = +b.dataset.tr; wbSavePref(); if (wbBuilt()) wbControls(); wbQueue();   /* no workbench on How, table or brief */
+    if (b.dataset.pcancel != null){ optPending = null; optionsOpen(true); return; }
+    if ((b.dataset.ap || b.dataset.ph || b.dataset.tr) && !window.CANOPY_STATIC){
+      const c = b.dataset.ap ? {approval:+b.dataset.ap} : b.dataset.ph ? {phone:b.dataset.ph === "1"} : {tranche:+b.dataset.tr};
+      const same = "approval" in c ? Math.abs(c.approval - state.approval) < 1e-9 : "phone" in c ? c.phone === state.withPhone : c.tranche === wb.tranche;
+      if (same) return;
+      optPending = c;
+      const sub = b.closest(".msub");
+      sub.innerHTML = `<div class="mconfirm"><p>${policyPreview(c)}</p><div class="mconfirm-acts">
+        <button type="button" class="btn primary" data-papply>Apply</button><button type="button" class="btn ghost" data-pcancel>Cancel</button></div></div>`;
+      sub.querySelector("[data-papply]").focus();
+      return;
+    }
+    let c = null;
+    if (b.dataset.papply != null){ c = optPending; optPending = null; if (!c || !await applyPolicy(c)) { optionsOpen(true); return; } }
+    if (!c && window.CANOPY_STATIC) c = b.dataset.ap ? {approval:+b.dataset.ap} : b.dataset.ph ? {phone:b.dataset.ph === "1"} : b.dataset.tr ? {tranche:+b.dataset.tr} : null;
+    if (!c) return;
+    if (window.CANOPY_STATIC){ if ("approval" in c) state.approval = c.approval; if ("phone" in c) state.withPhone = c.phone; if ("tranche" in c) wb.tranche = c.tranche; }
+    if ("approval" in c){ applyPhone(); wbPolicyChanged(); }
+    else if ("phone" in c){ applyPhone(); wbPolicyChanged(); }
+    else if ("tranche" in c){
+      wbSavePref(); if (wbBuilt()) wbControls(); wbQueue();   /* no workbench on How, table or brief */
       if (wb.hero) wb.hero.restyle();
       if (wb.kind === "case" && wb.sel){ const y = window.scrollY; renderCase(wb.sel).then(() => window.scrollTo(0, y)); }
       else if (wb.kind === "overview" && monitoring()) monOverview();

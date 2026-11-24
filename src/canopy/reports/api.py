@@ -1409,6 +1409,70 @@ def officer_calls_current() -> dict:
 CALL_WORD = {"approve": "approved", "decline": "declined", "visit": "field visit", None: "no decision"}
 
 
+# ---------- the lending policy (pre-UAT 2026-11-25) ----------
+# The decline share, scoring with or without phone data, and the second-tranche rule, set by the Policy admin. Kept on
+# the server so every officer works to the same policy (it lived in one browser tab until 25 Nov), with a log of who
+# changed what and when. A change applies to decisions from then on: the loans already out this season keep the policy
+# they were made under ("season_book"), so the Monitor desk's book doesn't change when the intake policy does.
+# A demo: anyone can pick the Policy admin role; a real deployment would check the login.
+POLICY_FILE = Path("data/notes/policy.json")
+_POLICY_LOCK = threading.Lock()
+POLICY_SHARES = (1.0, 0.95, 0.90, 0.70)     # web/app.js POLICIES: None, Top 5%, Elevated, Elevated + Moderate
+
+
+def _policy_default() -> dict:
+    base = {"approval": 1 - HEADLINE_DECLINE_SHARE, "phone": True}
+    return {**base, "tranche": 1, "at": None, "by": None, "season_book": {**base, "from": "2026-03-20"}, "log": []}
+
+
+def _policy_read() -> dict:
+    try:
+        return {**_policy_default(), **json.loads(POLICY_FILE.read_text())}
+    except (FileNotFoundError, json.JSONDecodeError):
+        return _policy_default()
+
+
+@app.get("/api/policy")
+def policy_get():
+    P = _policy_read()
+    return {**P, "log": P["log"][-20:][::-1]}
+
+
+@app.put("/api/policy")
+def policy_put(body: dict):
+    """body: author, and any of approval (one of POLICY_SHARES), phone (true/false), tranche (1-3)."""
+    author = _officer(body.get("author"))
+    with _POLICY_LOCK:
+        P, what = _policy_read(), []
+        if "approval" in body:
+            v = body["approval"]
+            if not isinstance(v, (int, float)) or not any(abs(v - s) < 1e-9 for s in POLICY_SHARES):
+                raise HTTPException(422, "Pick one of the decline policies.")
+            if abs(v - P["approval"]) > 1e-9:
+                what.append(f"decline share {round((1 - P['approval']) * 100)}% to {round((1 - v) * 100)}%")
+                P["approval"] = float(v)
+        if "phone" in body:
+            if not isinstance(body["phone"], bool):
+                raise HTTPException(422, "Phone data is on or off.")
+            if body["phone"] != P["phone"]:
+                what.append("phone data " + ("on" if body["phone"] else "off"))
+                P["phone"] = body["phone"]
+        if "tranche" in body:
+            if body["tranche"] not in (1, 2, 3):
+                raise HTTPException(422, "Pick one of the second-tranche rules.")
+            if body["tranche"] != P["tranche"]:
+                what.append(f"second-tranche rule {P['tranche']} to {body['tranche']}")
+                P["tranche"] = body["tranche"]
+        if what:
+            P["at"], P["by"] = datetime.now(timezone.utc).isoformat(timespec="seconds"), author
+            P["log"].append({"at": P["at"], "by": author, "what": "; ".join(what)})
+            POLICY_FILE.parent.mkdir(parents=True, exist_ok=True)
+            tmp = POLICY_FILE.with_suffix(".tmp")
+            tmp.write_text(json.dumps(P, indent=1, ensure_ascii=False))
+            tmp.replace(POLICY_FILE)
+    return policy_get()
+
+
 @app.get("/api/officer-calls")
 def officer_calls():
     return officer_calls_current()
@@ -1491,6 +1555,20 @@ def _saved_write(rows: list) -> None:
     tmp.replace(OUTLINES_FILE)
 
 
+def _case_label(name: str) -> str:
+    """A case named for a message: the farmer and their block, or the applicant and their ID."""
+    from canopy.reports import new_applicants as NA
+    if NA.is_new(name):
+        try:
+            return f"{NA._find(NA._read(), name)['name']}'s application ({name})"
+        except HTTPException:
+            return name
+    try:
+        return f"{people_api()['blocks'][name]['name']}'s case (block {name})"
+    except (HTTPException, KeyError):
+        return f"block {name}"
+
+
 def _case_row(name: str):
     df = _portfolio_frame()
     match = df[df["plot"] == name]
@@ -1544,10 +1622,19 @@ def officer_fields(name: str) -> dict:
             r = by_id[r["replaces"]]
         return pos[r["id"]]
     cur = sorted((r for r in rows if r["status"] == "current"), key=lambda r: (r["first_saved_at"], first(r)))
-    # inside or outside the block the decision reads, judged now (a new applicant's block is set when they are scored)
+    # Numbers that never clash with the project's own outlines (pre-UAT 2026-11-25: both were "Hamzah's field 2"): a
+    # field saved from one of this block's outlines keeps that outline's number (mada_0224__s2 is field 2); any other
+    # field (drawn, found, someone else's outline) takes the next number after the block's outlines, in save order.
+    top = _outline_top(name)
+    own = lambda r: str(r.get("base") or "").startswith(f"{name}__s")
+    nxt = top
     sq = _case_square(name)
-    for i, r in enumerate(cur, 1):
-        r["no"] = i
+    for r in cur:
+        if own(r):
+            r["no"] = int(str(r["base"]).split("__s")[1])
+        else:
+            nxt += 1
+            r["no"] = nxt
         if sq is not None:
             from shapely.geometry import shape
             r["in_block"] = bool(sq.contains(shape(r["geometry"]).centroid))
@@ -1557,7 +1644,23 @@ def officer_fields(name: str) -> dict:
             "planted": sum(p["planted"] for p in pl), "decided": sum(p["decided"] for p in pl),
             "outside_n": len(out), "outside_ha": round(sum(r["area_ha"] for r in out), 2)} if cur else None
     past = sorted((r for r in rows if r["status"] != "current"), key=lambda r: r["ended_at"], reverse=True)
-    return {"fields": cur, "past": past, "farm": farm}
+    return {"fields": cur, "past": past, "farm": farm, "next_no": nxt + 1}
+
+
+_TOP = {}
+
+
+def _outline_top(name: str) -> int:
+    """The highest number among a block's own project outlines (0 for a new applicant, who has none)."""
+    if "by" not in _TOP:
+        from canopy.evaluation.fields import field_catalogue
+        by = {}
+        for f in field_catalogue():
+            b, _, k = f.partition("__s")
+            if k.isdigit():
+                by[b] = max(by.get(b, 0), int(k))
+        _TOP["by"] = by
+    return _TOP["by"].get(name, 0)
 
 
 @app.get("/api/officer-fields")
@@ -1607,6 +1710,17 @@ def save_case_outline(name: str, body: dict):
         shared = area_ha(shapely.intersection(geom, g)) if geom.intersects(g) else 0.0
         if shared > MAX_FIELD_OVERLAP * min(ha, r["area_ha"]):
             raise HTTPException(409, f"This outline overlaps field {r['no']}, already saved. Adjust that field instead.")
+    # the same land saved to another case (pre-UAT 2026-11-25: one field could be pledged on two applications)
+    for r in _saved_read():
+        if r["status"] != "current" or r["plot"] == name:
+            continue
+        g = shape(r["geometry"])
+        if not geom.intersects(g):
+            continue
+        if area_ha(shapely.intersection(geom, g)) > MAX_FIELD_OVERLAP * min(ha, r["area_ha"]):
+            who = _case_label(r["plot"])
+            raise HTTPException(409, f"This land is already saved to {who}, by {r['author']} on {r['saved_at'][:10]}. "
+                                     "If it changed hands, remove it from that case first.")
     try:
         ts, _ = radar_series(geom, ctx["archive_end"])
     except Exception as exc:
@@ -1628,7 +1742,7 @@ def save_case_outline(name: str, body: dict):
     old = next((r for r in current if r["id"] == replaces), None)
     rec = {"id": uuid.uuid4().hex[:12], "plot": name, "status": "current", "author": author, "saved_at": now,
            "first_saved_at": old["first_saved_at"] if old else now, "replaces": replaces,
-           "source": str(body.get("source") or "Drawn outline")[:60], "base": body.get("base"),
+           "source": str(body.get("source") or "Drawn outline")[:60], "base": body.get("base") or (old or {}).get("base"),
            "geometry": mapping(geom), "area_ha": round(ha, 2),
            "in_block": None if ctx["square"] is None else bool(ctx["square"].contains(geom.centroid)),
            "planting": planting.summarise(hist), "history": hist, "score": sc}

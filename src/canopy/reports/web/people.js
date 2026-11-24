@@ -38,7 +38,9 @@ function heldBack(owner){
 function fieldName(owner, k, n){
   if (!person(owner)) return `Unclaimed field ${fieldNo(owner, k)}`;
   if (heldBack(owner)) return `Field ${fieldNo(owner, k)}`;
-  return `${whoShort(owner)}’s field${n > 1 ? ` ${k}` : ""}`;
+  /* numbered whenever the block has outlines of its own, so a saved field and an outline never share a name */
+  const own = !isNewId(owner) && (person(owner).fields || 0) > 0;
+  return `${whoShort(owner)}’s field${n > 1 || own ? ` ${k}` : ""}`;
 }
 /* The same, short, for a label on a map. */
 function fieldTag(owner, k, n){

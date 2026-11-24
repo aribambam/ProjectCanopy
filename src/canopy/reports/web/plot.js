@@ -45,6 +45,7 @@ async function renderCheckPlot(focus){
         <button class="btn" id="d-draw">Draw outline</button>
         <button class="btn" id="d-adjust" disabled>Adjust corners</button>
         <button class="btn" id="d-finish" disabled>Finish</button>
+        <button class="btn ghost" id="d-undo" disabled title="Undo the last corner (Backspace)">Undo corner</button>
         <button class="btn ghost" id="d-clear" disabled>Clear</button>
         <button class="btn" id="d-find" title="Finds the paddy fields within 400 m of the map's centre, from the satellite images">Find fields here</button>
         <button class="btn ghost" id="d-unfind" hidden>Hide found fields</button>
@@ -59,6 +60,7 @@ async function renderCheckPlot(focus){
   document.getElementById("d-adjust").addEventListener("click", startAdjust);
   document.getElementById("d-finish").addEventListener("click", () => draw && draw.mode === "adjusting" ? finishAdjust() : finishDrawing());
   document.getElementById("d-clear").addEventListener("click", clearDrawing);
+  document.getElementById("d-undo").addEventListener("click", undoVertex);
   document.getElementById("d-find").addEventListener("click", findHere);
   document.getElementById("d-unfind").addEventListener("click", hideFound);
 }
@@ -123,7 +125,7 @@ async function reloadSaved(){
   let r;
   try { r = await savedApi.list(draw.focus); } catch(e){ return; }
   if (!draw || draw.map !== m) return;
-  draw.savedFields = r.fields;
+  draw.savedFields = r.fields; draw.nextNo = r.next_no || r.fields.length + 1;
   draw.savedLayer.clearLayers();
   r.fields.forEach(f => {
     const lyr = L.geoJSON(f.geometry, {style: SAVED_STYLE})
@@ -237,6 +239,7 @@ function setTools(){
   const n = draw ? draw.pts.length : 0;
   document.getElementById("d-finish").disabled = !(draw && (draw.mode === "drawing" && n >= 3 || draw.mode === "adjusting"));
   document.getElementById("d-clear").disabled = !(draw && (n || draw.poly || draw.mode === "adjusting"));
+  document.getElementById("d-undo").disabled = !(draw && draw.mode === "drawing" && n);
   document.getElementById("d-adjust").disabled = !(draw && draw.mode === "idle" && draw.picked);
   document.getElementById("d-find").disabled = !(draw && draw.mode === "idle");
   document.getElementById("d-draw").setAttribute("aria-pressed", draw && draw.mode === "drawing" ? "true" : "false");
@@ -246,7 +249,7 @@ function startDrawing(){
   clearDrawing();
   draw.mode = "drawing";
   draw.map.getContainer().classList.add("drawing");
-  document.getElementById("d-hint").textContent = "Click each corner; click the first corner again (or Finish) to close. Esc cancels.";
+  document.getElementById("d-hint").textContent = "Click each corner; click the first corner again (or Finish) to close. Backspace undoes a corner; Esc cancels.";
   setTools();
 }
 const CLOSE_PX = 12;   /* a click this close to the first corner closes the outline */
@@ -258,6 +261,16 @@ function addVertex(ll){
   draw.line = L.polyline(draw.pts, {color: "#7FB98F", weight: 2.5, interactive: false}).addTo(draw.map);
   if (!draw.startMark) draw.startMark = L.circleMarker(ll, {radius: 5, color: "#ffffff", weight: 2, fillColor: "#7FB98F", fillOpacity: 1, interactive: false}).addTo(draw.map);
   trail(ll);
+  setTools();
+}
+/* Undo the last corner (pre-UAT 25 Nov: a misplaced corner meant starting again). */
+function undoVertex(){
+  if (!draw || draw.mode !== "drawing" || !draw.pts.length) return;
+  draw.pts.pop();
+  if (draw.line){ draw.line.remove(); draw.line = null; }
+  if (draw.pts.length) draw.line = L.polyline(draw.pts, {color: "#7FB98F", weight: 2.5, interactive: false}).addTo(draw.map);
+  else endTrail();
+  if (draw.ghost){ draw.ghost.remove(); draw.ghost = null; }
   setTools();
 }
 /* While drawing (2026-11-23): a dashed line trails the cursor from the last corner and, from the second corner on,
@@ -351,10 +364,15 @@ function clearDrawing(){
   setResult("");
   setTools();
 }
+/* Esc cancels the outline (and only that: it used to also close the page, pre-UAT 25 Nov); Backspace or Ctrl/Cmd+Z
+ * undoes the last corner. Handled here first, so the page's own Esc (close the case) doesn't also run. */
 document.addEventListener("keydown", e => {
-  if (e.key !== "Escape" || !draw) return;
-  if (draw.mode === "drawing") clearDrawing();
-  else if (draw.mode === "adjusting") cancelAdjust();
+  if (!draw || (e.target.closest && e.target.closest("input, select, textarea, [contenteditable]"))) return;
+  const undo = e.key === "Backspace" || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z");
+  if (draw.mode === "drawing" && undo){ e.preventDefault(); e.stopImmediatePropagation(); undoVertex(); return; }
+  if (e.key !== "Escape") return;
+  if (draw.mode === "drawing"){ e.preventDefault(); e.stopImmediatePropagation(); clearDrawing(); }
+  else if (draw.mode === "adjusting"){ e.preventDefault(); e.stopImmediatePropagation(); cancelAdjust(); }
 });
 
 /* ---------- checking ---------- */
@@ -446,7 +464,8 @@ function resultActs(res, b){
   if (t.kind === "field" && draw.unchanged) return `<div class="draw-act draw-save"><p class="note">${esc(t.name)}, saved by ${esc(t.author)}, ${noteTime(t.saved_at)}.</p>
     <div class="own-acts"><button type="button" class="btn" id="d-adjust2">${PEN_SVG}Adjust corners</button><button type="button" class="btn ghost" id="d-remove">Remove ${esc(t.name)}</button>${back}${err}</div></div>`;
   if (res.too_small) return `<p class="draw-act">${back}</p>`;
-  const k = draw.savedFields.length + 1;
+  /* the number it will be saved under: its own outline's number, or the next one after the block's outlines */
+  const k = draw.base && outlineOwner(draw.base) === F ? outlineNo(draw.base) : draw.nextNo;
   const label = t.kind === "field" ? `Save changes to ${t.name}` : `Save as ${fieldName(F, k, k)}`;
   return `<div class="draw-act draw-save">${other}
     <label class="note-name"${officer() ? " hidden" : ""}><span>Officer</span><input type="text" id="d-who" maxlength="60" autocomplete="name" value="${esc(officer())}" placeholder="Your name"></label>

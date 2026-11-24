@@ -67,3 +67,15 @@ def test_notes_need_a_real_case_and_a_double_save_is_kept_once(monkeypatch, tmp_
     for _ in range(2):
         client.post("/api/plots/mada_0002/notes", json={"author": "Aina", "text": "Visited, crop fine."})
     assert len(client.get("/api/plots/mada_0002/notes").json()["notes"]) == 1
+
+
+def test_the_policy_is_kept_on_the_server_with_a_log_and_the_season_book_stays(monkeypatch, tmp_path):
+    """Pre-UAT 2026-11-25: the policy lived in one browser tab and rewrote the loans already out."""
+    monkeypatch.setattr(api, "POLICY_FILE", tmp_path / "policy.json")
+    p0 = client.get("/api/policy").json()
+    assert p0["approval"] == pytest.approx(0.95) and p0["phone"] is True and p0["tranche"] == 1 and p0["log"] == []
+    assert client.put("/api/policy", json={"author": "Admin", "approval": 0.5}).status_code == 422
+    p1 = client.put("/api/policy", json={"author": "Admin", "approval": 0.9, "phone": False}).json()
+    assert p1["approval"] == 0.9 and p1["phone"] is False and p1["by"] == "Admin"
+    assert "decline share 5% to 10%" in p1["log"][0]["what"] and p1["season_book"]["approval"] == pytest.approx(0.95)
+    assert client.get("/api/policy").json()["approval"] == 0.9   # every reader

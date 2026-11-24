@@ -1116,3 +1116,9 @@ details.draw-how{margin-top:10px}
 .hist-list .hist-why{display:block; color:var(--soft); overflow-wrap:anywhere}
 @media (max-width:560px){ .hist-list li{grid-template-columns:1fr} }
 .na-wd{margin:0}
+/* a policy change waits for Apply, with what it changes (pre-UAT 25 Nov) */
+.mconfirm{display:flex; flex-direction:column; gap:10px; padding:6px 8px; max-width:300px; white-space:normal; font-size:13px; line-height:1.45; color:var(--ink)}
+.mconfirm p{margin:0}
+.mconfirm-acts{display:flex; gap:8px}
+.mo .sub{margin-left:6px; font-size:12px}
+.mtext span{white-space:normal}

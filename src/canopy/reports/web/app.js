@@ -106,6 +106,16 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":
 const POLICIES = [[1, "None"], [0.95, "Top 5%"], [0.90, "Elevated"], [0.70, "Elevated + Moderate"]];
 const state = {portfolio:null, approval:null, withPhone:true, filter:"all", sort:{key:"risk_rank", dir:1}, q:"", page:0};
 const PAGE = 25;
+/* The policy comes from the server (pre-UAT 25 Nov), so every officer works to the same one; the online copy, with no
+ * server, keeps it in the tab as before. seasonBook: the policy this season's loans were made under. */
+async function loadPolicy(){
+  if (window.CANOPY_STATIC) return;
+  try {
+    const P = await getJSON("/api/policy");
+    state.approval = P.approval; state.withPhone = P.phone; wb.tranche = P.tranche;
+    state.seasonBook = P.season_book; state.policyMeta = {at:P.at, by:P.by, log:P.log};
+  } catch(e){}
+}
 function loadPref(){ try {
   const v = parseFloat(sessionStorage.getItem("canopy.approval")); if (v >= 0.5 && v <= 1) state.approval = v;
   if (sessionStorage.getItem("canopy.phone") === "0") state.withPhone = false;
@@ -124,8 +134,12 @@ function applyPhone(){
     const a = applicant(p.plot);
     p.phone_shift = a && phone.data ? phoneShiftFor(a, PHONE_DECISION_LEVEL) : null;
     p.L = logit(p.p_distress) + (phoneOn() && p.phone_shift != null ? p.phone_shift : 0);
+    /* this season's book was decided under the season's own policy, whatever the intake policy is now */
+    const sb = state.seasonBook, sbPhone = sb ? sb.phone && !!(phone.data && phone.data.applicants) : phoneOn();
+    p.L_season = logit(p.p_distress) + (sbPhone && p.phone_shift != null ? p.phone_shift : 0);
   });
   [...scored].sort((a, b) => (b.L - a.L) || (a.sat_rank - b.sat_rank)).forEach((p, i) => p.risk_rank = i + 1);
+  [...scored].sort((a, b) => (b.L_season - a.L_season) || (a.sat_rank - b.sat_rank)).forEach((p, i) => p.season_rank = i + 1);
 }
 const phoneTag = v => v == null ? "–" : phoneTypical(v) ? `<span class="sub">About typical</span>`
   : `<span class="tag ${v > 0 ? "up" : "down"}">${v > 0 ? "Raises risk" : "Lowers risk"}</span>`;
@@ -148,6 +162,14 @@ function nDeclined(){ const n = state.portfolio.n_scored; return n - Math.round(
 function decisionFor(p){
   if (p.route !== "auto") return "review";
   return p.risk_rank <= nDeclined() ? "decline" : "approve";
+}
+/* The score's decision when this season's loans were made (pre-UAT 25 Nov: a policy change re-decided loans already
+ * paid out). The Monitor desk's book follows this; the Decide desk follows the policy in force now. */
+function seasonDecision(p){
+  if (p.route !== "auto") return "review";
+  const sb = state.seasonBook, n = state.portfolio.n_scored;
+  if (!sb) return decisionFor(p);
+  return p.season_rank <= n - Math.round(n * sb.approval) ? "decline" : "approve";
 }
 /* The list's colour key (12 Nov): one colour per kind of row, the same family as the pills and the map.
  * Dashed = not decided yet (held back) or not settled (record incomplete / no flood seen yet). */
@@ -212,7 +234,7 @@ async function route(){
       if (state.approval == null) state.approval = state.portfolio.default_approval_rate ?? 0.97;
       try { phone.data = await getJSON("/api/mobile"); } catch(e){ phone.data = null; }
       try { people.data = await getJSON("/api/people"); } catch(e){ people.data = null; }
-      await Promise.all([loadOfficerFarms(), loadNewApplicants(), loadOfficerCalls()]);
+      await Promise.all([loadOfficerFarms(), loadNewApplicants(), loadOfficerCalls(), loadPolicy()]);
       try { state.refresh = await getJSON("/api/refresh"); } catch(e){ state.refresh = null; }
       try { state.stability = await getJSON("/api/stability"); } catch(e){ state.stability = null; }
       applyPhone();
@@ -573,10 +595,10 @@ const localNotes = () => { try { return JSON.parse(localStorage.getItem(LOCAL_NO
 const noteTime = iso => { const d = new Date(iso); return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 /* ---------- a case's history (pre-UAT 25 Nov): every decision with who, when, what it replaced and why; notes; and
  * the officer's fields saved, adjusted and removed; for a new applicant also its own log. Loaded when opened. ---------- */
-const historyFold = name => window.CANOPY_STATIC ? "" : `<details class="card fold nonum" id="hist"><summary><span class="fold-t"><h2>History</h2>
+const historyFold = name => window.CANOPY_STATIC ? "" : `<details class="card fold nonum" id="case-hist"><summary><span class="fold-t"><h2>History</h2>
   <span class="sub">decisions, notes and fields, newest first</span></span></summary><div class="body" id="hist-body"><p class="loading">Loading…</p></div></details>`;
 function wireHistory(name, log){
-  const d = document.getElementById("hist");
+  const d = document.getElementById("case-hist");
   if (!d) return;
   d.addEventListener("toggle", async () => {
     if (!d.open) return;
