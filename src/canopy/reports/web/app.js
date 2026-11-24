@@ -219,6 +219,42 @@ function clearMaps(){ maps.forEach(m => { m.stop(); m.remove(); }); maps = []; i
 function setNav(view){
   document.querySelectorAll(".tabs a").forEach(a => a.dataset.view === view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
 }
+/* Toggletips (pre-UAT 25 Nov): a definition kept only in a title was out of reach by keyboard and touch. An element
+ * with data-tip is focusable; hover, focus or a tap shows its text just under it; Esc hides it. */
+const tipEl = Object.assign(document.createElement("div"), {className: "tip-pop", id: "tip-pop", hidden: true});
+tipEl.setAttribute("role", "tooltip");
+document.body.appendChild(tipEl);
+let tipAt = null;
+function tipShow(el){
+  tipAt = el; tipEl.textContent = el.dataset.tip; tipEl.hidden = false;
+  const r = el.getBoundingClientRect(), w = tipEl.offsetWidth;
+  tipEl.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8)) + scrollX}px`;
+  tipEl.style.top = `${r.bottom + scrollY + 6}px`;
+  el.setAttribute("aria-describedby", "tip-pop");
+}
+const tipHide = () => { tipEl.hidden = true; tipAt = null; };
+document.addEventListener("focusin", e => { const t = e.target.closest && e.target.closest("[data-tip]"); t ? tipShow(t) : tipHide(); });
+document.addEventListener("focusout", tipHide);
+document.addEventListener("mouseover", e => { const t = e.target.closest && e.target.closest("[data-tip]"); if (t) tipShow(t); else if (!document.activeElement || !document.activeElement.closest("[data-tip]")) tipHide(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !tipEl.hidden){ tipHide(); } });
+window.addEventListener("scroll", () => { if (tipAt && document.body.contains(tipAt)) tipShow(tipAt); else tipHide(); }, {passive: true});
+
+/* On a narrow screen a time-series chart scrolls sideways: start it at the newest data, with a fade on the side that
+ * has more (pre-UAT 25 Nov: 2024-26 were off-screen with no hint). Charts render late, so watch for them. */
+new MutationObserver(() => {
+  document.querySelectorAll(".chart-wrap:not([data-sx]):not(#wf)").forEach(w => {
+    if (!w.firstElementChild) return;
+    w.dataset.sx = "1";
+    if (w.scrollWidth > w.clientWidth + 4){ w.scrollLeft = w.scrollWidth; w.classList.add("scrolls"); }
+  });
+  /* a wide table: a fade on the right while there is more to scroll to */
+  document.querySelectorAll(".tbl-wrap:not([data-sx])").forEach(w => {
+    if (!w.firstElementChild) return;
+    w.dataset.sx = "1";
+    const edge = () => w.classList.toggle("more-r", w.scrollLeft + w.clientWidth < w.scrollWidth - 4);
+    edge(); w.addEventListener("scroll", edge, {passive: true});
+  });
+}).observe(document.getElementById("app"), {childList: true, subtree: true});
 /* A form with unsaved changes (the new-applicant form) asks before the page moves away (pre-UAT 25 Nov). */
 let leaveGuard = null;   /* {hash, dirty()} */
 window.addEventListener("beforeunload", e => { if (leaveGuard && leaveGuard.dirty()){ e.preventDefault(); e.returnValue = ""; } });
@@ -325,9 +361,9 @@ function drawPager(id, n, page, go){
   const el = document.getElementById(id), pages = Math.ceil(n / PAGE);
   if (pages <= 1){ el.innerHTML = n ? `<span class="sub">${n} block${n > 1 ? "s" : ""}</span>` : ""; return; }
   el.innerHTML = `<span class="sub">${page * PAGE + 1}–${Math.min(n, page * PAGE + PAGE)} of ${n}</span>
-    <button class="chip" data-pg="${page - 1}" ${page === 0 ? "disabled" : ""}>‹ Previous</button>
-    <span class="sub">Page ${page + 1} of ${pages}</span>
-    <button class="chip" data-pg="${page + 1}" ${page === pages - 1 ? "disabled" : ""}>Next ›</button>`;
+    <button class="chip" data-pg="${page - 1}" ${page === 0 ? "disabled" : ""} aria-label="Previous page">‹<span class="pg-w"> Previous</span></button>
+    <span class="sub pg-n">Page ${page + 1} of ${pages}</span>
+    <button class="chip" data-pg="${page + 1}" ${page === pages - 1 ? "disabled" : ""} aria-label="Next page"><span class="pg-w">Next </span>›</button>`;
   el.querySelectorAll("[data-pg]").forEach(b => b.addEventListener("click", () => go(+b.dataset.pg)));
 }
 
@@ -384,8 +420,8 @@ async function loadTimelapse(c){
           <button class="btn" id="tl-play" type="button">Play</button>
           <button class="btn" id="tl-next" type="button" aria-label="Next photo">›</button>
         </div>
-        <label class="sub" for="tl-range">${frames.length} of ${total} months cloud-free</label>
-        <input type="range" id="tl-range" min="0" max="${frames.length - 1}" value="0">
+        <span class="sub" id="tl-count">${frames.length} of ${total} months cloud-free</span>
+        <input type="range" id="tl-range" min="0" max="${frames.length - 1}" value="0" aria-label="Photo date" aria-describedby="tl-count">
         <div class="tl-guide">
           <b>Key</b>
           <span><i style="background:#3b4a5a"></i>Flooded</span>
@@ -395,15 +431,16 @@ async function loadTimelapse(c){
         </div>
       </div>
     </div>
-    <div class="tl-strip" id="tl-strip">${frames.map((f, i) => `<button type="button" data-i="${i}" aria-label="${f.date}"><img src="${f.url}" alt="" loading="lazy" width="56" height="56"><span>${f.month}</span></button>`).join("")}</div>`;
+    <div class="tl-strip" id="tl-strip">${frames.map((f, i) => `<button type="button" data-i="${i}" aria-label="${f.date}" tabindex="-1"><img src="${f.url}" alt="" loading="lazy" width="56" height="56"><span>${f.month}</span></button>`).join("")}</div>`;
   let i = 0, timer = null;
   const range = document.getElementById("tl-range"), img = document.getElementById("tl-img");
   const show = k => {
     i = (k + frames.length) % frames.length; const f = frames[i];
     img.src = f.url; img.alt = `Sentinel-2 photo of block ${c.plot} on ${f.date}`;
     document.getElementById("tl-cap").innerHTML = `<b>${f.date}</b> · ${Math.round(f.clear * 100)}% cloud-free over the block${seasonNote(c, f.date)}`;
-    range.value = i;
-    document.querySelectorAll("#tl-strip button").forEach(b => b.setAttribute("aria-current", String(+b.dataset.i === i)));
+    range.value = i; range.setAttribute("aria-valuetext", f.date);
+    /* the strip is one Tab stop (the current photo); the slider and ‹ › cover the rest (pre-UAT 25 Nov) */
+    document.querySelectorAll("#tl-strip button").forEach(b => { const on = +b.dataset.i === i; b.setAttribute("aria-current", String(on)); b.tabIndex = on ? 0 : -1; });
     const cur = document.getElementById("radar-cursor");
     if (cur && radarX){ const xx = radarX(f.date); cur.setAttribute("x1", xx); cur.setAttribute("x2", xx); cur.setAttribute("visibility", "visible"); }
   };
@@ -411,6 +448,11 @@ async function loadTimelapse(c){
   document.getElementById("tl-prev").addEventListener("click", () => show(i - 1));
   document.getElementById("tl-next").addEventListener("click", () => show(i + 1));
   document.querySelectorAll("#tl-strip button").forEach(b => b.addEventListener("click", () => show(+b.dataset.i)));
+  document.getElementById("tl-strip").addEventListener("keydown", e => {
+    const d = {ArrowRight:1, ArrowDown:1, ArrowLeft:-1, ArrowUp:-1}[e.key];
+    if (!d) return;
+    e.preventDefault(); show(i + d); document.querySelector(`#tl-strip [data-i="${i}"]`).focus();
+  });
   const play = document.getElementById("tl-play");
   play.addEventListener("click", () => {
     if (timer){ clearInterval(timer); timer = null; play.textContent = "Play"; return; }
@@ -566,7 +608,7 @@ async function renderCase(name){
   const caseMap = drawCaseMap(c);
   drawRadar(c);
   wireSeasons();
-  document.getElementById("tl-load").addEventListener("click", () => loadTimelapse(c));
+  document.getElementById("tl-load").addEventListener("click", async () => { await loadTimelapse(c); const r = document.getElementById("tl-range"); if (r) r.focus(); });
   drawMeasurements(c);
   if (scored) drawContributions(c);
   renderPlots(c, caseMap);
@@ -583,7 +625,7 @@ function seasonCard(c){
     const v = h.excluded_from_training ? {k:"out", m:"–", t:"left out"}
       : h.distress ? {k:"bad", m:(SEASON_VERDICT[h.reasons[0]] || ["bad", "✗"])[1], t:h.reasons.map(r => (SEASON_VERDICT[r] || [REASONS[r] || r])[0]).join(", ")}
       : {k:"ok", m:"✓", t:"normal"};
-    return {at:h.window_start, html:`<button type="button" class="sv sv-${v.k}" data-season="season:${h.window_start}" title="${esc(h.window_start)} to ${esc(h.window_end)}${h.excluded_from_training ? ": left out of training and of the count" + (h.distress ? ` (radar: ${esc(h.reasons.map(r => REASONS[r] || r).join(", "))})` : "") : h.distress ? ": " + esc(h.reasons.map(r => REASONS[r] || r).join(", ")) : ""}"><b>${v.m}</b>${monthYear(h.window_start)}<span>${v.t}</span></button>`};
+    return {at:h.window_start, html:`<button type="button" class="sv sv-${v.k}" data-season="season:${h.window_start}" data-tip="${esc(h.window_start)} to ${esc(h.window_end)}${h.excluded_from_training ? ": left out of training and of the count" + (h.distress ? ` (radar: ${esc(h.reasons.map(r => REASONS[r] || r).join(", "))})` : "") : h.distress ? ": " + esc(h.reasons.map(r => REASONS[r] || r).join(", ")) : ""}"><b>${v.m}</b>${monthYear(h.window_start)}<span>${v.t}</span></button>`};
   });
   rows.sort((a, b) => a.at.localeCompare(b.at));
   const counted = c.history.filter(h => !h.excluded_from_training), ok = counted.filter(h => !h.distress).length;
@@ -701,7 +743,7 @@ async function renderNotes(plot){
     <div class="note-form">
       <label class="note-name"><span>Officer</span><input type="text" id="note-author" maxlength="60" autocomplete="name" value="${esc(me)}" placeholder="Your name"></label>
       <label for="note-text" class="sr">New note</label>
-      <textarea id="note-text" rows="4" maxlength="5000" placeholder="Summary, findings and recommendation for ${esc(person(plot) ? whoShort(plot) : plot)}"></textarea>
+      <textarea id="note-text" rows="4" maxlength="5000" aria-label="Case note" placeholder="Summary, findings and recommendation for ${esc(person(plot) ? whoShort(plot) : plot)}"></textarea>
       <div class="note-acts"><span class="error" id="note-err" role="alert"></span><button type="button" class="btn primary" id="note-save">Save note</button></div>
     </div>
     ${notes.length ? `<ol class="note-list">${notes.map(n => `<li class="note-item">
@@ -872,7 +914,7 @@ function drawMeasurements(c){
         <title>Range ${fmt(m.pool_min,f.dp)} to ${fmt(m.pool_max,f.dp)}, middle ${fmt(m.pool_median,f.dp)}</title></svg>`;
     }
     if (i) s += `<span class="row-sep"></span>`;
-    s += `<span class="nm" title="${esc(f.mean)}">${esc(f.name)}</span><span class="vl">${fmt(m.value, f.dp)}${f.unit ? " " + f.unit : ""}</span><span>${strip}</span>`;
+    s += `<span class="nm" tabindex="0" data-tip="${esc(f.mean)}">${esc(f.name)}</span><span class="vl">${fmt(m.value, f.dp)}${f.unit ? " " + f.unit : ""}</span><span>${strip}</span>`;
   });
   document.getElementById("meas").innerHTML = s;
 }

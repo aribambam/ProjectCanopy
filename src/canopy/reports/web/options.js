@@ -42,11 +42,11 @@ function roleLine(){
 const LOCK_SVG = `<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>`;
 function optionsPanel(){
   const R = state.refresh, I = state.stability && state.stability.inputs;
-  const item = (attr, v, t, on) => `<button type="button" role="menuitemradio" class="mo" ${attr}="${v}" aria-checked="${on}" aria-pressed="${on}"><span class="ck" aria-hidden="true">✓</span>${t}</button>`;
+  const item = (attr, v, t, on) => `<button type="button" class="mo" ${attr}="${v}" aria-pressed="${on}"><span class="ck" aria-hidden="true">✓</span>${t}</button>`;
   const row = (key, label, value, items, locked) => `<div class="mi${locked ? " locked" : ""}" data-sub="${key}">
-      <button type="button" class="mr" ${locked ? `aria-disabled="true" title="Set by the Policy admin"` : `aria-haspopup="menu" aria-expanded="false"`}>
+      <button type="button" class="mr" ${locked ? `aria-disabled="true" title="Set by the Policy admin"` : `aria-expanded="false"`}>
         <span class="ml">${label}</span><span class="mv">${value}</span><span class="chev" aria-hidden="true">${locked ? LOCK_SVG : "›"}</span></button>
-      ${locked ? "" : `<div class="msub card" role="menu" aria-label="${label}">${items}</div>`}</div>`;
+      ${locked ? "" : `<div class="msub card" role="group" aria-label="${label}">${items}</div>`}</div>`;
   const lock = !isAdmin(), hasPhone = phone.data && phone.data.applicants;
   return `
     ${row("role", "Viewing as", ROLES[state.role].t, Object.entries(ROLES).map(([k, r]) => item("data-role", k, r.t, k === state.role)).join(""), false)}
@@ -178,6 +178,8 @@ function buildOptions(){
     if (b.classList.contains("mr")){
       const mi = b.closest(".mi"); if (mi.classList.contains("locked")) return;
       optSub(mi.classList.contains("open") ? null : mi);
+      /* from the keyboard, focus goes into the list it opened (plain buttons, no menu roles: pre-UAT 25 Nov) */
+      if (e.detail === 0 && mi.classList.contains("open")){ const f = mi.querySelector('.msub [aria-pressed="true"], .msub button, .msub input'); if (f) f.focus(); }
       return;
     }
     if (b.dataset.role){

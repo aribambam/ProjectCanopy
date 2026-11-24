@@ -62,13 +62,13 @@ const whoName = plot => { const p = person(plot); return !p ? plot : namesOn() ?
 const whoShort = plot => { const p = person(plot); return !p ? "The farmer" : namesOn() ? p.short : p.id; };
 const prevName = p => p && p.prev ? (namesOn() ? p.prev.name : p.prev.id) : "";
 
-/* A list row's name: the person, with the block and village on hover. */
+/* A list row's name: the person, with the block and village on hover (and read out to a screen reader, pre-UAT 25 Nov). */
 function whoCell(plot){
   const p = person(plot);
   if (!p) return `<span class="mono">${esc(plot)}</span>`;
   const tip = `${p.isNew ? "New applicant" : `Block ${plot}`}${p.village ? ` · near ${p.village}` : ""}`;
-  return namesOn() ? `<span class="who" title="${esc(tip)}">${avatar(plot, "sm")}<span class="who-n">${esc(p.name)}</span></span>`
-    : `<span class="who mono" title="${esc(tip)}">${avatar(plot, "sm")}<span class="who-n">${esc(p.id)}</span></span>`;
+  return namesOn() ? `<span class="who" title="${esc(tip)}">${avatar(plot, "sm")}<span class="who-n">${esc(p.name)}</span><span class="sr">, ${esc(tip)}</span></span>`
+    : `<span class="who mono" title="${esc(tip)}">${avatar(plot, "sm")}<span class="who-n">${esc(p.id)}</span><span class="sr">, ${esc(tip)}</span></span>`;
 }
 
 /* Search text for a case: block, farmer ID, village, and the name when names are shown. */

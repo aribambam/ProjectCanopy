@@ -102,7 +102,7 @@ async function drawTopups(c){
   s += `<rect x="${l}" y="${ly - 10}" width="12" height="10" rx="2" fill="var(--faint)"/><text x="${l + 18}" y="${ly}">top-ups that month</text>
     <rect x="${l + 160}" y="${ly - 10}" width="12" height="10" rx="2" fill="var(--accent)"/><text x="${l + 178}" y="${ly}">harvest month</text>
     <rect x="${l + 290}" y="${ly - 10}" width="14" height="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width=".5"/><text x="${l + 310}" y="${ly}">planting detected</text></svg>`;
-  const months = t.months.map(m => `<div${m.harvest ? ` class="hv" title="Harvest month"` : ""}><span class="sub">${monthYear(m.month + "-01")}</span><b class="num">RM${m.rm.toFixed(2)}</b><span class="sub">${m.n} top-up${m.n === 1 ? "" : "s"}</span></div>`).join("");
+  const months = t.months.map(m => `<div${m.harvest ? ` class="hv"` : ""}><span class="sub">${monthYear(m.month + "-01")}${m.harvest ? ` <span class="hv-tag">Harvest</span>` : ""}</span><b class="num">RM${m.rm.toFixed(2)}</b><span class="sub">${m.n} top-up${m.n === 1 ? "" : "s"}</span></div>`).join("");
   el.innerHTML = `<div class="chart-wrap">${s}</div><div class="fr-months">${months}</div>`;
 }
 

@@ -1,14 +1,14 @@
 :root{
   /* Palette 8b (chosen 2026-11-12): cool grey neutrals, forest green for actions and approvals, violet for risk. */
   --bg:#F4F4F6; --surface:#FFFFFF; --sunk:#EBEBEF;
-  --ink:#18181F; --soft:#54545F; --faint:#8B8B96;
+  --ink:#18181F; --soft:#54545F; --faint:#6A6A74;   /* 4.5:1 on --sunk (pre-UAT 25 Nov) */
   --line:#DCDCE2; --hair:#EAEAEE;
   --accent:#2E5E3E; --accent-soft:#2E5E3E1C; --on-accent:#FFFFFF;
   --r1:#C2A6D8; --r2:#A684C6; --r3:#8A64B0; --r4:#6C4893; --r5:#4E2D6E;   /* risk ramp: one hue, darker = riskier */
   --good:#6E9A7C; --bad:#6C4893; --muted:#BDBDC6;
   --d1:#54406C; --d2:#6B5290; --d3:#8768B4; --d4:#AA86D4; --d5:#CBA4F0;   /* risk ramp for the dark map: brighter = riskier */
   --up:#6C4893; --down:#2E5E3E;
-  --watch:#A8791F;   /* Monitor's Watch status: the map's amber, darkened for a light surface */
+  --watch:#8F6618;   /* Monitor's Watch status: the map's amber, darkened for a light surface */
   /* traffic lights for the full table's decision and band pills only (2026-11-19, book.js) */
   --red:#B42318; --red-bg:#FDE7E4; --orange:#B54708; --orange-bg:#FEEBD8; --yellow:#8A6A00; --yellow-bg:#FCF3C7; --green:#1E7A45; --green-bg:#DDF3E5;
   --map:#111114; --map-panel:rgba(25,25,29,.9); --map-panel2:rgba(17,17,20,.85); --map-line:#38383F; --map-hover:#28282E;
@@ -20,7 +20,7 @@
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
     --bg:#111114; --surface:#19191D; --sunk:#202025;
-    --ink:#E8E8EC; --soft:#A8A8B2; --faint:#71717B;
+    --ink:#E8E8EC; --soft:#A8A8B2; --faint:#8E8E98;
     --line:#2D2D34; --hair:#23232A;
     --accent:#7FB98F; --accent-soft:#7FB98F26; --on-accent:#111114;
     --good:#7FB98F; --bad:#AA86D4; --muted:#4A4A54;
@@ -31,7 +31,7 @@
 }
 :root[data-theme="dark"]{
   --bg:#111114; --surface:#19191D; --sunk:#202025;
-  --ink:#E8E8EC; --soft:#A8A8B2; --faint:#71717B;
+  --ink:#E8E8EC; --soft:#A8A8B2; --faint:#8E8E98;
   --line:#2D2D34; --hair:#23232A;
   --accent:#7FB98F; --accent-soft:#7FB98F26; --on-accent:#111114;
   --good:#7FB98F; --bad:#AA86D4; --muted:#4A4A54;
@@ -193,7 +193,7 @@ details.code pre{margin:0; padding:12px 14px; overflow-x:auto; border-top:1px so
 .facts .q{font-size:12px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--soft)}
 .callout{border-left:3px solid var(--r3); background:var(--sunk); border-radius:0 9px 9px 0; padding:12px 16px; display:flex; flex-direction:column; gap:8px; max-width:900px}
 td.hl{background:color-mix(in srgb, var(--r2) 30%, transparent); font-weight:500}
-tr.rej td{color:var(--r4)}
+tr.rej td{color:var(--bad)}   /* --bad is lighter in dark mode; --r4 is not */
 .btn.primary{background:var(--accent); color:var(--on-accent); border-color:var(--accent); text-decoration:none; display:inline-block}
 a.chip{text-decoration:none}
 .chip:disabled{opacity:.4; cursor:default}
@@ -969,8 +969,8 @@ main:has(> .bk .bk-tbl){max-width:1480px}   /* the full table gets the whole wid
 @media print{
   .bk-head, .bk-bar, .bk-legend, .ins-links{display:none!important}
   main{padding:0; max-width:none}
-  .br-doc{--bg:#fff; --surface:#fff; --sunk:#EBEBEF; --ink:#18181F; --soft:#54545F; --faint:#8B8B96; --line:#DCDCE2; --hair:#EAEAEE;
-    --accent:#2E5E3E; --good:#6E9A7C; --bad:#6C4893; --r2:#A684C6; --watch:#A8791F;
+  .br-doc{--bg:#fff; --surface:#fff; --sunk:#EBEBEF; --ink:#18181F; --soft:#54545F; --faint:#6A6A74; --line:#DCDCE2; --hair:#EAEAEE;
+    --accent:#2E5E3E; --good:#6E9A7C; --bad:#6C4893; --r2:#A684C6; --watch:#8F6618;
     color:var(--ink); border:0; border-radius:0; padding:0; max-width:none; gap:16px; font-size:13px}
   .br-figs{grid-template-columns:repeat(4, minmax(0,1fr))}
   .br-two{grid-template-columns:1fr 1fr}
@@ -1005,6 +1005,7 @@ details.draw-how{margin-top:10px}
 .own .note{margin:8px 0 0}
 .own .tbl-wrap{margin-top:10px}
 .own-tbl td, .own-tbl th{white-space:nowrap}
+.own-tbl td:nth-child(1), .own-tbl td:nth-child(5), .own-tbl td:nth-child(6){white-space:normal}   /* name, driver and saved wrap, so Adjust/Remove stay in the card (pre-UAT 25 Nov) */
 .own-row-acts{display:flex; gap:12px; justify-content:flex-end; align-items:baseline}
 .own-row-acts .linkish{padding:0; color:var(--accent); font-size:inherit}
 .off-tag{font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--soft); border:1px solid var(--line); border-radius:999px; padding:1px 7px; margin-left:4px; vertical-align:1px}
@@ -1164,3 +1165,36 @@ details.draw-how{margin-top:10px}
 .na-form input[aria-invalid="true"]{border-color:var(--bad)}
 .na-warn{border-left:3px solid var(--watch); background:color-mix(in srgb, var(--watch) 8%, var(--surface)); color:var(--ink); padding:6px 10px 6px 26px; border-radius:6px}
 html{scroll-padding-top:72px}
+/* ---------- pre-UAT 25 Nov: layout and accessibility ---------- */
+/* the list drawer: the name gets the full width, the pill and status go on a second line; a one-line pager */
+.wb-queue .q-row{grid-template-columns:34px minmax(0,1fr) auto}
+.wb-queue .q-row > .who, .wb-queue .q-row > .mono{grid-column:2/-1; grid-row:1}
+.wb-queue .q-row > .pill{grid-row:2; grid-column:2; justify-self:start; font-size:11.5px}
+.wb-queue .q-row > .q-why{grid-row:2; grid-column:3; text-align:right}
+.wb-queue .q-row > .q-rank{grid-row:1/3}
+.wb-queue .pager .pg-w{display:none}
+.wb-queue .pager .pg-n{font-size:12px}
+.todo-h{z-index:2}
+/* long unbroken names never push the page sideways */
+.case-head .intro{min-width:0; max-width:100%}
+.case-head h1, .case-head h1 > span{min-width:0; overflow-wrap:anywhere}
+.btn{max-width:100%; overflow-wrap:anywhere}
+/* the map's keyboard focus: an inset ring that shows on the dark map */
+.hero-canvas:focus-visible{outline:3px solid var(--map-accent); outline-offset:-3px}
+/* on small or zoomed screens the header scrolls away instead of covering the page */
+@media (max-width:560px), (max-height:500px){ .bar{position:static} .wb-queue, .wb > .hero{top:8px} html{scroll-padding-top:8px} }
+/* iOS zooms on focus below 16px */
+@media (max-width:600px){ input, textarea, select{font-size:16px !important} }
+.hv-tag{display:inline-block; font-size:10.5px; font-weight:600; color:var(--accent); border:1px solid currentColor; border-radius:4px; padding:0 4px; margin-left:2px; line-height:1.4}
+.chart-wrap.scrolls{-webkit-mask-image:linear-gradient(to right, transparent 0, #000 28px); mask-image:linear-gradient(to right, transparent 0, #000 28px)}
+/* the phone push table on a phone: the factor on its own line, the share, push and bar under it */
+@media (max-width:560px){
+  .ph-case{grid-template-columns:auto auto minmax(40px,1fr)}
+  .ph-case .ph-pn{grid-column:1/-1; margin-top:4px}
+  .ph-case.no-effect{grid-template-columns:auto auto minmax(40px,1fr)}
+}
+.tip-pop{position:absolute; z-index:3000; max-width:300px; padding:7px 10px; border-radius:8px; background:var(--ink); color:var(--surface); font-size:12.5px; line-height:1.45; box-shadow:0 4px 14px rgba(0,0,0,.18); pointer-events:none}
+[data-tip]{cursor:help}
+button[data-tip]{cursor:pointer}
+.nm[data-tip]{text-decoration:underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset:3px}
+.tbl-wrap.more-r{-webkit-mask-image:linear-gradient(to left, transparent 0, #000 36px); mask-image:linear-gradient(to left, transparent 0, #000 36px)}
