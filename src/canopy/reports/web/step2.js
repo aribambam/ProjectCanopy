@@ -79,14 +79,16 @@ async function drawTopups(c){
   if (!document.body.contains(el)) return;
   if (!t.months.length){ el.innerHTML = `<p class="note">No top-up history for this block.</p>`; return; }
   const {W, l, r} = CASE_TL, H = 262, top = 26, plotB = H - 54, x = caseX;
-  const max = Math.max(150, Math.ceil(Math.max(...t.months.map(m => m.rm)) / 50) * 50);
+  /* the axis fits this farmer's top-ups (pre-UAT 25 Nov: a fixed RM150 floor hid RM0–5 bars) */
+  const top0 = Math.max(...t.months.map(m => m.rm), 1), step = [5, 10, 25, 50, 100, 200].find(k => top0 / k <= 4) || 500;
+  const max = Math.ceil(top0 / step) * step;
   const y = v => plotB - v / max * (plotB - top), mw = (x("2021-02") - x("2021-01")) * .7;
   const first = t.months[0].month, asOf = (t.as_of || CASE_TL.t1).slice(0, 7);
   const y12 = `${+asOf.slice(0, 4) - 1}${asOf.slice(4)}`;
   let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Simulated monthly top-ups for ${esc(whoName(c.plot))}, with the block's detected seasons">`;
   c.events.forEach(e => { const a = x(e.transplant_date), b = x(new Date(new Date(e.transplant_date).getTime() + e.length_days * 864e5).toISOString().slice(0, 10));
     s += `<rect x="${a}" y="${top}" width="${Math.max(2, b - a)}" height="${plotB - top}" fill="var(--accent-soft)"/>`; });
-  for (let v = 0; v <= max; v += 50) s += `<line class="grid" x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}"/><text x="${l - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (let v = 0; v <= max; v += step) s += `<line class="grid" x1="${l}" x2="${W - r}" y1="${y(v)}" y2="${y(v)}"/><text x="${l - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
   s += `<text x="14" y="${(top + plotB) / 2}" transform="rotate(-90 14 ${(top + plotB) / 2})" text-anchor="middle">Top-ups (RM)</text>`;
   for (let yr = 2021; yr <= 2026; yr++){ const xx = x(`${yr}-01-01`);
     s += `<line class="axis" x1="${xx}" x2="${xx}" y1="${top}" y2="${plotB}" stroke-dasharray="2 4"/><text x="${yearMid(yr)}" y="${plotB + 18}" text-anchor="middle">${yr}</text>`; }
@@ -127,7 +129,7 @@ function fullRecord(c, p, app, parts){
       <td class="num r">${sg(v)}</td><td>${bar(v)}</td></tr>`; }).join("");
   const moved = p.risk_rank - p.sat_rank;
   return `<div class="fr-h"><h2>Full record <span class="sub">simulated</span></h2>
-      ${window.CANOPY_STATIC ? "" : `<a class="btn" href="/api/plots/${encodeURIComponent(c.plot)}/phone.xlsx${namesOn() ? "" : "?names=0"}" download>Download this case (.xlsx)</a>`}</div>
+      ${window.CANOPY_STATIC ? "" : `<a class="btn" href="/api/plots/${encodeURIComponent(c.plot)}/phone.xlsx${namesOn() ? "" : "?names=0"}" download>Download phone record (.xlsx)</a>`}</div>
     ${none ? `<p class="note">No smartphone, so no phone data is used: every push is 0.</p>` : ""}
     <div class="tbl-wrap"><table class="fr-tbl"><thead><tr><th>Factor</th><th>Applicant</th><th>Typical</th><th class="r">Same answer</th><th class="r">Weight</th><th class="r">Push</th><th></th></tr></thead>
       <tbody>${rows}<tr class="fr-tot"><td colspan="5">Phone data in total${phoneOn() ? ` · rank ${p.sat_rank} → ${p.risk_rank}${moved ? "" : " (same)"}` : ""}</td><td class="num r">${sg(total)}</td><td>${bar(Math.max(-maxV, Math.min(maxV, total)))}</td></tr></tbody></table></div>

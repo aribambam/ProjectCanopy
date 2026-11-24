@@ -142,6 +142,8 @@ async function askLive(){
   if (window.CANOPY_STATIC || askState.tried === askState.key) return;
   const key = askState.tried = askState.key;
   try {
+    if (askState.live == null) askState.live = !!(await getJSON("/api/ask/status")).live;
+    if (!askState.live) return;
     const r = await fetch("/api/ask", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(askState.facts)});
     if (!r.ok) return;
     const j = await r.json();
@@ -248,7 +250,7 @@ async function setOfficerCall(name, v, reason){
     try { localStorage.setItem(CALL_KEY, JSON.stringify(calls.data)); } catch(e){}
     return true;
   }
-  const who = officerName();
+  const who = await officerName();
   if (!who) return false;
   try { await postJSON(`/api/plots/${encodeURIComponent(name)}/call`, {call:v, author:who, expect:officerCall(name), ...(reason ? {reason} : {})}); }
   catch(e){

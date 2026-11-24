@@ -26,6 +26,7 @@ import hashlib
 import io
 import json
 import re
+import unicodedata
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
@@ -40,7 +41,7 @@ router = APIRouter()
 APPLICANTS_FILE = Path("data/notes/new_applicants.json")
 _LOCK = threading.Lock()
 ID_RE = re.compile(r"^new_\d{4}$")
-PHONE_NO_RE = re.compile(r"^\+?[0-9][0-9 \-]{7,15}$")
+PHONE_NO_RE = re.compile(r"^\+?[0-9(][0-9 \-().]*$")   # what may be typed; the digits are counted separately
 AGE_MIN, AGE_MAX = 18, 100
 MAX_SHEET_BYTES = 1_000_000
 MAX_MONTHS = 36
@@ -134,9 +135,13 @@ def _place(body: dict) -> tuple:
 
 
 def _details(body: dict) -> dict:
-    name = " ".join(str(body.get("name") or "").split())
+    # invisible format and control characters (bidi overrides, zero-width) are dropped (pre-UAT 25 Nov)
+    raw = "".join(c for c in str(body.get("name") or "") if unicodedata.category(c) not in ("Cf", "Cc") or c in "\t\n")
+    name = " ".join(raw.split())
     if not 2 <= len(name) <= 80:
         raise HTTPException(422, "Enter the applicant's full name (2 to 80 characters).")
+    if not any(c.isalpha() for c in name):
+        raise HTTPException(422, "The name needs letters, not only numbers or symbols.")
     try:
         age = int(body.get("age"))
     except (TypeError, ValueError):
@@ -144,8 +149,11 @@ def _details(body: dict) -> dict:
     if not AGE_MIN <= age <= AGE_MAX:
         raise HTTPException(422, f"Age must be between {AGE_MIN} and {AGE_MAX}.")
     phone_no = " ".join(str(body.get("phone") or "").split())
-    if not PHONE_NO_RE.match(phone_no):
-        raise HTTPException(422, "Enter a phone number of 8 to 15 digits, e.g. 012-345 6789 or +60 12-345 6789.")
+    digits = re.sub(r"\D", "", phone_no)
+    if not PHONE_NO_RE.match(phone_no) or not 9 <= len(digits) <= 12 or len(set(digits)) < 3:
+        raise HTTPException(422, "Enter a Malaysian phone number, e.g. 012-345 6789 or +60 12-345 6789.")
+    if not (digits.startswith("0") or digits.startswith("60")):
+        raise HTTPException(422, "Start the number with 0 or +60, e.g. 012-345 6789.")
     address = " ".join(str(body.get("address") or "").split())
     if len(address) > 200:
         raise HTTPException(422, "Keep the address under 200 characters.")
@@ -295,10 +303,12 @@ def ic_scan(body: dict):
 
 @router.get("/api/applicants")
 def list_applicants():
-    rows = _read()
-    return {"applicants": [_summary(r) for r in sorted(rows, key=lambda r: r["created_at"], reverse=True)
-                           if r["status"] == "open"],
-            "withdrawn": sum(r["status"] != "open" for r in rows)}
+    rows = sorted(_read(), key=lambda r: r["created_at"], reverse=True)
+    gone = [r for r in rows if r["status"] != "open"]
+    # the withdrawn ones are listed too (pre-UAT 25 Nov: they vanished, so nobody could find them again)
+    return {"applicants": [_summary(r) for r in rows if r["status"] == "open"], "withdrawn": len(gone),
+            "withdrawn_list": [{**_summary(r), "withdrawn_at": r.get("withdrawn_at"), "withdrawn_by": r.get("withdrawn_by"),
+                                "withdrawn_why": r.get("withdrawn_why")} for r in gone]}
 
 
 def _norm_name(s: str) -> str:
@@ -372,15 +382,16 @@ def edit_applicant(aid: str, body: dict):
 
 
 @router.delete("/api/applicants/{aid}")
-def withdraw_applicant(aid: str, author: str):
+def withdraw_applicant(aid: str, author: str, reason: str = ""):
     author = _A()._officer(author)
+    why = " ".join(str(reason or "").split())[:300]
     with _LOCK:
         rows = _read()
         rec = _find(rows, aid)
         if rec["status"] != "open":
             raise HTTPException(409, "Already withdrawn.")
-        rec.update(status="withdrawn", withdrawn_at=_now(), withdrawn_by=author)
-        rec["log"].append({"at": rec["withdrawn_at"], "by": author, "what": "Withdrawn"})
+        rec.update(status="withdrawn", withdrawn_at=_now(), withdrawn_by=author, withdrawn_why=why or None)
+        rec["log"].append({"at": rec["withdrawn_at"], "by": author, "what": f"Withdrawn: {why}" if why else "Withdrawn"})
         _write(rows)
     return {"withdrawn": aid}
 
@@ -397,15 +408,25 @@ def _labels() -> dict:
     return _A().PHONE_LABELS
 
 
-def phone_template() -> bytes:
+CONSENT_ROW = "Written consent obtained (Yes/No)"
+
+
+def phone_template(rec: dict | None = None) -> bytes:
     """The phone sheet to fill in: one row per factor, the applicant's answer in column C. The same layout as the
-    phone record a case downloads, so either can be uploaded."""
+    phone record a case downloads, so either can be uploaded. From an applicant's page it comes with their name and
+    Farmer ID filled in; the "Applicant" sheet also records the officer, the date and the applicant's consent
+    (pre-UAT 25 Nov: the sheet had nowhere for who it belongs to)."""
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill
 
     wb = Workbook()
-    ws = wb.active
-    ws.title = "Factors"
+    who = wb.active
+    who.title = "Applicant"
+    for row in (["Detail", "Value"], ["Name", rec["name"] if rec else None],
+                ["Farmer ID", rec["farmer_id"] if rec else None], ["Officer", None], ["Date", None],
+                [CONSENT_ROW, None]):
+        who.append(row)
+    ws = wb.create_sheet("Factors", 0)
     ws.append(["Factor", "Source", "Applicant", "Allowed answers"])
     fill = PatternFill("solid", fgColor="FFF4CC")
     for f, (label, opts) in _labels().items():
@@ -430,7 +451,9 @@ def phone_template() -> bytes:
                  ["No smartphone", "With no smartphone, phone data does not change the score (satellite score only)."],
                  ["Consent", "Collect phone data only with the applicant's written consent."]):
         notes.append(line)
-    for sheet in (ws, tu, notes):
+    for r in range(2, 7):
+        who.cell(r, 2).fill = fill
+    for sheet in (ws, who, tu, notes):
         for c in sheet[1]:
             c.font = Font(bold=True)
         for col in sheet.columns:
@@ -457,7 +480,30 @@ def _number(v, label, opts, row, problems):
         return None
 
 
-def parse_phone_sheet(data: bytes) -> dict:
+def _sheet_identity(wb, rec: dict | None) -> tuple[list, list]:
+    """(problems, warnings) from the "Applicant" sheet: consent must not be "No"; a name or Farmer ID that isn't this
+    applicant's is flagged. Sheets made before the Applicant sheet existed pass with a warning."""
+    sheet = next((s for s in wb.sheetnames if s.strip().lower() == "applicant"), None)
+    if not sheet:
+        return [], ["The sheet has no Applicant page, so who it belongs to and their consent aren't recorded on it."]
+    vals = {str(r[0]).strip().lower(): r[1] for r in wb[sheet].iter_rows(min_row=2, values_only=True)
+            if r and r[0] is not None and len(r) > 1}
+    problems, warnings = [], []
+    consent = str(vals.get(CONSENT_ROW.lower()) or "").strip().lower()
+    if consent in ("no", "n", "false", "0"):
+        problems.append("The sheet says the applicant did not give written consent, so it can't be used.")
+    elif consent not in ("yes", "y", "true", "1"):
+        warnings.append("Consent isn't marked Yes on the Applicant page. Check you have their written consent.")
+    if rec:
+        nm, fid = vals.get("name"), vals.get("farmer id")
+        if fid and str(fid).strip().upper() != rec["farmer_id"].upper():
+            warnings.append(f"The sheet is for {str(fid).strip()}, not {rec['farmer_id']}. Check it's the right applicant's.")
+        elif nm and " ".join(str(nm).split()).lower() != rec["name"].lower():
+            warnings.append(f"The sheet names {' '.join(str(nm).split())}, not {rec['name']}. Check it's the right applicant's.")
+    return problems, warnings
+
+
+def parse_phone_sheet(data: bytes, rec: dict | None = None) -> dict:
     """{answers: 14 factors (None = not given), months, warnings}. Raises PhoneSheetError with every problem found."""
     from openpyxl import load_workbook
 
@@ -505,6 +551,8 @@ def parse_phone_sheet(data: bytes) -> dict:
     missing = [L[f][0] for f in SURVEY if answers.get(f) is None and f not in bad]
     if missing:
         problems.append("Missing survey answers: " + ", ".join(missing) + ".")
+    who_problems, who_warnings = _sheet_identity(wb, rec)
+    problems = who_problems + problems
     if problems:
         raise PhoneSheetError(problems)
 
@@ -540,7 +588,7 @@ def parse_phone_sheet(data: bytes) -> dict:
         if bad:
             warnings.append(f"{bad} top-up row{'s' if bad > 1 else ''} couldn't be read and {'were' if bad > 1 else 'was'} left out.")
         months.sort(key=lambda m: m["month"])
-    return {"answers": {f: answers.get(f) for f in L}, "months": months, "warnings": warnings}
+    return {"answers": {f: answers.get(f) for f in L}, "months": months, "warnings": warnings + who_warnings}
 
 
 def simulated_phone(aid: str, attempt: int) -> dict:
@@ -595,11 +643,18 @@ def phone_template_xlsx():
                     headers={"Content-Disposition": 'attachment; filename="canopy-phone-sheet.xlsx"'})
 
 
+@router.get("/api/applicants/{aid}/phone-template.xlsx")
+def applicant_phone_template(aid: str):
+    rec = _find(_read(), aid)
+    return Response(phone_template(rec), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="canopy-phone-sheet-{rec["farmer_id"]}.xlsx"'})
+
+
 @router.post("/api/applicants/{aid}/phone")
 def upload_phone(aid: str, body: dict):
     """body: author, file_name, data (the .xlsx, base64)."""
     author = _A()._officer(body.get("author"))
-    _find(_read(), aid)
+    rec = _find(_read(), aid)
     try:
         data = base64.b64decode(str(body.get("data") or ""), validate=True)
     except Exception:
@@ -607,7 +662,7 @@ def upload_phone(aid: str, body: dict):
     if not data or len(data) > MAX_SHEET_BYTES:
         raise HTTPException(422, {"problems": ["The file is empty or larger than 1 MB."]})
     try:
-        parsed = parse_phone_sheet(data)
+        parsed = parse_phone_sheet(data, rec)
     except PhoneSheetError as exc:
         raise HTTPException(422, {"problems": exc.problems})
     name = Path(str(body.get("file_name") or "phone.xlsx")).name[:80]

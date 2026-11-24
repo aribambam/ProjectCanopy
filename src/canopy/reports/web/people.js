@@ -10,15 +10,19 @@ const NAMES_KEY = "canopy.names";
 const namesOn = () => { try { return localStorage.getItem(NAMES_KEY) !== "hidden"; } catch(e){ return true; } };
 /* New applicants (applicant.js, 2026-11-22) are people too: new_0001 and so on, with the officer's details. */
 const isNewId = id => /^new_\d{4}$/.test(id || "");
-const newApps = {data:{}};
+const newApps = {data:{}, gone:{}};   /* gone: withdrawn applicants, kept so their names and pages still resolve */
 async function loadNewApplicants(){
   if (window.CANOPY_STATIC) return;
-  try { newApps.data = Object.fromEntries((await getJSON("/api/applicants")).applicants.map(a => [a.id, a])); }
-  catch(e){ newApps.data = {}; }
+  try {
+    const r = await getJSON("/api/applicants");
+    newApps.data = Object.fromEntries(r.applicants.map(a => [a.id, a]));
+    newApps.gone = Object.fromEntries((r.withdrawn_list || []).map(a => [a.id, a]));
+  }
+  catch(e){ newApps.data = {}; newApps.gone = {}; }
 }
 const newPerson = a => ({id:a.farmer_id, name:a.name, short:a.short, age:a.age, village:a.village.village,
                          district:a.village.district || "", state:a.village.state, isNew:true, fields:null, ha:null, prev:null});
-const person = plot => isNewId(plot) ? (newApps.data[plot] ? newPerson(newApps.data[plot]) : null)
+const person = plot => isNewId(plot) ? ((a => a ? newPerson(a) : null)(newApps.data[plot] || newApps.gone[plot]))
   : people.data && people.data.blocks ? people.data.blocks[plot] || null : null;
 /* A case's page: a block's case file, or a new applicant's page. */
 const caseHref = id => isNewId(id) ? `#/new/${encodeURIComponent(id)}` : `#/field/${encodeURIComponent(id)}`;

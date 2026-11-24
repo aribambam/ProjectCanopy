@@ -53,6 +53,10 @@ function optionsPanel(){
     ${row("ai", "Second opinion", aiOn() ? "On" : "Off", item("data-ai", "on", "On", aiOn()) + item("data-ai", "off", "Off", !aiOn()), false)}
     ${people.data ? row("nm", "Names", namesOn() ? "Shown" : "Hidden", item("data-nm", "shown", "Shown", namesOn())
         + item("data-nm", "hidden", "Hidden", !namesOn()), false) : ""}
+    ${window.CANOPY_STATIC ? "" : row("me", "Your name", officer() ? esc(officer()) : "Not set", `<form class="mname" data-me-form>
+        <label><span class="sub">Signs your decisions, notes and fields. Kept in this browser.</span>
+        <input name="me" maxlength="60" autocomplete="name" value="${esc(officer())}" placeholder="Your name"></label>
+        <button type="submit" class="btn primary">Save</button></form>`, false)}
     <div class="msep" role="separator"></div>
     ${row("ap", "Decline", esc(policyName()), POLICIES.map(([v, t]) => item("data-ap", v, `${t} <span class="sub">${declinedAt(v)} declined</span>`, Math.abs(v - state.approval) < 1e-9)).join(""), lock)}
     ${hasPhone ? row("ph", "Score with", phoneOn() ? "Satellite + mobile" : "Satellite only",
@@ -84,7 +88,7 @@ function policyPreview(c){
   return `Hold the second tranche for <b>${held(c.tranche)}</b> loans (now ${held(wb.tranche)}). Applies to this season's tranches now.`;
 }
 async function applyPolicy(c){
-  const who = officerName();
+  const who = await officerName();
   if (!who) return false;
   const r = await fetch("/api/policy", {method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({...c, author:who})});
   const j = await r.json().catch(() => ({}));
@@ -159,7 +163,15 @@ function buildOptions(){
     const target = mi.classList.contains("locked") ? null : mi;
     optHoverT = setTimeout(() => optSub(target), panel.querySelector(".mi.open") ? 300 : 60);
   });
+  panel.addEventListener("submit", e => {
+    if (!e.target.matches("[data-me-form]")) return;
+    e.preventDefault();
+    const v = e.target.me.value.trim();
+    if (v) setOfficer(v);
+    optionsOpen(true);
+  });
   panel.addEventListener("click", async e => {
+    if (e.target.closest("[data-me-form]") && !e.target.closest("button[type=submit]")) return;
     const b = e.target.closest("button, a");
     if (!b || b.disabled) return;
     if (b.dataset.close != null){ optionsOpen(false); return; }
@@ -175,7 +187,7 @@ function buildOptions(){
       if (was !== state.role && wbBuilt() && wb.kind !== "overview"){ optionsOpen(false); location.hash = "#/"; return; }
       if (!isAdmin() && (wb.kind === "book" || wb.kind === "brief")){ optionsOpen(false); location.hash = "#/"; return; }
       if (wbBuilt() && wb.kind === "overview") landingPage();
-      optionsOpen(true); return;
+      optionsOpen(false); btn.focus(); return;   /* picking a role closes the menu (pre-UAT 25 Nov) */
     }
     if (b.dataset.ai){
       try { localStorage.setItem(AI_KEY, b.dataset.ai); } catch(err){}
@@ -185,6 +197,7 @@ function buildOptions(){
     if (b.dataset.nm){
       try { localStorage.setItem(NAMES_KEY, b.dataset.nm); } catch(err){}
       if (wbBuilt()){ wbQueue(); if (wb.kind === "case" && wb.sel){ const y = window.scrollY; await renderCase(wb.sel); window.scrollTo(0, y); } }
+      if (wbBuilt() && wb.kind === "overview") landingPage();   /* the Start button names the first case */
       bookRedraw();
       optionsOpen(true); return;
     }

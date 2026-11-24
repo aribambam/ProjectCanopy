@@ -185,7 +185,7 @@ function wireMonQueueBar(name){
     if (save.disabled) return;
     const outcome = pick("mo");
     if (!outcome){ msg.textContent = "Say whether the farmer was reached."; card.querySelector("[data-mo]").focus(); return; }
-    const who = officerName();
+    const who = await officerName();
     if (!who) return;
     save.disabled = true; msg.textContent = "Saving…";
     try {

@@ -76,7 +76,7 @@ async function renderOwnOutline(plot, caseMap){
     ${ownPast(r.past)}
   </div>`;
   el.querySelectorAll("[data-rm]").forEach(b => b.addEventListener("click", async () => {
-    const who = officer() || (prompt("Your name, for the case history") || "").trim();
+    const who = await officerName();
     if (!who || !confirm(`Remove ${b.dataset.no} from the case? It stays in the case history.`)) return;
     try { localStorage.setItem(OFFICER_KEY, who); } catch(e){}
     try { await savedApi.remove(plot, b.dataset.rm, who); await Promise.all([loadOfficerFarms(), loadOwnFields(plot)]); renderOwnOutline(plot, caseMap); }

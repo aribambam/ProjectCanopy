@@ -81,7 +81,17 @@ def radar_series(geom, end: str) -> tuple:
 
 
 def parse_outline(geojson: dict):
-    geom = shape(geojson.get("geometry", geojson))
+    """A drawn outline as a shapely Polygon. Every refusal is a ValueError with a plain message (pre-UAT 2026-11-25:
+    an empty outline raised a raw shapely error or a 500)."""
+    g = geojson.get("geometry", geojson) if isinstance(geojson, dict) else None
+    if not isinstance(g, dict) or not g.get("coordinates"):
+        raise ValueError("Draw an outline first.")
+    try:
+        geom = shape(g)
+    except Exception:
+        raise ValueError("Couldn't read the outline. Redraw it.")
+    if geom.is_empty or geom.geom_type != "Polygon" or len(geom.exterior.coords) < 4:
+        raise ValueError("Outline must be a single polygon with at least three corners.")
     if geom.geom_type != "Polygon":
         raise ValueError("Outline must be a single polygon.")
     if not geom.is_valid:

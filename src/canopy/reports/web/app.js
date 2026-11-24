@@ -219,15 +219,24 @@ function clearMaps(){ maps.forEach(m => { m.stop(); m.remove(); }); maps = []; i
 function setNav(view){
   document.querySelectorAll(".tabs a").forEach(a => a.dataset.view === view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
 }
+/* A form with unsaved changes (the new-applicant form) asks before the page moves away (pre-UAT 25 Nov). */
+let leaveGuard = null;   /* {hash, dirty()} */
+window.addEventListener("beforeunload", e => { if (leaveGuard && leaveGuard.dirty()){ e.preventDefault(); e.returnValue = ""; } });
 async function route(){
+  if (leaveGuard){
+    if (location.hash !== leaveGuard.hash && leaveGuard.dirty() && !confirm("Leave this form? What you typed isn't saved.")){
+      history.replaceState(null, "", leaveGuard.hash); return;
+    }
+    if (location.hash !== leaveGuard.hash) leaveGuard = null;
+  }
   routeTok++;
   clearMaps();
   const h = location.hash || "#/";
-  const m = h.match(/^#\/field\/(.+)$/);
+  const m = h.match(/^#\/field\/([^/]+)(\/2)?$/);   /* #/field/<block>/2: Step 2 of the case (pre-UAT 25 Nov) */
   const hw = h.match(/^#\/how\/([^/]+)(\/whatif)?$/);
   const hp = h.match(/^#\/phone(?:\/(.+))?$/);
   const hd = h.match(/^#\/plot(?:\/([^/]+)(?:\/([^/]+))?)?$/);
-  const hn = h.match(/^#\/new(?:\/(new_\d{4})(\/edit)?)?$/);   /* #/new: a new applicant; #/new/<id>[/edit]: their page */   /* #/plot/<block>[/<field id>]: a case's own fields, from the case */
+  const hn = h.match(/^#\/new(?:\/(new_\d{4})(\/edit|\/2)?)?$/);   /* #/new: a new applicant; #/new/<id>[/edit]: their page */   /* #/plot/<block>[/<field id>]: a case's own fields, from the case */
   try {
     if (!state.portfolio){
       state.portfolio = await getJSON("/api/portfolio");
@@ -258,8 +267,9 @@ async function route(){
       await (hw[2] ? renderWhatIf(name) : renderHow(name));
     } else {
       setNav("portfolio");
+      if (m || (hn && hn[1] && hn[2] !== "/edit")){ caseStep.name = decodeURIComponent(m ? m[1] : hn[1]); caseStep.n = (m ? m[2] : hn[2]) ? 2 : 1; }
       if (m) await workbench("case", decodeURIComponent(m[1]));
-      else if (hn) await workbench(hn[2] ? "new-edit" : "new", hn[1] || null);
+      else if (hn) await workbench(hn[2] === "/edit" ? "new-edit" : "new", hn[1] || null);
       else if (hd){ plotEdit.id = hd[2] ? decodeURIComponent(hd[2]) : null; await workbench("plot", hd[1] ? decodeURIComponent(hd[1]) : null); }
       else await workbench("overview");
     }
@@ -427,10 +437,10 @@ function phonePart(c, app, parts, scored, inFold = false, whatIf = true){
       : `<span>${phoneTag(v)}</span><span class="ph-bar"><i style="width:${Math.abs(v) / maxV * 100}%;background:var(${v > 0 ? "--up" : "--down"})"></i></span>`}`).join("");
   return `<section class="${inFold ? "" : "card "}phone-part">
     <div class="ph-case${used ? "" : " no-effect"}">${rows}</div>
-    ${inFold ? "" : `<div class="check"><span class="ck ${app.sim_other ? "warn" : "ok"}"></span><div>
+    ${inFold ? "" : `<div class="check"><span class="ck ${app.sim_other ? "warn" : app.phone_use_frequency === 0 ? "neutral" : "ok"}"></span><div>
       <b>SIM ${app.sim_other ? "registered to someone else" : app.phone_use_frequency === 0 ? "none: no phone" : "in the applicant's own name"}</b>
 </div></div>`}
-    ${noPhoneData(app) ? `<div class="check"><span class="ck ok"></span><div><b>No smartphone: satellite score only</b></div></div>` : ""}
+    ${noPhoneData(app) ? `<div class="check"><span class="ck neutral"></span><div><b>No smartphone: ${scored ? "the phone data doesn't change the score" : "no phone data, and the block is held back (no score yet)"}</b></div></div>` : ""}
     <p class="note">% = share of current applicants with the same answer.${scored && whatIf ? ` <a href="#/how/${encodeURIComponent(c.plot)}/whatif">Try other answers</a>` : ""}</p>
   </section>`;
 }
@@ -449,13 +459,16 @@ const outlineBtn = name => window.CANOPY_STATIC || monitoring() ? ""
   : `<a class="btn outline-btn" href="#/plot/${encodeURIComponent(name)}">${PEN_SVG}Outline the farmer's field</a>`;
 const PEN_SVG = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 13l1-3.5 6.5-6.5 2.5 2.5L6.5 12z"/><path d="M9.5 4l2.5 2.5"/></svg>`;
 
-function caseStepper(){
+function caseStepper(tag2 = "simulated"){
   const b = (k, t, tag) => `<button type="button" data-step="${k}" aria-current="${caseStep.n === k ? "step" : "false"}"><span class="sn">Step ${k}</span><span class="st">${t} <span class="tag">${tag}</span></span></button>`;
-  return `<nav class="stepper" aria-label="Case steps">${b(1, "Satellite", "real data")}<span class="arr" aria-hidden="true">›</span>${b(2, "Mobile analytics", "simulated")}</nav>`;
+  return `<nav class="stepper" aria-label="Case steps">${b(1, "Satellite", "real data")}<span class="arr" aria-hidden="true">›</span>${b(2, "Mobile analytics", tag2)}</nav>`;
 }
 function setCaseStep(k){
   if (caseStep.n === k) return;
   caseStep.n = k;
+  /* the step is in the address, so reload and Back keep it; replaceState doesn't re-route */
+  const base = location.hash.replace(/\/2$/, "");
+  if (/^#\/(field|new)\/[^/]+$/.test(base)) history.replaceState(null, "", base + (k === 2 ? "/2" : ""));
   document.querySelectorAll(".step-pane").forEach(el => el.hidden = +el.dataset.pane !== k);
   document.querySelectorAll(".stepper [data-step]").forEach(b => b.setAttribute("aria-current", +b.dataset.step === k ? "step" : "false"));
   const st = document.querySelector(".stepper");
@@ -570,11 +583,11 @@ function seasonCard(c){
     const v = h.excluded_from_training ? {k:"out", m:"–", t:"left out"}
       : h.distress ? {k:"bad", m:(SEASON_VERDICT[h.reasons[0]] || ["bad", "✗"])[1], t:h.reasons.map(r => (SEASON_VERDICT[r] || [REASONS[r] || r])[0]).join(", ")}
       : {k:"ok", m:"✓", t:"normal"};
-    return {at:h.window_start, html:`<button type="button" class="sv sv-${v.k}" data-season="season:${h.window_start}" title="${esc(h.window_start)} to ${esc(h.window_end)}${h.distress ? ": " + esc(h.reasons.map(r => REASONS[r] || r).join(", ")) : ""}"><b>${v.m}</b>${monthYear(h.window_start)}<span>${v.t}</span></button>`};
+    return {at:h.window_start, html:`<button type="button" class="sv sv-${v.k}" data-season="season:${h.window_start}" title="${esc(h.window_start)} to ${esc(h.window_end)}${h.excluded_from_training ? ": left out of training and of the count" + (h.distress ? ` (radar: ${esc(h.reasons.map(r => REASONS[r] || r).join(", "))})` : "") : h.distress ? ": " + esc(h.reasons.map(r => REASONS[r] || r).join(", ")) : ""}"><b>${v.m}</b>${monthYear(h.window_start)}<span>${v.t}</span></button>`};
   });
   rows.sort((a, b) => a.at.localeCompare(b.at));
   const counted = c.history.filter(h => !h.excluded_from_training), ok = counted.filter(h => !h.distress).length;
-  return `<div class="seasons"><div class="sv-h"><span class="k">Seasons</span><span class="sub">${ok} of ${counted.length} normal</span></div>
+  return `<div class="seasons"><div class="sv-h"><span class="k">Seasons</span><span class="sub">${counted.length ? `${ok} of ${counted.length} normal` : "none detected"}</span></div>
     <div class="sv-row">${rows.map(r => r.html).join("")}</div></div>`;
 }
 function wireSeasons(){
@@ -593,6 +606,35 @@ function wireSeasons(){
  * Append-only: saving again adds a new note, so earlier ones stay as the archive. */
 const OFFICER_KEY = "canopy.officer", LOCAL_NOTES = "canopy.notes";
 const officer = () => { try { return localStorage.getItem(OFFICER_KEY) || ""; } catch(e){ return ""; } };
+/* The officer's name signs decisions, notes and fields. Asked once in the page, kept in this browser, changed under
+ * Options › Your name (pre-UAT 25 Nov: a native prompt() that the in-page Officer boxes never learnt). */
+function setOfficer(v){
+  try { localStorage.setItem(OFFICER_KEY, v); } catch(e){}
+  document.querySelectorAll("input[name=author], #note-author, #d-who").forEach(i => { if (!i.value.trim()) i.value = v; });
+}
+function askName(){
+  return new Promise(done => {
+    const d = document.createElement("dialog");
+    d.className = "card name-dlg";
+    d.setAttribute("aria-labelledby", "name-dlg-h");
+    d.innerHTML = `<form method="dialog"><h2 id="name-dlg-h">Your name</h2>
+      <p class="sub">It signs this and goes in the case history. Asked once; change it under Options › Your name.</p>
+      <input name="me" maxlength="60" autocomplete="name" required placeholder="e.g. Aisyah Rahman" aria-label="Your name">
+      <p class="error" role="alert"></p>
+      <div class="own-acts"><button class="btn primary" value="ok">Sign</button><button type="button" class="btn ghost" data-no>Cancel</button></div></form>`;
+    document.body.appendChild(d);
+    const f = d.querySelector("form"), inp = f.me, back = document.activeElement;
+    let v = "";
+    f.addEventListener("submit", e => {
+      v = inp.value.trim();
+      if (v.length < 2){ e.preventDefault(); d.querySelector(".error").textContent = "Enter your name."; inp.focus(); }
+    });
+    d.querySelector("[data-no]").addEventListener("click", () => { v = ""; d.close(); });
+    d.addEventListener("close", () => { d.remove(); if (back && back.focus) back.focus(); if (v) setOfficer(v); done(v); });
+    d.showModal(); inp.focus();
+  });
+}
+async function officerName(){ return officer() || await askName(); }
 const localNotes = () => { try { return JSON.parse(localStorage.getItem(LOCAL_NOTES)) || []; } catch(e){ return []; } };
 const noteTime = iso => { const d = new Date(iso); return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 /* ---------- a case's history (pre-UAT 25 Nov): every decision with who, when, what it replaced and why; notes; and

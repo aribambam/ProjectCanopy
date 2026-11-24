@@ -19,7 +19,7 @@ const naApi = {
     return j;
   },
   edit(id, body){ return this.send("PATCH", `/api/applicants/${encodeURIComponent(id)}`, body); },
-  withdraw(id, who){ return this.send("DELETE", `/api/applicants/${encodeURIComponent(id)}?author=${encodeURIComponent(who)}`); },
+  withdraw(id, who, why){ return this.send("DELETE", `/api/applicants/${encodeURIComponent(id)}?author=${encodeURIComponent(who)}&reason=${encodeURIComponent(why || "")}`); },
   phone: (id, body) => postJSON(`/api/applicants/${encodeURIComponent(id)}/phone`, body),
   simulate: (id, author) => postJSON(`/api/applicants/${encodeURIComponent(id)}/phone/simulate`, {author}),
   score: (id, author) => postJSON(`/api/applicants/${encodeURIComponent(id)}/score`, {author}),
@@ -82,6 +82,43 @@ function parsePin(t){
   return m ? {lat: +m[1], lon: +m[2]} : null;
 }
 
+const ferr = n => `<span class="ferr" id="ferr-${n}" aria-live="polite"></span>`;
+/* A typed village: the exact list label, else the label or the village's name in any case; several → say which. */
+function findVillage(byLabel, t){
+  t = String(t || "").trim();
+  if (byLabel[t] != null) return {id: byLabel[t]};
+  const lc = t.toLowerCase(), hits = Object.entries(byLabel).filter(([k]) => k.toLowerCase() === lc || k.split(",")[0].trim().toLowerCase() === lc);
+  return hits.length === 1 ? {id: hits[0][1]} : hits.length ? {many: hits.map(([k]) => k)} : {};
+}
+/* The client's check of the form, the same rules as the server's (new_applicants._details). [[field, message], ...] */
+function checkApplicant(f, byLabel){
+  const bad = [], name = f.name.replace(/\s+/g, " ").trim(), age = Number(f.age), digits = f.phone.replace(/\D/g, "");
+  if (name.length < 2) bad.push(["name", "Enter the applicant’s full name."]);
+  else if (!/\p{L}/u.test(name)) bad.push(["name", "The name needs letters."]);
+  if (!f.age.trim()) bad.push(["age", "Enter their age."]);
+  else if (!Number.isInteger(age) || age < 18 || age > 100) bad.push(["age", age < 18 ? "Applicants must be 18 or over." : "Age must be 18 to 100."]);
+  if (!/^\+?[0-9(][0-9 \-().]*$/.test(f.phone.trim()) || digits.length < 9 || digits.length > 12 || new Set(digits).size < 3)
+    bad.push(["phone", "Enter a Malaysian phone number, e.g. 012-345 6789."]);
+  else if (!/^(0|60)/.test(digits)) bad.push(["phone", "Start with 0 or +60, e.g. 012-345 6789."]);
+  if (f.pin.trim()){ if (!parsePin(f.pin)) bad.push(["pin", "Enter it as latitude, longitude, e.g. 6.1234, 100.3456."]); }
+  else if (!f.village.trim()) bad.push(["village", "Pick their village, or click the map where their fields are."]);
+  else { const v = findVillage(byLabel, f.village);
+    if (v.many) bad.push(["village", `Several places are called that: pick one from the list (${v.many.slice(0, 3).join("; ")}).`]);
+    else if (v.id == null) bad.push(["village", "That village isn’t on the list. Pick it as you type."]); }
+  if (!f.author.trim()) bad.push(["author", "Enter your own name (it signs the record)."]);
+  return bad;
+}
+/* km from a pin to the nearest saved field (a rough centre of each outline), or null if none or under 2 km */
+function farFromFields(pin, fields){
+  const km = (a, b) => { const r = Math.PI / 180, x = (b.lon - a.lon) * r * Math.cos((a.lat + b.lat) / 2 * r), y = (b.lat - a.lat) * r; return 6371 * Math.hypot(x, y); };
+  const d = fields.map(f => { const ring = (f.geometry && f.geometry.coordinates && f.geometry.coordinates[0]) || [];
+    if (!ring.length) return Infinity;
+    const c = ring.reduce((s, [lo, la]) => ({lat: s.lat + la / ring.length, lon: s.lon + lo / ring.length}), {lat: 0, lon: 0});
+    return km(pin, c); });
+  const m = Math.min(...d);
+  return isFinite(m) && m > 2 ? m : null;
+}
+
 async function renderNewForm(editId){
   if (window.CANOPY_STATIC){ $app.innerHTML = `<p class="note">Available in the local version.</p>`; return; }
   const tok = routeTok;
@@ -104,27 +141,27 @@ async function renderNewForm(editId){
         <input type="file" id="na-ic" accept="image/*" capture="environment" class="sr" tabindex="-1" aria-hidden="true">
         <div class="sub" id="na-ic-msg" aria-live="polite">Fills in the name, age and address from a photo of their MyKad. Read by the dashboard's own server, not sent anywhere else; the photo and IC number are not kept.</div>
       </div>
-      <label><span>Full name</span><input name="name" maxlength="80" autocomplete="off" required value="${esc(a ? a.name : "")}" placeholder="e.g. Rosli bin Hamid"></label>
+      <label><span>Full name</span><input name="name" maxlength="80" autocomplete="off" required value="${esc(a ? a.name : "")}" placeholder="e.g. Rosli bin Hamid">${ferr("name")}</label>
       <div class="na-row">
-        <label><span>Age</span><input name="age" type="number" min="18" max="100" inputmode="numeric" required value="${a ? a.age : ""}"></label>
-        <label><span>Phone number</span><input name="phone" type="tel" autocomplete="off" required value="${esc(a ? a.phone : "")}" placeholder="012-345 6789"></label>
+        <label><span>Age</span><input name="age" type="number" min="18" max="100" inputmode="numeric" required value="${a ? a.age : ""}">${ferr("age")}</label>
+        <label><span>Phone number</span><input name="phone" type="tel" autocomplete="off" required value="${esc(a ? a.phone : "")}" placeholder="012-345 6789">${ferr("phone")}</label>
       </div>
       <label><span>Address</span><input name="address" maxlength="200" autocomplete="off" value="${esc(a && a.address ? a.address : "")}" placeholder="As on the IC"></label>
       <fieldset><legend>Plot details</legend>
         <label><span>Land title lot number <span class="sub">(optional)</span></span><input name="lot" maxlength="80" autocomplete="off" value="${esc(a && a.lot ? a.lot : "")}" placeholder="e.g. Lot 1234, Mukim Jitra"></label>
         <div class="na-row">
-          <label><span>Village</span><input name="village" list="na-villages" autocomplete="off" value="${esc(vNow)}" placeholder="Start typing"></label>
-          <label><span>GPS pin</span><input name="pin" autocomplete="off" value="${esc(pinNow)}" placeholder="Click the map, or 6.1234, 100.3456"></label>
+          <label><span>Village</span><input name="village" list="na-villages" autocomplete="off" value="${esc(vNow)}" placeholder="Start typing">${ferr("village")}</label>
+          <label><span>GPS pin</span><input name="pin" autocomplete="off" value="${esc(pinNow)}" placeholder="Click the map, or 6.1234, 100.3456">${ferr("pin")}</label>
         </div>
         <datalist id="na-villages">${Object.keys(byLabel).map(k => `<option value="${esc(k)}">`).join("")}</datalist>
         <div class="minimap na-map" id="na-map" role="application" aria-label="Map: click where their fields are to drop the pin"></div>
         <p class="note">Click the map where their fields are to drop the pin, or type it; a village moves the map there. The pin is used if both are given. Outlines: fields on record. Villages: GeoNames, CC BY 4.0.</p>
       </fieldset>
-      <label class="note-name"${officer() ? " hidden" : ""}><span>Officer</span><input name="author" maxlength="60" autocomplete="name" value="${esc(officer())}" placeholder="Your name"></label>
+      <label class="note-name"${officer() ? " hidden" : ""}><span>Your name (officer)</span><input name="author" maxlength="60" autocomplete="name" value="${esc(officer())}" placeholder="Your name">${ferr("author")}</label>
       <div class="own-acts"><button class="btn primary" type="submit">${editId ? "Save details" : "Add applicant"}</button><span class="error" id="na-err" role="alert"></span></div>
     </form></section>`;
   const form = document.getElementById("na-form"), $err = document.getElementById("na-err");
-  let fromIC = false;
+  let fromIC = false, dirty = false;
   /* a real button, so the scan can be reached by keyboard (pre-UAT 25 Nov: a label for a hidden input couldn't) */
   document.getElementById("na-ic-btn").addEventListener("click", () => document.getElementById("na-ic").click());
   document.getElementById("na-ic").addEventListener("change", async ev => {
@@ -137,25 +174,51 @@ async function renderNewForm(editId){
     try { r = await postJSON("/api/ic-scan", {data: await photoData(file)}); }
     catch(e){ $m.innerHTML = `<span class="error">${esc(e.message)}</span>`; return; }
     const set = (n, v) => { if (v != null && v !== "") form.querySelector(`[name=${n}]`).value = v; };
-    set("name", r.name); set("age", r.age); set("address", r.address);
-    fromIC = true;
-    $m.innerHTML = `<b>Read from the IC ending ${esc(r.ic_last4)}.</b>
-      ${r.warnings.length ? `<ul class="na-warn">${r.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}`;
+    const fill = () => { set("name", r.name); set("age", r.age); set("address", r.address); fromIC = true; dirty = true; };
+    const warn = r.warnings.length ? `<ul class="na-warn">${r.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : "";
+    /* on Edit, a card that isn't this applicant's asks first (pre-UAT 25 Nov: it overwrote them silently) */
+    const nowName = form.querySelector("[name=name]").value.trim(), nowAge = form.querySelector("[name=age]").value.trim();
+    const differs = editId && ((r.name && r.name.toLowerCase() !== nowName.toLowerCase()) || (r.age != null && String(r.age) !== nowAge));
+    if (differs){
+      $m.innerHTML = `<div class="alert warn">This IC (ending ${esc(r.ic_last4)}) reads <b>${esc(r.name || "no name")}${r.age != null ? `, ${r.age}` : ""}</b>; the applicant on file is <b>${esc(nowName)}, ${esc(nowAge)}</b>.
+        <button type="button" class="linkish" id="na-ic-use">Use the IC’s details</button></div>${warn}`;
+      document.getElementById("na-ic-use").addEventListener("click", () => { fill(); $m.innerHTML = `<b>Filled in from the IC ending ${esc(r.ic_last4)}.</b>${warn}`; });
+      return;
+    }
+    fill();
+    $m.innerHTML = `<b>Read from the IC ending ${esc(r.ic_last4)}.</b>${warn}`;
   });
   form.addEventListener("submit", async ev => {
     ev.preventDefault();
-    const f = Object.fromEntries(new FormData(form)), body = {name: f.name, age: f.age, phone: f.phone, address: f.address, lot: f.lot, author: f.author.trim(), from_ic: fromIC};
-    if (!body.author){ form.querySelector(".note-name").hidden = false; $err.textContent = "Enter your name."; return; }
-    if (f.pin.trim()){
-      body.pin = parsePin(f.pin);
-      if (!body.pin){ $err.textContent = "Enter the pin as latitude, longitude, e.g. 6.1234, 100.3456."; return; }
-    } else if (byLabel[f.village.trim()] != null) body.village_id = byLabel[f.village.trim()];
-    else { $err.textContent = f.village.trim() ? "Pick the village from the list." : "Click the map where their fields are, or pick their village."; return; }
-    try { localStorage.setItem(OFFICER_KEY, body.author); } catch(e){}
+    const f = Object.fromEntries(new FormData(form));
+    /* every field checked here first, each message under its own field (pre-UAT 25 Nov: one at a time, by the button) */
+    const bad = checkApplicant(f, byLabel);
+    form.querySelectorAll("[aria-invalid]").forEach(i => i.removeAttribute("aria-invalid"));
+    form.querySelectorAll(".ferr").forEach(e => { e.textContent = ""; });
+    $err.textContent = "";
+    if (bad.length){
+      bad.forEach(([n, t]) => { const i = form.querySelector(`[name=${n}]`); i.setAttribute("aria-invalid", "true"); document.getElementById(`ferr-${n}`).textContent = t; });
+      if (bad.some(([n]) => n === "author")) form.querySelector(".note-name").hidden = false;
+      form.querySelector(`[name=${bad[0][0]}]`).focus();
+      $err.textContent = bad.length > 1 ? `${bad.length} things to fix above.` : "";
+      return;
+    }
+    const body = {name: f.name, age: f.age, phone: f.phone, address: f.address, lot: f.lot, author: f.author.trim(), from_ic: fromIC};
+    if (f.pin.trim()) body.pin = parsePin(f.pin);
+    else body.village_id = findVillage(byLabel, f.village).id;
+    /* a pin far from the fields already saved to them: say so once (pre-UAT 25 Nov) */
+    const far = body.pin && a && farFromFields(body.pin, a.fields || []);
+    if (far && form.dataset.farOk !== "1"){
+      $err.innerHTML = `The pin is ${far.toFixed(1)} km from the fields saved to ${esc(a.name)}. Check it. <button type="button" class="linkish" id="na-far-ok">Save anyway</button>`;
+      document.getElementById("na-far-ok").addEventListener("click", () => { form.dataset.farOk = "1"; form.requestSubmit(); });
+      return;
+    }
+    setOfficer(body.author);
     const btn = form.querySelector("button[type=submit]");
-    btn.disabled = true; $err.textContent = "";
+    btn.disabled = true;
     try {
       const r = editId ? await naApi.edit(editId, body) : await naApi.create({...body, confirm_duplicate: form.dataset.dupOk === "1"});
+      dirty = false;
       await loadNewApplicants();
       wbQueue();
       location.hash = caseHref(r.id);
@@ -167,6 +230,8 @@ async function renderNewForm(editId){
       } else $err.textContent = e.message;
     }
   });
+  form.addEventListener("input", () => { dirty = true; });
+  leaveGuard = {hash: location.hash, dirty: () => dirty};
   wirePinMap(form, V, byLabel, a);
   form.querySelector("[name=name]").focus();
 }
@@ -247,9 +312,9 @@ async function renderApplicant(id){
       </div></div>
       <div class="case-act">${edit ? `<a class="btn" href="#/new/${encodeURIComponent(id)}/edit">Edit details</a>` : ""}<a class="btn" href="#/" title="Close (Esc)">✕ Close</a></div>
     </div>
-    ${open ? "" : `<div class="alert"><b>Withdrawn</b> by ${esc(a.withdrawn_by)}, ${noteTime(a.withdrawn_at)}.</div>`}
+    ${open ? "" : `<div class="alert"><b>Withdrawn</b> by ${esc(a.withdrawn_by)}, ${noteTime(a.withdrawn_at)}${a.withdrawn_why ? `: ${esc(a.withdrawn_why)}` : ""}.</div>`}
     ${monitoring() ? monQueueBar(id) + monCallCard(id) : ""}
-    ${caseStepper()}
+    ${caseStepper(a.phone_data && a.phone_data.source === "upload" ? "applicant’s data" : "simulated")}
     <div class="step-pane" data-pane="1"${caseStep.n === 1 ? "" : " hidden"}>
     <section class="card step"><span class="n">1</span><div class="body">
       <h2>Land${a.lot ? ` <span class="sub">${esc(a.lot)}</span>` : ""}</h2>
@@ -273,7 +338,7 @@ async function renderApplicant(id){
     <div class="stepnav"><button type="button" class="btn" data-step="1">‹ Back: Satellite</button></div>
     </div>
     ${historyFold(id)}
-    ${edit ? `<p class="na-wd"><button type="button" class="btn ghost" id="na-withdraw">Withdraw this application</button></p>` : ""}`;
+    ${edit ? `<div class="na-wd" id="na-wd"><button type="button" class="btn ghost" id="na-withdraw">Withdraw this application</button></div>` : ""}`;
   wireHistory(id, a.log);
   if (monitoring()) wireMonQueueBar(id);
   document.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => {
@@ -305,9 +370,9 @@ async function renderApplicant(id){
 function phoneCard(a, edit){
   const P = a.phone_data;
   const acts = edit ? `<div class="own-acts na-acts">
-      <label class="btn${P ? "" : " primary"}" for="na-file">${P ? "Upload another sheet" : "Upload phone sheet"}</label>
-      <input type="file" id="na-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
-      <a class="btn ghost" href="/api/phone-template.xlsx" download>Blank phone sheet</a>
+      <button type="button" class="btn${P ? "" : " primary"}" id="na-file-btn">${P ? "Upload another sheet" : "Upload phone sheet"}</button>
+      <input type="file" id="na-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="sr" tabindex="-1" aria-hidden="true">
+      <a class="btn ghost" href="/api/applicants/${encodeURIComponent(a.id)}/phone-template.xlsx" download title="With their name and Farmer ID filled in, and a line for their consent">Phone sheet to fill in</a>
       <button type="button" class="btn ghost" id="na-sim" title="For testing: the answers and top-ups of one simulated farmer, picked at random">${P && P.source === "simulated" ? "Simulate again" : "Simulate (testing)"}</button>
       <span class="error" id="na-perr" role="alert"></span></div>` : "";
   if (!P) return `<h2>Phone record</h2>
@@ -374,16 +439,18 @@ function summaryCard(a, dec){
 }
 function wireApplicant(a, edit){
   if (!edit) return;
-  const id = a.id, who = () => officerName();
+  const id = a.id, who = officerName;
   /* a new phone record or score clears an earlier decision on the server, so reload the decisions too */
   const refresh = async () => { await Promise.all([loadNewApplicants(), loadOfficerCalls()]); wbQueue(); await renderApplicant(id); };
   const file = document.getElementById("na-file"), sim = document.getElementById("na-sim"), $perr = document.getElementById("na-perr");
+  const fileBtn = document.getElementById("na-file-btn");
+  if (fileBtn) fileBtn.addEventListener("click", () => file.click());
   if (file) file.addEventListener("change", async () => {
     const f = file.files[0];
     if (!f) return;
-    const author = who();
-    if (!author) return;
-    if (f.size > 1e6){ $perr.textContent = "The file is larger than 1 MB."; return; }
+    if (f.size > 1e6){ $perr.textContent = "The file is larger than 1 MB."; file.value = ""; return; }
+    const author = await who();
+    if (!author){ file.value = ""; return; }
     $perr.textContent = "Reading the sheet…";
     const data = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = bad; r.readAsDataURL(f); });
     const r = await fetch(`/api/applicants/${encodeURIComponent(id)}/phone`, {method: "POST", headers: {"Content-Type": "application/json"},
@@ -399,7 +466,7 @@ function wireApplicant(a, edit){
     await refresh();
   });
   if (sim) sim.addEventListener("click", async () => {
-    const author = who();
+    const author = await who();
     if (!author) return;
     sim.disabled = true;
     try { await naApi.simulate(id, author); try { localStorage.setItem(OFFICER_KEY, author); } catch(e){} await refresh(); }
@@ -407,19 +474,33 @@ function wireApplicant(a, edit){
   });
   const go = document.getElementById("na-go");
   if (go) go.addEventListener("click", async () => {
-    const author = who();
+    const author = await who();
     if (!author) return;
     const label = go.textContent;   /* kept, so an error leaves "Score <name>" as it was */
     go.disabled = true; go.textContent = "Pulling radar and scoring…";
     try { await naApi.score(id, author); await refresh(); }
     catch(e){ go.disabled = false; go.textContent = label; document.getElementById("na-serr").textContent = e.message; }
   });
+  /* withdraw: asks why, in the page (pre-UAT 25 Nov: a bare confirm() with no reason) */
   const wd = document.getElementById("na-withdraw");
-  if (wd) wd.addEventListener("click", async () => {
-    const author = who();
-    if (!author || !confirm(`Withdraw ${a.name}’s application? It stays on file with who and when.`)) return;
-    try { await naApi.withdraw(id, author); await loadNewApplicants(); wbQueue(); location.hash = "#/"; }
-    catch(e){ alert(e.message); }
+  if (wd) wd.addEventListener("click", () => {
+    const box = document.getElementById("na-wd");
+    box.innerHTML = `<div class="mconfirm"><label><span>Why is ${esc(a.name)}’s application withdrawn?</span>
+        <input id="na-wd-why" maxlength="300" autocomplete="off" placeholder="e.g. Applied through another branch"></label>
+      <p class="sub">It stays on file with who, when and why, under All farmers › Withdrawn.</p>
+      <div class="own-acts"><button type="button" class="btn primary" id="na-wd-go">Withdraw</button>
+        <button type="button" class="btn ghost" id="na-wd-no">Cancel</button><span class="error" id="na-wd-err" role="alert"></span></div></div>`;
+    const $why = document.getElementById("na-wd-why");
+    $why.focus();
+    document.getElementById("na-wd-no").addEventListener("click", () => renderApplicant(id));
+    document.getElementById("na-wd-go").addEventListener("click", async () => {
+      const $e = document.getElementById("na-wd-err"), why = $why.value.trim();
+      if (why.length < 3){ $e.textContent = "Say why, in a few words."; $why.focus(); return; }
+      const author = await who();
+      if (!author) return;
+      try { await naApi.withdraw(id, author, why); await loadNewApplicants(); wbQueue(); location.hash = "#/"; }
+      catch(e){ $e.textContent = e.message; }
+    });
   });
 }
 

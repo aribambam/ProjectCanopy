@@ -497,9 +497,8 @@ function resultActs(res, b){
     <div class="own-acts"><button type="button" class="btn primary" id="d-save">${label}</button>${back}${err}</div></div>`;
 }
 
-const officerName = () => officer() || (prompt("Your name, for the case history") || "").trim();
 async function removeField(){
-  const t = draw.target, who = officerName();
+  const t = draw.target, who = await officerName();
   if (!who || !confirm(`Remove ${t.name} from the case? It stays in the case history.`)) return;
   try { localStorage.setItem(OFFICER_KEY, who); } catch(e){}
   try { await savedApi.remove(draw.focus, t.id, who); }

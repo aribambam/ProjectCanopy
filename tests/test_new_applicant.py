@@ -67,8 +67,11 @@ def _is_square(geom):
     return geom.equals_exact(api._box_square(c.y, c.x), 1e-9)
 
 
-def _sheet(values: dict, drop=()) -> str:
+def _sheet(values: dict, drop=(), who=None) -> str:
     wb = load_workbook(io.BytesIO(NA.phone_template()))
+    for k, v in (who or {}).items():   # the Applicant sheet: Name, Farmer ID, consent
+        row = next(r for r in wb["Applicant"].iter_rows(min_row=2) if r[0].value == k)
+        row[1].value = v
     ws = wb["Factors"]
     for row in ws.iter_rows(min_row=2):
         f = next(k for k, (lab, _) in api.PHONE_LABELS.items() if lab == row[0].value)
@@ -161,7 +164,8 @@ def test_withdrawn_applicants_leave_the_list_and_new_ones_stay_out_of_the_book(s
     na = list(load_workbook(io.BytesIO(client.get("/api/book.xlsx").content))["New applicants"].iter_rows(values_only=True))
     assert na[1][na[0].index("Score's decision")] in ("Approve", "Decline") and na[1][na[0].index("Ranking")] >= 1
     assert client.delete(f"/api/applicants/{aid}", params={"author": "Aina"}).status_code == 200
-    assert client.get("/api/applicants").json() == {"applicants": [], "withdrawn": 1}
+    got = client.get("/api/applicants").json()
+    assert got["applicants"] == [] and got["withdrawn"] == 1 and got["withdrawn_list"][0]["withdrawn_by"]
     assert client.post(f"/api/plots/{aid}/outlines", json={"geometry": geom, "author": "Aina"}).status_code == 409
 
 
@@ -190,3 +194,29 @@ def test_a_withdrawn_applicant_is_read_only_and_a_new_phone_record_reopens_the_d
     assert client.post(f"/api/plots/{aid}/call", json={"call": "approve", "author": "Aina"}).status_code == 409
     assert client.patch(f"/api/applicants/{aid}", json={**WHO, "name": "Someone Else"}).status_code == 409
     assert client.post(f"/api/plots/{aid}/notes", json={"author": "Aina", "text": "x"}).status_code == 409
+
+
+def test_the_phone_sheet_says_whose_it_is_and_needs_consent(store):
+    """Pre-UAT 2026-11-25: the sheet had nowhere for the applicant's identity or consent."""
+    a = client.post("/api/applicants", json=WHO).json()
+    url = f"/api/applicants/{a['id']}/phone"
+    tpl = load_workbook(io.BytesIO(client.get(f"/api/applicants/{a['id']}/phone-template.xlsx").content))
+    vals = {r[0].value: r[1].value for r in tpl["Applicant"].iter_rows(min_row=2)}
+    assert vals["Name"] == a["name"] and vals["Farmer ID"] == a["farmer_id"]
+    no = client.post(url, json={"author": "Aina", "data": _sheet(GOOD, who={NA.CONSENT_ROW: "No"})})
+    assert no.status_code == 422 and "consent" in no.json()["detail"]["problems"][0]
+    other = client.post(url, json={"author": "Aina", "data": _sheet(GOOD, who={NA.CONSENT_ROW: "Yes", "Farmer ID": "NEW-0999"})}).json()
+    assert any("NEW-0999" in w for w in other["phone_data"]["warnings"])
+    ok = client.post(url, json={"author": "Aina", "data": _sheet(GOOD, who={NA.CONSENT_ROW: "Yes", "Farmer ID": a["farmer_id"]})}).json()
+    assert not any("onsent" in w or "Check it's" in w for w in ok["phone_data"]["warnings"])
+
+
+def test_phone_numbers_and_names_are_checked_by_their_digits_and_letters(store):
+    """Pre-UAT 2026-11-25: the phone check counted characters, and a name could be digits or hidden characters."""
+    for bad in ("0-------", "0000000000", "12345678", "0123456789012345", "1-800-555-0100"):
+        assert client.post("/api/applicants", json={**WHO, "phone": bad}).status_code == 422, bad
+    assert client.post("/api/applicants", json={**WHO, "name": "12345"}).status_code == 422
+    r = client.post("/api/applicants", json={**WHO, "name": "Ros\u202eli bin\u200b Hamid", "phone": "(012) 345.6789"})
+    a = r.json()
+    assert r.status_code == 200, a
+    assert a["name"] == "Rosli bin Hamid" and a["phone"] == "(012) 345.6789"

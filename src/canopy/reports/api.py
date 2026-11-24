@@ -10,6 +10,7 @@ Engine on first request and caches under data/imagery/.
 """
 
 import json
+import logging
 from pathlib import Path
 
 import re
@@ -606,6 +607,10 @@ def find_fields_api(lat: float, lon: float):
     return {**r, "radius_m": RADIUS_M, "repeats_stored": len(r["features"]) - len(kept), "features": kept}
 
 
+def _ha_text(ha: float) -> str:
+    return "under 0.01 ha" if ha < 0.01 else f"{ha:.2f} ha"
+
+
 @app.post("/api/drawn-plot")
 def drawn_plot(body: dict):
     from canopy.data.drawn_plot import area_ha, parse_outline, radar_series
@@ -613,11 +618,14 @@ def drawn_plot(body: dict):
 
     try:
         geom = parse_outline(body)
-    except Exception as exc:
-        raise HTTPException(422, f"Couldn't read the outline: {exc}")
+    except ValueError as exc:   # plain messages only; anything else is logged, not shown (pre-UAT 2026-11-25)
+        raise HTTPException(422, str(exc))
+    except Exception:
+        logging.getLogger("canopy").exception("reading an outline")
+        raise HTTPException(422, "Couldn't read the outline. Redraw it.")
     ha = area_ha(geom)
     if ha < MIN_DRAWN_HA or ha > MAX_DRAWN_HA:
-        raise HTTPException(422, f"The outline covers {ha:.2f} ha; draw a single plot between {MIN_DRAWN_HA} and {MAX_DRAWN_HA:.0f} ha.")
+        raise HTTPException(422, f"The outline covers {_ha_text(ha)}; draw a single plot between {MIN_DRAWN_HA} and {MAX_DRAWN_HA:.0f} ha.")
     x0, y0, x1, y1 = _mada_extent()
     c = geom.centroid
     if not (x0 <= c.x <= x1 and y0 <= c.y <= y1):
@@ -1277,6 +1285,12 @@ def _ask_refs(facts: dict) -> set:
     return refs
 
 
+@app.get("/api/ask/status")
+def ask_status():
+    """Whether a key is set up, so the page doesn't POST /api/ask only to get a 503 (pre-UAT 2026-11-25)."""
+    return {"live": bool(_ask_key())}
+
+
 @app.post("/api/ask")
 def ask(facts: dict):
     """A second opinion on one case's decision, from Claude. 503 when no key is set up."""
@@ -1756,11 +1770,14 @@ def save_case_outline(name: str, body: dict):
     author = _officer(body.get("author"))
     try:
         geom = parse_outline(body)
-    except Exception as exc:
-        raise HTTPException(422, f"Couldn't read the outline: {exc}")
+    except ValueError as exc:   # plain messages only; anything else is logged, not shown (pre-UAT 2026-11-25)
+        raise HTTPException(422, str(exc))
+    except Exception:
+        logging.getLogger("canopy").exception("reading an outline")
+        raise HTTPException(422, "Couldn't read the outline. Redraw it.")
     ha = area_ha(geom)
     if ha < planting.MIN_PLOT_HA or ha > MAX_DRAWN_HA:
-        raise HTTPException(422, f"The outline covers {ha:.2f} ha; save a single field between {planting.MIN_PLOT_HA} "
+        raise HTTPException(422, f"The outline covers {_ha_text(ha)}; save a single field between {planting.MIN_PLOT_HA} "
                                  f"and {MAX_DRAWN_HA:.0f} ha.")
     replaces = body.get("replaces")
     current = officer_fields(name)["fields"]

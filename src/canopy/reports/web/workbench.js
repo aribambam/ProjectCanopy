@@ -251,7 +251,7 @@ function wbQueue(){
             <span class="sub">${p.risk_rank != null ? `Rank ${p.risk_rank}` : ""}</span></a>`).join("");
       }).join("")}</div>` : `
       <div class="filters q-filters" role="group" aria-label="Filter farmers">
-        ${["all", "decline", "approve", "review"].map(f => `<button type="button" class="chip" data-f="${f}"></button>`).join("")}
+        ${["all", "decline", "approve", "review", ...(Object.keys(newApps.gone || {}).length ? ["gone"] : [])].map(f => `<button type="button" class="chip" data-f="${f}"></button>`).join("")}
       </div>
       <input type="search" id="q" class="search q-search" placeholder="Search name, village or block" aria-label="Search farmers" autocomplete="off">
       <div class="q-list" id="q-list"></div>
@@ -272,20 +272,22 @@ function wbQueue(){
  * decision when there is one (a field visit still counts as waiting), else the score's. New applicants always wait for
  * an officer. */
 const finalOutcome = (p, d) => { const k = officerCall(p.plot); return k === "approve" || k === "decline" ? k : k === "visit" || p.isNew ? "review" : d; };
-const listPill = (p, d) => { const k = officerCall(p.plot);
+const listPill = (p, d) => { if (p.gone) return `<span class="pill">Withdrawn</span>`; const k = officerCall(p.plot);
   return k || p.isNew || d === "approve" ? callPill(k, d, p.plot) : `<span class="pill ${d}">Score: ${d === "decline" ? "Decline" : "Held back"}</span>`; };
 function wbQueueList(follow){
   const P = state.portfolio;
   let rows = [...Object.values(newApps.data || {}).map(a => ({plot:a.id, isNew:true, risk_rank:null})), ...P.plots]
-    .map(p => { const d = p.isNew ? "review" : decisionFor(p); return {p, d, f:finalOutcome(p, d)}; });
-  const count = f => f === "all" ? rows.length : rows.filter(r => r.f === f).length;
+    .map(p => { const d = p.isNew ? "review" : decisionFor(p); return {p, d, f:finalOutcome(p, d)}; })
+    /* withdrawn applicants: only under their own chip, so they can still be found (pre-UAT 25 Nov) */
+    .concat(Object.values(newApps.gone || {}).map(a => ({p:{plot:a.id, isNew:true, gone:true, risk_rank:null}, d:"gone", f:"gone"})));
+  const count = f => f === "all" ? rows.filter(r => r.f !== "gone").length : rows.filter(r => r.f === f).length;
   document.querySelectorAll(".chip[data-f]").forEach(b => {
     b.setAttribute("aria-pressed", String(b.dataset.f === state.filter));
-    b.innerHTML = `${kindDot(b.dataset.f)}${{all:"All", decline:"Declined", approve:"Approved", review:"Waiting"}[b.dataset.f]} ${count(b.dataset.f)}`;
+    b.innerHTML = `${kindDot(b.dataset.f)}${{all:"All", decline:"Declined", approve:"Approved", review:"Waiting", gone:"Withdrawn"}[b.dataset.f]} ${count(b.dataset.f)}`;
     b.title = {all:"", decline:"Declined by an officer, or by the score with no officer decision yet", approve:"Approved by an officer, or by the score with no override",
-      review:"Held back, a field visit pending, or a new applicant awaiting an officer"}[b.dataset.f];
+      review:"Held back, a field visit pending, or a new applicant awaiting an officer", gone:"New applicants whose application was withdrawn"}[b.dataset.f];
   });
-  if (state.filter !== "all") rows = rows.filter(r => r.f === state.filter);
+  rows = state.filter === "all" ? rows.filter(r => r.f !== "gone") : rows.filter(r => r.f === state.filter);
   rows = rows.filter(r => matchesQuery(r.p.plot, state.q))
     .sort((a, b) => ((a.p.risk_rank ?? 1e9) - (b.p.risk_rank ?? 1e9)) || a.p.plot.localeCompare(b.p.plot));
   /* Open the page that holds the open case, so it is visible in the list. */
