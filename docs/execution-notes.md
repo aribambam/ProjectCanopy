@@ -4359,3 +4359,17 @@ Code only; no data or model change.
   (Kubang Pasu 184, Kota Setar 175, Perlis 104, Pendang 70, Pokok Sena 36, Yan 15); a village holds at most 7 loans,
   too few to compare. Insights, the full table and the Excel export say District. The Monitor desk's loan count now
   follows officer decisions, as the underwriter's page does: 546 on both (was 545 vs 546).
+- (2026-11-25) Pre-UAT (24 Nov): nine blind persona testers on a sandbox copy (port 8002, copied notes), findings merged
+  and each reproduced by a verifier: 254 raw, 151 distinct, 134 confirmed (3 blocker, 36 major, 81 minor, 14 polish),
+  16 by design. Report: https://claude.ai/artifact/SCZEiPv96Lauj184NjPnNB. Fixes, blockers first:
+  - g1 An officer-approved held-back loan (mada_0028) fell through to "Release" with "null of 574". Loans the season
+    didn't read now get "Check by hand" (status "Not read this season"), never Release, and count in every total.
+  - g3 A block or field with no season at all (town, trees) crashed scoring and saving (KeyError on empty labels).
+    build_season_labels now returns its columns when empty; scoring errors return a plain 422, not a raw 500.
+  - g4 The To do list used a tick kept in one browser, so decided cases stayed on everyone else's list and the counts
+    disagreed. It now reads the officers' decisions on the server: approve/decline leaves it, a field visit keeps it in
+    its own group. One list (todoAll) feeds the landing, the tab, Start and the case strip; = "Needs an officer".
+  - g40/g89 One set of loans for every desk (loansOut: the book's loans after officer decisions, plus new applicants
+    an officer approved) and one expected-loss helper on unrounded band rates: 550 on all three desks (was 545/547/550).
+  - g5 The All farmers list shows the officer's decision where there is one, and includes new applicants; search
+    matches words in any order.

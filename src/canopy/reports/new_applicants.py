@@ -608,6 +608,10 @@ def score_applicant(aid: str, body: dict):
         sc = score_block(ts)
     except FileNotFoundError as exc:
         raise HTTPException(503, str(exc))
+    except Exception:   # a plain message, never a raw 500 (pre-UAT 2026-11-25); the traceback stays in the server log
+        import logging
+        logging.getLogger("canopy").exception("scoring the block of %s", aid)
+        raise HTTPException(422, "Their block couldn't be scored from its radar record. Check the largest field is a paddy field.")
     hist = planting.planting_history(ts, A._label_windows())
     now = _now()
     block = {"lat": round(c.y, 6), "lon": round(c.x, 6), "geometry": mapping(square), "main_field": main["id"],

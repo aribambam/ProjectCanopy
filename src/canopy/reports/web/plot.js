@@ -21,7 +21,7 @@ let draw = null;   // {map, mode, pts, line, poly, fieldLayer, boxLayer, picked,
 async function postJSON(url, body){
   const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
   if (!r.ok){
-    let msg = r.statusText;
+    let msg = r.status >= 500 ? "Something went wrong on the server. Try again; if it keeps failing, note what you did for support." : r.statusText;
     try { msg = (await r.json()).detail || msg; } catch(e){}
     throw new Error(msg);
   }

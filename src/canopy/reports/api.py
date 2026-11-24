@@ -1591,6 +1591,10 @@ def save_case_outline(name: str, body: dict):
         sc = score_outline(ts, ctx["route"])
     except FileNotFoundError as exc:
         raise HTTPException(503, str(exc))
+    except Exception:   # a plain message, never a raw 500 (pre-UAT 2026-11-25); the traceback stays in the server log
+        import logging
+        logging.getLogger("canopy").exception("scoring an outline for %s", name)
+        raise HTTPException(422, "This outline couldn't be scored from its radar record. Check it covers one paddy field.")
     if sc["p_distress"] is not None:
         sc.update(_field_context(sc["p_distress"]))
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")

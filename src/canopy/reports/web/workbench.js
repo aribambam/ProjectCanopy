@@ -229,30 +229,26 @@ function wbQueue(){
   const el = document.getElementById("wb-queue");
   if (!el) return;
   if (monitoring()){ el.innerHTML = monQueueHTML(); monQueueWire(); wbQueueScroll(); return; }
-  const P = state.portfolio, q = todoQueue(), done = reviewed(), left = q.filter(p => !done.has(p.plot));
+  const P = state.portfolio, q = todoQueue(), all = todoAll();
   el.innerHTML = `
     <div class="q-top"><div class="q-tabs" role="group" aria-label="Which list">
-      <button type="button" data-qt="todo" aria-pressed="${wb.qtab === "todo"}">To do <span class="q-count">${left.length + Object.values(newApps.data).filter(x => !officerCall(x.id)).length}</span></button>
-      <button type="button" data-qt="all" aria-pressed="${wb.qtab === "all"}">All farmers <span class="q-count">${P.n_plots}</span></button>
+      <button type="button" data-qt="todo" aria-pressed="${wb.qtab === "todo"}">To do <span class="q-count">${all.length}</span></button>
+      <button type="button" data-qt="all" aria-pressed="${wb.qtab === "all"}">All farmers <span class="q-count">${P.n_plots + Object.keys(newApps.data || {}).length}</span></button>
     </div>${wbPinBtn("list")}</div>
     ${wb.qtab === "todo" ? `
       <div class="q-head">
-        <span class="sub">${q.length === 0 ? "Nothing to review." : left.length ? "" : "All reviewed."}</span>
-        ${left.length ? `<a class="btn primary" href="#/field/${left[0].plot}">${left.length === q.length ? "Start" : "Continue"} ›</a>` : ""}
+        <span class="sub">${all.length ? "" : "Nothing to review."}</span>
+        ${all.length ? `<a class="btn primary" href="${caseHref(all[0].plot)}">Start ›</a>` : ""}
       </div>
       <div class="q-list" id="q-list">${newQueueHTML()}${TODO_GROUPS.map(([g, title]) => {
         const rows = q.filter(p => todoGroup(p) === g);
         if (!rows.length) return "";
-        const open = rows.filter(p => !done.has(p.plot)).length;
-        const k = {held:"review", record:"record", declined:"decline"}[g];
-        return `<h3 class="todo-h">${kindDot(k)}${title} <span class="todo-n">${open}</span></h3>` + rows.map(p => {
-          const isDone = done.has(p.plot);
-          return `<a class="todo-row ${kindCls(k)}${isDone ? " done" : ""}" href="#/field/${p.plot}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
+        const k = {held:"review", record:"record", declined:"decline", visit:"review"}[g];
+        return `<h3 class="todo-h">${kindDot(k)}${title} <span class="todo-n">${rows.length}</span></h3>` + rows.map(p =>
+          `<a class="todo-row ${kindCls(k)}" href="#/field/${p.plot}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
             ${whoCell(p.plot)}
-            <span class="sub">${isDone ? "Reviewed" : p.risk_rank != null ? `Rank ${p.risk_rank}` : ""}</span></a>`;
-        }).join("");
-      }).join("")}
-      ${done.size && !isAdmin() ? `<button type="button" class="linkish" id="todo-clear">Clear reviewed</button>` : ""}</div>` : `
+            <span class="sub">${p.risk_rank != null ? `Rank ${p.risk_rank}` : ""}</span></a>`).join("");
+      }).join("")}</div>` : `
       <div class="filters q-filters" role="group" aria-label="Filter farmers">
         ${["all", "decline", "approve", "review"].map(f => `<button type="button" class="chip" data-f="${f}"></button>`).join("")}
       </div>
@@ -261,8 +257,6 @@ function wbQueue(){
       <div class="pager" id="pager"></div>`}`;
 
   el.querySelectorAll("[data-qt]").forEach(b => b.addEventListener("click", () => { wb.qtab = b.dataset.qt; wbSavePref(); wbQueue(); }));
-  const clear = document.getElementById("todo-clear");
-  if (clear) clear.addEventListener("click", () => { try { localStorage.removeItem(REVIEWED_KEY); } catch(e){} wbQueue(); });   /* decisions stay: they are signed records */
   if (wb.qtab === "all"){
     el.querySelectorAll(".chip[data-f]").forEach(b => b.addEventListener("click", () => { state.filter = b.dataset.f; state.page = 0; wbQueueList(); }));
     const s = document.getElementById("q");
@@ -273,15 +267,24 @@ function wbQueue(){
   wbQueueScroll();
 }
 
+/* Where a case stands (pre-UAT 25 Nov: the list showed the score's call even after an officer decided): the officer's
+ * decision when there is one (a field visit still counts as waiting), else the score's. New applicants always wait for
+ * an officer. */
+const finalOutcome = (p, d) => { const k = officerCall(p.plot); return k === "approve" || k === "decline" ? k : k === "visit" || p.isNew ? "review" : d; };
+const listPill = (p, d) => { const k = officerCall(p.plot);
+  return k || p.isNew || d === "approve" ? callPill(k, d, p.plot) : `<span class="pill ${d}">Score: ${d === "decline" ? "Decline" : "Held back"}</span>`; };
 function wbQueueList(follow){
   const P = state.portfolio;
-  let rows = P.plots.map(p => ({p, d:decisionFor(p)}));
-  const count = f => f === "all" ? rows.length : rows.filter(r => r.d === f).length;
+  let rows = [...Object.values(newApps.data || {}).map(a => ({plot:a.id, isNew:true, risk_rank:null})), ...P.plots]
+    .map(p => { const d = p.isNew ? "review" : decisionFor(p); return {p, d, f:finalOutcome(p, d)}; });
+  const count = f => f === "all" ? rows.length : rows.filter(r => r.f === f).length;
   document.querySelectorAll(".chip[data-f]").forEach(b => {
     b.setAttribute("aria-pressed", String(b.dataset.f === state.filter));
-    b.innerHTML = `${kindDot(b.dataset.f)}${{all:"All", decline:"Declined", approve:"Approved", review:"Held back"}[b.dataset.f]} ${count(b.dataset.f)}`;
+    b.innerHTML = `${kindDot(b.dataset.f)}${{all:"All", decline:"Declined", approve:"Approved", review:"Waiting"}[b.dataset.f]} ${count(b.dataset.f)}`;
+    b.title = {all:"", decline:"Declined by an officer, or by the score with no officer decision yet", approve:"Approved by an officer, or by the score with no override",
+      review:"Held back, a field visit pending, or a new applicant awaiting an officer"}[b.dataset.f];
   });
-  if (state.filter !== "all") rows = rows.filter(r => r.d === state.filter);
+  if (state.filter !== "all") rows = rows.filter(r => r.f === state.filter);
   rows = rows.filter(r => matchesQuery(r.p.plot, state.q))
     .sort((a, b) => ((a.p.risk_rank ?? 1e9) - (b.p.risk_rank ?? 1e9)) || a.p.plot.localeCompare(b.p.plot));
   /* Open the page that holds the open case, so it is visible in the list. */
@@ -292,9 +295,9 @@ function wbQueueList(follow){
   const shown = pageSlice(rows, state.page);
   state.page = shown.page;
   drawPager("pager", rows.length, shown.page, pg => { state.page = pg; wbQueueList(); });
-  document.getElementById("q-list").innerHTML = shown.rows.map(({p, d}) => `<a class="q-row ${kindCls(d === "decline" && p.record ? "record" : d)}" href="#/field/${p.plot}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
+  document.getElementById("q-list").innerHTML = shown.rows.map(({p, d, f}) => `<a class="q-row ${kindCls(p.isNew ? "new" : f === "decline" && p.record ? "record" : f)}" href="${caseHref(p.plot)}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
       <span class="q-rank num">${p.risk_rank != null ? p.risk_rank : "–"}</span>
-      ${whoCell(p.plot)}${decisionPill(d)}</a>`).join("") || `<p class="sub">No farmers match.</p>`;
+      ${whoCell(p.plot)}${listPill(p, d)}</a>`).join("") || `<p class="sub">No farmers match.</p>`;
   wbQueueHover();
 }
 

@@ -338,4 +338,9 @@ def build_season_labels(
                 continue
             rows.append(row)
 
+    # No window got a label (a block or field with no season at all): keep the columns, so callers that sort or
+    # filter by them see an empty record rather than crash (pre-UAT 2026-11-25: scoring and saving such places gave 500s).
+    if not rows:
+        from dataclasses import fields as _fields
+        return pd.DataFrame(columns=[f.name for f in _fields(LabelRow)])
     return pd.DataFrame([r.__dict__ for r in rows])

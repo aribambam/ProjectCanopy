@@ -244,7 +244,7 @@ async function setOfficerCall(name, v){
   if (window.CANOPY_STATIC){
     v ? calls.data[name] = {k:v, at:new Date().toISOString().slice(0, 10)} : delete calls.data[name];
     try { localStorage.setItem(CALL_KEY, JSON.stringify(calls.data)); } catch(e){}
-    setReviewed(name, !!v); return true;
+    return true;
   }
   const who = officerName();
   if (!who) return false;
@@ -252,7 +252,6 @@ async function setOfficerCall(name, v){
   catch(e){ alert(`Couldn't save the decision: ${e.message}`); return false; }
   try { localStorage.setItem(OFFICER_KEY, who); } catch(e){}
   v ? calls.data[name] = {k:v, at:new Date().toISOString(), by:who} : delete calls.data[name];
-  setReviewed(name, !!v);
   return true;
 }
 /* The sign-off sheet (2026-11-20, sampler option C): reads like a credit memo. The officer picks a row, the second

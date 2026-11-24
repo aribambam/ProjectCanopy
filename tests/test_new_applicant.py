@@ -160,3 +160,13 @@ def test_withdrawn_applicants_leave_the_list_and_new_ones_stay_out_of_the_book(s
     assert client.delete(f"/api/applicants/{aid}", params={"author": "Aina"}).status_code == 200
     assert client.get("/api/applicants").json() == {"applicants": [], "withdrawn": 1}
     assert client.post(f"/api/plots/{aid}/outlines", json={"geometry": geom, "author": "Aina"}).status_code == 409
+
+
+@needs
+def test_a_place_never_planted_is_held_back_not_a_crash():
+    """Pre-UAT 2026-11-25: a block or field with no season at all (town, trees) gave a 500 on scoring and saving."""
+    flat = _block_ts("mada_0002").assign(VV=-8.0, VH=-14.0)   # no flood dip, no crop rise: nothing to label
+    r = B.score_block(flat)
+    assert r["p_distress"] is None and r["route"] != "auto" and r["history"] == []
+    o = OS.score_outline(flat, "auto")
+    assert o["p_distress"] is None and o["route"] != "auto"

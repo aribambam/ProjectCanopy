@@ -14,7 +14,7 @@ const naApi = {
   async send(method, url, body){
     const r = await fetch(url, {method, headers: {"Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined});
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : `Error ${r.status}`);
+    if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : r.status >= 500 ? "Something went wrong on the server. Try again; if it keeps failing, note what you did for support." : `Error ${r.status}`);
     return j;
   },
   edit(id, body){ return this.send("PATCH", `/api/applicants/${encodeURIComponent(id)}`, body); },
@@ -384,9 +384,10 @@ function wireApplicant(a, edit){
   if (go) go.addEventListener("click", async () => {
     const author = who();
     if (!author) return;
+    const label = go.textContent;   /* kept, so an error leaves "Score <name>" as it was */
     go.disabled = true; go.textContent = "Pulling radar and scoring…";
     try { await naApi.score(id, author); await refresh(); }
-    catch(e){ go.disabled = false; go.textContent = "Score"; document.getElementById("na-serr").textContent = e.message; }
+    catch(e){ go.disabled = false; go.textContent = label; document.getElementById("na-serr").textContent = e.message; }
   });
   const wd = document.getElementById("na-withdraw");
   if (wd) wd.addEventListener("click", async () => {
@@ -399,7 +400,7 @@ function wireApplicant(a, edit){
 
 /* ---------- the list: new applicants first on the To do tab ---------- */
 function newQueueHTML(){
-  const L = Object.values(newApps.data);
+  const L = newUndecided();   /* decided ones leave the To do list; All farmers still finds them */
   const add = canAddApplicant() ? `<a class="btn q-new" href="#/new">+ New applicant</a>` : "";
   if (!L.length) return add ? `<div class="q-newbar">${add}</div>` : "";
   return `<div class="q-newbar">${add}</div><h3 class="todo-h">${kindDot("new")}New applicants <span class="todo-n">${L.length}</span></h3>` +

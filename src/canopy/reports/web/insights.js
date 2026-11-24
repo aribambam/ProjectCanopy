@@ -26,16 +26,16 @@ async function loadInsights(){
 /* Every figure of Insights and the Season brief, worked out once under the current policy. */
 function insFigures(){
   const D = ins.data, P = state.portfolio, n = P.n_scored, T = D.terms;
-  const scored = P.plots.filter(p => p.route === "auto"), approved = scored.filter(p => decisionFor(p) === "approve");
-  /* tested bad-season rate per band, averaged over the test years */
-  const rate = b => { const r = (P.band_bad_rates || {})[b]; if (!r) return null; const v = Object.values(r).map(x => x.rate); return v.reduce((s, x) => s + x, 0) / v.length; };
-  const bands = ["Elevated", "Moderate", "Low"], byBand = Object.fromEntries(bands.map(b => [b, approved.filter(p => band(p.risk_rank, n).t === b)]));
-  const expBad = bands.reduce((s, b) => s + byBand[b].length * (rate(b) ?? 0), 0);
+  /* the loans and their risk come from the same helpers as the underwriter's and the Monitor desk's pages (pre-UAT
+   * 25 Nov: the three desks read 545, 547 and 550 loans at the same moment) */
+  const scored = P.plots.filter(p => p.route === "auto"), fun = applicationFunnel(), R = riskFigures(fun, P);
+  const approved = P.plots.filter(hasLoan), rate = bandShare;
+  const bands = ["Elevated", "Moderate", "Low"], byBand = fun.bands, expBad = R.expBad;
   const H = P.holdout_policy || {}, yrs = Object.keys(H.caught || {});
   /* this season: loans by Monitor status; the hold count follows the second-tranche rule */
-  const loans = P.plots.filter(hasLoan), st = s => loans.filter(p => (seasonOf(p.plot) || {}).status === s).length;
+  const loans = loansOut(), st = s => loans.filter(p => seasonRow(p).status === s).length;
   const now = season.data ? {days:season.data.meta.days, start:season.data.meta.season_start, live:!!season.data.meta.live,
-    on:st("On track"), watch:st("Watch"), behind:st("Falling behind"), noflood:st("No planting flood yet"),
+    on:st("On track"), watch:st("Watch"), behind:st("Falling behind"), noflood:st("No planting flood yet"), notread:st(NOT_READ),
     hold:loans.filter(p => actionFor(p) === "hold").length} : null;
   /* where help is needed most: districts, ranked by loans falling behind plus blocks with 2+ bad seasons */
   const zones = D.zones.map(z => {
@@ -48,11 +48,11 @@ function insFigures(){
   const S = D.seasons;
   const fieldsN = Object.values(D.blocks).reduce((s, b) => s + b.fields, 0), ha = Object.values(D.blocks).reduce((s, b) => s + b.area_ha, 0);
   const farmers = phone.data && phone.data.applicants ? Object.keys(phone.data.applicants).length : null;
-  const out = approved.length * T.principal_rm, loss = expBad * T.lgd * T.principal_rm;
+  const out = fun.approve * R.principal, loss = R.loss;
   const base = H.base_bad ? Object.values(H.base_bad).reduce((s, x) => s + x, 0) / Object.values(H.base_bad).length : null;
   const area = approved.reduce((s, p) => s + ((D.blocks[p.plot] || {}).area_ha || 0), 0), tph = D.yield.t_per_ha;
-  const expected = area * tph * (1 - expBad / (approved.length || 1));
-  return {D, P, T, n, scored, approved, loans, bands, byBand, rate, expBad, H, yrs, now, zones, ranked, S, last:S[S.length - 1], first:S[0],
+  const expected = area * tph * (1 - expBad / (fun.approve || 1));
+  return {D, P, T, n, scored, approved, fun, loans, bands, byBand, rate, expBad, H, yrs, now, zones, ranked, S, last:S[S.length - 1], first:S[0],
     fieldsN, ha, farmers, out, loss, base, area, tph, expected};
 }
 
@@ -67,7 +67,7 @@ async function drawInsights(){
   /* 1. how the season is going */
   if (now){
     cards.push(insCard("This season", `${pctf(now.on, F.loans.length)}% <small>of loans on track</small>`, `Day ${now.days} · ${F.loans.length} loans`,
-      stackBar([[now.on, "var(--good)", "On track"], [now.watch, "var(--r2)", "Watch"], [now.behind, "var(--bad)", "Falling behind"], [now.noflood, "var(--faint)", "No flood yet"]]),
+      stackBar([[now.on, "var(--good)", "On track"], [now.watch, "var(--r2)", "Watch"], [now.behind, "var(--bad)", "Falling behind"], [now.noflood, "var(--faint)", "No flood yet"], [now.notread, "var(--line)", "Not read"]]),
       now.live ? "" : "archived example", ["exp"]));
   }
 
@@ -90,8 +90,8 @@ async function drawInsights(){
     "", "field area inside the blocks, as on each case", F.farmers ? ["real", "sim"] : ["real"]));
 
   /* 5. money at risk */
-  cards.push(insCard("Money at risk", `${rm(F.out)} <small>lent</small>`, `${approved.length} loans of RM${T.principal_rm.toLocaleString()} · expected loss about ${rm(F.loss)}`,
-    stackBar(bands.map((b, i) => [byBand[b].length, ["var(--bad)", "var(--r2)", "var(--good)"][i], b])),
+  cards.push(insCard("Money at risk", `${rm(F.out)} <small>lent</small>`, `${F.fun.approve} loans of RM${T.principal_rm.toLocaleString()} · expected loss about ${rm(F.loss)}`,
+    stackBar(bands.map((b, i) => [byBand[b], ["var(--bad)", "var(--r2)", "var(--good)"][i], b])),
     `${Math.round(T.lgd * 100)}% lost in a bad season`, ["est"], true));
 
   /* 6. what the model saves */
@@ -101,8 +101,8 @@ async function drawInsights(){
     "illustrative loan terms", ["real", "est"]));
 
   /* 7. seasons at risk this season */
-  cards.push(insCard("Seasons at risk", `about ${Math.round(expBad)} <small>of ${approved.length} loans</small>`,
-    `${(expBad / (approved.length || 1) * 100).toFixed(1)}% expected to have a bad season${F.base != null ? `, against ${(F.base * 100).toFixed(1)}% across all blocks` : ""}`,
+  cards.push(insCard("Seasons at risk", `about ${Math.round(expBad)} <small>of ${F.fun.approve} loans</small>`,
+    `${(expBad / (F.fun.approve || 1) * 100).toFixed(1)}% expected to have a bad season${F.base != null ? `, against ${(F.base * 100).toFixed(1)}% across all blocks` : ""}`,
     "", "from each band's bad-season rate in testing", ["est"]));
 
   /* 8. expected production */

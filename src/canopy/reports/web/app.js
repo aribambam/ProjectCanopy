@@ -56,9 +56,16 @@ const standsOut = p => {
 };
 const factHTML = f => `${esc(f.t)}${f.d ? ` <span class="sub">${esc(f.d)}</span>` : ""}`;
 
-/* ---------- to-do list: what needs a person, most urgent first; follows the decline cut-off ---------- */
-const TODO_GROUPS = [["held", "Held back", "Inspect. No decision yet."], ["record", "Declined, record incomplete", "Check before acting."], ["declined", "Declined", "An officer confirms before the farmer is told."]];
+/* ---------- to-do list: what needs a person, most urgent first; follows the decline cut-off ----------
+ * Read from the officers' decisions on the server (pre-UAT 25 Nov: it used a tick kept in one browser, so decided cases
+ * stayed on everyone else's list). A case leaves once an officer approves or declines it; a field visit keeps it, in
+ * its own group, until the visit is decided. The same list feeds the landing, the list's tab, Start and the case strip. */
+const TODO_GROUPS = [["held", "Held back", "Inspect. No decision yet."], ["record", "Declined, record incomplete", "Check before acting."],
+  ["declined", "Declined", "An officer confirms before the farmer is told."], ["visit", "Field visit pending", "Decide once the visit is done."]];
 function todoGroup(p){
+  const k = officerCall(p.plot);
+  if (k === "approve" || k === "decline") return null;
+  if (k === "visit") return "visit";
   const d = decisionFor(p);
   return d === "review" ? "held" : d !== "decline" ? null : p.record ? "record" : "declined";
 }
@@ -66,25 +73,25 @@ function todoQueue(){
   const byRank = state.portfolio.plots.filter(todoGroup).sort((a, b) => (a.risk_rank ?? 0) - (b.risk_rank ?? 0));
   return TODO_GROUPS.flatMap(([g]) => byRank.filter(p => todoGroup(p) === g));
 }
-/* Kept in this browser only. It tracks the lender's place in the list and changes no decision. */
-const REVIEWED_KEY = "canopy.reviewed";
-function reviewed(){ try { return new Set(JSON.parse(localStorage.getItem(REVIEWED_KEY)) || []); } catch(e){ return new Set(); } }
-function setReviewed(name, on){
-  const r = reviewed();
-  on ? r.add(name) : r.delete(name);
-  try { localStorage.setItem(REVIEWED_KEY, JSON.stringify([...r])); } catch(e){}
-}
+/* New applicants still waiting for an officer to approve or decline (a field visit keeps them waiting). */
+const newUndecided = () => Object.values(newApps.data || {}).filter(a => !["approve", "decline"].includes(officerCall(a.id)));
+/* Everything on the To do list, in its order: new applicants first, then the book's cases. */
+const todoAll = () => [...newUndecided().map(a => ({plot:a.id, isNew:true})), ...todoQueue()];
 const factHTMLPlain = f => f.t === "Season record incomplete" ? f.d[0].toUpperCase() + f.d.slice(1) : f.d ? `${f.t}, ${f.d}` : f.t;
 /* Previous / next through the to-do list, on the case file of a block that is in it. */
 function queueBar(name){
-  const q = todoQueue(), i = q.findIndex(p => p.plot === name);
-  if (i < 0) return "";
+  const q = todoAll(), i = q.findIndex(p => p.plot === name);
+  if (i < 0){   /* decided, so off the list: offer the next case still to do */
+    const next = q[0];
+    return next ? `<nav class="queue-bar" aria-label="To-do list"><span><b>Off the To do list</b> <span class="sub">${q.length} still to do</span></span>
+      <span class="queue-acts"><a class="btn primary" href="${caseHref(next.plot)}">Next to do ›</a></span></nav>` : "";
+  }
   const prev = q[i - 1], next = q[i + 1];
   return `<nav class="queue-bar" aria-label="To-do list">
     <span><b>To do ${i + 1} of ${q.length}</b></span>
     <span class="queue-acts">
-      ${prev ? `<a class="btn" href="#/field/${prev.plot}">‹ Previous</a>` : ""}
-      ${next ? `<a class="btn" href="#/field/${next.plot}">Next ›</a>` : ""}
+      ${prev ? `<a class="btn" href="${caseHref(prev.plot)}">‹ Previous</a>` : ""}
+      ${next ? `<a class="btn" href="${caseHref(next.plot)}">Next ›</a>` : ""}
     </span></nav>`;
 }
 const dipServed = () => state.portfolio && state.portfolio.served_model === "dip";
@@ -145,7 +152,7 @@ function decisionFor(p){
 /* The list's colour key (12 Nov): one colour per kind of row, the same family as the pills and the map.
  * Dashed = not decided yet (held back) or not settled (record incomplete / no flood seen yet). */
 const KIND = {new:"k-new", decline:"k-decline", approve:"k-approve", review:"k-held", record:"k-record",
-  "Falling behind":"k-behind", "Watch":"k-watch", "No planting flood yet":"k-noflood", "On track":"k-ontrack"};
+  "Falling behind":"k-behind", "Watch":"k-watch", "No planting flood yet":"k-noflood", "On track":"k-ontrack", "Not read this season":"k-held"};
 const kindCls = k => KIND[k] || "";
 const kindDot = k => KIND[k] ? `<i class="kdot ${KIND[k]}" aria-hidden="true"></i>` : "";
 function decisionPill(d){
@@ -160,12 +167,14 @@ function band(rank, n){
 }
 const bandText = (rank, n) => { const b = band(rank, n); return `${b.t} <span class="sub">· ${b.d}</span>`; };
 /* "About k in 100 blocks in this band had a bad season" on the hold-out (B2, 30 Oct): band rates, not a block's probability. */
-function bandRate(t){
+/* A band's bad-season rate in testing, averaged over the test years: a share (0-1) for sums, whole % for text. */
+function bandShare(t){
   const r = state.portfolio && state.portfolio.band_bad_rates && state.portfolio.band_bad_rates[t];
   if (!r) return null;
   const v = Object.values(r).map(x => x.rate);
-  return Math.round(v.reduce((a, b) => a + b, 0) / v.length * 100);
+  return v.reduce((a, b) => a + b, 0) / v.length;
 }
+const bandRate = t => { const s = bandShare(t); return s == null ? null : Math.round(s * 100); };
 const bandRateText = t => { const k = bandRate(t); return k == null ? "" : ` In testing, about ${k} in 100 ${t} blocks had a bad season.`; };
 
 /* risk colour by rank quintile among scored blocks (rank, not raw score) */
@@ -272,7 +281,8 @@ function drawPolicyBar(n, nd){
 }
 
 /* ---------- table search and paging (portfolio and this-season lists) ---------- */
-const matchesQuery = (name, q) => !q.trim() || whoSearch(name).toLowerCase().includes(q.trim().toLowerCase());
+/* Every word typed appears somewhere, in any order and spacing ("rosli hamid" finds Rosli bin Hamid). */
+const matchesQuery = (name, q) => { const s = whoSearch(name).toLowerCase(); return q.toLowerCase().split(/\s+/).filter(Boolean).every(w => s.includes(w)); };
 function pageSlice(rows, page){
   const last = Math.max(0, Math.ceil(rows.length / PAGE) - 1), pg = Math.min(Math.max(page, 0), last);
   return {page: pg, rows: rows.slice(pg * PAGE, pg * PAGE + PAGE)};
