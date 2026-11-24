@@ -4412,3 +4412,16 @@ Code only; no data or model change.
   - Not changed, for Arielle to decide (g27): the How it's built example (mada_0086) counts a trailing "in progress"
     season of about 600 days. The fix belongs in feature extraction (canopy/features/seasons.py), which would change
     the served model's inputs and every score, so it is left until after the final test.
+
+- 2026-11-25 (later): pre-UAT minor and polish findings fixed in four commits (8d9d579, 550ec2e, c3d26dc, 33fc7d5),
+  each checked in the browser on the sandbox copy; 164 tests pass. No change to the served model, its inputs or any score.
+  - Scoring-adjacent changes worth knowing: drawn-outline areas now use 110,574 m per degree of latitude (was 111,320,
+    ~0.7% too large); areas only gate the 0.2 ha minimum and are shown, they never feed a score. Fields saved earlier
+    keep the area they were saved with.
+  - New-applicant checks: phone numbers by their digits (9 to 12, starting 0 or 60), names need a letter and lose
+    invisible format characters. The phone sheet gains an Applicant page (name, Farmer ID, officer, date, consent);
+    consent "No" refuses the sheet, a blank or a different applicant is a warning, so older sheets still upload.
+  - The Monitor desk shows a phone number for each loan, made up from the block id and labelled simulated (the 584
+    farmers are simulated people); a new applicant's is the number the officer entered.
+  - Left as they are: the test note on mada_0576 ("this is a good report…", by Arielle, 17 Nov) is Arielle's data and
+    was not removed; g27 still waits for Arielle; the Excel's rank sort and IC "born" field were judged fine.
