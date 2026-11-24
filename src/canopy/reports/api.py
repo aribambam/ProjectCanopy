@@ -430,7 +430,15 @@ def monitoring():
         t = t[t["model"] == "xgb_bagged"]
         tested = [{"days": int(r["days"]), "fold": str(r["fold"]), "all": float(r["all"]), "missed": float(r["missed"]),
                    "weak": float(r["weak"]), "weak_bad": int(r["weak_bad"])} for _, r in t.iterrows()]
-    return {"meta": json.loads(meta_path.read_text()) if meta_path.exists() else {}, "plots": rows, "tested": tested}
+    meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
+    # While the weekly refresh is on hold no new radar arrives, so the season shown is the archived reading, whatever
+    # the last rebuild wrote (pre-UAT 2026-11-25).
+    try:
+        if refresh_status().get("on_hold"):
+            meta["live"] = False
+    except Exception:
+        pass
+    return {"meta": meta, "plots": rows, "tested": tested}
 
 
 @app.get("/api/plots/{name}/s1view")
@@ -1407,6 +1415,61 @@ def officer_calls_current() -> dict:
 
 
 CALL_WORD = {"approve": "approved", "decline": "declined", "visit": "field visit", None: "no decision"}
+
+
+# ---------- the Monitor desk's calls (pre-UAT 2026-11-25) ----------
+# What came of a call about a loan this season: reached or not, the second tranche held or released, and a note, signed
+# by the monitoring officer. Kept on the server like the decisions (it was a tick in one browser until 25 Nov), so the
+# desk's "to act on" count is the same for everyone. Append-only: a later call adds an entry.
+MONITOR_FILE = Path("data/notes/monitor_calls.json")
+_MONITOR_LOCK = threading.Lock()
+
+
+def _monitor_read() -> list:
+    try:
+        return json.loads(MONITOR_FILE.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return []
+
+
+@app.get("/api/monitor-calls")
+def monitor_calls():
+    """{case: its latest call this season}."""
+    cur = {}
+    for c in _monitor_read():
+        cur[c["plot"]] = c
+    return cur
+
+
+@app.get("/api/plots/{name}/monitor")
+def case_monitor_calls(name: str):
+    return {"calls": [c for c in reversed(_monitor_read()) if c["plot"] == name]}
+
+
+@app.post("/api/plots/{name}/monitor")
+def add_monitor_call(name: str, body: dict):
+    """body: author, outcome (reached | no_answer), tranche (hold | release, or null if not decided yet), note."""
+    _open_case(name)
+    author = _officer(body.get("author"))
+    outcome, tranche = body.get("outcome"), body.get("tranche")
+    if outcome not in ("reached", "no_answer"):
+        raise HTTPException(422, "Say whether the farmer was reached.")
+    if tranche not in ("hold", "release", None):
+        raise HTTPException(422, "The second tranche is held or released.")
+    note = " ".join(str(body.get("note") or "").split())[:500]
+    entry = {"id": uuid.uuid4().hex[:12], "plot": name, "author": author, "outcome": outcome, "tranche": tranche,
+             "note": note, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    with _MONITOR_LOCK:
+        rows = _monitor_read()
+        last = next((c for c in reversed(rows) if c["plot"] == name), None)
+        if last and all(last[k] == entry[k] for k in ("author", "outcome", "tranche", "note")):
+            return last   # the same call sent twice (a double-click): kept once
+        rows.append(entry)
+        MONITOR_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = MONITOR_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(rows, indent=1, ensure_ascii=False))
+        tmp.replace(MONITOR_FILE)
+    return entry
 
 
 # ---------- the lending policy (pre-UAT 2026-11-25) ----------

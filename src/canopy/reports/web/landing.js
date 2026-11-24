@@ -229,7 +229,7 @@ function landingAdmin(){
       ${chips([["approve", phoneOn() ? "Satellite + mobile" : "Satellite only"], ["decline", `Hold tranche: ${esc(trancheName())}`]])}
       <div><button type="button" class="btn pill-btn" id="land-opt">Change in Options</button></div>`,
     tiles: (B ? tile("Back-tests", `${B.passed} of ${B.n} passed`, B.passed === B.n ? "ok" : "bad", B.live ? "live seasons" : "2024 and 2025 hold-out seasons") : "")
-      + (I ? tile("Inputs", MON_WORD[I.verdict], monDot(I.verdict), `largest shift: ${esc(monName(I.worst).toLowerCase())}, PSI ${I.worst_psi.toFixed(2)}`) : "")
+      + (I ? tile("Inputs", MON_WORD[I.verdict], monDot(I.verdict), `largest shift among the inputs that can raise an alarm: ${esc(monName(I.worst).toLowerCase())}, PSI ${I.worst_psi.toFixed(2)}${unalarmedNote(I)}`) : "")
       + (H ? tile("Caught", Object.values(H.caught).map(v => `${Math.round(v * 100)}%`).join(" / "), null,
           `of bad seasons, declining the riskiest ${Math.round(H.declined_share * 100)}% (${Object.keys(H.caught).join(" / ")})`, true) : ""),
   };
@@ -239,7 +239,9 @@ function landingPage(){
   const role = ROLES[state.role] ? state.role : "underwriter", L = LANDING[role];
   const v = role === "monitoring" ? landingMonitoring() : role === "admin" ? landingAdmin() : landingUnderwriter();
   const alarm = state.refresh && state.refresh.alarm;
+  const H1 = {underwriter:"Decide before planting", monitoring:"This season's loans", admin:"The whole book"}[role];
   $app.innerHTML = `<div class="landing">
+    <h1 class="sr">${H1}</h1>
     <figure class="bn"><img src="${L.img}" alt="${L.alt}" width="1600" height="416"><figcaption class="credit">${L.credit}</figcaption></figure>
     ${alarm ? `<div class="alert"><b>Model alarm.</b> ${esc(alarm)}</div>` : ""}
     <div class="lgrid">

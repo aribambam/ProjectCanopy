@@ -100,9 +100,9 @@ async function renderNewForm(editId){
       <div class="case-act"><a class="btn" href="${back}">✕ ${editId ? "Cancel" : "Close"}</a></div></div>
     <section class="card"><form id="na-form" class="na-form" novalidate>
       <div class="na-scan">
-        <label class="btn" for="na-ic">${CAM_SVG}Scan IC</label>
-        <input type="file" id="na-ic" accept="image/*" capture="environment" hidden>
-        <div class="sub" id="na-ic-msg" aria-live="polite">Fills in the name, age and address from a photo of their MyKad. Read on this computer; the photo and IC number are not kept.</div>
+        <button type="button" class="btn" id="na-ic-btn">${CAM_SVG}Scan IC</button>
+        <input type="file" id="na-ic" accept="image/*" capture="environment" class="sr" tabindex="-1" aria-hidden="true">
+        <div class="sub" id="na-ic-msg" aria-live="polite">Fills in the name, age and address from a photo of their MyKad. Read by the dashboard's own server, not sent anywhere else; the photo and IC number are not kept.</div>
       </div>
       <label><span>Full name</span><input name="name" maxlength="80" autocomplete="off" required value="${esc(a ? a.name : "")}" placeholder="e.g. Rosli bin Hamid"></label>
       <div class="na-row">
@@ -125,8 +125,11 @@ async function renderNewForm(editId){
     </form></section>`;
   const form = document.getElementById("na-form"), $err = document.getElementById("na-err");
   let fromIC = false;
+  /* a real button, so the scan can be reached by keyboard (pre-UAT 25 Nov: a label for a hidden input couldn't) */
+  document.getElementById("na-ic-btn").addEventListener("click", () => document.getElementById("na-ic").click());
   document.getElementById("na-ic").addEventListener("change", async ev => {
     const file = ev.target.files[0], $m = document.getElementById("na-ic-msg");
+    if (file && file.size > 12e6){ $m.textContent = "That photo is too large (over 12 MB). Take it again at a lower resolution."; ev.target.value = ""; return; }
     ev.target.value = "";
     if (!file) return;
     $m.textContent = "Reading the card…";
@@ -245,6 +248,7 @@ async function renderApplicant(id){
       <div class="case-act">${edit ? `<a class="btn" href="#/new/${encodeURIComponent(id)}/edit">Edit details</a>` : ""}<a class="btn" href="#/" title="Close (Esc)">✕ Close</a></div>
     </div>
     ${open ? "" : `<div class="alert"><b>Withdrawn</b> by ${esc(a.withdrawn_by)}, ${noteTime(a.withdrawn_at)}.</div>`}
+    ${monitoring() ? monQueueBar(id) + monCallCard(id) : ""}
     ${caseStepper()}
     <div class="step-pane" data-pane="1"${caseStep.n === 1 ? "" : " hidden"}>
     <section class="card step"><span class="n">1</span><div class="body">
@@ -271,6 +275,7 @@ async function renderApplicant(id){
     ${historyFold(id)}
     ${edit ? `<p class="na-wd"><button type="button" class="btn ghost" id="na-withdraw">Withdraw this application</button></p>` : ""}`;
   wireHistory(id, a.log);
+  if (monitoring()) wireMonQueueBar(id);
   document.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => {
     setCaseStep(+b.dataset.step); const st = document.querySelector(`.stepper [data-step="${caseStep.n}"]`); if (st) st.focus({preventScroll: true}); }));
   if (document.getElementById("radar")) drawRadar({plot: id, radar: a.radar, history: a.block.score.history || [], events: a.block.score.events || []});
@@ -320,13 +325,25 @@ function phoneCard(a, edit){
 }
 
 /* Step 1, last card: the satellite score, what moved it, and Score / Score again. */
+/* The block and the farmer's own fields tell different stories (pre-UAT 25 Nov: a field planted 10 of 10 seasons sat in
+ * a block that planted 1 of 10, mostly trees and houses, and ranked 5th riskiest with no word why). The score reads
+ * the block, so say so. */
+function blockMismatch(a){
+  const B = a.block && a.block.planting, F = a.farm;
+  if (!B || !F || !B.decided || !F.decided) return "";
+  const bs = B.planted / B.decided, fs = F.planted / F.decided;
+  if (!(fs - bs >= 0.4)) return "";
+  return `<div class="alert"><b>The block and their fields disagree.</b> Their fields planted ${F.planted} of ${F.decided} seasons, but the
+    250 m block around them planted ${B.planted} of ${B.decided}: it may be mostly other land (trees, houses, roads). The score reads
+    the block, so its rank may say more about the land around them than their own fields. Check the block on the map before relying on it.</div>`;
+}
 function satCard(a, dec, edit){
   const btn = label => edit ? `<div class="own-acts"><button type="button" class="btn${a.block && !a.stale ? "" : " primary"}" id="na-go"${a.fields.length ? "" : " disabled"}>${label}</button><span class="error" id="na-serr" role="alert"></span></div>` : "";
   if (!a.block) return `<h2>Satellite score</h2>
     <p class="note">${a.fields.length ? "Not scored yet." : "Save at least one field first."} Scoring pulls radar for the 250 m block around their largest field (about a minute) and scores it with the same model as the 584.</p>
     ${btn(`Score ${esc(whoShort(a.id))}`)}`;
   const b = a.block, s = b.score;
-  const stale = a.stale ? `<div class="alert"><b>Fields changed since scoring.</b> Score again to use them.</div>` : "";
+  const stale = (a.stale ? `<div class="alert"><b>Fields changed since scoring.</b> Score again to use them.</div>` : "") + blockMismatch(a);
   const at = `<p class="note">Scored by ${esc(b.scored_by)}, ${noteTime(b.scored_at)}, on radar to ${esc(s.cutoff)}.</p>`;
   if (dec.d === "review") return `<h2>Satellite score</h2>${stale}
     <p>Held back: ${esc(heldShort(dec.why))}. As for a block among the 584, an officer inspects it before any decision.</p>${at}${btn("Score again")}`;

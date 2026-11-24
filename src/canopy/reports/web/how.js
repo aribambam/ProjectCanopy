@@ -287,10 +287,12 @@ function drawPool(){
   const sv = M.served || {}, ho = M.holdout || {};
   const yr = (v, f) => ho[v] && ho[v][f] ? ho[v][f] : null;
   const res = f => { const c = yr("cnn_seq_feat", f), l = yr("lr_hist_584", f), la = yr("lr_hist_all", f);
-    return c ? `${f}: <b>${c.auc.toFixed(2)}</b> (runs ${c.lo.toFixed(2)}–${c.hi.toFixed(2)}) · logistic regression ${l.auc.toFixed(2)} / ${la.auc.toFixed(2)}` : ""; };
+    return c ? `${f}: <b>${c.auc.toFixed(2)}</b> (with radar noise added: ${c.lo.toFixed(2)}–${c.hi.toFixed(2)}) · logistic regression ${l.auc.toFixed(2)} (584 blocks) / ${la.auc.toFixed(2)} (all blocks)` : ""; };
   const sa = M.holdout_seed_average;
   const saYears = sa ? Object.keys(sa).sort() : [];
-  const seedNote = saYears.length ? `<br>${sa[saYears[0]].runs}-run average: ${saYears.map(f => `${f} <b>${sa[f].mean.toFixed(2)}</b>`).join(", ")}` : "";
+  /* two different spreads (pre-UAT 25 Nov: both were called "runs"): the bracket above re-scores the served model with
+   * radar noise added; this line averages ${"N"} separate trainings with different random seeds */
+  const seedNote = saYears.length ? `<br>Average of ${sa[saYears[0]].runs} trainings with different seeds: ${saYears.map(f => `${f} <b>${sa[f].mean.toFixed(2)}</b>`).join(", ")}` : "";
   const dip = M.served_model === "dip";
   const dipRes = f => { const c = yr("dip_rule", f), n = yr("cnn_seq_feat", f); return c ? `${f}: <b>${c.auc.toFixed(2)}</b>${n ? ` vs neural network ${n.auc.toFixed(2)}` : ""}` : ""; };
   document.getElementById("model-facts").innerHTML = dip ? `

@@ -234,7 +234,7 @@ async function route(){
       if (state.approval == null) state.approval = state.portfolio.default_approval_rate ?? 0.97;
       try { phone.data = await getJSON("/api/mobile"); } catch(e){ phone.data = null; }
       try { people.data = await getJSON("/api/people"); } catch(e){ people.data = null; }
-      await Promise.all([loadOfficerFarms(), loadNewApplicants(), loadOfficerCalls(), loadPolicy()]);
+      await Promise.all([loadOfficerFarms(), loadNewApplicants(), loadOfficerCalls(), loadPolicy(), loadMonitorCalls()]);
       try { state.refresh = await getJSON("/api/refresh"); } catch(e){ state.refresh = null; }
       try { state.stability = await getJSON("/api/stability"); } catch(e){ state.stability = null; }
       applyPhone();
@@ -242,13 +242,14 @@ async function route(){
     }
     /* Older addresses: the Map, Mid-season and Phone data tabs are now part of the two pages. */
     if (h === "#/map" || h === "#/map3d" || h === "#/season"){
-      if (h === "#/season") wb.phase = "monitor"; else wb.view = h === "#/map" ? "2d" : "3d";
+      /* the Monitor desk only for a role that has it (pre-UAT 25 Nov: an Underwriter got a mix of both desks) */
+      if (h === "#/season"){ if (ROLES[state.role].phase !== "decide") wb.phase = "monitor"; } else wb.view = h === "#/map" ? "2d" : "3d";
       wbSavePref(); wbTeardown(); location.replace("#/"); return;
     }
     if (hp){ location.replace(`#/how/${encodeURIComponent(hp[1] || defaultWhatIf())}/whatif`); return; }
     if (h === "#/guide"){ wbTeardown(); setNav(null); renderGuide(); window.scrollTo(0, 0); return; }
     if (h === "#/book" || h === "#/brief"){   /* the full table and the Season brief (book.js): Policy admin only */
-      if (!isAdmin()){ location.replace("#/"); return; }
+      if (!isAdmin()){ wbTeardown(); setNav(null); notForRole(h === "#/book" ? "The full table" : "The season brief", "the Policy admin"); return; }
       wbTeardown(); setNav("portfolio"); wb.kind = h.slice(2);
       await (wb.kind === "book" ? renderBook() : renderBrief());
     } else if (hw){
@@ -263,8 +264,9 @@ async function route(){
       else await workbench("overview");
     }
     window.scrollTo(0, 0);
+    afterRoute();
   } catch (e){
-    $app.innerHTML = `<p class="error">Couldn't load the data: ${esc(e.message)}. If the scoring files are missing, run <code>notebooks/run_layer9.py</code> first.</p>`;
+    $app.innerHTML = `<p class="error">This page couldn't load (${esc(e.message)}). Reload to try again; if it keeps failing, the dashboard's server may need restarting.</p>`;
   }
 }
 window.addEventListener("hashchange", route);
@@ -495,7 +497,7 @@ async function renderCase(name){
       </div></div>
       <div class="case-act"><a class="btn" href="#/" title="Close (Esc)">✕ Close</a></div>
     </div>
-    ${mon ? monQueueBar(name) + monitorChain(pp) : queueBar(name)}
+    ${mon ? monQueueBar(name) + monitorChain(pp) + monCallCard(name) : queueBar(name)}
     ${record}
     ${caseStepper()}
     <div class="step-pane" data-pane="1"${caseStep.n === 1 ? "" : " hidden"}>
@@ -603,8 +605,8 @@ function wireHistory(name, log){
   d.addEventListener("toggle", async () => {
     if (!d.open) return;
     const body = document.getElementById("hist-body"), get = u => getJSON(u).catch(() => null);
-    const [cs, ns, os] = await Promise.all([get(`/api/plots/${encodeURIComponent(name)}/calls`), get(`/api/plots/${encodeURIComponent(name)}/notes`),
-                                            get(`/api/plots/${encodeURIComponent(name)}/outlines`)]);
+    const [cs, ns, os, ms] = await Promise.all([get(`/api/plots/${encodeURIComponent(name)}/calls`), get(`/api/plots/${encodeURIComponent(name)}/notes`),
+                                            get(`/api/plots/${encodeURIComponent(name)}/outlines`), get(`/api/plots/${encodeURIComponent(name)}/monitor`)]);
     const word = k => k ? CALL_DONE[k] : "no decision", ev = [];
     ((cs && cs.calls) || []).forEach(c => ev.push([c.at, c.author, c.call ? `Decision: ${word(c.call)}${c.was ? ` (was ${word(c.was).toLowerCase()})` : ""}`
       : `Decision withdrawn (was ${word(c.was).toLowerCase()})`, c.reason]));
@@ -613,6 +615,7 @@ function wireHistory(name, log){
       ev.push([f.saved_at, f.author, `${f.replaces ? "Field adjusted" : "Field saved"} (${(+f.area_ha).toFixed(2)} ha)`]);
       if (f.status === "removed" && f.ended_at) ev.push([f.ended_at, f.ended_by || "", `Field removed (${(+f.area_ha).toFixed(2)} ha)`]);
     });
+    ((ms && ms.calls) || []).forEach(c => ev.push([c.at, c.author, `Call: ${monCallText(c)}`, c.note]));
     (log || []).forEach(e => ev.push([e.at, e.by, e.what]));
     ev.sort((a, b) => String(b[0]).localeCompare(String(a[0])));
     body.innerHTML = ev.length ? `<ol class="hist-list">${ev.map(([at, by, what, why]) => `<li><span class="sub">${noteTime(at)}</span>
@@ -843,7 +846,11 @@ function drawContributions(c){
   const half = (W - labelW - padR) / 2, x0 = labelW + half;
   const x = v => x0 + v / m * half;
   const step = [0.5, 1, 2, 5, 10, 20, 50].find(t => m / t <= 3) || 50;
-  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="How far this block's score of ${pct(c.p_distress)} would move if each part were typical">`;
+  /* plain words for officers (pre-UAT 25 Nov): what raises or lowers the risk and by how much on the score's own
+   * 0-100 scale, no raw score; a key says which colour is which */
+  let s = `<p class="note wf-key"><span><i style="background:var(--up)"></i>raises the risk</span><span><i style="background:var(--down)"></i>lowers it</span>
+    <span>Points: how much this one input moves the score (0 to 100), against a block where it is typical.</span></p>
+    <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="What moves this block's score most: ${rows.slice(0, 3).map(r => `${fname(r.feature)} ${r.pts > 0 ? "raises" : "lowers"} it by ${Math.abs(r.pts).toFixed(1)} points`).join("; ")}">`;
   for (let v = -Math.floor(m / step) * step; v <= m; v += step) {
     s += `<line class="grid" x1="${x(v)}" x2="${x(v)}" y1="${top-6}" y2="${H-8}"/><text x="${x(v)}" y="${top-12}" text-anchor="middle">${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)}${v ? " pts" : ""}</text>`;
   }
@@ -852,13 +859,43 @@ function drawContributions(c){
     const fill = constant ? "var(--muted)" : r.pts > 0 ? "var(--up)" : "var(--down)";
     const x1 = Math.min(x(0), x(r.pts)), w = Math.max(2, Math.abs(x(r.pts) - x(0)));
     s += `<text x="${labelW-12}" y="${yy+19}" text-anchor="end" style="fill:var(--ink)">${esc(fname(r.feature))}${constant ? " *" : ""}</text>
-      <rect x="${x1}" y="${yy+6}" width="${w}" height="${rowH-12}" rx="3" fill="${fill}"><title>If this part were typical, the score would be ${pct(sigmoid(lp - r.logodds))} instead of ${pct(c.p_distress)}</title></rect>
+      <rect x="${x1}" y="${yy+6}" width="${w}" height="${rowH-12}" rx="3" fill="${fill}"><title>${esc(fname(r.feature))} ${r.pts > 0 ? "raises" : "lowers"} the risk score by ${Math.abs(r.pts).toFixed(1)} points against a typical block</title></rect>
       <text x="${x(Math.max(0, r.pts)) + 6}" y="${yy+19}">${r.pts >= 0 ? "+" : "−"}${Math.abs(r.pts).toFixed(1)} pts</text>`;
   });
   s += `<line x1="${x0}" x2="${x0}" y1="${top-6}" y2="${H-8}" stroke="var(--faint)"/></svg>`;
   if (rows.some(r => isConstant(c, r.feature))) s += `<p class="note">* Same for every block.</p>`;
   document.getElementById("wf").innerHTML = s;
 }
+
+/* A page this role can't open says so, instead of quietly showing the Portfolio (pre-UAT 25 Nov). */
+function notForRole(what, who){
+  $app.innerHTML = `<article class="guide"><h1>${esc(what)} is for ${esc(who)}</h1>
+    <p>You're viewing as ${esc(ROLES[state.role].t)}. Pick another role in Options, or go back to your desk.</p>
+    <p><a class="btn primary" href="#/">Back to the Portfolio</a></p></article>`;
+  afterRoute();
+}
+function notFound(what){
+  $app.innerHTML = `<article class="guide"><h1>Not found</h1><p>${what}</p>
+    <p><a class="btn primary" href="#/">Back to the Portfolio</a></p></article>`;
+  afterRoute();
+}
+
+/* After each page change (pre-UAT 25 Nov): the tab names the page, and keyboard and screen-reader users land on its
+ * heading rather than back at the top of the list (not on the first load, so the page opens as before). */
+let routedOnce = false;
+function afterRoute(){
+  const h = document.querySelector("#app h1");
+  const nameEl = h && (h.querySelector(":scope > span:first-child") || h);   /* a case's name, not its pills */
+  const name = nameEl ? nameEl.textContent.replace(/\s+/g, " ").trim() : "";
+  document.title = name ? `${name} · Project Canopy` : "Project Canopy";
+  if (routedOnce && h){ h.setAttribute("tabindex", "-1"); h.focus({preventScroll:true}); }
+  routedOnce = true;
+}
+function announce(t){ const s = document.getElementById("sr-status"); if (s){ s.textContent = ""; setTimeout(() => { s.textContent = t; }, 30); } }
+document.getElementById("skip").addEventListener("click", e => {
+  e.preventDefault();   /* the address is the page's route, so the link must not change it */
+  const t = document.querySelector("#app h1") || $app; t.setAttribute("tabindex", "-1"); t.focus();
+});
 
 /* ---------- boot ---------- */
 loadPref();

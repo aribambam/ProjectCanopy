@@ -4395,3 +4395,20 @@ Code only; no data or model change.
     Ctrl/Cmd+Z or "Undo corner" removes the last corner. A saved field keeps its outline's number (mada_0224__s2 is
     field 2, adjusted versions too); drawn or found ones take the next number after the block's outlines, so names never
     clash with the outlines on the map. Land already saved to another case is refused, naming that case.
+  - Monitoring (g62, g58): the season reads "archived example" again: refresh.py marks it live only when new radar
+    arrives, and /api/monitoring says not live while the weekly refresh is on hold; the Season tile shows "radar to
+    28 Jun 2026" on its face. Every loan has "Record the call": reached or no answer, the second tranche held or
+    released, a note, signed and saved on the server (/api/plots/{name}/monitor, data/notes/monitor_calls.json), then
+    on to the next loan; a loan with a call recorded leaves "to act on" for everyone. Calls show in the case History.
+  - Accessibility and pages (g41, g71, g79, g100, g102, g81): Scan IC is a real button; a "Skip to content" link; each
+    page sets the tab title and, after navigating, puts focus on its heading; landings have a heading; <main> is no
+    longer one big live region (a small status region announces saves); the Options menu fits a phone screen. Pages
+    a role can't open, unknown blocks and no-loan cases on the Monitor desk say so instead of showing the Portfolio.
+  - Numbers and wording (g91, g92, g9, g138, g143): the Inputs headline says it is the largest shift among the inputs
+    that can raise an alarm and how many others read shifted; How it's built names its two AUC spreads (radar noise vs
+    trainings with different seeds) and both logistic-regression baselines; Score drivers have a colour key, plain
+    hover text, no raw score; a new applicant whose block planted far fewer seasons than their own fields is warned
+    that the rank may describe the land around them; the scenario page is labelled Simulated.
+  - Not changed, for Arielle to decide (g27): the How it's built example (mada_0086) counts a trailing "in progress"
+    season of about 600 days. The fix belongs in feature extraction (canopy/features/seasons.py), which would change
+    the served model's inputs and every score, so it is left until after the final test.

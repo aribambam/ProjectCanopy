@@ -142,7 +142,7 @@ def extend_radar(snap: Path, log) -> dict:
     return {"readings_added": int(a.sum()), "blocks_with_new": int((a > 0).sum())}
 
 
-def run_pipeline(snap: Path, log):
+def run_pipeline(snap: Path, log, live: bool = True):
     env = {**os.environ, "PYTHONPATH": "src"}
     for step in PIPELINE:
         log("running", step[0] if step[0] != "-c" else "dip rule serving step")
@@ -152,7 +152,9 @@ def run_pipeline(snap: Path, log):
             raise RuntimeError(f"{step[0]} failed (exit {r.returncode}); see {log.path}")
     meta = snap / "data" / "scores" / "monitoring_meta.json"
     m = json.loads(meta.read_text())
-    meta.write_text(json.dumps({**m, "live": True, "refreshed": date.today().isoformat()}, indent=2))
+    # live only when new radar came in (pre-UAT 2026-11-25: a rebuild on the radar already held marked the archived
+    # day-100 season live, so the pages dropped "archived example")
+    meta.write_text(json.dumps({**m, "live": bool(live), "refreshed": date.today().isoformat()}, indent=2))
 
 
 def verify(snap: Path, log, dry: bool) -> dict:
@@ -294,7 +296,7 @@ def run(dry: bool = False, rebuild_only: bool = False) -> int:
         snap = RF.build_snapshot(REPO, f"{stamp:%Y-%m-%d_%H%M}{'_dry' if dry else ''}")
         log("snapshot", snap)
         fetched = {"readings_added": 0} if dry or rebuild_only else extend_radar(snap, log)
-        run_pipeline(snap, log)
+        run_pipeline(snap, log, live=fetched["readings_added"] > 0)
         checks = verify(snap, log, dry)
         checks.update(monitor(snap, log))
         changed = sorted(k for k, v in RF.tree_state(REPO).items() if before.get(k) != v)

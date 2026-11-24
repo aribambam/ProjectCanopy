@@ -1122,3 +1122,24 @@ details.draw-how{margin-top:10px}
 .mconfirm-acts{display:flex; gap:8px}
 .mo .sub{margin-left:6px; font-size:12px}
 .mtext span{white-space:normal}
+
+/* accessibility (pre-UAT 25 Nov): a skip link that shows on focus; the Options menu fits a phone screen */
+.skip{position:absolute; left:8px; top:-60px; z-index:3000; padding:8px 14px; border-radius:8px; background:var(--ink); color:var(--bg); font-weight:500; text-decoration:none}
+.skip:focus{top:8px}
+#app:focus{outline:none}
+@media (max-width:560px){
+  .opt-panel{position:fixed; left:8px; right:8px; top:64px; width:auto; max-height:calc(100vh - 80px); overflow-y:auto}
+  .msub{min-width:0}
+  .mo{white-space:normal}
+}
+.wf-key{display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center}
+.wf-key i{display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px}
+/* Record the call, on the Monitor desk (pre-UAT 25 Nov) */
+.mon-call{display:flex; flex-direction:column; gap:10px}
+.mon-call h2{margin:0}
+.mc-row{display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px}
+.mc-row .q{min-width:8.5em; font-size:13px; color:var(--soft)}
+.mc-opts{display:flex; flex-wrap:wrap; gap:6px}
+#mc-note{font:inherit; font-size:14px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink)}
+.mc-acts{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+.mc-last{margin:0}

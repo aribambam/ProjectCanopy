@@ -47,7 +47,15 @@ const seasonDayNote = () => {
   return `Day ${M.days} of the season opened ${wbDate(M.season_start)}${M.live ? "" : " · archived example"}`;
 };
 const monScored = () => season.data.plots.filter(p => p.rank != null).length;
-function monReviewed(){ try { return new Set(JSON.parse(localStorage.getItem(MON_KEY)) || []); } catch(e){ return new Set(); } }
+/* The calls made this season, from the server (pre-UAT 25 Nov: a tick kept in one browser); a loan with a call
+ * recorded is off the "to act on" count for everyone. The online copy, with no server, keeps the tick in the browser. */
+const monCalls = {data:{}};
+async function loadMonitorCalls(){ if (window.CANOPY_STATIC) return; try { monCalls.data = await getJSON("/api/monitor-calls"); } catch(e){ monCalls.data = {}; } }
+const CALL_OUT = {reached:"Reached", no_answer:"No answer"}, TRANCHE_OUT = {hold:"tranche held", release:"tranche released"};
+const monCallText = c => `${CALL_OUT[c.outcome]}${c.tranche ? ` · ${TRANCHE_OUT[c.tranche]}` : ""}`;
+function monReviewed(){
+  if (!window.CANOPY_STATIC) return new Set(Object.keys(monCalls.data));
+  try { return new Set(JSON.parse(localStorage.getItem(MON_KEY)) || []); } catch(e){ return new Set(); } }
 function setMonReviewed(name, on){
   const r = monReviewed(); on ? r.add(name) : r.delete(name);
   try { localStorage.setItem(MON_KEY, JSON.stringify([...r])); } catch(e){}
@@ -85,11 +93,11 @@ function monQueueHTML(){
       return `<h3 class="todo-h">${title} <span class="todo-n">${rows.filter(p => !done.has(p.plot)).length}</span></h3>` + rows.map(p => {
         const s = seasonRow(p), isDone = done.has(p.plot);
         return `<a class="todo-row ${kindCls(s.status)}${isDone ? " done" : ""}" href="${caseHref(p.plot)}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
-          ${whoCell(p.plot)}<span class="sub">${isDone ? "Reviewed" : s.rank != null ? `Rank ${s.rank}` : p.isNew ? "New applicant" : "Not read"}</span>
+          ${whoCell(p.plot)}<span class="sub">${isDone ? (monCalls.data[p.plot] ? esc(CALL_OUT[monCalls.data[p.plot].outcome]) : "Reviewed") : s.rank != null ? `Rank ${s.rank}` : p.isNew ? "New applicant" : "Not read"}</span>
 </a>`;
       }).join("");
     }).join("")}
-    ${done.size && !isAdmin() ? `<button type="button" class="linkish" id="mon-clear">Clear reviewed</button>` : ""}</div>`;
+    ${done.size && !isAdmin() && window.CANOPY_STATIC ? `<button type="button" class="linkish" id="mon-clear">Clear reviewed</button>` : ""}</div>`;
 }
 
 function monQueueWire(){
@@ -129,22 +137,66 @@ function monQueueBar(name){
   const q = monQueue(), i = q.findIndex(p => p.plot === name);
   if (i < 0) return "";
   const prev = q[i - 1], next = q[i + 1], done = monReviewed().has(name), a = actionFor(q[i]);
+  const staticTick = window.CANOPY_STATIC && !isAdmin()
+    ? `<button type="button" class="btn${done ? "" : " primary"}" id="q-done" data-next="${next ? next.plot : ""}">${done ? "Undo reviewed" : next ? "Mark reviewed, next" : "Mark reviewed, finish"}</button>` : "";
   return `<nav class="queue-bar" aria-label="Watch list">
     <span><b>Watch list ${i + 1} of ${q.length}</b> <span class="sub">${ACTIONS[a][0]}</span></span>
     <span class="queue-acts">
       ${prev ? `<a class="btn" href="${caseHref(prev.plot)}">‹ Previous</a>` : ""}
       ${next ? `<a class="btn" href="${caseHref(next.plot)}">Next ›</a>` : ""}
-      ${isAdmin() ? "" : `<button type="button" class="btn${done ? "" : " primary"}" id="q-done" data-next="${next ? next.plot : ""}">${done ? "Undo reviewed" : next ? "Mark reviewed, next" : "Mark reviewed, finish"}</button>`}
+      ${staticTick}
     </span></nav>`;
+}
+/* Record the call (pre-UAT 25 Nov): whether the farmer was reached, the second tranche held or released, and a note,
+ * signed and saved on the server; then on to the next loan on the watch list. On every loan, on both steps. */
+function monCallCard(name){
+  if (window.CANOPY_STATIC) return "";
+  const last = monCalls.data[name], p = loansOut().find(x => x.plot === name);
+  if (!p) return "";
+  const lastLine = last ? `<p class="sub mc-last">Last call: <b>${esc(monCallText(last))}</b> · ${esc(last.author)}, ${noteTime(last.at)}${last.note ? ` · “${esc(last.note)}”` : ""}</p>` : "";
+  if (isAdmin()) return last ? `<section class="card mon-call" aria-label="Calls"><h2>Calls this season</h2>${lastLine}</section>` : "";
+  const a = actionFor(p), pre = a === "hold" ? "hold" : a === "release" ? "release" : "";
+  const opt = (g, v, t, on) => `<button type="button" class="chip" data-${g}="${v}" aria-pressed="${on}">${t}</button>`;
+  return `<section class="card mon-call" aria-label="Record the call"><h2>Record the call</h2>${lastLine}
+    <div class="mc-row"><span class="q" id="mc-o-l">Farmer</span><div class="mc-opts" role="group" aria-labelledby="mc-o-l">${opt("mo", "reached", "Reached", false)}${opt("mo", "no_answer", "No answer", false)}</div></div>
+    <div class="mc-row"><span class="q" id="mc-t-l">Second tranche</span><div class="mc-opts" role="group" aria-labelledby="mc-t-l">${opt("mt", "hold", "Hold", pre === "hold")}${opt("mt", "release", "Release", pre === "release")}${opt("mt", "", "Not decided yet", !pre)}</div></div>
+    <label class="sr" for="mc-note">Note</label><input type="text" id="mc-note" maxlength="500" placeholder="What the farmer said (optional)">
+    <div class="mc-acts"><button type="button" class="btn primary" id="mc-save">Save the call</button><span class="sub" id="mc-msg" role="status"></span></div></section>`;
 }
 function wireMonQueueBar(name){
   const b = document.getElementById("q-done");
-  if (!b) return;
-  b.addEventListener("click", () => {
+  if (b) b.addEventListener("click", () => {
     const was = monReviewed().has(name);
     setMonReviewed(name, !was);
     if (was){ b.textContent = b.dataset.next ? "Mark reviewed, next" : "Mark reviewed, finish"; b.classList.add("primary"); wbQueue(); return; }
     location.hash = b.dataset.next ? caseHref(b.dataset.next) : "#/";
+  });
+  const card = document.querySelector(".mon-call");
+  if (!card || !document.getElementById("mc-save")) return;
+  const pick = g => { const x = card.querySelector(`[data-${g}][aria-pressed="true"]`); return x ? x.dataset[g] : null; };
+  card.addEventListener("click", e => {
+    const c = e.target.closest("[data-mo], [data-mt]");
+    if (!c) return;
+    const g = c.dataset.mo != null ? "mo" : "mt";
+    card.querySelectorAll(`[data-${g}]`).forEach(x => x.setAttribute("aria-pressed", String(x === c)));
+  });
+  const save = document.getElementById("mc-save"), msg = document.getElementById("mc-msg");
+  save.addEventListener("click", async () => {
+    if (save.disabled) return;
+    const outcome = pick("mo");
+    if (!outcome){ msg.textContent = "Say whether the farmer was reached."; card.querySelector("[data-mo]").focus(); return; }
+    const who = officerName();
+    if (!who) return;
+    save.disabled = true; msg.textContent = "Saving…";
+    try {
+      const entry = await postJSON(`/api/plots/${encodeURIComponent(name)}/monitor`, {author:who, outcome, tranche:pick("mt") || null, note:document.getElementById("mc-note").value});
+      try { localStorage.setItem(OFFICER_KEY, who); } catch(e){}
+      monCalls.data[name] = entry;
+      announce(`Call saved: ${monCallText(entry)}.`);
+      wbQueue();
+      const q = monQueue(), done = monReviewed(), next = q.find(p => !done.has(p.plot) && p.plot !== name);
+      location.hash = next ? caseHref(next.plot) : "#/";
+    } catch(e){ save.disabled = false; msg.textContent = `Not saved: ${e.message}`; }
   });
 }
 

@@ -28,8 +28,9 @@ const wbBuilt = () => !!document.getElementById("wb-main");
 
 /* kind: "overview" | "case" | "plot" */
 async function workbench(kind, name){
+  if (kind === "case" && !state.portfolio.plots.some(p => p.plot === name)){ wbTeardown(); notFound(`There is no block called ${esc(name)}. Search the list by name, village or block.`); return; }
+  if (kind === "case" && !canOpenCase(name)){ wbTeardown(); notForRole(`${whoName(name)}'s case`, "the Decide desk: this block has no loan this season"); return; }
   if (!wbBuilt()) await wbShell();
-  if (kind === "case" && !canOpenCase(name)){ location.replace("#/"); return; }   /* no loan: not on the Monitor desk */
   $app = document.getElementById("wb-main");
   wb.kind = kind; wb.sel = kind !== "overview" ? name || null : null;
   document.querySelector(".wb").classList.toggle("has-case", kind !== "overview");   /* narrow screens put the case above the list */
@@ -361,7 +362,7 @@ function wbMonitorCard(){
     ${alarm ? `<div class="alert"><b>Alarm.</b> ${esc(alarm)}</div>` : ""}
     <div class="mon-rows">
       <div class="mon-row"><span class="q">Input stability</span><span class="a"><i class="wb-dot ${monDot(I.verdict)}"></i>Inputs ${MON_WORD[I.verdict].toLowerCase()}</span>
-        <span class="d">Largest shift: ${esc(monName(I.worst))} (PSI ${I.worst_psi.toFixed(2)})</span></div>
+        <span class="d">Largest shift among the inputs that can raise an alarm: ${esc(monName(I.worst))} (PSI ${I.worst_psi.toFixed(2)})${unalarmedNote(I)}</span></div>
       <div class="mon-row"><span class="q">Performance</span><span class="a"><i class="wb-dot ${passed === shown.length ? "ok" : "bad"}"></i>Back-tests: ${passed} of ${shown.length} passed</span>
         <span class="d">${live.length ? "Live seasons" : "2024 and 2025 hold-out seasons"}</span></div>
     </div>
@@ -384,6 +385,9 @@ function wbMonitorCard(){
 }
 
 /* The mid-season score, shown when the map is coloured by it: an archived example, or live once a refresh has run. */
+/* Inputs that drift but can't raise the alarm (pre-UAT 25 Nov: "largest shift 0.11" sat above inputs at PSI 3.88). */
+const unalarmedNote = I => { const n = (I.table || []).filter(r => !r.alarmed && r.verdict === "shifted").length;
+  return n ? `. ${n} other input${n === 1 ? "" : "s"} read shifted; they drift as the radar record grows longer, so they don't raise the alarm` : ""; };
 const seasonLabel = () => season.data && season.data.meta.live ? "Live" : "Archived";
 function wbSeasonCard(){
   const d = season.data;

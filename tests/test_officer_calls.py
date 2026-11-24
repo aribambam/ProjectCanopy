@@ -79,3 +79,15 @@ def test_the_policy_is_kept_on_the_server_with_a_log_and_the_season_book_stays(m
     assert p1["approval"] == 0.9 and p1["phone"] is False and p1["by"] == "Admin"
     assert "decline share 5% to 10%" in p1["log"][0]["what"] and p1["season_book"]["approval"] == pytest.approx(0.95)
     assert client.get("/api/policy").json()["approval"] == 0.9   # every reader
+
+
+def test_a_monitoring_call_is_kept_on_the_server(monkeypatch, tmp_path):
+    """Pre-UAT 2026-11-25: 'Mark reviewed' was a tick in one browser; the call's outcome had nowhere to go."""
+    monkeypatch.setattr(api, "MONITOR_FILE", tmp_path / "monitor_calls.json")
+    url = "/api/plots/mada_0002/monitor"
+    assert client.post(url, json={"author": "Mona", "outcome": "maybe"}).status_code == 422
+    body = {"author": "Mona", "outcome": "reached", "tranche": "hold", "note": "Replanting after the flood"}
+    assert client.post(url, json=body).status_code == 200
+    client.post(url, json=body)   # a double-click
+    assert len(client.get(url).json()["calls"]) == 1
+    assert client.get("/api/monitor-calls").json()["mada_0002"]["tranche"] == "hold"
