@@ -1054,6 +1054,14 @@ details.draw-how{margin-top:10px}
 .sh-auto{display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:6px 0 14px}
 .sh-auto .btn{margin-left:auto}
 .sh-by{margin:6px 0 0; font-size:13px}
+/* the reason asked for a decision against the score, and the withdraw link (pre-UAT 25 Nov) */
+.sh-why-box{display:flex; flex-direction:column; gap:8px; margin-top:10px; padding:12px; border-radius:10px; background:var(--sunk)}
+.sh-why-box textarea{font:inherit; font-size:14px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink); resize:vertical}
+.sh-why-acts{display:flex; gap:8px; flex-wrap:wrap}
+.sh-msg{margin:4px 0 0; font-size:13px; color:var(--soft); min-height:1em}
+.sh-msg:empty{display:none}
+.sh-clear{display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:13px; margin-top:4px}
+.sh-rows[aria-busy="true"]{opacity:.6; pointer-events:none}
 .sh-by:empty{display:none}
 /* How decisions work (2026-11-23): plain reading text */
 .guide{max-width:720px; margin:24px auto 48px; padding:0 16px; line-height:1.6}
@@ -1101,3 +1109,10 @@ details.draw-how{margin-top:10px}
   .pipeline .pl-outs{flex:1 1 100%}
 }
 .pipeline .pl-out{white-space:nowrap; min-width:0}
+
+/* a case's history (pre-UAT 25 Nov) */
+.hist-list{margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:10px; font-size:13.5px}
+.hist-list li{display:grid; grid-template-columns:minmax(9em, max-content) minmax(0, 1fr); gap:2px 14px}
+.hist-list .hist-why{display:block; color:var(--soft); overflow-wrap:anywhere}
+@media (max-width:560px){ .hist-list li{grid-template-columns:1fr} }
+.na-wd{margin:0}

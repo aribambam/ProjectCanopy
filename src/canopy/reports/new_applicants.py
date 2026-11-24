@@ -301,12 +301,43 @@ def list_applicants():
             "withdrawn": sum(r["status"] != "open" for r in rows)}
 
 
+def _norm_name(s: str) -> str:
+    return " ".join(str(s or "").lower().split())
+
+
+def _digits(s: str) -> str:
+    return "".join(ch for ch in str(s or "") if ch.isdigit())[-9:]
+
+
+def _duplicate(d: dict, rows: list) -> str | None:
+    """Who this applicant may already be (pre-UAT 2026-11-25: the same person could be added twice): an open applicant
+    with the same name and age or the same phone number, or one of the book's farmers with the same name and age."""
+    for r in rows:
+        if r["status"] != "open":
+            continue
+        if (_norm_name(r["name"]) == _norm_name(d["name"]) and r["age"] == d["age"]) or \
+                (_digits(d["phone"]) and _digits(r["phone"]) == _digits(d["phone"])):
+            return f"{r['name']} ({r['age']}) already applied as {r['id']}, added {r['created_at'][:10]} by {r['created_by']}."
+    try:
+        book = _A().people_api()["blocks"]
+    except HTTPException:
+        book = {}
+    for b, p in book.items():
+        if _norm_name(p["name"]) == _norm_name(d["name"]) and p["age"] == d["age"]:
+            return f"A farmer named {p['name']} ({p['age']}) is already on the book (block {b})."
+    return None
+
+
 @router.post("/api/applicants")
 def create_applicant(body: dict):
+    """body: the details; confirm_duplicate: true to add someone who looks like an existing applicant or farmer."""
     author = _A()._officer(body.get("author"))
     d = _details(body)
     with _LOCK:
         rows = _read()
+        dup = _duplicate(d, rows)
+        if dup and not body.get("confirm_duplicate"):
+            raise HTTPException(409, {"duplicate": dup})
         k = max((int(r["id"][4:]) for r in rows), default=0) + 1
         now = _now()
         rec = {"id": f"new_{k:04d}", "farmer_id": f"NEW-{k:04d}", "status": "open", "created_at": now,
@@ -330,6 +361,8 @@ def edit_applicant(aid: str, body: dict):
     with _LOCK:
         rows = _read()
         rec = _find(rows, aid)
+        if rec["status"] != "open":
+            raise HTTPException(409, "This applicant was withdrawn, so their details can't be changed.")
         changed = [k for k in ("name", "age", "phone", "address", "lot", "village", "pin") if rec.get(k) != d[k]]
         if changed:
             rec.update(d)
@@ -542,7 +575,18 @@ def _set_phone(aid: str, pd_: dict, author: str) -> dict:
         what = "Phone record uploaded" if pd_["source"] == "upload" else "Phone record simulated"
         rec["log"].append({"at": rec["phone_data"]["at"], "by": author, "what": what})
         _write(rows)
+    _reopen_decision(aid, author, "phone record changed after the decision")
     return _full(rec)
+
+
+def _reopen_decision(aid: str, author: str, why: str) -> None:
+    """A decision rests on the score and phone record of the moment. When either changes afterwards, the decision is
+    cleared (a new entry, so the history keeps it) and the applicant goes back on the To do list (pre-UAT 2026-11-25:
+    the page went on showing "Approved" next to a score that now said Decline)."""
+    A = _A()
+    cur = A.officer_calls_current().get(aid)
+    if cur and cur["k"] in ("approve", "decline"):
+        A.set_officer_call(aid, {"call": None, "author": author, "reason": why, "expect": cur["k"]})
 
 
 @router.get("/api/phone-template.xlsx")
@@ -620,7 +664,10 @@ def score_applicant(aid: str, body: dict):
     with _LOCK:
         rows = _read()
         rec = _find(rows, aid)
+        if rec["status"] != "open":
+            raise HTTPException(409, "This applicant was withdrawn.")
         rec["block"] = block
         rec["log"].append({"at": now, "by": author, "what": "Scored"})
         _write(rows)
+    _reopen_decision(aid, author, "scored again after the decision")
     return _full(rec)

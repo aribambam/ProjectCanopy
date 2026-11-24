@@ -456,7 +456,10 @@ async function renderCase(name){
   const topShap = scored ? [...c.contributions].filter(s => !isConstant(c, s.feature)).sort((a,b) => Math.abs(b.logodds) - Math.abs(a.logodds)).slice(0, 2) : [];
 
   const record = scored && c.record ? `
-    <div class="alert"><b>Season record incomplete.</b> No seasons found ${gapSpan(c.record)}.</div>` : "";
+    <div class="alert"><b>Season record incomplete.</b> No seasons found ${gapSpan(c.record)}.</div>`
+    /* why a held-back case was held back, and what to do (pre-UAT 25 Nov: the page never said) */
+    : !scored && pp.route_reasons ? `<div class="alert"><b>Held back: ${esc(heldShort(pp.route_reasons))}.</b> The score can't read this
+      block, so an officer decides. Check the radar and photos below, outline the farmer's fields if you can, and consider a field visit.</div>` : "";
 
   if (!season.data){ try { await loadSeason(); } catch(e){} }
   await loadOwnFields(name);
@@ -513,9 +516,11 @@ async function renderCase(name){
       <p class="loading">Loading notes…</p>
     </div></details>` : decideSection(c, pp, d, app, parts, scored)}
     <div class="stepnav"><button type="button" class="btn" data-step="1">‹ Back: Satellite</button></div>
-    </div>`;
+    </div>
+    ${historyFold(name)}`;
 
   if (mon) wireMonQueueBar(name);
+  wireHistory(name);
   document.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => {
     setCaseStep(+b.dataset.step); document.querySelector(`.stepper [data-step="${caseStep.n}"]`).focus({preventScroll:true}); }));
   if (!mon) wireDecide(name);
@@ -566,6 +571,33 @@ const OFFICER_KEY = "canopy.officer", LOCAL_NOTES = "canopy.notes";
 const officer = () => { try { return localStorage.getItem(OFFICER_KEY) || ""; } catch(e){ return ""; } };
 const localNotes = () => { try { return JSON.parse(localStorage.getItem(LOCAL_NOTES)) || []; } catch(e){ return []; } };
 const noteTime = iso => { const d = new Date(iso); return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+/* ---------- a case's history (pre-UAT 25 Nov): every decision with who, when, what it replaced and why; notes; and
+ * the officer's fields saved, adjusted and removed; for a new applicant also its own log. Loaded when opened. ---------- */
+const historyFold = name => window.CANOPY_STATIC ? "" : `<details class="card fold nonum" id="hist"><summary><span class="fold-t"><h2>History</h2>
+  <span class="sub">decisions, notes and fields, newest first</span></span></summary><div class="body" id="hist-body"><p class="loading">Loading…</p></div></details>`;
+function wireHistory(name, log){
+  const d = document.getElementById("hist");
+  if (!d) return;
+  d.addEventListener("toggle", async () => {
+    if (!d.open) return;
+    const body = document.getElementById("hist-body"), get = u => getJSON(u).catch(() => null);
+    const [cs, ns, os] = await Promise.all([get(`/api/plots/${encodeURIComponent(name)}/calls`), get(`/api/plots/${encodeURIComponent(name)}/notes`),
+                                            get(`/api/plots/${encodeURIComponent(name)}/outlines`)]);
+    const word = k => k ? CALL_DONE[k] : "no decision", ev = [];
+    ((cs && cs.calls) || []).forEach(c => ev.push([c.at, c.author, c.call ? `Decision: ${word(c.call)}${c.was ? ` (was ${word(c.was).toLowerCase()})` : ""}`
+      : `Decision withdrawn (was ${word(c.was).toLowerCase()})`, c.reason]));
+    ((ns && ns.notes) || []).forEach(n => ev.push([n.saved_at, n.author, "Note", n.text.length > 140 ? n.text.slice(0, 140) + "…" : n.text]));
+    [...((os && os.fields) || []), ...((os && os.past) || [])].forEach(f => {
+      ev.push([f.saved_at, f.author, `${f.replaces ? "Field adjusted" : "Field saved"} (${(+f.area_ha).toFixed(2)} ha)`]);
+      if (f.status === "removed" && f.ended_at) ev.push([f.ended_at, f.ended_by || "", `Field removed (${(+f.area_ha).toFixed(2)} ha)`]);
+    });
+    (log || []).forEach(e => ev.push([e.at, e.by, e.what]));
+    ev.sort((a, b) => String(b[0]).localeCompare(String(a[0])));
+    body.innerHTML = ev.length ? `<ol class="hist-list">${ev.map(([at, by, what, why]) => `<li><span class="sub">${noteTime(at)}</span>
+      <span><b>${esc(what)}</b>${by ? ` · ${esc(by)}` : ""}${why ? `<span class="hist-why">${esc(why)}</span>` : ""}</span></li>`).join("")}</ol>` : `<p class="sub">Nothing recorded yet.</p>`;
+  });
+}
+
 const notesApi = {
   async list(plot){
     if (window.CANOPY_STATIC) return localNotes().filter(n => n.plot === plot).sort((a, b) => b.saved_at.localeCompare(a.saved_at));
@@ -601,6 +633,7 @@ async function renderNotes(plot){
   el.innerHTML = `
     <div class="note-form">
       <label class="note-name"><span>Officer</span><input type="text" id="note-author" maxlength="60" autocomplete="name" value="${esc(me)}" placeholder="Your name"></label>
+      <label for="note-text" class="sr">New note</label>
       <textarea id="note-text" rows="4" maxlength="5000" placeholder="Summary, findings and recommendation for ${esc(person(plot) ? whoShort(plot) : plot)}"></textarea>
       <div class="note-acts"><span class="error" id="note-err" role="alert"></span><button type="button" class="btn primary" id="note-save">Save note</button></div>
     </div>
@@ -609,11 +642,15 @@ async function renderNotes(plot){
       <p class="note-body">${esc(n.text)}</p></li>`).join("")}</ol>` : `<p class="sub">No notes yet.</p>`}`;
   const name = document.getElementById("note-author"), err = document.getElementById("note-err");
   const who = () => { const v = name.value.trim(); try { localStorage.setItem(OFFICER_KEY, v); } catch(e){} return v; };
-  document.getElementById("note-save").addEventListener("click", async () => {
+  const btn = document.getElementById("note-save");
+  btn.addEventListener("click", async () => {
+    if (btn.disabled) return;   /* one save at a time: a double-click saved the note twice (pre-UAT 25 Nov) */
     const text = document.getElementById("note-text").value.trim(), author = who();
-    if (!author){ err.textContent = "Enter your name."; name.focus(); return; }
-    if (!text){ err.textContent = "Write a note first."; return; }
-    try { await notesApi.add(plot, author, text); renderNotes(plot); } catch(e){ err.textContent = e.message; }
+    if (!author){ err.textContent = "Enter your name (it signs the note)."; name.focus(); return; }
+    if (!text){ err.textContent = "Write a note first."; document.getElementById("note-text").focus(); return; }
+    btn.disabled = true; btn.textContent = "Saving…";
+    try { await notesApi.add(plot, author, text); await renderNotes(plot); const t = document.getElementById("note-text"); if (t) t.focus(); }
+    catch(e){ btn.disabled = false; btn.textContent = "Save note"; err.textContent = e.message === "Failed to fetch" ? "Couldn't reach the server. Check the connection and save again; your note is still here." : e.message; }
   });
 }
 

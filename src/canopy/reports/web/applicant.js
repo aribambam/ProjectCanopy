@@ -10,10 +10,11 @@
 
 const naApi = {
   get: id => getJSON(`/api/applicants/${encodeURIComponent(id)}`),
-  create: body => postJSON("/api/applicants", body),
+  create(body){ return this.send("POST", "/api/applicants", body); },
   async send(method, url, body){
     const r = await fetch(url, {method, headers: {"Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined});
     const j = await r.json().catch(() => ({}));
+    if (!r.ok && j.detail && j.detail.duplicate){ const e = new Error(j.detail.duplicate); e.duplicate = true; throw e; }
     if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : r.status >= 500 ? "Something went wrong on the server. Try again; if it keeps failing, note what you did for support." : `Error ${r.status}`);
     return j;
   },
@@ -88,6 +89,7 @@ async function renderNewForm(editId){
   try { V = await loadVillages(); if (editId) a = await naApi.get(editId); }
   catch(e){ $app.innerHTML = `<p class="error">Couldn't load: ${esc(e.message)}</p>`; return; }
   if (tok !== routeTok) return;
+  if (a && a.status !== "open"){ location.replace(`#/new/${encodeURIComponent(editId)}`); return; }   /* a withdrawn application can't be edited */
   const byLabel = villageOptions(V), labelOf = Object.fromEntries(Object.entries(byLabel).map(([k, v]) => [v, k]));
   const vNow = a && !a.pin ? labelOf[a.village.geonameid] || "" : "";
   const pinNow = a && a.pin ? `${a.pin.lat}, ${a.pin.lon}` : "";
@@ -150,11 +152,17 @@ async function renderNewForm(editId){
     const btn = form.querySelector("button[type=submit]");
     btn.disabled = true; $err.textContent = "";
     try {
-      const r = editId ? await naApi.edit(editId, body) : await naApi.create(body);
+      const r = editId ? await naApi.edit(editId, body) : await naApi.create({...body, confirm_duplicate: form.dataset.dupOk === "1"});
       await loadNewApplicants();
       wbQueue();
       location.hash = caseHref(r.id);
-    } catch(e){ btn.disabled = false; $err.textContent = e.message; }
+    } catch(e){
+      btn.disabled = false;
+      if (e.duplicate){   /* the same person may already be on file: say who, and let the officer add them anyway */
+        $err.innerHTML = `${esc(e.message)} Check before adding them again. <button type="button" class="linkish" id="na-dup-ok">Add anyway</button>`;
+        document.getElementById("na-dup-ok").addEventListener("click", () => { form.dataset.dupOk = "1"; form.requestSubmit(); });
+      } else $err.textContent = e.message;
+    }
   });
   wirePinMap(form, V, byLabel, a);
   form.querySelector("[name=name]").focus();
@@ -230,7 +238,7 @@ async function renderApplicant(id){
   $app.innerHTML = `
     <div class="case-head">
       <div class="intro case-id">${avatar(id)}<div>
-        <h1><span class="${namesOn() ? "" : "mono"}">${esc(whoName(id))}</span> ${NEW_TAG} ${dec && !a.stale ? `<span id="case-call">${callPill(officerCall(id), dec.d, id)}</span>` : ""}</h1>
+        <h1><span class="${namesOn() ? "" : "mono"}">${esc(newApps.data[id] ? whoName(id) : namesOn() ? a.name : a.farmer_id || id)}</span> ${NEW_TAG} ${dec && !a.stale ? `<span id="case-call">${callPill(officerCall(id), dec.d, id)}</span>` : ""}</h1>
         ${whoLine(id)}
         ${namesOn() ? `<p class="case-land">${a.address ? `${esc(a.address)} · ` : ""}${esc(a.phone)} · added by ${esc(a.created_by)}, ${noteTime(a.created_at)}</p>` : ""}
       </div></div>
@@ -260,10 +268,9 @@ async function renderApplicant(id){
     ${dec && !a.stale && open && !monitoring() ? decideSection(...naCaseArgs(a, dec)) : ""}
     <div class="stepnav"><button type="button" class="btn" data-step="1">‹ Back: Satellite</button></div>
     </div>
-    <details class="card fold nonum"><summary><span class="fold-t"><h2>History</h2><span class="sub">${a.log.length} entr${a.log.length === 1 ? "y" : "ies"}</span></span></summary><div class="body">
-      <ul class="na-log">${a.log.slice().reverse().map(e => `<li>${noteTime(e.at)} · ${esc(e.by)} · ${esc(e.what)}</li>`).join("")}</ul>
-      ${edit ? `<p><button type="button" class="btn ghost" id="na-withdraw">Withdraw this application</button></p>` : ""}
-    </div></details>`;
+    ${historyFold(id)}
+    ${edit ? `<p class="na-wd"><button type="button" class="btn ghost" id="na-withdraw">Withdraw this application</button></p>` : ""}`;
+  wireHistory(id, a.log);
   document.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => {
     setCaseStep(+b.dataset.step); const st = document.querySelector(`.stepper [data-step="${caseStep.n}"]`); if (st) st.focus({preventScroll: true}); }));
   if (document.getElementById("radar")) drawRadar({plot: id, radar: a.radar, history: a.block.score.history || [], events: a.block.score.events || []});
@@ -351,7 +358,8 @@ function summaryCard(a, dec){
 function wireApplicant(a, edit){
   if (!edit) return;
   const id = a.id, who = () => officerName();
-  const refresh = async () => { await loadNewApplicants(); wbQueue(); await renderApplicant(id); };
+  /* a new phone record or score clears an earlier decision on the server, so reload the decisions too */
+  const refresh = async () => { await Promise.all([loadNewApplicants(), loadOfficerCalls()]); wbQueue(); await renderApplicant(id); };
   const file = document.getElementById("na-file"), sim = document.getElementById("na-sim"), $perr = document.getElementById("na-perr");
   if (file) file.addEventListener("change", async () => {
     const f = file.files[0];

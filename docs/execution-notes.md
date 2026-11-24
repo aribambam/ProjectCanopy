@@ -4373,3 +4373,13 @@ Code only; no data or model change.
     an officer approved) and one expected-loss helper on unrounded band rates: 550 on all three desks (was 545/547/550).
   - g5 The All farmers list shows the officer's decision where there is one, and includes new applicants; search
     matches words in any order.
+  - Decisions (g6, g7, g114, g13, g14, g43, g37, g38): re-clicking the chosen decision does nothing; "Withdraw this
+    decision" is its own link with a confirm; approving what the score declined or held back, or declining what it
+    approved, asks for a reason (kept with the decision, shown under it and in the Excel's history). The page sends the
+    decision it last showed, so a decision changed meanwhile in another tab or by another officer is refused (409) and
+    shown; a repeat is kept once. Every case has a History fold (decisions with what they replaced and why, notes,
+    fields saved/adjusted/removed, and a new applicant's own log). Notes: one save at a time, a repeat within 30 s
+    kept once, and only on real cases. Withdrawn applicants are read-only (edit, decide, note refused). A new phone
+    record or a re-score clears an earlier approve/decline (with the reason), so the applicant returns to To do. Adding
+    an applicant who matches an open applicant (name + age, or phone) or a farmer on the book asks before adding.
+    Held-back cases say why they were held back and what to do.

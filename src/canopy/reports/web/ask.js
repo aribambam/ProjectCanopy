@@ -239,8 +239,10 @@ async function loadOfficerCalls(){
 }
 const officerEntry = name => calls.data[name] || null;
 const officerCall = name => (officerEntry(name) || {}).k || null;
-/* Saves the decision (or clears it with null). Returns false if it couldn't be saved; the page stays as it was. */
-async function setOfficerCall(name, v){
+/* Saves the decision (or clears it with null), with the reason when it goes against the score. Sends the decision this
+ * page last showed, so one changed meanwhile (another tab, another officer) is refused and shown, not overwritten.
+ * Returns false if it couldn't be saved; the page stays as it was. */
+async function setOfficerCall(name, v, reason){
   if (window.CANOPY_STATIC){
     v ? calls.data[name] = {k:v, at:new Date().toISOString().slice(0, 10)} : delete calls.data[name];
     try { localStorage.setItem(CALL_KEY, JSON.stringify(calls.data)); } catch(e){}
@@ -248,11 +250,23 @@ async function setOfficerCall(name, v){
   }
   const who = officerName();
   if (!who) return false;
-  try { await postJSON(`/api/plots/${encodeURIComponent(name)}/call`, {call:v, author:who}); }
-  catch(e){ alert(`Couldn't save the decision: ${e.message}`); return false; }
+  try { await postJSON(`/api/plots/${encodeURIComponent(name)}/call`, {call:v, author:who, expect:officerCall(name), ...(reason ? {reason} : {})}); }
+  catch(e){
+    await loadOfficerCalls();   /* show what is there now (a decision made elsewhere) */
+    sheetMsg(`Not saved: ${e.message}`);
+    return false;
+  }
   try { localStorage.setItem(OFFICER_KEY, who); } catch(e){}
-  v ? calls.data[name] = {k:v, at:new Date().toISOString(), by:who} : delete calls.data[name];
+  v ? calls.data[name] = {k:v, at:new Date().toISOString(), by:who, ...(reason ? {why:reason} : {})} : delete calls.data[name];
   return true;
+}
+/* A message on the decision sheet, read out by screen readers. */
+function sheetMsg(t){ const m = document.getElementById("sh-msg"); if (m) m.textContent = t; }
+/* A decision against the score needs a reason (pre-UAT 25 Nov): approving what the score declined or held back, or
+ * declining what it approved. A field visit needs none. */
+function againstScore(name, v){
+  const d = askState.ctx ? askState.ctx[2] : null;
+  return (v === "approve" && d !== "approve") || (v === "decline" && d === "approve");
 }
 /* The sign-off sheet (2026-11-20, sampler option C): reads like a credit memo. The officer picks a row, the second
  * opinion answers it, and the case notes sit on the same sheet. Replaced the "Officer" section. */
@@ -261,8 +275,8 @@ function decideRows(name){
   return CALLS.map(([k, t]) => `<button type="button" class="sh-row sh-${k}" data-call="${k}" role="radio" aria-checked="${call === k}">
     <span class="sh-r" aria-hidden="true"></span><span class="sh-t">${t}</span></button>`).join("");
 }
-/* Who signed the decision, and when. */
-const decidedBy = name => { const E = officerEntry(name); return E && E.by ? `Decided by ${esc(E.by)}, ${noteTime(E.at)}` : ""; };
+/* Who signed the decision, and when, and why when it went against the score. */
+const decidedBy = name => { const E = officerEntry(name); return E && E.by ? `Decided by ${esc(E.by)}, ${noteTime(E.at)}${E.why ? `. Reason: ${esc(E.why)}` : ""}` : ""; };
 /* The case header shows the officer's own decision. Without one: blocks the score approves go through without an officer
  * (they are not in the to-do list), so "Approved by score"; declined and held-back blocks wait, so "No decision". */
 const callPill = (k, d, name) => k ? `<span class="pill ${k === "visit" ? "visit" : k}">${CALL_DONE[k]}</span>`
@@ -295,7 +309,10 @@ function decideSection(c, p, d, app, parts, scored){
   return `<section class="card sheet" id="decide" aria-label="Officer decision">
     <h2>Officer decision</h2>
     <div class="sh-rows" id="decide-rows" role="radiogroup" aria-label="Your decision">${decideRows(c.plot)}</div>
+    <div class="sh-why-box" id="sh-why" hidden></div>
     <p class="sub sh-by" id="sh-by">${decidedBy(c.plot)}</p>
+    <p class="sh-msg" id="sh-msg" role="status"></p>
+    <div class="sh-clear" id="sh-clear">${officerCall(c.plot) ? `<button type="button" class="linkish" id="sh-withdraw">Withdraw this decision</button>` : ""}</div>
     <div id="ask-slot">${askSection(c, p, d, app, parts, scored, officerCall(c.plot))}</div>
     <div class="sh-notes"><h3>Case notes</h3><div id="notes"><p class="loading">Loading notes…</p></div></div>
   </section>`;
@@ -310,18 +327,67 @@ function wireDecide(name){
   });
   const rows = document.getElementById("decide-rows");
   if (!rows) return;
-  rows.addEventListener("click", async e => {
-    const b = e.target.closest("[data-call]");
-    if (!b) return;
-    if (!await setOfficerCall(name, officerCall(name) === b.dataset.call ? null : b.dataset.call)) return;
+  let busy = false;
+  const why = document.getElementById("sh-why");
+  /* after a save (or a refused one): redraw the sheet's parts, keeping keyboard focus on the chosen row */
+  const redraw = () => {
+    const call = officerCall(name);
     rows.innerHTML = decideRows(name);
     const by = document.getElementById("sh-by"); if (by) by.innerHTML = decidedBy(name);
-    wbQueue();   /* the list shows the call (a new applicant) or marks the case reviewed */
-    const hp = document.getElementById("case-call"); if (hp) hp.innerHTML = callPill(officerCall(name), askState.ctx[2], name);
-    const slot = document.getElementById("ask-slot"), call = officerCall(name);
+    document.getElementById("sh-clear").innerHTML = call ? `<button type="button" class="linkish" id="sh-withdraw">Withdraw this decision</button>` : "";
+    wbQueue();
+    const hp = document.getElementById("case-call"); if (hp) hp.innerHTML = callPill(call, askState.ctx[2], name);
+    const qb = document.querySelector(".queue-bar"); if (qb && !monitoring()) qb.outerHTML = queueBar(name) || "<span></span>";
+    const slot = document.getElementById("ask-slot");
     slot.innerHTML = askSection(...askState.ctx, call);
     wireAsk();
-    if (call && slot.firstElementChild) slot.firstElementChild.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"nearest"});
+    const f = rows.querySelector(`[data-call="${call}"]`) || rows.querySelector("[data-call]"); if (f) f.focus({preventScroll:true});
+  };
+  const save = async (v, reason) => {
+    if (busy) return;
+    busy = true; rows.setAttribute("aria-busy", "true"); sheetMsg("Saving…");
+    const ok = await setOfficerCall(name, v, reason);
+    busy = false; rows.removeAttribute("aria-busy");
+    if (ok) sheetMsg(v ? `Saved: ${CALL_DONE[v]}.` : "Decision withdrawn.");
+    why.hidden = true; why.innerHTML = "";
+    redraw();
+  };
+  rows.addEventListener("click", e => {
+    const b = e.target.closest("[data-call]");
+    if (!b || busy) return;
+    const v = b.dataset.call;
+    if (v === officerCall(name)) return;   /* already chosen: clicking it again changes nothing (withdraw is its own link) */
+    if (!againstScore(name, v)){ save(v); return; }
+    /* against the score: ask why first, on the sheet itself */
+    why.hidden = false;
+    why.innerHTML = `<label for="sh-reason">${v === "approve" ? "Approving" : "Declining"} goes against the score. Say why (required):</label>
+      <textarea id="sh-reason" rows="2" maxlength="300" placeholder="e.g. Visited: field replanted after the flood, crop looks normal"></textarea>
+      <div class="sh-why-acts"><button type="button" class="btn primary" id="sh-confirm">${v === "approve" ? "Approve" : "Decline"}</button>
+        <button type="button" class="btn ghost" id="sh-cancel">Cancel</button></div>`;
+    const ta = document.getElementById("sh-reason"); ta.focus();
+    document.getElementById("sh-cancel").addEventListener("click", () => { why.hidden = true; why.innerHTML = ""; b.focus(); });
+    document.getElementById("sh-confirm").addEventListener("click", () => {
+      const r = ta.value.trim();
+      if (r.length < 5){ sheetMsg("Write a short reason first (at least a few words)."); ta.focus(); return; }
+      save(v, r);
+    });
+  });
+  /* arrow keys move between the rows, as in any radio group */
+  rows.addEventListener("keydown", e => {
+    if (!["ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft"].includes(e.key)) return;
+    const all = [...rows.querySelectorAll("[data-call]")], i = all.indexOf(document.activeElement);
+    if (i < 0) return;
+    e.preventDefault();
+    all[(i + (e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : all.length - 1)) % all.length].focus();
+  });
+  document.getElementById("sh-clear").addEventListener("click", e => {
+    if (!e.target.closest("#sh-withdraw")) return;
+    const box = document.getElementById("sh-clear");
+    box.innerHTML = `<span>Withdraw this decision (${CALL_DONE[officerCall(name)]})? It stays in the history.</span>
+      <button type="button" class="btn" id="sh-wd-yes">Withdraw</button><button type="button" class="btn ghost" id="sh-wd-no">Keep it</button>`;
+    document.getElementById("sh-wd-yes").addEventListener("click", () => save(null));
+    document.getElementById("sh-wd-no").addEventListener("click", redraw);
+    document.getElementById("sh-wd-no").focus();
   });
   wireAsk();
 }

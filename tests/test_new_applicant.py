@@ -93,7 +93,10 @@ def test_details_are_checked(store):
     assert client.post("/api/applicants", json={**WHO, "village_id": None, "pin": {"lat": 3.1, "lon": 101.7}}).status_code == 422
     a = client.post("/api/applicants", json={**WHO, "village_id": None, "pin": {"lat": 6.2, "lon": 100.35}}).json()
     assert a["id"] == "new_0001" and a["short"] == "Rosli" and a["village"]["village"] and a["pin"]["lat"] == 6.2
-    b = client.post("/api/applicants", json={**WHO, "address": "No 12  Kg Paya Sena, 06000 Jitra", "lot": " Lot 1234,  Mukim Jitra"}).json()
+    again = {**WHO, "address": "No 12  Kg Paya Sena, 06000 Jitra", "lot": " Lot 1234,  Mukim Jitra"}
+    dup = client.post("/api/applicants", json=again)   # the same name, age and phone: who it may be, before adding
+    assert dup.status_code == 409 and "already applied as new_0001" in dup.json()["detail"]["duplicate"]
+    b = client.post("/api/applicants", json={**again, "confirm_duplicate": True}).json()
     assert b["lot"] == "Lot 1234, Mukim Jitra" and a["lot"] is None
     assert b["id"] == "new_0002" and b["village"]["geonameid"] == VILLAGE and b["pin"] is None
     assert b["address"] == "No 12 Kg Paya Sena, 06000 Jitra" and a["address"] is None
@@ -170,3 +173,20 @@ def test_a_place_never_planted_is_held_back_not_a_crash():
     assert r["p_distress"] is None and r["route"] != "auto" and r["history"] == []
     o = OS.score_outline(flat, "auto")
     assert o["p_distress"] is None and o["route"] != "auto"
+
+
+def test_a_withdrawn_applicant_is_read_only_and_a_new_phone_record_reopens_the_decision(store, monkeypatch, tmp_path):
+    """Pre-UAT 2026-11-25: withdrawn applicants could still be edited and decided; a phone record replaced after the
+    decision left "Approved" beside a score that now said Decline."""
+    monkeypatch.setattr(api, "CALLS_FILE", tmp_path / "officer_calls.json")
+    a = client.post("/api/applicants", json=WHO).json()
+    aid = a["id"]
+    assert client.post(f"/api/plots/{aid}/call", json={"call": "approve", "author": "Aina"}).status_code == 200
+    client.post(f"/api/applicants/{aid}/phone/simulate", json={"author": "Aina"})
+    assert aid not in client.get("/api/officer-calls").json()   # back on the To do list
+    last = client.get(f"/api/plots/{aid}/calls").json()["calls"][0]
+    assert last["call"] is None and last["was"] == "approve" and "phone record" in last["reason"]
+    client.delete(f"/api/applicants/{aid}?author=Aina")
+    assert client.post(f"/api/plots/{aid}/call", json={"call": "approve", "author": "Aina"}).status_code == 409
+    assert client.patch(f"/api/applicants/{aid}", json={**WHO, "name": "Someone Else"}).status_code == 409
+    assert client.post(f"/api/plots/{aid}/notes", json={"author": "Aina", "text": "x"}).status_code == 409

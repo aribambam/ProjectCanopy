@@ -1341,7 +1341,7 @@ def _notes_write(notes: list) -> None:
 
 
 def _officer(value) -> str:
-    name = " ".join(str(value or "").split())
+    name = " ".join(value.split()) if isinstance(value, str) else ""
     if not 1 <= len(name) <= 60:
         raise HTTPException(422, "Enter your name (up to 60 characters).")
     return name
@@ -1354,10 +1354,19 @@ def case_notes(name: str):
     return {"notes": sorted((n for n in _notes_read() if n["plot"] == name), key=lambda n: n["saved_at"], reverse=True)}
 
 
+def _open_case(name: str):
+    """A case that can take a decision or a note: one of the book's blocks, or a new applicant still open."""
+    from canopy.reports import new_applicants as NA
+    if NA.is_new(name):
+        if NA._find(NA._read(), name)["status"] != "open":
+            raise HTTPException(409, "This application was withdrawn, so it can't be changed.")
+    else:
+        _case_row(name)
+
+
 @app.post("/api/plots/{name}/notes")
 def add_case_note(name: str, body: dict):
-    if not _NAME_RE.match(name):
-        raise HTTPException(404, "Unknown block.")
+    _open_case(name)   # pre-UAT 2026-11-25: notes were accepted for cases that don't exist, and on withdrawn ones
     author, text = _officer(body.get("author")), str(body.get("text") or "").strip()
     if not 1 <= len(text) <= 5000:
         raise HTTPException(422, "Write a note (up to 5,000 characters).")
@@ -1365,6 +1374,10 @@ def add_case_note(name: str, body: dict):
             "saved_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     with _NOTES_LOCK:
         notes = _notes_read()
+        last = next((n for n in reversed(notes) if n["plot"] == name), None)
+        if last and last["author"] == author and last["text"] == text and \
+                (datetime.fromisoformat(note["saved_at"]) - datetime.fromisoformat(last["saved_at"])).total_seconds() < 30:
+            return last   # the same note sent twice (a double-click): kept once
         notes.append(note)
         _notes_write(notes)
     return note
@@ -1389,7 +1402,11 @@ def officer_calls_current() -> dict:
     cur = {}
     for c in _calls_read():          # append-only, so the file's order is the order they were made
         cur[c["plot"]] = c
-    return {p: {"k": c["call"], "at": c["at"], "by": c["author"]} for p, c in cur.items() if c["call"]}
+    return {p: {"k": c["call"], "at": c["at"], "by": c["author"], **({"why": c["reason"]} if c.get("reason") else {})}
+            for p, c in cur.items() if c["call"]}
+
+
+CALL_WORD = {"approve": "approved", "decline": "declined", "visit": "field visit", None: "no decision"}
 
 
 @app.get("/api/officer-calls")
@@ -1406,24 +1423,34 @@ def case_calls(name: str):
 
 @app.post("/api/plots/{name}/call")
 def set_officer_call(name: str, body: dict):
-    """body: call (approve | decline | visit, or null to clear), author; browser_date: the date a decision copied
-    over from a browser was first made there (one-off, 23 Nov)."""
-    from canopy.reports import new_applicants as NA
-    if NA.is_new(name):
-        NA._find(NA._read(), name)
-    else:
-        _case_row(name)
+    """body: call (approve | decline | visit, or null to clear), author; reason: why, when the decision goes against the
+    score (the page asks for one); expect: the decision the officer's page last showed, so a decision changed meanwhile
+    in another tab or by another officer is refused (409) rather than silently replaced (pre-UAT 2026-11-25);
+    browser_date: the date a decision copied over from a browser was first made there (one-off, 23 Nov).
+    The same decision sent twice (a double-click) is kept once."""
+    _open_case(name)
     author, call = _officer(body.get("author")), body.get("call")
     if call is not None and call not in CALL_KINDS:
         raise HTTPException(422, "The decision must be approve, decline or visit.")
     entry = {"id": uuid.uuid4().hex[:12], "plot": name, "call": call, "author": author,
              "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    reason = " ".join(str(body.get("reason") or "").split())[:300]
+    if reason:
+        entry["reason"] = reason
     if body.get("browser_date"):
         entry["browser_date"] = str(body["browser_date"])[:10]
     with _CALLS_LOCK:
         rows = _calls_read()
         prev = next((c for c in reversed(rows) if c["plot"] == name), None)
-        entry["was"] = prev["call"] if prev else None
+        was = prev["call"] if prev else None
+        if prev and was == call:
+            return prev   # a repeat (double-click, or a second tab sending the same): nothing new to record
+        if "expect" in body and body["expect"] != was:
+            at = (datetime.fromisoformat(prev["at"]) + pd.Timedelta(hours=8)).strftime("%H:%M") if prev else ""
+            who = f"{prev['author']} at {at} (Malaysia time)" if prev else "someone"
+            raise HTTPException(409, f"This case was changed by {who} while you had it open "
+                                     f"(now: {CALL_WORD.get(was, 'no decision')}). Look again before deciding.")
+        entry["was"] = was
         rows.append(entry)
         CALLS_FILE.parent.mkdir(parents=True, exist_ok=True)
         tmp = CALLS_FILE.with_suffix(".tmp")
