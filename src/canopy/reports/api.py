@@ -1859,4 +1859,14 @@ if FIGURES_MADA_DIR.exists():
     app.mount("/figures", StaticFiles(directory=str(FIGURES_MADA_DIR)), name="figures")
 # Catch-all static mount MUST be last: it matches "/" and everything under
 # it, so any API route added after this point would be unreachable.
-app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="web")
+class _FreshStatic(StaticFiles):
+    """The dashboard's own files are always checked with the server before use (25 Nov 2026: with no Cache-Control a
+    browser kept an old ask.js after an update, so a changed page ran the previous code). Unchanged files still come
+    back as a quick 304, so nothing is downloaded twice."""
+    async def get_response(self, path, scope):
+        r = await super().get_response(path, scope)
+        r.headers["Cache-Control"] = "no-cache"
+        return r
+
+
+app.mount("/", _FreshStatic(directory=str(WEB_DIR), html=True), name="web")
