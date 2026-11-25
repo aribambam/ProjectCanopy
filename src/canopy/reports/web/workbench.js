@@ -26,9 +26,10 @@ function wbSavePref(){ try { sessionStorage.setItem("canopy.wb", JSON.stringify(
 const monitoring = () => wb.phase === "monitor" && !!season.data;
 const wbBuilt = () => !!document.getElementById("wb-main");
 
-/* kind: "overview" | "case" | "plot" */
+/* kind: "overview" | "case" | "plot" | "new" | "new-edit" | "done" */
 async function workbench(kind, name){
   if (kind === "case" && !state.portfolio.plots.some(p => p.plot === name)){ wbTeardown(); notFound(`There is no block called ${esc(name)}. Search the list by name, village or block.`); return; }
+  if (kind === "done" && !(state.portfolio.plots.some(p => p.plot === name) || person(name))){ wbTeardown(); notFound(`There is no case called ${esc(name)}.`); return; }
   if (kind === "case" && !canOpenCase(name)){ wbTeardown(); notForRole(`${whoName(name)}'s case`, "the Decide desk: this block has no loan this season"); return; }
   if (!wbBuilt()) await wbShell();
   $app = document.getElementById("wb-main");
@@ -40,6 +41,7 @@ async function workbench(kind, name){
   else if (kind === "plot") await renderCheckPlot(name);
   else if (kind === "new") await (name ? renderApplicant(name) : renderNewForm());
   else if (kind === "new-edit") await renderNewForm(name);
+  else if (kind === "done") renderDone(name);
   else if (monitoring()) monOverview();
   else wbOverview();
 }

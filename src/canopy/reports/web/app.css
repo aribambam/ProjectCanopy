@@ -1061,11 +1061,38 @@ details.draw-how{margin-top:10px}
 .sh-why-box{display:flex; flex-direction:column; gap:8px; margin-top:10px; padding:12px; border-radius:10px; background:var(--sunk)}
 .sh-why-box textarea{font:inherit; font-size:14px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink); resize:vertical}
 .sh-why-acts{display:flex; gap:8px; flex-wrap:wrap}
+.sh-why-box[hidden]{display:none}
 .sh-msg{margin:4px 0 0; font-size:13px; color:var(--soft); min-height:1em}
 .sh-msg:empty{display:none}
 .sh-clear{display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:13px; margin-top:4px}
 .sh-rows[aria-busy="true"]{opacity:.6; pointer-events:none}
 .sh-by:empty{display:none}
+.sh-cur{margin-left:auto; font-weight:400}
+.sh-sign{border-top:1px solid var(--hair); padding-top:12px}
+.sh-sign:empty{display:none}
+.sh-sign-hint{margin:0}
+.sh-sign-t{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:10px}
+.sh-sign-t .sh-t{color:var(--c)}
+.sh-sign-acts{display:flex; gap:8px; flex-wrap:wrap}
+/* the confirmation after signing (#/done/<case>) */
+.done-card{max-width:620px; margin:24px auto; padding:28px 28px 22px; --sh-ok:var(--accent); --sh-no:var(--bad); --sh-go:#9A6400}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .done-card{--sh-go:#D9A520} }
+:root[data-theme="dark"] .done-card{--sh-go:#D9A520}
+.done-top{display:flex; gap:16px; align-items:flex-start}
+.done-mark{flex:none; width:44px; height:44px; border-radius:50%; display:grid; place-items:center; font-size:22px; font-weight:700;
+  color:var(--surface); background:var(--c)}
+.done-kicker{margin:2px 0 2px; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--soft); font-weight:600}
+.done-card h1{margin:0 0 4px; font-size:24px; line-height:1.25}
+.done-card h1 span{color:var(--c)}
+.done-dl{display:grid; grid-template-columns:max-content 1fr; gap:6px 18px; margin:20px 0 0; padding:14px 0; border-top:1px solid var(--hair); border-bottom:1px solid var(--hair)}
+.done-dl dt{color:var(--soft); font-size:13px}
+.done-dl dd{margin:0; font-size:14px; overflow-wrap:anywhere}
+.done-note{white-space:pre-wrap}
+.done-next{margin:14px 0 18px; font-size:14px}
+.done-acts{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+.done-back{margin-left:auto}
+.done-fine{margin:14px 0 0; font-size:12.5px}
+@media (max-width:560px){ .done-card{margin:12px 0; padding:20px 16px} .done-back{margin-left:0} }
 /* How decisions work (2026-11-23): plain reading text */
 .guide{max-width:720px; margin:24px auto 48px; padding:0 16px; line-height:1.6}
 .guide h1{margin-bottom:4px}

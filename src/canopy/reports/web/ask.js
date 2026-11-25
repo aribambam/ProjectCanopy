@@ -273,9 +273,24 @@ function againstScore(name, v){
 /* The sign-off sheet (2026-11-20, sampler option C): reads like a credit memo. The officer picks a row, the second
  * opinion answers it, and the case notes sit on the same sheet. Replaced the "Officer" section. */
 function decideRows(name){
-  const call = officerCall(name);
-  return CALLS.map(([k, t]) => `<button type="button" class="sh-row sh-${k}" data-call="${k}" role="radio" aria-checked="${call === k}">
-    <span class="sh-r" aria-hidden="true"></span><span class="sh-t">${t}</span></button>`).join("");
+  const call = officerCall(name), shown = pickedCall(name) || call;
+  return CALLS.map(([k, t]) => `<button type="button" class="sh-row sh-${k}" data-call="${k}" role="radio" aria-checked="${shown === k}">
+    <span class="sh-r" aria-hidden="true"></span><span class="sh-t">${t}</span>${call === k && shown !== k ? `<span class="sub sh-cur">current decision</span>` : ""}</button>`).join("");
+}
+/* Choose, then sign (25 Nov, from a UAT tester: a decision should look final). Choosing a row no longer saves it: the
+ * officer chooses, reads the second opinion, writes the note, then signs once at the foot of the sheet. Signing saves
+ * the note with the decision and opens a confirmation page (#/done/<case>). Withdrawing stays on the sheet. */
+const pick = {name:null, v:null};
+const pickedCall = name => pick.name === name && pick.v && pick.v !== officerCall(name) ? pick.v : null;
+function signBar(name){
+  const v = pickedCall(name);
+  if (!v) return officerCall(name) ? "" : `<p class="sub sh-sign-hint">Choose a decision above, add a note if you like, then sign here.</p>`;
+  const me = officer(), was = officerCall(name);
+  const label = CALLS.find(([k]) => k === v)[1];
+  return `<div class="sh-sign-t"><span>${was ? "Change to" : "Your decision:"} <span class="sh-t sh-${v}">${label}</span></span>
+      <span class="sub">${me ? `Signed as ${esc(me)}.` : "You'll be asked for your name."} A note you've written is saved with it.</span></div>
+    <div class="sh-sign-acts"><button type="button" class="btn primary" id="sh-go">Sign and finish</button>
+      <button type="button" class="btn ghost" id="sh-undo">Cancel</button></div>`;
 }
 /* Who signed the decision, and when, and why when it went against the score. */
 const decidedBy = name => { const E = officerEntry(name); return E && E.by ? `Decided by ${esc(E.by)}, ${noteTime(E.at)}${E.why ? `. Reason: ${esc(E.why)}` : ""}` : ""; };
@@ -315,11 +330,13 @@ function decideSection(c, p, d, app, parts, scored){
     <p class="sub sh-by" id="sh-by">${decidedBy(c.plot)}</p>
     <p class="sh-msg" id="sh-msg" role="status"></p>
     <div class="sh-clear" id="sh-clear">${officerCall(c.plot) ? `<button type="button" class="linkish" id="sh-withdraw">Withdraw this decision</button>` : ""}</div>
-    <div id="ask-slot">${askSection(c, p, d, app, parts, scored, officerCall(c.plot))}</div>
+    <div id="ask-slot">${askSection(c, p, d, app, parts, scored, pickedCall(c.plot) || officerCall(c.plot))}</div>
     <div class="sh-notes"><h3>Case notes</h3><div id="notes"><p class="loading">Loading notes…</p></div></div>
+    <div class="sh-sign" id="sh-sign">${signBar(c.plot)}</div>
   </section>`;
 }
 function wireDecide(name){
+  if (pick.name !== name){ pick.name = name; pick.v = null; }
   const ov = document.getElementById("decide-override");
   if (ov) ov.addEventListener("click", () => {
     overrideOpen.add(name);
@@ -330,49 +347,42 @@ function wireDecide(name){
   const rows = document.getElementById("decide-rows");
   if (!rows) return;
   let busy = false;
-  const why = document.getElementById("sh-why");
-  /* after a save (or a refused one): redraw the sheet's parts, keeping keyboard focus on the chosen row */
-  const redraw = () => {
-    const call = officerCall(name);
+  const why = document.getElementById("sh-why"), sign = document.getElementById("sh-sign");
+  const noteText = () => { const t = document.getElementById("note-text"); return t ? t.value.trim() : ""; };
+  /* an unsigned choice or an unsaved note: leaving the case asks first */
+  leaveGuard = {get hash(){ return caseHref(name) + (caseStep.n === 2 ? "/2" : ""); }, msg:"Leave this case? Your decision isn't signed yet, or your note isn't saved.",
+    dirty: () => !!document.getElementById("decide-rows") && (!!pickedCall(name) || !!noteText()), drop: () => { if (pick.name === name) pick.v = null; }};
+  /* the reason box, for a choice that goes against the score */
+  const showWhy = v => {
+    if (!v || !againstScore(name, v)){ why.hidden = true; why.innerHTML = ""; return; }
+    const keep = document.getElementById("sh-reason"), text = keep ? keep.value : "";
+    why.hidden = false;
+    why.innerHTML = `<label for="sh-reason">${v === "approve" ? "Approving" : "Declining"} goes against the score. Say why (required):</label>
+      <textarea id="sh-reason" rows="2" maxlength="300" placeholder="e.g. Visited: field replanted after the flood, crop looks normal"></textarea>`;
+    document.getElementById("sh-reason").value = text;
+  };
+  /* redraw the sheet's parts after a choice, a cancel or a withdrawal, keeping keyboard focus on the chosen row */
+  const redraw = (focusRow = true) => {
+    const call = officerCall(name), shown = pickedCall(name) || call;
     rows.innerHTML = decideRows(name);
     const by = document.getElementById("sh-by"); if (by) by.innerHTML = decidedBy(name);
-    document.getElementById("sh-clear").innerHTML = call ? `<button type="button" class="linkish" id="sh-withdraw">Withdraw this decision</button>` : "";
+    document.getElementById("sh-clear").innerHTML = call && !pickedCall(name) ? `<button type="button" class="linkish" id="sh-withdraw">Withdraw this decision</button>` : "";
+    sign.innerHTML = signBar(name);
+    showWhy(pickedCall(name));
     wbQueue();
     const hp = document.getElementById("case-call"); if (hp) hp.innerHTML = callPill(call, askState.ctx[2], name);
     const qb = document.querySelector(".queue-bar"); if (qb && !monitoring()) qb.outerHTML = queueBar(name) || "<span></span>";
-    const slot = document.getElementById("ask-slot");
-    slot.innerHTML = askSection(...askState.ctx, call);
+    document.getElementById("ask-slot").innerHTML = askSection(...askState.ctx, shown);
     wireAsk();
-    const f = rows.querySelector(`[data-call="${call}"]`) || rows.querySelector("[data-call]"); if (f) f.focus({preventScroll:true});
-  };
-  const save = async (v, reason) => {
-    if (busy) return;
-    busy = true; rows.setAttribute("aria-busy", "true"); sheetMsg("Saving…");
-    const ok = await setOfficerCall(name, v, reason);
-    busy = false; rows.removeAttribute("aria-busy");
-    if (ok) sheetMsg(v ? `Saved: ${CALL_DONE[v]}.` : "Decision withdrawn.");
-    why.hidden = true; why.innerHTML = "";
-    redraw();
+    if (focusRow){ const f = rows.querySelector(`[data-call="${shown}"]`) || rows.querySelector("[data-call]"); if (f) f.focus({preventScroll:true}); }
   };
   rows.addEventListener("click", e => {
     const b = e.target.closest("[data-call]");
     if (!b || busy) return;
-    const v = b.dataset.call;
-    if (v === officerCall(name)) return;   /* already chosen: clicking it again changes nothing (withdraw is its own link) */
-    if (!againstScore(name, v)){ save(v); return; }
-    /* against the score: ask why first, on the sheet itself */
-    why.hidden = false;
-    why.innerHTML = `<label for="sh-reason">${v === "approve" ? "Approving" : "Declining"} goes against the score. Say why (required):</label>
-      <textarea id="sh-reason" rows="2" maxlength="300" placeholder="e.g. Visited: field replanted after the flood, crop looks normal"></textarea>
-      <div class="sh-why-acts"><button type="button" class="btn primary" id="sh-confirm">${v === "approve" ? "Approve" : "Decline"}</button>
-        <button type="button" class="btn ghost" id="sh-cancel">Cancel</button></div>`;
-    const ta = document.getElementById("sh-reason"); ta.focus();
-    document.getElementById("sh-cancel").addEventListener("click", () => { why.hidden = true; why.innerHTML = ""; b.focus(); });
-    document.getElementById("sh-confirm").addEventListener("click", () => {
-      const r = ta.value.trim();
-      if (r.length < 5){ sheetMsg("Write a short reason first (at least a few words)."); ta.focus(); return; }
-      save(v, r);
-    });
+    pick.v = b.dataset.call === officerCall(name) ? null : b.dataset.call;   /* the current decision again: nothing to sign */
+    sheetMsg("");
+    redraw();
+    const r = document.getElementById("sh-reason"); if (r) r.focus({preventScroll:true});
   });
   /* arrow keys move between the rows, as in any radio group */
   rows.addEventListener("keydown", e => {
@@ -382,14 +392,96 @@ function wireDecide(name){
     e.preventDefault();
     all[(i + (e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : all.length - 1)) % all.length].focus();
   });
+  sign.addEventListener("click", async e => {
+    if (e.target.closest("#sh-undo")){ pick.v = null; sheetMsg(""); redraw(); return; }
+    const go = e.target.closest("#sh-go");
+    if (!go || busy) return;
+    const v = pickedCall(name);
+    if (!v) return;
+    const ta = document.getElementById("sh-reason"), reason = ta ? ta.value.trim() : "";
+    if (ta && reason.length < 5){ sheetMsg("Write a short reason first (at least a few words)."); ta.focus(); return; }
+    /* the name in the notes box signs both, when the officer typed one there */
+    const nb = document.getElementById("note-author"), typed = nb ? nb.value.trim() : "";
+    if (typed && typed !== officer()) setOfficer(typed);
+    if (!(await officerName())) return;
+    busy = true; go.disabled = true; go.textContent = "Signing…"; rows.setAttribute("aria-busy", "true"); sheetMsg("Saving…");
+    const note = noteText();
+    if (note){
+      try { await notesApi.add(name, officer(), note); }
+      catch(err){
+        busy = false; go.disabled = false; go.textContent = "Sign and finish"; rows.removeAttribute("aria-busy");
+        sheetMsg(`Not signed: the note couldn't be saved (${err.message === "Failed to fetch" ? "no connection" : err.message}). Nothing was saved; try again.`);
+        return;
+      }
+    }
+    const ok = await setOfficerCall(name, v, againstScore(name, v) ? reason : undefined);
+    busy = false; rows.removeAttribute("aria-busy");
+    if (!ok){
+      if (note){ const t = document.getElementById("note-text"); if (t) t.value = ""; renderNotes(name); }
+      pick.v = null; redraw(false);
+      const m = document.getElementById("sh-msg"); if (m && note) m.textContent += " Your note was saved.";
+      return;
+    }
+    pick.v = null; leaveGuard = null;
+    doneInfo = {name, note};
+    location.hash = `#/done/${encodeURIComponent(name)}`;
+  });
   document.getElementById("sh-clear").addEventListener("click", e => {
     if (!e.target.closest("#sh-withdraw")) return;
     const box = document.getElementById("sh-clear");
     box.innerHTML = `<span>Withdraw this decision (${CALL_DONE[officerCall(name)]})? It stays in the history.</span>
       <button type="button" class="btn" id="sh-wd-yes">Withdraw</button><button type="button" class="btn ghost" id="sh-wd-no">Keep it</button>`;
-    document.getElementById("sh-wd-yes").addEventListener("click", () => save(null));
-    document.getElementById("sh-wd-no").addEventListener("click", redraw);
+    document.getElementById("sh-wd-yes").addEventListener("click", async () => {
+      if (busy) return;
+      busy = true; sheetMsg("Saving…");
+      const ok = await setOfficerCall(name, null);
+      busy = false;
+      if (ok) sheetMsg("Decision withdrawn.");
+      redraw();
+    });
+    document.getElementById("sh-wd-no").addEventListener("click", () => redraw());
     document.getElementById("sh-wd-no").focus();
   });
   wireAsk();
+}
+
+/* ---------- the confirmation page after signing (#/done/<case>, 25 Nov) ----------
+ * What was decided, by whom and when, what happens next, and the way on: the next case still to do. Read from the
+ * saved decision, so a reload or a shared link shows what is on record; the note shows only right after signing. */
+let doneInfo = null;
+const DONE_NEXT = {
+  approve: "The loan goes ahead this season. Once the season starts, the Monitor desk follows it.",
+  decline: "The case leaves the To do list and the farmer can be told. The decision and its reason stay in the case history.",
+  visit: "The case stays on the To do list until the visit is done. Come back to it then to approve or decline.",
+};
+function renderDone(name){
+  const E = officerEntry(name), note = doneInfo && doneInfo.name === name ? doneInfo.note : "";
+  const q = todoAll().filter(p => p.plot !== name), next = q[0], who = whoName(name), P = person(name);
+  if (!E){
+    $app.innerHTML = `<article class="card done-card"><h1><span>No decision on record</span></h1>
+      <p>${esc(who)} has no officer decision${isNewId(name) ? "" : " (it may have been withdrawn)"}.</p>
+      <div class="done-acts"><a class="btn primary" href="${caseHref(name)}/2">Open the case</a><a class="btn" href="#/">Back to the Portfolio</a></div></article>`;
+    afterRoute(); return;
+  }
+  const mark = {approve:"✓", decline:"✕", visit:"→"}[E.k];
+  $app.innerHTML = `<article class="card done-card sh-${E.k}" aria-labelledby="done-h">
+    <div class="done-top"><span class="done-mark" aria-hidden="true">${mark}</span>
+      <div><p class="done-kicker">Decision recorded</p>
+      <h1 id="done-h"><span>${CALL_DONE[E.k]}: ${esc(who)}</span></h1>
+      <p class="sub">${P && P.isNew ? "New applicant" : `Block ${esc(name)}`}${P && P.village ? ` · near ${esc(P.village)}` : ""}</p></div></div>
+    <dl class="done-dl">
+      <dt>Signed by</dt><dd>${E.by ? esc(E.by) : "–"}</dd>
+      <dt>When</dt><dd>${E.at ? noteTime(E.at) : "–"}</dd>
+      ${E.why ? `<dt>Reason</dt><dd>${esc(E.why)}</dd>` : ""}
+      ${note ? `<dt>Note</dt><dd class="done-note">${esc(note.length > 280 ? note.slice(0, 280) + "…" : note)}</dd>` : ""}
+    </dl>
+    <p class="done-next"><b>What happens next.</b> ${DONE_NEXT[E.k]}</p>
+    <div class="done-acts">
+      ${next ? `<a class="btn primary" href="${caseHref(next.plot)}" id="done-next">Next to do ›</a><span class="sub">${todoAll().length} still to do</span>`
+        : `<span class="sub">Nothing left on the To do list.</span><a class="btn primary" href="#/">Back to the Portfolio</a>`}
+      <a class="linkish done-back" href="${caseHref(name)}/2">View the case</a>
+    </div>
+    <p class="sub done-fine">To change or withdraw it, open the case. Every change is kept in its history.</p>
+  </article>`;
+  afterRoute();
 }

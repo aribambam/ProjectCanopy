@@ -256,14 +256,14 @@ new MutationObserver(() => {
   });
 }).observe(document.getElementById("app"), {childList: true, subtree: true});
 /* A form with unsaved changes (the new-applicant form) asks before the page moves away (pre-UAT 25 Nov). */
-let leaveGuard = null;   /* {hash, dirty()} */
+let leaveGuard = null;   /* {hash, dirty(), msg?, drop?()} */
 window.addEventListener("beforeunload", e => { if (leaveGuard && leaveGuard.dirty()){ e.preventDefault(); e.returnValue = ""; } });
 async function route(){
   if (leaveGuard){
-    if (location.hash !== leaveGuard.hash && leaveGuard.dirty() && !confirm("Leave this form? What you typed isn't saved.")){
+    if (location.hash !== leaveGuard.hash && leaveGuard.dirty() && !confirm(leaveGuard.msg || "Leave this form? What you typed isn't saved.")){
       history.replaceState(null, "", leaveGuard.hash); return;
     }
-    if (location.hash !== leaveGuard.hash) leaveGuard = null;
+    if (location.hash !== leaveGuard.hash){ if (leaveGuard.drop) leaveGuard.drop(); leaveGuard = null; }
   }
   routeTok++;
   clearMaps();
@@ -272,6 +272,7 @@ async function route(){
   const hw = h.match(/^#\/how\/([^/]+)(\/whatif)?$/);
   const hp = h.match(/^#\/phone(?:\/(.+))?$/);
   const hd = h.match(/^#\/plot(?:\/([^/]+)(?:\/([^/]+))?)?$/);
+  const hdn = h.match(/^#\/done\/([^/]+)$/);   /* #/done/<case>: the confirmation after a decision is signed (25 Nov) */
   const hn = h.match(/^#\/new(?:\/(new_\d{4})(\/edit|\/2)?)?$/);   /* #/new: a new applicant; #/new/<id>[/edit]: their page */   /* #/plot/<block>[/<field id>]: a case's own fields, from the case */
   try {
     if (!state.portfolio){
@@ -305,6 +306,7 @@ async function route(){
       setNav("portfolio");
       if (m || (hn && hn[1] && hn[2] !== "/edit")){ caseStep.name = decodeURIComponent(m ? m[1] : hn[1]); caseStep.n = (m ? m[2] : hn[2]) ? 2 : 1; }
       if (m) await workbench("case", decodeURIComponent(m[1]));
+      else if (hdn) await workbench("done", decodeURIComponent(hdn[1]));
       else if (hn) await workbench(hn[2] === "/edit" ? "new-edit" : "new", hn[1] || null);
       else if (hd){ plotEdit.id = hd[2] ? decodeURIComponent(hd[2]) : null; await workbench("plot", hd[1] ? decodeURIComponent(hd[1]) : null); }
       else await workbench("overview");
