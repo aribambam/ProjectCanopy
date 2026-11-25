@@ -69,7 +69,7 @@ function pipelineTile(f){
     <div class="pl">
       <div class="pl-st" title="The farmers on the book plus new applicants"><b>${f.received.toLocaleString()}</b><span>received</span></div><span class="pl-arr" aria-hidden="true">›</span>
       <div class="pl-st" title="${esc(`${f.held} held back: the score could not read them, so they went straight to an officer${f.unscoredNew ? ` · ${f.unscoredNew} new applicant${f.unscoredNew === 1 ? "" : "s"} not scored yet` : ""}`)}"><b>${f.screened.toLocaleString()}</b><span>pre-screened</span></div><span class="pl-arr" aria-hidden="true">›</span>
-      <div class="pl-outs">${out("review", "Needs an officer", f.review, true)}${out("approve", "Approved", f.approve)}${out("decline", "Rejected", f.decline)}</div>
+      <div class="pl-outs">${out("review", "Needs an officer", f.review, true)}${out("approve", "Approved", f.approve)}${out("decline", "Declined", f.decline)}</div>
     </div>
     ${notes.length ? `<span class="lfoot">${notes.join(" · ")}</span>` : ""}</div>`;
 }
@@ -204,7 +204,7 @@ async function drawMonitorBook(){
   const tranche = m.by.hold * m.principal * TRANCHE_SHARE;
   const cards = [
     insCard(hk("On track", "Planted and growing as expected, by the mid-season score"), `${pctOf(m.on, m.loans.length)}%`, `${m.on.toLocaleString()} of ${m.loans.length.toLocaleString()} loans at day ${m.days}`,
-      stackBar([[m.on, "var(--accent)", "On track"], [m.watch, "var(--watch)", "Watch"], [m.behind, "var(--bad)", "Falling behind"], [m.noflood, "var(--faint)", "No flood yet"], [m.notread, "var(--line)", "Not read"]]),
+      stackBar([[m.on, "var(--accent)", "On track"], [m.watch, "var(--watch)", "Watch"], [m.behind, "var(--bad)", "Falling behind"], [m.noflood, "var(--faint)", "No flood yet"], [m.notread, "color-mix(in srgb, var(--faint) 50%, transparent)", "Not read"]]),
       "", ["exp"], true),
     insCard(hk("Calls to make", `Loans held by the rule (now: ${trancheName()}), with no planting flood yet, or not read this season, split by why`), `${m.by.hold + m.by.call + m.by.check}`,
       `${m.by.hold} before holding a tranche${m.by.call ? ` · ${m.by.call} to ask about planting` : ""}${m.by.check ? ` · ${m.by.check} not read` : ""}`, "", "", ["exp"]),

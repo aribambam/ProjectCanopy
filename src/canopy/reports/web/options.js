@@ -121,6 +121,8 @@ function optionsOpen(on){
   const p = document.getElementById("opt-panel"), b = document.getElementById("opt-btn");
   if (on){ p.innerHTML = optionsPanel(); optionsSync(); const mi = optOpenSub && p.querySelector(`.mi[data-sub="${optOpenSub}"]:not(.locked)`); optSub(mi || null); }
   else { clearTimeout(optHoverT); optOpenSub = null; }
+  /* on a phone the menu spans the screen just under the button (the header wraps to two rows there, so a fixed top hid the button) */
+  if (on) p.style.setProperty("--opt-top", `${Math.round(b.getBoundingClientRect().bottom + 8)}px`);
   p.hidden = !on; b.setAttribute("aria-expanded", String(on));
 }
 

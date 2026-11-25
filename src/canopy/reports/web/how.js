@@ -152,7 +152,7 @@ function timeChart(t, {W = 1000, H = 300, extra = () => "", showRaw = true, show
   let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">`;
   for (let v = Math.ceil(lo); v <= hi; v += 2) s += `<line class="grid" x1="${pad.l}" x2="${W-pad.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${pad.l-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
   for (let yr = 2021; yr <= 2026; yr++){ const xx = x(`${yr}-01-01`); s += `<line class="axis" x1="${xx}" x2="${xx}" y1="${pad.t}" y2="${H-pad.b}" stroke-dasharray="2 4"/><text x="${xx+4}" y="${H-pad.b+16}">${yr}</text>`; }
-  s += `<text x="14" y="${(H-pad.b+pad.t)/2}" transform="rotate(-90 14 ${(H-pad.b+pad.t)/2})" text-anchor="middle">radar signal (dB)</text>`;
+  s += `<text x="14" y="${(H-pad.b+pad.t)/2}" transform="rotate(-90 14 ${(H-pad.b+pad.t)/2})" text-anchor="middle">Radar signal (dB)</text>`;
   s += extra({x, y, pad, W, H});
   if (showRaw) t.raw.forEach((v, i) => s += `<circle cx="${x(t.dates[i]).toFixed(1)}" cy="${y(v).toFixed(1)}" r="2.2" fill="var(--faint)"><title>${t.dates[i]}: ${v} dB (raw reading)</title></circle>`);
   if (showSmooth) s += `<polyline fill="none" stroke="var(--ink)" stroke-width="1.6" points="${t.smoothed.map((v, i) => `${x(t.dates[i]).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>`;
@@ -275,13 +275,13 @@ function drawPool(){
   [0, .1, .2, .3].filter(v => v <= max).forEach(v => s += `<line class="grid" x1="${pad.l}" x2="${W-pad.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${pad.l-8}" y="${y(v)+4}" text-anchor="end">${Math.round(v*100)}%</text>`);
   P.forEach((p, i) => {
     const xx = pad.l + i * bw + bw * .18, w = bw * .64;
-    const fill = p.split === "test" ? "var(--ink)" : p.split === "excluded" ? "var(--muted)" : "var(--accent)";
+    const fill = p.split === "test" ? "var(--watch)" : p.split === "excluded" ? "var(--muted)" : "var(--accent)";
     s += `<rect x="${xx}" y="${y(p.distress_rate)}" width="${w}" height="${H-pad.b-y(p.distress_rate)}" rx="3" fill="${fill}"><title>${p.window_id}: ${p.rows} rows, ${(p.distress_rate*100).toFixed(1)}% bad · record length ${p.observed_years.toFixed(2)} years for every block</title></rect>`;
     s += `<text x="${xx+w/2}" y="${y(p.distress_rate)-6}" text-anchor="middle" style="fill:var(--ink)">${(p.distress_rate*100).toFixed(0)}%</text>`;
     s += `<text x="${xx+w/2}" y="${H-pad.b+16}" text-anchor="middle" class="mono">${p.window_id}</text>`;
     s += `<text x="${xx+w/2}" y="${H-pad.b+32}" text-anchor="middle">${p.split === "test" ? "test" : p.split === "excluded" ? "excluded" : "train"} · ${p.rows}</text>`;
   });
-  s += `</svg><p class="note">Bad-season rate per season, over the training rows (blocks with 2+ finished seasons before the cut-off; the Policy admin’s Insights count every block with a season verdict) · Green: train · Black: test · Grey: excluded</p>`;
+  s += `</svg><p class="note">Bad-season rate per season, over the training rows (blocks with 2+ finished seasons before the cut-off; the Policy admin’s Insights count every block with a season verdict) · Green: train · Amber: test · Grey: excluded</p>`;
   document.getElementById("how-pool").innerHTML = s;
 
   const sv = M.served || {}, ho = M.holdout || {};

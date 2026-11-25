@@ -117,7 +117,7 @@ async function renderWhatIf(name){
         <p class="sub">Set one input to typical.</p>
         <div class="wi-opts" role="radiogroup" aria-label="Part of the satellite record to make typical">
           <label><input type="radio" name="swap" value=""${phone.swap ? "" : " checked"}> <span>As measured</span></label>
-          ${parts.map(s => `<label><input type="radio" name="swap" value="${esc(s.feature)}"${phone.swap === s.feature ? " checked" : ""}> <span>${esc(fname(s.feature))} typical</span> <span class="tag ${s.logodds > 0 ? "up" : "down"}">${s.logodds > 0 ? "raises risk" : "lowers risk"}</span></label>`).join("")}
+          ${parts.map(s => `<label><input type="radio" name="swap" value="${esc(s.feature)}"${phone.swap === s.feature ? " checked" : ""}> <span>${esc(fname(s.feature))} typical</span> <span class="tag ${s.logodds > 0 ? "up" : "down"}">${s.logodds > 0 ? "Raises risk" : "Lowers risk"}</span></label>`).join("")}
         </div>
       </section>
       <section class="card phone-form">

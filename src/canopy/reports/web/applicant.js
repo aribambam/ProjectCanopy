@@ -419,7 +419,7 @@ function satCard(a, dec, edit){
   return `<h2>Satellite score</h2>${stale}
     <div class="answers two na-sum">
       <div class="answer"><span class="q" title="${esc(`Where the satellite score alone would put ${whoShort(a.id)} among the ${n} scored blocks (1 = riskiest); they do not move`)}">Satellite rank</span><span class="a">${dec.satRank} of ${n}</span></div>
-      <div class="answer"><span class="q" title="${esc(bd.d)}">Band</span><span class="a">${bd.t}${dec.satRank <= nDeclined() ? ` <span class="sub">· inside the decline zone</span>` : ""}</span></div>
+      <div class="answer"><span class="q" title="${esc(bd.d)}">Band</span><span class="a">${bd.t}${dec.satRank <= nDeclined() ? `<span class="sub" style="margin-left:.35em">· inside the decline zone</span>` : ""}</span></div>
     </div>
     <h3 class="draw-h3">What moved the score</h3>
     <ul class="reasons" id="wf">${s.drivers.map(([f, v]) => `<li>${reasonHTML(f, v)}</li>`).join("")}</ul>

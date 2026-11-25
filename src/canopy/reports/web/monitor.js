@@ -46,7 +46,7 @@ const STATUS_MEANS = {"Falling behind":"Falling behind = the riskiest 10% of rea
   "No planting flood yet":"No planting flood seen on the radar yet.", [NOT_READ]:"Not read by the mid-season score this season."};
 /* The second-tranche outcome in words, with the rule in force (Options › Hold tranche for). */
 const trancheWhy = a => ({hold:`held: the rule holds for ${trancheName()}`, call:`released unless the call says otherwise (the rule holds for ${trancheName()})`,
-  check:"check by hand before releasing", watch:"released; keep in view", release:"released", none:""})[a] || "";
+  check:"check by hand before releasing", watch:"released; keep in view", release:"nothing flagged", none:""})[a] || "";
 const actionPill = a => `<span class="pill ${ACTIONS[a][1]}">${ACTIONS[a][0]}</span>`;
 const statusPill = st => `<span class="pill" style="background:color-mix(in srgb, var(${SEASON_STATUS[st].color}) 22%, transparent); color:color-mix(in srgb, var(${SEASON_STATUS[st].color}) 45%, var(--ink))">${esc(st)}</span>`;
 const seasonDayNote = () => {
@@ -219,7 +219,7 @@ function monitorChain(p){
   </ol></section>`;
   const a = actionFor(p);
   const st = seasonRow(p).status;
-  return `<section class="card chain"><h2>Season decision <span class="tag exp" title="The mid-season score is experimental: it was not re-tested at this checkpoint">experimental</span></h2><ol class="chain-steps">
+  return `<section class="card chain"><h2>Season decision <span class="tag exp" title="The mid-season score is experimental: it was not re-tested at this checkpoint">Experimental</span></h2><ol class="chain-steps">
     ${step("Approval rank", p.risk_rank != null ? `${p.risk_rank} <span class="sub">of ${n}</span>` : `Held back <span class="sub">approved by an officer</span>`, "")}
     ${step(`<span data-tip="${esc(`Mid-season score on radar to ${wbDate(season.data.meta.archive_end)}; experimental, not re-tested at this checkpoint. ${STATUS_MEANS[st] || ""}`)}" tabindex="0">Status, day ${season.data.meta.days}</span>`, statusPill(st), "")}
     ${step("Mid-season rank", s && s.rank != null ? `${s.rank} <span class="sub">of ${monScored()}</span>` : "–", "")}

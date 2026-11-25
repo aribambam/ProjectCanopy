@@ -104,6 +104,7 @@ th{text-align:left; font-size:12px; font-weight:600; letter-spacing:.04em; text-
 th button{all:unset; cursor:pointer}
 th button:focus-visible{outline:2px solid var(--accent)}
 td{padding:9px 10px; border-bottom:1px solid var(--hair); vertical-align:middle}
+td.num{white-space:nowrap}
 tbody tr{cursor:pointer}
 tbody tr:hover td{background:var(--sunk)}
 .filters{display:flex; gap:6px; flex-wrap:wrap; margin:12px 0 8px}
@@ -663,6 +664,7 @@ body.wb-on .foot{max-width:1480px}
 .ranks b{font:500 30px/1.05 var(--sans); letter-spacing:-.015em} .ranks b small{font-size:15px; color:var(--soft); font-weight:400; letter-spacing:0}
 .ranks .to{font-size:24px; line-height:1; color:var(--faint); padding-top:22px}
 .ranks .zn{font-size:12.5px; color:var(--bad)}
+@media (max-width:560px){ .ranks{flex-direction:column; gap:6px} .ranks .to{transform:rotate(90deg); padding:0; margin-left:6px} }
 /* 2. top reasons */
 .rsn{display:flex; flex-direction:column}
 .rsn > div{display:grid; grid-template-columns:22px minmax(0,1fr) auto; gap:10px; align-items:baseline; padding:9px 0; border-bottom:1px solid var(--hair)}
@@ -704,7 +706,7 @@ body:not([data-role="admin"]) .hdr-phase, body:not(.wb-on) .hdr-phase{display:no
 .mr{width:100%; display:flex; align-items:center; gap:10px; padding:8px 10px; border:0; border-radius:8px; background:transparent; font:inherit; font-size:13.5px; color:var(--ink); text-align:left; cursor:pointer}
 .mr:hover, .mi.open > .mr, .mr:focus-visible{background:var(--sunk); outline:0}
 .mi.locked > .mr{cursor:default} .mi.locked > .mr:hover{background:transparent}
-.mr .ml{color:var(--soft)} .mr .mv{margin-left:auto; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:150px} .mr .chev{width:12px; display:grid; place-items:center; color:var(--faint)}
+.mr .ml{color:var(--soft)} .mr .mv{margin-left:auto; font-weight:500; text-align:right; max-width:170px} .mr .chev{width:12px; display:grid; place-items:center; color:var(--faint)}
 .mlink{text-decoration:none}
 .msep{height:1px; background:var(--hair); margin:5px 6px}
 /* the pop-out: to the left, since the menu sits at the right edge of the screen */
@@ -712,7 +714,7 @@ body:not([data-role="admin"]) .hdr-phase, body:not(.wb-on) .hdr-phase{display:no
 .mi.open > .msub{display:flex}   /* opened from options.js, with a short wait so a pointer crossing another row on its way in doesn't switch it */
 .mo{display:flex; align-items:center; gap:8px; padding:7px 10px; border:0; border-radius:7px; background:transparent; font:inherit; font-size:13.5px; color:var(--ink); text-align:left; cursor:pointer; white-space:nowrap}
 .mo:hover, .mo:focus-visible{background:var(--sunk); outline:0}
-.mo .ck{width:12px; height:auto; margin-top:0; border-radius:0; line-height:1; color:var(--accent); visibility:hidden}   /* not the checklist dot (.ck above) */ .mo[aria-checked="true"] .ck{visibility:visible}
+.mo .ck{width:12px; height:auto; margin-top:0; border-radius:0; line-height:1; color:var(--accent); visibility:hidden}   /* not the checklist dot (.ck above) */ .mo[aria-pressed="true"] .ck{visibility:visible}
 .mo .tag{margin-left:6px}
 .mtext{display:flex; flex-direction:column; gap:4px; padding:6px 10px; font-size:13px; color:var(--soft); white-space:nowrap}
 @media (max-width:560px){ .msub{position:static; box-shadow:none; border:0; padding:0 0 0 14px} }
@@ -755,7 +757,8 @@ body:not([data-role="admin"]) .hdr-phase, body:not(.wb-on) .hdr-phase{display:no
 .ask-spark{color:var(--ai2); flex:none}
 .ask .ask-cite{background:var(--surface)}
 .ask .ask-a{border-left-color:var(--ai2)}
-.ask-h{display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; color:var(--ai)}
+.ask-h{display:flex; align-items:center; flex-wrap:wrap; gap:8px; font-size:13px; font-weight:600; color:var(--ai)}
+.ask-h > span:not(.ask-v){white-space:nowrap}
 .ask-badge{font:600 10.5px var(--mono); letter-spacing:.05em; text-transform:uppercase; border:1px solid var(--ai-line); border-radius:5px; padding:0 5px}
 .ask-a{border-left:2px solid var(--ai); padding-left:12px; display:flex; flex-direction:column; gap:8px}
 .ask-a p{margin:0; font-size:15px; line-height:1.45; max-width:68ch}
@@ -778,6 +781,7 @@ rect.ask-lit{outline:none; stroke:#E0A800; stroke-width:3}
 .fr-h{display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px}
 .fr-h h2{margin:0}
 .fr-tbl{min-width:640px}
+.fr-tbl th, .fr-tbl td{white-space:nowrap}
 .fr-tbl th.r, .fr-tbl td.r{text-align:right}
 .fr-tbl td{vertical-align:middle}
 .fr-grp td{font:600 11.5px var(--mono); letter-spacing:.06em; text-transform:uppercase; color:var(--faint); padding-top:14px; border-bottom:0}
@@ -807,7 +811,7 @@ rect.ask-lit{outline:none; stroke:#E0A800; stroke-width:3}
 .sheet h3{margin:0 0 10px; font-size:15px; font-weight:600}
 .sh-rows{display:flex; flex-direction:column; border-top:1px solid var(--hair)}
 .sh-row{--c:var(--ink); font:inherit; color:var(--ink); background:none; border:0; border-bottom:1px solid var(--hair); padding:11px 2px;
-  display:grid; grid-template-columns:22px 1fr; align-items:center; gap:12px; text-align:left; cursor:pointer}
+  display:grid; grid-template-columns:22px 1fr auto; align-items:center; gap:12px; text-align:left; cursor:pointer}
 .sh-approve{--c:var(--sh-ok)} .sh-decline{--c:var(--sh-no)} .sh-visit{--c:var(--sh-go)}
 .sh-r{width:18px; height:18px; border-radius:50%; border:1.5px solid var(--faint); display:grid; place-items:center}
 .sh-t{font-weight:600; font-size:15px}
@@ -1045,7 +1049,7 @@ details.draw-how{margin-top:10px}
 .na-scan{display:flex; align-items:flex-start; gap:12px; padding-bottom:14px; border-bottom:1px solid var(--line)}
 .na-scan label.btn{cursor:pointer; flex:none; display:inline-flex; align-items:center; gap:6px; color:var(--ink)}
 .na-scan .sub{font-size:13.5px; line-height:1.45; padding-top:6px}
-.na-scan label.btn{flex-direction:row; white-space:nowrap}
+.na-scan label.btn, .na-scan > .btn{flex:none; flex-direction:row; white-space:nowrap; display:inline-flex; align-items:center; gap:6px}
 .na-map{height:280px; cursor:crosshair}
 .draw-map.drawing path.leaflet-interactive:focus{outline:none}
 /* a new applicant's score boxes: one line each, aligned (2026-11-23) */
@@ -1062,12 +1066,15 @@ details.draw-how{margin-top:10px}
 .sh-why-box textarea{font:inherit; font-size:14px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink); resize:vertical}
 .sh-why-acts{display:flex; gap:8px; flex-wrap:wrap}
 .sh-why-box[hidden]{display:none}
+.sh-clear:empty, #ask-slot:empty{display:none}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .sheet{border-top-color:var(--faint)} }
+:root[data-theme="dark"] .sheet{border-top-color:var(--faint)}
 .sh-msg{margin:4px 0 0; font-size:13px; color:var(--soft); min-height:1em}
 .sh-msg:empty{display:none}
 .sh-clear{display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:13px; margin-top:4px}
 .sh-rows[aria-busy="true"]{opacity:.6; pointer-events:none}
 .sh-by:empty{display:none}
-.sh-cur{margin-left:auto; font-weight:400}
+.sh-cur{font-weight:400; font-size:13px; white-space:nowrap}
 .sh-sign{border-top:1px solid var(--hair); padding-top:12px}
 .sh-sign:empty{display:none}
 .sh-sign-hint{margin:0}
@@ -1136,6 +1143,7 @@ details.draw-how{margin-top:10px}
   .pipeline .pl{display:flex; flex-wrap:wrap; align-items:stretch}
   .pipeline .pl-st{flex:1 1 0}
   .pipeline .pl > span.pl-arr:nth-of-type(2){display:none}
+  .pipeline .pl-arr{transform:none; align-self:center}
   .pipeline .pl-outs{flex:1 1 100%}
 }
 .pipeline .pl-out{white-space:nowrap; min-width:0}
@@ -1157,8 +1165,9 @@ details.draw-how{margin-top:10px}
 .skip{position:absolute; left:8px; top:-60px; z-index:3000; padding:8px 14px; border-radius:8px; background:var(--ink); color:var(--bg); font-weight:500; text-decoration:none}
 .skip:focus{top:8px}
 #app:focus{outline:none}
+h1[tabindex="-1"]:focus{outline:none}   /* the heading a page change moves focus to, for screen readers */
 @media (max-width:560px){
-  .opt-panel{position:fixed; left:8px; right:8px; top:64px; width:auto; max-height:calc(100vh - 80px); overflow-y:auto}
+  .opt-panel{position:fixed; left:8px; right:8px; top:var(--opt-top, 64px); width:auto; max-height:calc(100vh - var(--opt-top, 64px) - 16px); overflow-y:auto}
   .msub{min-width:0}
   .mo{white-space:normal}
 }
@@ -1195,10 +1204,10 @@ details.draw-how{margin-top:10px}
 html{scroll-padding-top:72px}
 /* ---------- pre-UAT 25 Nov: layout and accessibility ---------- */
 /* the list drawer: the name gets the full width, the pill and status go on a second line; a one-line pager */
-.wb-queue .q-row{grid-template-columns:34px minmax(0,1fr) auto}
+.wb-queue .q-row{grid-template-columns:34px auto minmax(0,1fr)}
 .wb-queue .q-row > .who, .wb-queue .q-row > .mono{grid-column:2/-1; grid-row:1}
 .wb-queue .q-row > .pill{grid-row:2; grid-column:2; justify-self:start; font-size:11.5px}
-.wb-queue .q-row > .q-why{grid-row:2; grid-column:3; text-align:right}
+.wb-queue .q-row > .q-why{grid-row:2; grid-column:3; text-align:right; min-width:0}
 .wb-queue .q-row > .q-rank{grid-row:1/3}
 .wb-queue .pager .pg-w{display:none}
 .wb-queue .pager .pg-n{font-size:12px}
@@ -1219,14 +1228,16 @@ html{scroll-padding-top:72px}
 @media (max-width:560px){
   .ph-case{grid-template-columns:auto auto minmax(40px,1fr)}
   .ph-case .ph-pn{grid-column:1/-1; margin-top:4px}
-  .ph-case.no-effect{grid-template-columns:auto auto minmax(40px,1fr)}
+  .ph-case.no-effect{grid-template-columns:minmax(0,1fr) auto 0 0; column-gap:0; row-gap:8px}
+  .ph-case.no-effect .ph-pn{grid-column:auto; margin-top:0}
+  .ph-case.no-effect > .sub{padding-left:12px; text-align:right}
 }
 .tip-pop{position:absolute; z-index:3000; max-width:300px; padding:7px 10px; border-radius:8px; background:var(--ink); color:var(--surface); font-size:12.5px; line-height:1.45; box-shadow:0 4px 14px rgba(0,0,0,.18); pointer-events:none}
 [data-tip]{cursor:help}
 button[data-tip]{cursor:pointer}
 .nm[data-tip]{text-decoration:underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset:3px}
 .tbl-wrap.more-r{-webkit-mask-image:linear-gradient(to left, transparent 0, #000 36px); mask-image:linear-gradient(to left, transparent 0, #000 36px)}
-.pipeline button.pl-out{font:inherit; color:inherit; text-align:left; cursor:pointer; width:100%}
+.pipeline button.pl-out{font:inherit; color:inherit; text-align:left; cursor:pointer; width:100%; background:transparent}
 button.pl-out:hover{border-color:var(--accent)}
 .ins-dist .linkish{font:inherit; font-weight:600; color:inherit; text-decoration:underline dotted; text-underline-offset:3px}
 .mc-phone{margin:0 0 8px; display:flex; gap:8px; align-items:baseline}
@@ -1240,3 +1251,6 @@ button.pl-out:hover{border-color:var(--accent)}
 .d-goto{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0 0 8px}
 .d-goto input{font:inherit; font-size:14px; padding:6px 9px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink); min-width:260px}
 .draw-save .note-name input{font:inherit; font-size:14px; padding:6px 9px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink); width:100%; max-width:320px}
+/* layout sweep (25 Nov): ranges stay on one line; on a phone, table columns keep a readable width and scroll instead */
+.ph-gain .v{white-space:nowrap}
+@media (max-width:560px){ .tbl-wrap td{min-width:5.5em} .tbl-wrap td:first-child{min-width:9em} .tbl-wrap td.num{min-width:0} }

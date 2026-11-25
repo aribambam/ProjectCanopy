@@ -117,7 +117,7 @@ function fullRecord(c, p, app, parts){
   const sg = v => `${v > 0.0005 ? "+" : v < -0.0005 ? "−" : ""}${Math.abs(v).toFixed(3)}`;
   /* Ringgit to the sen here (the summary rounds), so the table matches the download. */
   const exact = (q, v) => /_rm/.test(q.f) ? `RM${v.toFixed(2)}` : q.fmt(v);
-  const typ = q => { const t = D.typical[q.f]; if (!q.fmt) return `about ${q.opts[Math.max(0, Math.min(q.opts.length - 1, Math.round(t)))]}`;   /* the nearest answer, not "avg 3.87" (pre-UAT 25 Nov) */
+  const typ = q => { const t = D.typical[q.f]; if (!q.fmt) return `${q.opts[Math.max(0, Math.min(q.opts.length - 1, Math.round(t)))]}`;   /* the nearest answer, not "avg 3.87" (pre-UAT 25 Nov) */
     return exact(q, D.telco.transform[q.f] === "log1p" ? Math.expm1(t) : t); };
   const val = q => { if (q.fmt) return app[q.f] == null ? "No data" : exact(q, app[q.f]);
     const a = answerText(q, app); return a === String(app[q.f]) ? a : `${a} (${app[q.f]})`; };
@@ -161,7 +161,7 @@ function outcomeChain(p, d, app, scored){
   const step = (q, a) => `<li><span class="q">${q}</span><span class="a">${a}</span></li>`;
   return `<section class="card chain"><h2>Outcome <span class="sub">${phoneOn() ? "Satellite + Mobile" : "Satellite only"}</span></h2><ol class="chain-steps">
     ${scored ? step("Satellite rank", `${p.sat_rank} <span class="sub">of ${n}</span>`) : step("Satellite rank", "–")}
-    ${on ? step("Mobile", none ? (p.risk_rank !== p.sat_rank ? "No phone data · others re-ranked" : "No phone data") : placesText(p.risk_rank - p.sat_rank)) : ""}
+    ${on ? step("Mobile", none ? (p.risk_rank !== p.sat_rank ? "No phone data · moved by others" : "No phone data") : placesText(p.risk_rank - p.sat_rank)) : ""}
     ${on ? step("Final rank", `${p.risk_rank} <span class="sub">of ${n}</span>`) : ""}
     ${step("Recommended", decisionPill(d))}
   </ol></section>`;

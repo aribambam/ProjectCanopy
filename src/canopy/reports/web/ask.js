@@ -281,6 +281,9 @@ function decideRows(name){
  * officer chooses, reads the second opinion, writes the note, then signs once at the foot of the sheet. Signing saves
  * the note with the decision and opens a confirmation page (#/done/<case>). Withdrawing stays on the sheet. */
 const pick = {name:null, v:null};
+/* under the rows: withdraw a saved decision, or, after Override with nothing chosen, go back to the score's approval */
+const clearLine = name => officerCall(name) && !pickedCall(name) ? `<button type="button" class="linkish" id="sh-withdraw">Withdraw this decision</button>`
+  : !officerCall(name) && overrideOpen.has(name) && !pickedCall(name) ? `<button type="button" class="linkish" id="sh-unoverride">Keep the score's approval</button>` : "";
 const pickedCall = name => pick.name === name && pick.v && pick.v !== officerCall(name) ? pick.v : null;
 function signBar(name){
   const v = pickedCall(name);
@@ -329,7 +332,7 @@ function decideSection(c, p, d, app, parts, scored){
     <div class="sh-why-box" id="sh-why" hidden></div>
     <p class="sub sh-by" id="sh-by">${decidedBy(c.plot)}</p>
     <p class="sh-msg" id="sh-msg" role="status"></p>
-    <div class="sh-clear" id="sh-clear">${officerCall(c.plot) ? `<button type="button" class="linkish" id="sh-withdraw">Withdraw this decision</button>` : ""}</div>
+    <div class="sh-clear" id="sh-clear">${clearLine(c.plot)}</div>
     <div id="ask-slot">${askSection(c, p, d, app, parts, scored, pickedCall(c.plot) || officerCall(c.plot))}</div>
     <div class="sh-notes"><h3>Case notes</h3><div id="notes"><p class="loading">Loading notes…</p></div></div>
     <div class="sh-sign" id="sh-sign">${signBar(c.plot)}</div>
@@ -357,7 +360,8 @@ function wireDecide(name){
     if (!v || !againstScore(name, v)){ why.hidden = true; why.innerHTML = ""; return; }
     const keep = document.getElementById("sh-reason"), text = keep ? keep.value : "";
     why.hidden = false;
-    why.innerHTML = `<label for="sh-reason">${v === "approve" ? "Approving" : "Declining"} goes against the score. Say why (required):</label>
+    const held = askState.ctx && askState.ctx[2] === "review";   /* held back: there is no score to go against */
+    why.innerHTML = `<label for="sh-reason">${held ? "Approving a held-back block, with no score behind it" : `${v === "approve" ? "Approving" : "Declining"} goes against the score`}. Say why (required):</label>
       <textarea id="sh-reason" rows="2" maxlength="300" placeholder="e.g. Visited: field replanted after the flood, crop looks normal"></textarea>`;
     document.getElementById("sh-reason").value = text;
   };
@@ -366,7 +370,7 @@ function wireDecide(name){
     const call = officerCall(name), shown = pickedCall(name) || call;
     rows.innerHTML = decideRows(name);
     const by = document.getElementById("sh-by"); if (by) by.innerHTML = decidedBy(name);
-    document.getElementById("sh-clear").innerHTML = call && !pickedCall(name) ? `<button type="button" class="linkish" id="sh-withdraw">Withdraw this decision</button>` : "";
+    document.getElementById("sh-clear").innerHTML = clearLine(name);
     sign.innerHTML = signBar(name);
     showWhy(pickedCall(name));
     wbQueue();
@@ -427,6 +431,13 @@ function wireDecide(name){
     location.hash = `#/done/${encodeURIComponent(name)}`;
   });
   document.getElementById("sh-clear").addEventListener("click", e => {
+    if (e.target.closest("#sh-unoverride")){
+      overrideOpen.delete(name); pick.v = null; leaveGuard = null;
+      document.getElementById("decide").outerHTML = decideSection(...askState.ctx);
+      wireDecide(name); renderNotes(name);
+      const o = document.getElementById("decide-override"); if (o) o.focus();
+      return;
+    }
     if (!e.target.closest("#sh-withdraw")) return;
     const box = document.getElementById("sh-clear");
     box.innerHTML = `<span>Withdraw this decision (${CALL_DONE[officerCall(name)]})? It stays in the history.</span>

@@ -71,7 +71,7 @@ async function drawInsights(){
   /* 1. how the season is going */
   if (now){
     cards.push(insCard("This season", `${pctf(now.on, F.loans.length)}% <small>of loans on track</small>`, `Day ${now.days} · ${F.loans.length} loans`,
-      stackBar([[now.on, "var(--accent)", "On track"], [now.watch, "var(--watch)", "Watch"], [now.behind, "var(--bad)", "Falling behind"], [now.noflood, "var(--faint)", "No flood yet"], [now.notread, "var(--line)", "Not read"]]),
+      stackBar([[now.on, "var(--accent)", "On track"], [now.watch, "var(--watch)", "Watch"], [now.behind, "var(--bad)", "Falling behind"], [now.noflood, "var(--faint)", "No flood yet"], [now.notread, "color-mix(in srgb, var(--faint) 50%, transparent)", "Not read"]]),
       now.live ? "" : "archived example", ["exp"]));
   }
 
