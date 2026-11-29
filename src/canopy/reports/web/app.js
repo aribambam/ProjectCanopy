@@ -75,15 +75,22 @@ function todoQueue(){
 }
 /* New applicants still waiting for an officer to approve or decline (a field visit keeps them waiting). */
 const newUndecided = () => Object.values(newApps.data || {}).filter(a => !["approve", "decline"].includes(officerCall(a.id)));
-/* Everything on the To do list, in its order: new applicants first, then the book's cases. */
-const todoAll = () => [...newUndecided().map(a => ({plot:a.id, isNew:true})), ...todoQueue()];
+/* Split by whether an officer can act now: one waiting on a field visit joins the visits at the end of the list. */
+const newWaiting = () => newUndecided().filter(a => officerCall(a.id) !== "visit");
+const newVisits = () => newUndecided().filter(a => officerCall(a.id) === "visit");
+/* Everything on the To do list, in its order: new applicants, the book's cases, then every field visit pending. */
+const todoAll = () => {
+  const q = todoQueue(), nw = a => ({plot:a.id, isNew:true});
+  return [...newWaiting().map(nw), ...q.filter(p => todoGroup(p) !== "visit"), ...newVisits().map(nw), ...q.filter(p => todoGroup(p) === "visit")];
+};
 const factHTMLPlain = f => f.t === "Season record incomplete" ? f.d[0].toUpperCase() + f.d.slice(1) : f.d ? `${f.t}, ${f.d}` : f.t;
 /* Previous / next through the to-do list, on the case file of a block that is in it. */
 function queueBar(name){
   const q = todoAll(), i = q.findIndex(p => p.plot === name);
-  if (i < 0){   /* decided, so off the list: offer the next case still to do */
-    const next = q[0];
-    return next ? `<nav class="queue-bar" aria-label="To-do list"><span><b>Off the To do list</b> <span class="sub">${q.length} still to do</span></span>
+  if (i < 0){   /* not on the list (an officer decided it, or the score approved it): offer the next case still to do */
+    const next = q[0], k = officerCall(name);
+    const why = k === "approve" || k === "decline" ? "Decided" : "No decision needed";
+    return next ? `<nav class="queue-bar" aria-label="To-do list"><span><b>${why}</b> <span class="sub">· ${q.length} still on the To do list</span></span>
       <span class="queue-acts"><a class="btn primary" href="${caseHref(next.plot)}">Next to do ›</a></span></nav>` : "";
   }
   const prev = q[i - 1], next = q[i + 1];

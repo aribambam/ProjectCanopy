@@ -116,13 +116,13 @@ function underwriterBook(f, P){
       `${pctOf(f.bands.Low, f.approve)}% <small>Low</small>`, "", stackBar(BANDS.map(([t, c]) => [f.bands[t], c, t])), "", phoneOn() ? ["real", "sim"] : ["real"]),
     insCard(hk("Officer decisions", "Approve, decline or field visit, signed by an officer"), `${f.calls}`, `${f.overrides} against the score`, "", "", ["real"]),
     insCard("Field visits pending", `${f.visits}`, f.visits ? "asked for, not closed yet" : "none waiting", "", "", ["real"])];
-  return `<div class="insights"><div class="ins-h"><h2>This season's book</h2><span class="sub">${nDeclined() ? `Under the ${esc(policyName())} policy` : "No declines by score"}</span></div>
+  return `<div class="insights"><div class="ins-h"><h2>This season's book</h2></div>
     <div class="ins-wrap">${cards.join("")}</div></div>`;
 }
 
 function landingUnderwriter(){
-  const P = state.portfolio, all = todoAll(), nNew = newUndecided().length;
-  const g = {}; todoQueue().forEach(p => { const k = todoGroup(p); g[k] = (g[k] || 0) + 1; });
+  const P = state.portfolio, all = todoAll(), nNew = newWaiting().length;
+  const g = {visit:newVisits().length}; todoQueue().forEach(p => { const k = todoGroup(p); g[k] = (g[k] || 0) + 1; });
   const F = applicationFunnel(), waiting = all.length;   /* = the pipeline's "Needs an officer" */
   const principal = ((P.holdout_policy || {}).terms || {}).principal_rm ?? 3000;
   return {

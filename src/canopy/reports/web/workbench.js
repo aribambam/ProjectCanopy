@@ -244,10 +244,12 @@ function wbQueue(){
         ${all.length ? `<a class="btn primary" href="${caseHref(all[0].plot)}">Start ›</a>` : ""}
       </div>
       <div class="q-list" id="q-list">${newQueueHTML()}${TODO_GROUPS.map(([g, title]) => {
-        const rows = q.filter(p => todoGroup(p) === g);
-        if (!rows.length) return "";
+        const rows = q.filter(p => todoGroup(p) === g), nv = g === "visit" ? newVisits() : [];
+        if (!rows.length && !nv.length) return "";
         const k = {held:"review", record:"record", declined:"decline", visit:"review"}[g];
-        return `<h3 class="todo-h">${kindDot(k)}${title} <span class="todo-n">${rows.length}</span></h3>` + rows.map(p =>
+        return `<h3 class="todo-h">${kindDot(k)}${title} <span class="todo-n">${rows.length + nv.length}</span></h3>` + nv.map(a =>
+          `<a class="todo-row ${kindCls(k)}" href="${caseHref(a.id)}" data-plot="${a.id}"${a.id === wb.sel ? ' aria-current="true"' : ""}>
+            ${whoCell(a.id)}<span class="sub">New applicant</span></a>`).join("") + rows.map(p =>
           `<a class="todo-row ${kindCls(k)}" href="#/field/${p.plot}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
             ${whoCell(p.plot)}
             <span class="sub"${p.risk_rank != null ? ` title="Approval rank, 1 = riskiest of ${state.portfolio.n_scored}"` : ""}>${p.risk_rank != null ? `Rank ${p.risk_rank}` : ""}</span></a>`).join("");

@@ -509,7 +509,7 @@ function wireApplicant(a, edit){
 
 /* ---------- the list: new applicants first on the To do tab ---------- */
 function newQueueHTML(){
-  const L = newUndecided();   /* decided ones leave the To do list; All farmers still finds them */
+  const L = newWaiting();   /* decided ones leave the To do list (All farmers still finds them); a field visit sits with the visits */
   const add = canAddApplicant() ? `<a class="btn q-new" href="#/new">+ New applicant</a>` : "";
   if (!L.length) return add ? `<div class="q-newbar">${add}</div>` : "";
   return `<div class="q-newbar">${add}</div><h3 class="todo-h">${kindDot("new")}New applicants <span class="todo-n">${L.length}</span></h3>` +
