@@ -20,3 +20,6 @@ venv/
 
 # local editor state
 .claude/
+
+# filled-in UAT forms and results describe real testers
+docs/uat/results/

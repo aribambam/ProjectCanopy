@@ -16,6 +16,10 @@ record downloaded from an existing case (Step 2 → Full record) has the same la
 | `05-answers-in-words.xlsx` | Answers typed as words ("Daily", "Has an account", "RM 20") | Read it as numbers, no warnings |
 | `06-mistakes-refused.xlsx` | Out-of-range and unreadable answers, one survey answer missing | Refuse it and name every problem, row by row; the earlier record stays |
 | `07-contradicting-answers.xlsx` | No smartphone, but smartphone-only answers filled in | Read it with a warning that the answers are kept and do not change the score |
+| `08-no-consent.xlsx` | Applicant page says consent: No | Refuse it: "The sheet says the applicant did not give written consent, so it can't be used." |
 
 The six survey answers are required; prepaid history is optional (a blank counts as typical, no push). The Top-ups
 sheet is optional and only shown on the page.
+
+Every filled sheet has the **Applicant** page the dashboard's blank sheet carries (since 30 Nov): officer, date and
+consent filled in, name and Farmer ID left blank so a sheet fits any test applicant.

@@ -3,7 +3,7 @@
 Writes docs/uat/phone-sheets/: the blank sheet the dashboard hands out, and filled-in copies that cover the cases a
 tester should see: a well-connected smartphone user, no smartphone, a light user, survey answers only, answers typed
 as words, a sheet with mistakes (refused, every problem named) and one with contradicting answers (kept, with a
-warning). Every value is MADE UP for testing; none describes a real person. docs/uat/phone-sheets/README.md lists
+warning). Since 30 Nov the sheets carry the Applicant page (consent Yes; one sheet says No and is refused). Every value is MADE UP for testing; none describes a real person. docs/uat/phone-sheets/README.md lists
 what the dashboard should do with each.
 
     PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/uat_phone_sheets.py
@@ -15,7 +15,7 @@ from pathlib import Path
 from openpyxl import load_workbook
 
 from canopy.reports.api import PHONE_LABELS
-from canopy.reports.new_applicants import parse_phone_sheet, phone_template, PhoneSheetError
+from canopy.reports.new_applicants import CONSENT_ROW, parse_phone_sheet, phone_template, PhoneSheetError
 
 OUT = Path("docs/uat/phone-sheets")
 
@@ -52,11 +52,16 @@ SHEETS = {
                              "low_balance_days_90d": 120}, []),
     "07-contradicting-answers": ({"smartphone": 0, "phone_use_frequency": 4, "phone_activity_breadth": 3,
                                   "data_topup_frequency": 2, "mobile_money_account": 1, "digital_payment": 1}, []),
+    "08-no-consent": ({"smartphone": 1, "phone_use_frequency": 4, "phone_activity_breadth": 4,
+                       "data_topup_frequency": 2, "mobile_money_account": 1, "digital_payment": 1}, [], "No"),
 }
 
 
-def filled(values: dict, months: list) -> bytes:
+def filled(values: dict, months: list, consent: str = "Yes") -> bytes:
     wb = load_workbook(io.BytesIO(phone_template()))
+    who = wb["Applicant"]   # name and Farmer ID left blank so a sheet fits any test applicant (30 Nov)
+    for row in who.iter_rows(min_row=2):
+        row[1].value = {"Officer": "UAT test", "Date": "2026-12-01", CONSENT_ROW: consent}.get(row[0].value, row[1].value)
     ws = wb["Factors"]
     label_to_f = {lab: f for f, (lab, _) in PHONE_LABELS.items()}
     for row in ws.iter_rows(min_row=2):
@@ -73,8 +78,8 @@ def filled(values: dict, months: list) -> bytes:
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "00-blank-phone-sheet.xlsx").write_bytes(phone_template())
-    for name, (values, months) in SHEETS.items():
-        data = filled(values, months)
+    for name, (values, months, *consent) in SHEETS.items():
+        data = filled(values, months, *consent)
         (OUT / f"{name}.xlsx").write_bytes(data)
         try:
             r = parse_phone_sheet(data)
