@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canopy user testing</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%232E5E3E'/%3E%3Cpath d='M8 12V6M8 8l-2.5-2M8 7l2.5-2.2' stroke='%23fff' stroke-width='1.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/vendor/fonts.css">
+<style>
+:root{
+  --bg:#F4F4F6; --surface:#FFFFFF; --sunk:#EBEBEF; --ink:#18181F; --soft:#54545F; --faint:#6A6A74;
+  --line:#DCDCE2; --hair:#EAEAEE; --accent:#2E5E3E; --accent-soft:#2E5E3E1C; --on-accent:#FFFFFF;
+  --warn:#8A6A00; --warn-bg:#FCF3C7; --bad:#B42318;
+  --sans:"Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#111114; --surface:#19191D; --sunk:#202025; --ink:#E8E8EC; --soft:#A8A8B2; --faint:#8E8E98;
+  --line:#2D2D34; --hair:#23232A; --accent:#7FB98F; --accent-soft:#7FB98F26; --on-accent:#111114;
+  --warn:#F2D46B; --warn-bg:#3D3410; --bad:#FF8A7A; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#111114; --surface:#19191D; --sunk:#202025; --ink:#E8E8EC; --soft:#A8A8B2; --faint:#8E8E98;
+  --line:#2D2D34; --hair:#23232A; --accent:#7FB98F; --accent-soft:#7FB98F26; --on-accent:#111114;
+  --warn:#F2D46B; --warn-bg:#3D3410; --bad:#FF8A7A; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%; margin:0}
+body{background:var(--bg); color:var(--ink); font:15px/1.55 var(--sans); -webkit-font-smoothing:antialiased;
+  display:grid; grid-template-columns:380px 1fr; overflow:hidden}
+body.wide{grid-template-columns:1fr}
+body.wide #dash{display:none}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:4px}
+aside{background:var(--surface); border-right:1px solid var(--line); display:flex; flex-direction:column; min-height:0; min-width:0}
+.top{display:flex; align-items:center; gap:10px; padding:12px 18px; border-bottom:1px solid var(--line)}
+.top b{font-weight:500}
+.top .code{margin-left:auto; font:13px var(--mono); color:var(--soft)}
+.toggle{display:none}
+.saved{font-size:12px; color:var(--faint); min-width:5em; text-align:right}
+.saved.err{color:var(--bad)}
+.body{flex:1; overflow:auto; padding:18px 18px 28px}
+body.wide .body{padding:28px max(18px, calc((100vw - 760px)/2)) 40px}
+.dots{display:flex; flex-wrap:wrap; gap:6px; padding:10px 18px; border-bottom:1px solid var(--hair)}
+.dot{min-width:28px; height:28px; border-radius:14px; border:1px solid var(--line); background:var(--surface);
+  color:var(--soft); font:500 12px/1 var(--sans); cursor:pointer; padding:0 8px; display:inline-flex; align-items:center;
+  justify-content:center; font-variant-numeric:tabular-nums}
+.dot.done{background:var(--accent-soft); border-color:var(--accent); color:var(--ink)}
+.dot.now{background:var(--accent); border-color:var(--accent); color:var(--on-accent)}
+iframe{width:100%; height:100%; border:0; background:var(--bg); min-width:0}
+h1{font-size:20px; font-weight:500; margin:0 0 10px}
+h2{font-size:18px; font-weight:500; margin:4px 0 8px}
+h3{font-size:15px; font-weight:500; margin:22px 0 8px}
+p{margin:0 0 12px}
+.sub{color:var(--soft); font-size:13px}
+.tag{display:inline-block; font-size:12px; padding:1px 8px; border-radius:10px; background:var(--sunk); color:var(--soft)}
+.note{background:var(--warn-bg); color:var(--ink); border-radius:8px; padding:10px 12px; font-size:14px; margin:0 0 14px}
+.note b{color:var(--warn)}
+.task-text{font-size:16px; line-height:1.6; margin:10px 0 14px}
+ul.plain{margin:0 0 14px; padding-left:18px} ul.plain li{margin:0 0 6px}
+button,.btn{font:inherit; border-radius:8px; padding:8px 16px; border:1px solid var(--line); background:var(--surface);
+  color:var(--ink); cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; gap:6px}
+button.primary{background:var(--accent); border-color:var(--accent); color:var(--on-accent)}
+button:disabled{opacity:.45; cursor:default}
+.row{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:14px 0}
+.row .grow{margin-left:auto}
+.props{display:flex; flex-direction:column; gap:8px; margin:0 0 14px}
+.props .btn{justify-content:flex-start}
+label.f{display:block; font-size:14px; margin:12px 0 4px}
+input[type=text],input[type=number],select,textarea{font:inherit; width:100%; padding:8px 10px; border:1px solid var(--line);
+  border-radius:8px; background:var(--surface); color:var(--ink)}
+textarea{min-height:72px; resize:vertical}
+fieldset{border:0; padding:0; margin:12px 0 0; min-width:0}
+legend{font-size:14px; padding:0; margin:0 0 6px}
+.choice{display:flex; gap:8px; align-items:flex-start; padding:7px 10px; border:1px solid var(--line); border-radius:8px;
+  margin:0 0 6px; cursor:pointer}
+.choice:has(input:checked){border-color:var(--accent); background:var(--accent-soft)}
+.choice input{margin-top:4px; accent-color:var(--accent)}
+.timer{font:13px var(--mono); color:var(--soft)}
+.scale{border:1px solid var(--line); border-radius:10px; overflow:hidden; margin:0 0 8px}
+.srow{display:grid; grid-template-columns:1fr auto; gap:12px; align-items:center; padding:10px 12px; border-top:1px solid var(--hair)}
+.srow:first-child{border-top:0}
+.srow.missing{background:var(--warn-bg)}
+.seg{display:flex; gap:4px}
+.seg label{position:relative}
+.seg input{position:absolute; opacity:0; inset:0; margin:0; cursor:pointer}
+.seg span{display:inline-flex; min-width:36px; height:34px; padding:0 8px; align-items:center; justify-content:center;
+  border:1px solid var(--line); border-radius:7px; font-size:14px; background:var(--surface)}
+.seg input:checked + span{background:var(--accent); border-color:var(--accent); color:var(--on-accent)}
+.seg input:focus-visible + span{outline:2px solid var(--accent); outline-offset:2px}
+.legend{display:flex; flex-wrap:wrap; gap:4px 14px; font-size:13px; color:var(--soft); margin:0 0 10px}
+.err-msg{color:var(--bad); font-size:14px}
+@media (max-width: 900px){
+  body{grid-template-columns:1fr; grid-template-rows:auto 1fr}
+  aside{border-right:0; border-bottom:1px solid var(--line); max-height:72vh}
+  body.closed aside .dots, body.closed aside .body{display:none}
+  .toggle{display:inline-flex; padding:4px 10px; font-size:13px}
+  .top .code{margin-left:0}
+  .srow{grid-template-columns:1fr}
+  body.wide aside{max-height:none}
+}
+</style>
+</head>
+<body>
+<aside aria-label="Testing tasks">
+  <div class="top"><b>Canopy user testing</b><span class="code" id="code"></span><span class="saved" id="saved" role="status" aria-live="polite"></span><button class="toggle" id="toggle" aria-expanded="true">Hide task</button></div>
+  <nav class="dots" id="dots" aria-label="Steps"></nav>
+  <div class="body" id="body"><p class="sub">Loading…</p></div>
+</aside>
+<iframe id="dash" title="Project Canopy dashboard" src="about:blank"></iframe>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let C = null, S = {}, step = 0, steps = [], saveTimer = null, tick = null;
+
+const ROLE_HINT = {"Underwriter": "Underwriter", "Monitoring officer": "Monitoring officer", "Policy admin": "Policy admin"};
+
+async function boot(){
+  try{
+    const [c, a] = await Promise.all([fetch("/uat/content.json").then(r => r.json()), fetch("/uat/api/answers").then(r => r.json())]);
+    C = c; S = a || {};
+  }catch(e){ $("#body").innerHTML = `<p class="err-msg">Could not load the test. Check your internet connection and reload the page.</p>`; return; }
+  S.tasks = S.tasks || {}; S.profile = S.profile || {}; S.ratings = S.ratings || {}; S.func = S.func || {}; S.comments = S.comments || {};
+  $("#code").textContent = C.code;
+  steps = [{kind:"intro"}, ...C.tasks.map(t => ({kind:"task", t})), {kind:"about"}, {kind:"ratings"}, {kind:"func"}, {kind:"comments"}];
+  step = Math.min(S.step || 0, steps.length - 1);
+  if (S.submitted_at) step = steps.length - 1;
+  $("#dash").src = "/";
+  render();
+}
+
+function save(){
+  S.step = step;
+  clearTimeout(saveTimer);
+  $("#saved").textContent = "Saving…"; $("#saved").classList.remove("err");
+  saveTimer = setTimeout(async () => {
+    try{
+      const r = await fetch("/uat/api/answers", {method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify(S)});
+      if (!r.ok) throw 0;
+      $("#saved").textContent = "Saved";
+    }catch(e){ $("#saved").textContent = "Not saved, retrying"; $("#saved").classList.add("err"); setTimeout(save, 5000); }
+  }, 500);
+}
+
+function go(i){
+  step = Math.max(0, Math.min(steps.length - 1, i));
+  save(); render();
+  $("#body").scrollTop = 0;
+  const h = $("#body h1, #body h2"); if (h){ h.setAttribute("tabindex", "-1"); h.focus({preventScroll:true}); }
+}
+
+function dots(){
+  const nTask = C.tasks.length;
+  $("#dots").innerHTML = steps.map((s, i) => {
+    let label, done = false;
+    if (s.kind === "intro"){ label = "Start"; done = !!S.consent; }
+    else if (s.kind === "task"){ label = s.t.n; done = !!(S.tasks[s.t.n] || {}).outcome; }
+    else { label = {about:"About you", ratings:"Ratings", func:"Did it work", comments:"Comments"}[s.kind]; done = s.kind === "comments" ? !!S.submitted_at : false; }
+    const q = s.kind !== "task";
+    const dis = i > 0 && !S.consent;
+    return `<button class="dot${q ? " q" : ""}${done ? " done" : ""}${i === step ? " now" : ""}" data-go="${i}" ${dis ? "disabled" : ""}
+      aria-label="${s.kind === "task" ? `Task ${label}: ${esc(s.t.t)}` : label}${done ? " (done)" : ""}" ${i === step ? 'aria-current="step"' : ""}>${label}</button>`;
+  }).join("");
+  $("#dots").querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(+b.dataset.go));
+}
+
+function render(){
+  clearInterval(tick);
+  const s = steps[step];
+  document.body.classList.toggle("wide", !["intro", "task"].includes(s.kind));
+  dots();
+  ({intro, task, about, ratings, func, comments})[s.kind](s);
+}
+
+function isSafari(){ const u = navigator.userAgent; return /Safari\//.test(u) && !/Chrome\/|Chromium\/|CriOS\/|Edg\/|Firefox\/|FxiOS\//.test(u); }
+
+function intro(){
+  $("#body").innerHTML = `
+    <h1>Welcome, and thank you</h1>
+    <p>You will try Project Canopy, a dashboard that helps a bank's loan officers decide on loans to rice farmers, as a loan officer would. It takes about 45 to 60 minutes.</p>
+    ${isSafari() ? `<p class="note"><b>Please use Chrome.</b> In Safari the 3D map may stay black. Open the same link in Google Chrome or Microsoft Edge.</p>` : ""}
+    <ul class="plain">
+      <li>The tasks appear here one at a time. Do each one in the dashboard on the right, then say how it went.</li>
+      <li>There are no wrong answers. We are testing the dashboard, not you.</li>
+      <li>If you are stuck for more than about 3 minutes, message me. That's fine, and it tells me what to fix. Then choose <i>Done, but I needed help</i>.</li>
+      <li>If something is confusing, please write it in the box under the task, even if you work it out.</li>
+      <li>Your answers save as you go. To stop and come back later, open the same link again.</li>
+      <li>The farmers in the dashboard are simulated and nothing you do reaches a real loan.</li>
+    </ul>
+    <p class="sub">Your tester code is <b class="mono">${esc(C.code)}</b>. Your name is not recorded here.</p>
+    <label class="choice"><input type="checkbox" id="consent" ${S.consent ? "checked" : ""}><span>I have read and signed the consent form, and I agree to take part.</span></label>
+    <div class="row"><button class="primary grow" id="next" ${S.consent ? "" : "disabled"}>Start task 1</button></div>`;
+  $("#consent").onchange = e => { S.consent = e.target.checked; $("#next").disabled = !S.consent; save(); dots(); };
+  $("#next").onclick = () => go(1);
+}
+
+function fmt(sec){ const m = Math.floor(sec / 60), s = Math.floor(sec % 60); return `${m}:${String(s).padStart(2, "0")}`; }
+
+function task(s){
+  const t = s.t, a = S.tasks[t.n] = S.tasks[t.n] || {};
+  const idx = C.tasks.indexOf(t), prev = C.tasks[idx - 1];
+  const prevRole = prev ? prev.role : "Underwriter";
+  const switchRole = t.role !== prevRole;
+  const started = !!a.started_at;
+  $("#body").innerHTML = `
+    <p class="sub">Task ${idx + 1} of ${C.tasks.length}${t.core ? "" : " · optional"} · <span class="tag">${esc(t.role)}</span></p>
+    <h2>${esc(t.t)}</h2>
+    ${switchRole ? `<p class="note"><b>Switch view first:</b> Options, then Viewing as, then ${esc(t.role)}.</p>` : ""}
+    <p class="task-text">${esc(t.text)}</p>
+    ${t.props.length ? `<div class="props">${t.props.map(p => `<a class="btn" href="/uat/props/${esc(p.file)}" download>⤓ Download the ${esc(p.label.toLowerCase())}</a>`).join("")}</div>` : ""}
+    ${started ? "" : `<div class="row"><button class="primary" id="start">Start this task</button><span class="sub">Starts a timer</span></div>`}
+    <div id="after" ${started ? "" : "hidden"}>
+      <p class="timer" id="timer"></p>
+      ${t.answer ? `<label class="f" for="ans">${esc(t.answer)}</label><textarea id="ans">${esc(a.answer)}</textarea>` : ""}
+      <fieldset><legend>How did it go?</legend>
+        ${C.outcomes.map(([k, l]) => `<label class="choice"><input type="radio" name="out" value="${k}" ${a.outcome === k ? "checked" : ""}><span>${esc(l)}</span></label>`).join("")}
+      </fieldset>
+      <label class="f" for="hard">Anything hard or confusing? <span class="sub">(optional)</span></label>
+      <textarea id="hard">${esc(a.hard)}</textarea>
+    </div>
+    <div class="row">
+      <button id="back">Back</button>
+      ${started ? "" : `<button id="skip">Skip</button>`}
+      <button class="primary grow" id="next" ${a.outcome ? "" : "disabled"}>${idx + 1 < C.tasks.length ? "Next task" : "On to the questions"}</button>
+    </div>`;
+  const showTimer = () => {
+    const el = $("#timer"); if (!el) return;
+    if (a.seconds != null) el.textContent = `Took ${fmt(a.seconds)}`;
+    else if (a.started_at) el.textContent = `Started ${fmt((Date.now() - Date.parse(a.started_at)) / 1000)} ago`;
+  };
+  showTimer(); if (started && a.seconds == null) tick = setInterval(showTimer, 1000);
+  const st = $("#start");
+  if (st) st.onclick = () => { a.started_at = new Date().toISOString(); save(); render(); };
+  const sk = $("#skip");
+  if (sk) sk.onclick = () => { a.outcome = "S"; save(); go(step + 1); };
+  $("#back").onclick = () => go(step - 1);
+  $("#next").onclick = () => go(step + 1);
+  document.querySelectorAll("input[name=out]").forEach(r => r.onchange = () => {
+    a.outcome = r.value;
+    if (a.seconds == null && a.started_at && r.value !== "S") a.seconds = Math.round((Date.now() - Date.parse(a.started_at)) / 1000);
+    $("#next").disabled = false; save(); dots(); showTimer(); clearInterval(tick);
+  });
+  const ans = $("#ans"); if (ans) ans.oninput = () => { a.answer = ans.value; save(); };
+  $("#hard").oninput = e => { a.hard = e.target.value; save(); };
+}
+
+function opts(name, list, val){ return list.map(o => `<label class="choice"><input type="radio" name="${name}" value="${esc(o)}" ${val === o ? "checked" : ""}><span>${esc(o)}</span></label>`).join(""); }
+function navRow(nextLabel){ return `<div class="row"><button id="back">Back</button><button class="primary grow" id="next">${nextLabel}</button></div>`; }
+function wireNav(check){
+  $("#back").onclick = () => go(step - 1);
+  $("#next").onclick = () => { if (!check || check()) go(step + 1); };
+}
+
+function about(){
+  const P = S.profile;
+  $("#body").innerHTML = `
+    <h1>About you</h1>
+    <p class="sub">For the report's list of testers. Only your made-up name is used there.</p>
+    <label class="f" for="p-pseudo">A made-up name for the report</label><input type="text" id="p-pseudo" data-k="pseudonym" value="${esc(P.pseudonym)}" autocomplete="off">
+    <fieldset><legend>Gender</legend>${opts("gender", ["Female", "Male", "Prefer not to say"], P.gender)}</fieldset>
+    <label class="f" for="p-age">Age range</label>
+    <select id="p-age" data-k="age"><option value=""></option>${["18–24", "25–34", "35–44", "45–54", "55–64", "65 or over"].map(o => `<option ${P.age === o ? "selected" : ""}>${o}</option>`).join("")}</select>
+    <label class="f" for="p-occ">Occupation</label><input type="text" id="p-occ" data-k="occupation" value="${esc(P.occupation)}">
+    <label class="f" for="p-yrs">Years working in lending, fintech or agriculture</label><input type="number" min="0" max="70" id="p-yrs" data-k="years" value="${esc(P.years)}" style="max-width:9em">
+    <fieldset><legend>Your relationship to the developer</legend>${opts("rel", ["None", "Family", "Lecturer", "Other"], P.relationship)}</fieldset>
+    ${navRow("Next: ratings")}`;
+  document.querySelectorAll("[data-k]").forEach(el => el.oninput = el.onchange = () => { P[el.dataset.k] = el.value; save(); });
+  document.querySelectorAll("input[name=gender]").forEach(r => r.onchange = () => { P.gender = r.value; save(); });
+  document.querySelectorAll("input[name=rel]").forEach(r => r.onchange = () => { P.relationship = r.value; save(); });
+  wireNav();
+}
+
+const SCALE = ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"];
+function ratings(){
+  const block = (g, list) => `<div class="scale">${list.map((q, i) => {
+    const k = `${g}${i + 1}`;
+    return `<div class="srow" id="r-${k}"><span id="rl-${k}">${esc(q)}</span><span class="seg" role="radiogroup" aria-labelledby="rl-${k}">${[1, 2, 3, 4, 5].map(v =>
+      `<label title="${SCALE[v - 1]}"><input type="radio" name="${k}" value="${v}" ${S.ratings[k] == v ? "checked" : ""} aria-label="${v}, ${SCALE[v - 1]}"><span>${v}</span></label>`).join("")}</span></div>`;
+  }).join("")}</div>`;
+  $("#body").innerHTML = `
+    <h1>Your ratings</h1>
+    <p>How much do you agree with each statement?</p>
+    <div class="legend">${SCALE.map((l, i) => `<span><b>${i + 1}</b> ${l}</span>`).join("")}</div>
+    <h3>The screens</h3>${block("ui", C.ui)}
+    <h3>How useful it is</h3>${block("use", C.use)}
+    <p class="err-msg" id="miss" hidden></p>
+    ${navRow("Next: did it work")}`;
+  document.querySelectorAll(".seg input").forEach(r => r.onchange = () => { S.ratings[r.name] = +r.value; r.closest(".srow").classList.remove("missing"); save(); });
+  wireNav();
+}
+
+function func(){
+  $("#body").innerHTML = `
+    <h1>Did it work?</h1>
+    <p>For each one, choose Yes, No, or Not tried.</p>
+    <div class="scale">${C.func.map((q, i) => {
+      const k = `f${i + 1}`;
+      return `<div class="srow" id="r-${k}"><span id="rl-${k}">${esc(q)}</span><span class="seg" role="radiogroup" aria-labelledby="rl-${k}">${["Yes", "No", "Not tried"].map(v =>
+        `<label><input type="radio" name="${k}" value="${v}" ${S.func[k] === v ? "checked" : ""}><span>${v}</span></label>`).join("")}</span></div>`;
+    }).join("")}</div>
+    ${navRow("Next: comments")}`;
+  document.querySelectorAll(".seg input").forEach(r => r.onchange = () => { S.func[r.name] = r.value; r.closest(".srow").classList.remove("missing"); save(); });
+  wireNav();
+}
+
+function comments(){
+  const prompts = [...C.comments, "Anything else?"];
+  $("#body").innerHTML = `
+    <h1>Your comments</h1>
+    ${prompts.map((q, i) => `<label class="f" for="c${i}">${esc(q)}</label><textarea id="c${i}" data-c="c${i + 1}">${esc(S.comments[`c${i + 1}`])}</textarea>`).join("")}
+    <h3>Sign</h3>
+    <label class="f" for="sign">Type your tester code (${esc(C.code)}) to sign your answers</label>
+    <input type="text" id="sign" value="${esc(S.signed)}" style="max-width:9em" autocomplete="off">
+    <p class="err-msg" id="miss" hidden></p>
+    ${S.submitted_at ? `<p class="note"><b>Sent.</b> Thank you! Your answers were sent on ${new Date(S.submitted_at).toLocaleString()}. You can still change them and send again, or close this page.</p>` : ""}
+    <div class="row"><button id="back">Back</button><button class="primary grow" id="send">${S.submitted_at ? "Send again" : "Send my answers"}</button></div>`;
+  document.querySelectorAll("[data-c]").forEach(el => el.oninput = () => { S.comments[el.dataset.c] = el.value; save(); });
+  $("#sign").oninput = e => { S.signed = e.target.value.trim(); save(); };
+  $("#back").onclick = () => go(step - 1);
+  $("#send").onclick = () => {
+    const missR = [...C.ui.map((_, i) => `ui${i + 1}`), ...C.use.map((_, i) => `use${i + 1}`)].filter(k => !S.ratings[k]);
+    const missF = C.func.map((_, i) => `f${i + 1}`).filter(k => !S.func[k]);
+    const msg = [];
+    if (!(S.profile.pseudonym || "").trim()) msg.push("a made-up name (About you)");
+    if (missR.length) msg.push(`${missR.length} rating${missR.length > 1 ? "s" : ""}`);
+    if (missF.length) msg.push(`${missF.length} answer${missF.length > 1 ? "s" : ""} under Did it work`);
+    if ((S.signed || "").toUpperCase() !== C.code.toUpperCase()) msg.push(`your tester code, ${C.code}, to sign`);
+    if (msg.length){ const m = $("#miss"); m.hidden = false; m.textContent = "Still needed: " + msg.join("; ") + "."; return; }
+    S.submitted_at = new Date().toISOString(); save(); render();
+  };
+}
+
+$("#toggle").onclick = () => {
+  const closed = document.body.classList.toggle("closed");
+  $("#toggle").textContent = closed ? "Show task" : "Hide task";
+  $("#toggle").setAttribute("aria-expanded", String(!closed));
+};
+boot();
+</script>
+</body>
+</html>

@@ -6,6 +6,7 @@ Needs python-docx and openpyxl (python-docx is not in the canopy venv; any Pytho
     python notebooks/uat_forms.py
 Filled-in copies describe real people: keep them in docs/uat/results/, which git ignores.
 """
+import sys
 from pathlib import Path
 
 from docx import Document
@@ -21,96 +22,13 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from uat_content import COMMENTS, FUNC, ROMAN, TASKS, TESTERS, UI, USE  # noqa: E402  (the wording lives there)
+
 OUT = Path(__file__).resolve().parents[1] / "docs" / "uat" / "forms"
 OUT.mkdir(parents=True, exist_ok=True)
 GREEN = RGBColor(0x2E, 0x5E, 0x3E)
 GREY = RGBColor(0x55, 0x55, 0x55)
-
-# ------------------------------------------------------------------ content shared by every file
-TASKS = [
-    dict(n="1", t="Find today's work", role="Underwriter", core=True,
-         ask="You are a loan officer at the start of the planting season. How many farmers need your decision today? Open the first one.",
-         ok="Says the number on the home card and opens the first farmer (Start, or the top of the To do list).",
-         watch="Do they read the coloured groups (held back, declined, record incomplete)? Do they find Start?"),
-    dict(n="2", t="Understand a decline", role="Underwriter", core=True,
-         ask="Open a farmer that the score declined. In your own words, why was this farmer declined? Would you agree?",
-         ok="Opens a farmer from the Declined group and gives a reason that matches the page, e.g. missed or weak "
-            "seasons in the radar record, or the Top reasons on Step 2.",
-         watch="Do they find Step 2 (Mobile analytics)? Do they use Top reasons, Quick checks or the season record?"),
-    dict(n="3", t="Record a decision", role="Underwriter", core=True,
-         ask="Make your decision on this farmer, write a short note, and finish.",
-         ok="Chooses a decision, writes a note, presses Sign and finish and reaches the Decision recorded page. "
-            "Asked for a name, they type their tester code (e.g. T1).",
-         watch="Do they find the decision at the foot of Step 2? Do they expect choosing a row to save it?"),
-    dict(n="4", t="Disagree with the score", role="Underwriter", core=True,
-         ask="Find a farmer that the score approved. You have just heard their field flooded last month. "
-             "Decline them and say why.",
-         ok="Finds a score-approved farmer (All farmers tab, Approve filter), presses Override, chooses Decline, "
-            "gives a reason and signs.",
-         watch="Do they find All farmers and the filter? Do they understand Override?"),
-    dict(n="5", t="Register a new applicant", role="Underwriter", core=True,
-         ask="A farmer walks in to apply. Register them from the photo of their IC (card 01). Their phone number is "
-             "012-345 6789 and their fields are near Kampung Sungai Dua, Kedah.",
-         ok="+ New applicant, Scan IC fills in the name, age and address; they add the phone number and village and "
-            "press Add applicant.",
-         watch="Do they check the scanned details against the card? Do they find the village box?"),
-    dict(n="6", t="Complete the application", role="Underwriter", core=True,
-         ask="Outline the farmer's field, score them, add their phone record (phone sheet 01) and make a decision.",
-         ok="Saves a field outline, presses Score and waits (about a minute), uploads the phone sheet on Step 2 and "
-            "signs a decision.",
-         watch="Is the outline tool understood? Do they wait for the score? Do they read the phone part (marked "
-               "simulated)?"),
-    dict(n="7", t="Follow up this season's loans", role="Monitoring officer", core=True,
-         ask="Switch to the Monitoring officer view. Which loan needs a call first? You called: the farmer answered "
-             "and says planting is two weeks late. Record the call and decide on the second payment.",
-         ok="Options > Viewing as > Monitoring officer; opens the first loan (Start); chooses Reached and Hold or "
-            "Release; adds the note; Save the call.",
-         watch="Do they find the role switch in Options? Is \"hold tranche\" (the second payment) understood?"),
-    dict(n="8", t="Check the bank's policy", role="Policy admin", core=True,
-         ask="Switch to Policy admin. How many farmers does the bank decline now? How many would it decline if it "
-             "also declined the Elevated group?",
-         ok="Reads 29 now (Top 5%) and 57 for Elevated, from the home card or Options > Decline.",
-         watch="Do they find the numbers without changing the policy? (If they change it, the reset puts it back.)"),
-    dict(n="9", t="Ask for a second opinion", role="Underwriter", core=False,
-         ask="Open a held-back farmer and ask for a second opinion. Does it change your view?",
-         ok="Opens the second opinion on the decision sheet and says whether it helped.",
-         watch="Only if the API key is set up. Do they read it as advice, not as the decision?"),
-    dict(n="10", t="Check a plot before applying", role="Underwriter", core=False,
-         ask="A farmer asks whether a field would qualify before applying. Use Check a new plot to draw it and read "
-             "the result.",
-         ok="Draws an outline in the plain and reads the result.",
-         watch="Needs internet (Earth Engine). Is the drawing tool easy? Is the result understood?"),
-    dict(n="11", t="Use it on a phone-sized screen", role="Underwriter", core=False,
-         ask="(The window is narrowed to phone size.) Open any farmer and find where the decision is made.",
-         ok="Opens a farmer and reaches the decision sheet on the narrow screen.",
-         watch="Narrow the window by dragging its edge, or Chrome's device view (Cmd+Option+I, then Cmd+Shift+M)."),
-]
-
-UI = ["The screens are clear and easy to read.",
-      "I could tell which farmers needed my attention first.",
-      "The colours and labels made each farmer's status clear.",
-      "I could move between pages without getting lost.",
-      "The wording was plain and easy to understand."]
-USE = ["I understood why the score approved, declined or held back a farmer.",
-       "The satellite season record helped me judge a farmer.",
-       "The phone data section (simulated) was easy to understand.",
-       "Recording a decision with a note was straightforward.",
-       "Registering a new applicant was straightforward.",
-       "The monitoring view showed clearly which loans needed a call.",
-       "I would trust this tool to support, not replace, an officer's decision.",
-       "I would recommend this tool to an agricultural lender."]
-FUNC = ["The dashboard worked without any error.",
-        "I could reach every page I needed.",
-        "My decisions and notes were saved and shown afterwards.",
-        "Scan IC filled in the applicant's details correctly.",
-        "The phone sheet upload read the file correctly.",
-        "Scoring the new applicant gave a result.",
-        "The dashboard worked on a phone-sized screen."]
-COMMENTS = ["What did you like most?",
-            "What would stop an Agrobank officer from using this?",
-            "What should change first?"]
-ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
-TESTERS = ["T1", "T2", "T3", "T4", "T5"]
 
 
 # ------------------------------------------------------------------ docx helpers
@@ -293,6 +211,24 @@ def guide():
         "officer at a bank like Agrobank use this, and what would stop them?",
         "Hand over the tester form. Leave the room or look away while they rate: people rate more honestly unwatched.",
         "Check the form is complete and signed. Then run scripts/uat.sh save T1 (with their code).",
+    ])
+
+    d.add_heading("If a tester takes part online", 2)
+    para(d, "Testers can also take part from their own computer, through a private link to a copy of the dashboard "
+            "running on this Mac. The tasks and the questionnaire are on the same page as the dashboard, so no "
+            "printed forms are needed.")
+    bullets(d, [
+        "Send the consent form first; the page asks the tester to confirm they have signed it.",
+        "Start their copies: scripts/uat.sh online T1 T2. Send each tester only their own link, privately.",
+        "Keep the Mac on, plugged in, with the lid open and online until they finish; it is kept awake until "
+        "scripts/uat.sh stop. If it restarts, run online again: their work is kept, but send the new link.",
+        "Ask them to use Chrome or Edge on a laptop (the 3D map can stay black in Safari), and to message you if "
+        "stuck for more than about 3 minutes. The page asks them to mark that task Done, but I needed help.",
+        "If you can, join a video call with their screen shared and fill in the observer sheet as usual. If not, "
+        "the page records each task's outcome, minutes taken, their answer and anything they found hard.",
+        "Afterwards: scripts/uat.sh save T1 for each tester, then scripts/uat.sh results fills "
+        "docs/uat/results/UAT results (online).xlsx. Add the comment themes, then scripts/uat.sh stop.",
+        "In the report, say which sessions were online and whether they were observed.",
     ])
 
     d.add_heading("Writing it up", 2)
