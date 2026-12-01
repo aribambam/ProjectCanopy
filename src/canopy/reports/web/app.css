@@ -1254,3 +1254,113 @@ button.pl-out:hover{border-color:var(--accent)}
 /* layout sweep (25 Nov): ranges stay on one line; on a phone, table columns keep a readable width and scroll instead */
 .ph-gain .v{white-space:nowrap}
 @media (max-width:560px){ .tbl-wrap td{min-width:5.5em} .tbl-wrap td:first-child{min-width:9em} .tbl-wrap td.num{min-width:0} }
+
+/* ---------- UAT round 1 (30 Nov 2026) ---------- */
+/* a line under a section heading saying what the section is for */
+.lead{font-size:13.5px; color:var(--soft); margin:2px 0 12px; max-width:72ch}
+.lead .linkish{padding:0; font-size:inherit}
+/* better / worse than typical: a word and a colour, never colour alone */
+.mv{display:inline-block; font:500 11.5px/1.5 var(--sans); padding:0 7px; border-radius:9px; vertical-align:1px; white-space:nowrap}
+.mv-good{color:var(--green); background:var(--green-bg)}
+.mv-bad{color:var(--red); background:var(--red-bg)}
+.mv-typ{color:var(--soft); background:var(--sunk)}
+.meas .vl{display:flex; flex-direction:column; gap:1px}
+.meas{grid-template-columns:minmax(150px,1.1fr) 150px minmax(160px,1.6fr)}
+.sv-h .mv{align-self:center}
+/* risk band headline (phone-only chart) and the Outcome dial's key */
+.rg-top{display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; margin-bottom:12px}
+.rg-b{font-size:17px; font-weight:600}
+.rg-key{display:flex; flex-wrap:wrap; gap:4px 16px; font-size:11.5px; color:var(--faint); margin-top:10px}
+.rg-key i{display:inline-block; width:10px; height:10px; margin-right:6px; vertical-align:-1px; border-radius:50%}
+.rg-key .k-fin{background:var(--ink)} .rg-key .k-ghost{background:var(--faint); opacity:.6}
+.rg-key .k-zone{border-radius:2px; width:14px; background:repeating-linear-gradient(135deg, var(--p3) 0 3px, var(--surface) 3px 5px)}
+/* the Outcome dial (1 Dec) */
+.dial-wrap{display:grid; grid-template-columns:minmax(0,320px) minmax(0,1fr); gap:20px 28px; align-items:center}
+.dial{position:relative; max-width:320px; width:100%; margin:0 auto}
+.dial svg{display:block; width:100%; height:auto; overflow:visible}
+.dial svg text{font-size:12px; fill:var(--faint)}
+.dial-mid{display:flex; flex-direction:column; align-items:center; gap:1px; margin-top:2px; text-align:center}
+.dial-mid b{font-size:21px; font-weight:600; letter-spacing:-.01em}
+.dial-mid span{font-size:13px; color:var(--soft)} .dial-mid .zn{color:var(--bad); font-weight:500}
+.dial-facts{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:0}
+.dial-facts div{background:var(--sunk); border-radius:10px; padding:10px 12px}
+.dial-facts dt{font-size:12px; color:var(--faint)}
+.dial-facts dd{margin:2px 0 0; font-size:16px; font-weight:600}
+@media (max-width:700px){ .dial-wrap{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:560px){ .meas{grid-template-columns:1fr 1fr} }
+.draw-how{margin:4px 0 12px; padding-left:20px; font-size:13.5px; color:var(--soft)}
+.draw-how li{margin:2px 0}
+.draw-how b{color:var(--ink); font-weight:600}
+
+/* Phone data alone, as a chart (UAT 1 Dec): applicants by phone data, stacked by band, with this farmer's line.
+ * One violet hue, darker = riskier on light, brighter = riskier on dark (validated: adjacent ΔE ≥ 18). */
+.pd{margin:4px 0 12px}
+.pd, .dial-card, .ov{--p1:#C2A6D8; --p2:#8A64B0; --p3:#4E2D6E}
+:root[data-theme="dark"] :is(.pd, .dial-card, .ov){--p1:#6B5290; --p2:#AA86D4; --p3:#E2CCF8}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) :is(.pd, .dial-card, .ov){--p1:#6B5290; --p2:#AA86D4; --p3:#E2CCF8} }
+.pd .pd-low{background:var(--p1)} .pd .pd-mod{background:var(--p2)} .pd .pd-elev{background:var(--p3)}
+.pd-key{display:flex; flex-wrap:wrap; gap:4px 16px; font-size:12.5px; margin-bottom:10px}
+.pd-key i{display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px}
+.pd-plot{position:relative; height:130px; padding-top:18px; border-bottom:1px solid var(--line)}
+.pd-plot::before{content:""; position:absolute; left:0; right:0; top:18px; border-top:1px dashed var(--hair)}
+.pd-y{position:absolute; left:0; top:0; font-size:11.5px; color:var(--faint)}
+.pd-cols{display:flex; align-items:flex-end; gap:2px; height:100%}
+.pd-c{flex:1 1 0; min-width:0; height:100%; display:flex; flex-direction:column-reverse; gap:2px; cursor:default}
+.pd-c i{display:block; min-height:2px}
+.pd-c i:last-child{border-radius:4px 4px 0 0}
+.pd-c:hover i{filter:brightness(1.12)}
+.pd-me{position:absolute; top:12px; bottom:-4px; width:2px; margin-left:-1px; background:var(--ink); box-shadow:0 0 0 2px var(--surface); pointer-events:none}
+.pd-me span{position:absolute; top:-12px; left:6px; white-space:nowrap; font-size:11.5px; font-weight:600; background:var(--surface); padding:0 4px; border-radius:4px}
+.pd-me.end span{left:auto; right:6px}
+.pd-x{display:flex; justify-content:space-between; font-size:11.5px; color:var(--faint); margin-top:6px}
+.pd-tab{margin-top:8px; font-size:12.5px}
+.pd-tab summary{cursor:pointer; color:var(--soft)}
+.pd-tab table{margin-top:6px; border-collapse:collapse}
+.pd-tab th, .pd-tab td{padding:3px 14px 3px 0; text-align:left}
+.pd-tab th{font-weight:500; color:var(--soft)}
+.pd-tab tr.me td{font-weight:600}
+
+/* Insights overview (UAT 1 Dec): filters down the side, as the tester's Power BI reference */
+.ov{display:grid; grid-template-columns:minmax(0,1fr) 210px; gap:14px; align-items:start}
+.ov-main{display:grid; gap:14px; min-width:0}
+.ov-main > *, .ov-row > *{min-width:0}
+.ov-showing{margin:0; font-size:13.5px; color:var(--soft)}
+.ov-tiles{display:grid; grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); gap:12px}
+.ov-tile, .ov-panel, .ov-filt{background:var(--surface); border:1px solid var(--line); border-radius:18px}
+.ov-tile{padding:14px 16px}
+.ov-tile .ov-v{font-size:28px; font-weight:500; letter-spacing:-.02em; line-height:1.15; font-variant-numeric:tabular-nums; white-space:nowrap}
+.ov-tile .ov-k{font-size:13.5px} .ov-tile .ov-s{font-size:12px; color:var(--faint)}
+.ov-row{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px}
+.ov-panel{padding:16px 18px}
+.ov-panel h3{margin:0; font-size:16px; font-weight:500} .ov-panel > .sub, .ov-ph .sub{margin:0 0 12px; font-size:13px}
+.ov-ph{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:10px}
+.ov-ph .sub{margin-bottom:0}
+.ov select{font:inherit; font-size:13.5px; color:var(--ink); background:var(--sunk); border:1px solid var(--line); border-radius:8px; padding:5px 8px; min-height:34px; width:100%}
+.ov-ph select{width:auto}
+.ov-donut{display:grid; grid-template-columns:minmax(0,160px) minmax(160px,1fr); gap:18px; align-items:center}
+.ov-fig{position:relative; max-width:160px; width:100%; margin:0 auto}
+.ov-fig svg{display:block; width:100%; height:auto}
+.ov-mid{position:absolute; inset:0; display:grid; place-content:center; text-align:center; pointer-events:none}
+.ov-mid b{font-size:26px; font-weight:600; line-height:1} .ov-mid span{font-size:12px; color:var(--soft)}
+.ov-leg{list-style:none; margin:0; padding:0; display:grid; gap:6px}
+.ov-leg li{display:grid; grid-template-columns:12px minmax(0,1fr) auto 3em; gap:8px; align-items:center; font-size:14px}
+.ov-leg i{width:12px; height:12px; border-radius:3px} .ov-leg span{white-space:nowrap}
+.ov-leg b{font-weight:500; font-variant-numeric:tabular-nums; text-align:right} .ov-leg .p{color:var(--faint); font-size:12.5px; text-align:right; font-variant-numeric:tabular-nums}
+.ov-bars{display:grid; gap:8px; margin-top:10px}
+.ov-bar{display:grid; grid-template-columns:minmax(80px,120px) minmax(0,1fr) 3em; gap:10px; align-items:center; font-size:13.5px}
+.ov-bar .lab{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.ov-bar .trk{display:flex; gap:2px; height:18px}
+.ov-bar .trk i{display:block; height:100%} .ov-bar .trk i:first-child{border-radius:4px 0 0 4px} .ov-bar .trk i:last-child{border-radius:0 4px 4px 0} .ov-bar .trk i:only-child{border-radius:4px}
+.ov-bar .n{text-align:right; color:var(--soft); font-variant-numeric:tabular-nums}
+.ov-tbl{overflow-x:auto}
+.ov-tbl table{border-collapse:collapse; width:100%; font-size:14px; font-variant-numeric:tabular-nums}
+.ov-tbl th{font-weight:500; color:var(--soft); font-size:12.5px; text-align:right; padding:6px 10px; border-bottom:1px solid var(--line); white-space:nowrap}
+.ov-tbl td{text-align:right; padding:7px 10px; border-bottom:1px solid var(--hair); white-space:nowrap}
+.ov-tbl th:first-child, .ov-tbl td:first-child{text-align:left}
+.ov-tbl tfoot td{font-weight:600; border-bottom:0}
+.ov-filt{padding:14px; display:grid; gap:10px; position:sticky; top:70px}
+.ov-filt label{display:grid; gap:3px; font-size:12.5px; color:var(--soft)}
+.ov-fh{display:flex; justify-content:space-between; align-items:baseline} .ov-fh b{font-weight:500}
+.ov-fh .linkish:disabled{color:var(--faint); cursor:default; text-decoration:none}
+@media (max-width:900px){ .ov{grid-template-columns:minmax(0,1fr)} .ov-filt{order:-1; position:static; grid-template-columns:repeat(2,minmax(0,1fr))} .ov-fh{grid-column:1/-1} .ov-row{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:460px){ .ov-donut{grid-template-columns:minmax(0,1fr)} }

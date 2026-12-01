@@ -118,7 +118,7 @@ function askSection(c, p, d, app, parts, scored, call){
   const F = askFacts(c, p, d, app, parts, scored, call), key = JSON.stringify(F);
   if (askState.key !== key){ askState.key = key; askState.plot = c.plot; askState.lit = null; askState.mode = "sample"; askState.op = opinionSample(F); }
   askState.facts = F;
-  return `<section class="ask" id="ask" aria-label="Second opinion">${askInner()}</section>`;
+  return `<section class="ask" id="ask" aria-label="AI opinion">${askInner()}</section>`;
 }
 /* A small spark marks the AI's section, so it never reads as part of the record. */
 const ASK_SPARK = `<svg class="ask-spark" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.2c.4 2.9 1.6 4.4 4.4 5.1-2.8.7-4 2.2-4.4 5.1-.4-2.9-1.6-4.4-4.4-5.1C6.4 5.6 7.6 4.1 8 1.2z" fill="currentColor"/><path d="M13 10.4c.2 1.2.7 1.8 1.8 2.1-1.1.3-1.6.9-1.8 2.1-.2-1.2-.7-1.8-1.8-2.1 1.1-.3 1.6-.9 1.8-2.1z" fill="currentColor" opacity=".6"/></svg>`;
@@ -131,7 +131,7 @@ function askInner(){
   const O = askState.op, ok = O.agrees === true;
   const verdict = ok ? `<span class="ask-v ok"><b aria-hidden="true">✓</b> Agrees with you</span>`
     : `<span class="ask-v look">${esc(O.head || "One thing to check")}</span>`;
-  return `<div class="ask-h">${askBadge()}<span>Second opinion</span>${verdict}</div>
+  return `<div class="ask-h">${askBadge()}<span>AI opinion</span>${verdict}</div>
     <div class="ask-a"><p>${esc(O.say)}</p>${askCites(O.cites)}
       ${O.check ? `<span class="ask-check"><b>Check:</b> ${esc(O.check)}</span>` : ""}</div>`;
 }
@@ -318,13 +318,13 @@ function decideSection(c, p, d, app, parts, scored){
         : `<span class="sh-t">${d === "approve" && !isNewId(c.plot) ? "Approved by score" : "Not decided yet"}</span>`}
         ${E && E.by ? `<span class="sub">by ${esc(E.by)}</span>` : ""}
         <span class="sub sh-why">Read only: decisions are signed by an underwriter.</span></div>
-      <div class="sh-notes"><h3>Case notes</h3><div id="notes"><p class="loading">Loading notes…</p></div></div></section>`;
+      <div class="sh-notes"><h3>Case notes <span class="sub">anything worth keeping, before or after the decision</span></h3><div id="notes"><p class="loading">Loading notes…</p></div></div></section>`;
   }
   if (straightThrough(c.plot, d)) return `<section class="card sheet" id="decide" aria-label="Officer decision">
     <h2>Officer decision</h2>
     <div class="sh-auto"><span class="pill approve">Approved by score</span><span class="sub">No officer decision needed.</span>
       <button type="button" class="btn ghost" id="decide-override">Override</button></div>
-    <div class="sh-notes"><h3>Case notes</h3><div id="notes"><p class="loading">Loading notes…</p></div></div>
+    <div class="sh-notes"><h3>Case notes <span class="sub">anything worth keeping, before or after the decision</span></h3><div id="notes"><p class="loading">Loading notes…</p></div></div>
   </section>`;
   return `<section class="card sheet" id="decide" aria-label="Officer decision">
     <h2>Officer decision</h2>
@@ -334,7 +334,7 @@ function decideSection(c, p, d, app, parts, scored){
     <p class="sh-msg" id="sh-msg" role="status"></p>
     <div class="sh-clear" id="sh-clear">${clearLine(c.plot)}</div>
     <div id="ask-slot">${askSection(c, p, d, app, parts, scored, pickedCall(c.plot) || officerCall(c.plot))}</div>
-    <div class="sh-notes"><h3>Case notes</h3><div id="notes"><p class="loading">Loading notes…</p></div></div>
+    <div class="sh-notes"><h3>Case notes <span class="sub">anything worth keeping, before or after the decision</span></h3><div id="notes"><p class="loading">Loading notes…</p></div></div>
     <div class="sh-sign" id="sh-sign">${signBar(c.plot)}</div>
   </section>`;
 }
@@ -362,7 +362,9 @@ function wireDecide(name){
     why.hidden = false;
     const held = askState.ctx && askState.ctx[2] === "review";   /* held back: there is no score to go against */
     why.innerHTML = `<label for="sh-reason">${held ? "Approving a held-back block, with no score behind it" : `${v === "approve" ? "Approving" : "Declining"} goes against the score`}. Say why (required):</label>
-      <textarea id="sh-reason" rows="2" maxlength="300" placeholder="e.g. Visited: field replanted after the flood, crop looks normal"></textarea>`;
+      <textarea id="sh-reason" rows="2" maxlength="300" placeholder="e.g. Visited: field replanted after the flood, crop looks normal"></textarea>
+      <p class="note">The reason is saved with the decision and signed with your name. Case notes, below, are for anything else
+        and stay open after the decision, so later news can be added.</p>`;
     document.getElementById("sh-reason").value = text;
   };
   /* redraw the sheet's parts after a choice, a cancel or a withdrawal, keeping keyboard focus on the chosen row */

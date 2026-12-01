@@ -37,6 +37,7 @@ aside{background:var(--surface); border-right:1px solid var(--line); display:fle
 .top b{font-weight:500}
 .top .code{margin-left:auto; font:13px var(--mono); color:var(--soft)}
 .toggle{display:none}
+.now-task{display:none; margin:0; padding:6px 18px 8px; font-size:13px; color:var(--soft); border-top:1px solid var(--hair)}
 .saved{font-size:12px; color:var(--faint); min-width:5em; text-align:right}
 .saved.err{color:var(--bad)}
 .body{flex:1; overflow:auto; padding:18px 18px 28px}
@@ -92,8 +93,9 @@ legend{font-size:14px; padding:0; margin:0 0 6px}
 .err-msg{color:var(--bad); font-size:14px}
 @media (max-width: 900px){
   body{grid-template-columns:1fr; grid-template-rows:auto 1fr}
-  aside{border-right:0; border-bottom:1px solid var(--line); max-height:72vh}
+  aside{border-right:0; border-bottom:1px solid var(--line); max-height:55vh}
   body.closed aside .dots, body.closed aside .body{display:none}
+  body.closed .now-task:not([hidden]){display:block}
   .toggle{display:inline-flex; padding:4px 10px; font-size:13px}
   .top .code{margin-left:0}
   .srow{grid-template-columns:1fr}
@@ -104,6 +106,7 @@ legend{font-size:14px; padding:0; margin:0 0 6px}
 <body>
 <aside aria-label="Testing tasks">
   <div class="top"><b>Canopy user testing</b><span class="code" id="code"></span><span class="saved" id="saved" role="status" aria-live="polite"></span><button class="toggle" id="toggle" aria-expanded="true">Hide task</button></div>
+  <p class="now-task" id="now-task" hidden></p>
   <nav class="dots" id="dots" aria-label="Steps"></nav>
   <div class="body" id="body"><p class="sub">Loading…</p></div>
 </aside>
@@ -172,6 +175,8 @@ function render(){
   document.body.classList.toggle("wide", !["intro", "task"].includes(s.kind));
   dots();
   ({intro, task, about, ratings, func, comments})[s.kind](s);
+  const nt = $("#now-task");
+  nt.hidden = s.kind !== "task"; if (s.kind === "task") nt.textContent = `Task ${C.tasks.indexOf(s.t) + 1}: ${s.t.t} · tap Show task when done`;
 }
 
 function isSafari(){ const u = navigator.userAgent; return /Safari\//.test(u) && !/Chrome\/|Chromium\/|CriOS\/|Edg\/|Firefox\/|FxiOS\//.test(u); }
@@ -232,7 +237,9 @@ function task(s){
   };
   showTimer(); if (started && a.seconds == null) tick = setInterval(showTimer, 1000);
   const st = $("#start");
-  if (st) st.onclick = () => { a.started_at = new Date().toISOString(); save(); render(); };
+  if (st) st.onclick = () => { a.started_at = new Date().toISOString(); save(); render();
+    /* on a phone, fold the task away so the dashboard gets the screen (UAT 30 Nov, T2: too small to navigate) */
+    if (matchMedia("(max-width: 900px)").matches) setClosed(true); };
   const sk = $("#skip");
   if (sk) sk.onclick = () => { a.outcome = "S"; save(); go(step + 1); };
   $("#back").onclick = () => go(step - 1);
@@ -332,11 +339,12 @@ function comments(){
   };
 }
 
-$("#toggle").onclick = () => {
-  const closed = document.body.classList.toggle("closed");
+function setClosed(closed){
+  document.body.classList.toggle("closed", closed);
   $("#toggle").textContent = closed ? "Show task" : "Hide task";
   $("#toggle").setAttribute("aria-expanded", String(!closed));
-};
+}
+$("#toggle").onclick = () => setClosed(!document.body.classList.contains("closed"));
 boot();
 </script>
 </body>

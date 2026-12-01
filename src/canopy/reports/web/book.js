@@ -8,6 +8,8 @@
 const BK_DEC = {approve:"Approve", decline:"Decline", review:"Held back"};
 const BK_CELL = {o:["", "normal"], x:["✗", "missed"], w:["!", "weak crop"], "-":["", "no season"]};
 const BK_BANDS = ["Elevated", "Moderate", "Low", "Held back"];
+/* Who decided (UAT 30 Nov, T1: watch the book by the officers' own approvals): the score, or an officer's signed call. */
+const BK_BY = {"officer-approve":"Officer approved", "officer-decline":"Officer declined", "officer-visit":"Officer: field visit", score:"Score"};
 const BK_ORDER = {
   band: r => BK_BANDS.indexOf(r.band),
   d: r => ["decline", "approve", "review"].indexOf(r.d),
@@ -16,7 +18,7 @@ const BK_ORDER = {
   offha: r => r.off ? r.off.ha : null,
   smart: r => r.smart == null ? null : +r.smart,
 };
-const bk = {tab:"blocks", sort:{k:"rank", dir:1}, f:{q:"", zone:"", band:"", d:"", st:""}, rows:null};
+const bk = {tab:"blocks", sort:{k:"rank", dir:1}, f:{q:"", zone:"", band:"", d:"", st:"", by:""}, rows:null};
 const BK_CHECKS = [[30, "Planting floods seen"], [60, "Crop rising"], [100, "Mid-season score"], [130, "Second tranche decided"], [160, "Harvest"]];
 
 const bkPolicy = () => `Decline: ${esc(policyName())} · ${phoneOn() ? "Satellite + mobile" : "Satellite only"} · Hold tranche: ${esc(trancheName())}`;
@@ -32,7 +34,7 @@ function bookRows(){
     const b = D.blocks[p.plot] || {}, a = applicant(p.plot), s = seasonOf(p.plot), g = (b.grid || "").padEnd(W.length, "-");
     const scored = p.route === "auto";
     return {b:p.plot, zone:b.zone || null, ha:person(p.plot) ? person(p.plot).ha : b.area_ha ?? null, f:b.fields ?? null, rank:scored ? p.risk_rank : null,
-      band:scored ? band(p.risk_rank, P.n_scored).t : "Held back", d:decisionFor(p), g,
+      band:scored ? band(p.risk_rank, P.n_scored).t : "Held back", d:decisionFor(p), by:officerCall(p.plot) ? `officer-${officerCall(p.plot)}` : "score", g,
       missed:(g.match(/x/g) || []).length, weak:(g.match(/w/g) || []).length, st:s ? s.status : null,
       who:person(p.plot) ? whoName(p.plot) : null, age:namesOn() && person(p.plot) ? person(p.plot).age : null,
       village:(person(p.plot) || {}).village || null, off:officerFarm(p.plot), smart:a ? +a.smartphone === 1 : null, topup:a && a.topup_value_rm_month != null ? a.topup_value_rm_month : null};
@@ -44,7 +46,7 @@ const bkWho = x => `<td class="bk-who${namesOn() ? "" : " mono"}">${esc(x.who ||
 function bookFiltered(){
   const q = bk.f.q.trim().toLowerCase(), f = bk.f, k = bk.sort.k, dir = bk.sort.dir, val = BK_ORDER[k] || (r => r[k]);
   return bk.rows.filter(r => (!q || whoSearch(r.b).toLowerCase().includes(q))
-      && (!f.zone || r.zone === f.zone) && (!f.band || r.band === f.band) && (!f.d || r.d === f.d) && (!f.st || r.st === f.st))
+      && (!f.zone || r.zone === f.zone) && (!f.band || r.band === f.band) && (!f.d || r.d === f.d) && (!f.st || r.st === f.st) && (!f.by || r.by === f.by))
     .map(r => [val(r), r]).sort(([A, a], [B, b]) => {
       if (A == null || B == null) return A == null && B == null ? a.b.localeCompare(b.b) : A == null ? 1 : -1;   /* blanks last */
       return ((typeof A === "number" ? A - B : String(A).localeCompare(String(B))) || a.b.localeCompare(b.b)) * dir;
@@ -54,7 +56,7 @@ function bookFiltered(){
 function bookCols(){
   const W = ins.data.windows, y = i => W.length ? W[i].start.slice(0, 4) : "";
   return [["who", "Farmer"], ...(namesOn() ? [["age", "Age", "num"]] : []), ["village", "Near"], ["b", "Block"], ["zone", "District"], ["ha", "Area in block (ha)", "num"], ["f", "Fields", "num"], ["offha", "Officer’s (ha)", "num"], ["rank", "Rank", "num"], ["band", "Band"],
-    ["d", "Decision"], ["g", `Seasons ${y(0)}–${y(W.length - 1).slice(2)}`], ["missed", "Missed", "num"], ["weak", "Weak", "num"],
+    ["d", "Decision"], ["by", "Decided by"], ["g", `Seasons ${y(0)}–${y(W.length - 1).slice(2)}`], ["missed", "Missed", "num"], ["weak", "Weak", "num"],
     ["st", "This season"], ["smart", "Smartphone"], ["topup", "Top-ups / mo", "num"]];
 }
 const bkTh = (k, t, cls = "") => `<th class="${cls}" aria-sort="${bk.sort.k === k ? (bk.sort.dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" data-s="${k}">${t}</button></th>`;
@@ -68,7 +70,7 @@ function bookTable(){
       <td class="bk-id">${x.b}</td><td>${esc(x.zone || dash)}</td>
       <td class="num">${x.ha != null ? x.ha.toFixed(2) : dash}</td><td class="num">${x.f ?? dash}</td>
       <td class="num"${x.off ? ` title="${farmText(x.off.n, x.off.ha)}, saved by officers"` : ""}>${x.off ? x.off.ha.toFixed(2) : dash}</td><td class="num">${x.rank ?? dash}</td>
-      <td><span class="bk-pill bk-${x.band.replace(" ", "")}">${x.band}</span></td><td><span class="bk-pill bk-${x.d}">${BK_DEC[x.d]}</span></td>
+      <td><span class="bk-pill bk-${x.band.replace(" ", "")}">${x.band}</span></td><td><span class="bk-pill bk-${x.d}">${BK_DEC[x.d]}</span></td><td>${esc(BK_BY[x.by] || "–")}</td>
       <td><span class="bk-sv">${[...x.g].map((c, i) => bkCell(c, W[i])).join("")}</span></td><td class="num">${x.missed}</td><td class="num">${x.weak}</td>
       <td class="${x.st === "Falling behind" ? "bk-st-fb" : x.st === "Watch" ? "bk-st-w" : x.st === "On track" ? "" : "bk-st-nf"}">${esc(x.st || dash)}</td>
       <td>${x.smart == null ? dash : x.smart ? "Yes" : "No"}</td>
@@ -105,6 +107,7 @@ async function renderBook(){
       ${sel("zone", "District", D.zones.filter(z => has("zone", z)).map(z => [z, z]))}
       ${sel("band", "Band", BK_BANDS.filter(b => has("band", b)).map(b => [b, b]))}
       ${sel("d", "Decision", Object.entries(BK_DEC).filter(([v]) => has("d", v)))}
+      ${sel("by", "Decided by", Object.entries(BK_BY).filter(([v]) => has("by", v)))}
       ${sel("st", "This season", Object.keys(SEASON_STATUS).filter(s => has("st", s)).map(s => [s, s]))}
       <span class="bk-count" id="bk-count"></span>
       ${window.CANOPY_STATIC ? "" : `<a class="btn bk-dl" id="bk-dl" href="${xlsx}" download title="Every farmer, whatever the filters above">Download full table (Excel)</a>`}

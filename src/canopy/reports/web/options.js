@@ -50,7 +50,7 @@ function optionsPanel(){
   const lock = !isAdmin(), hasPhone = phone.data && phone.data.applicants;
   return `
     ${row("role", "Viewing as", ROLES[state.role].t, Object.entries(ROLES).map(([k, r]) => item("data-role", k, r.t, k === state.role)).join(""), false)}
-    ${row("ai", "Second opinion", aiOn() ? "On" : "Off", item("data-ai", "on", "On", aiOn()) + item("data-ai", "off", "Off", !aiOn()), false)}
+    ${row("ai", "AI opinion", aiOn() ? "On" : "Off", item("data-ai", "on", "On", aiOn()) + item("data-ai", "off", "Off", !aiOn()), false)}
     ${people.data ? row("nm", "Names", namesOn() ? "Shown" : "Hidden", item("data-nm", "shown", "Shown", namesOn())
         + item("data-nm", "hidden", "Hidden", !namesOn()), false) : ""}
     ${window.CANOPY_STATIC ? "" : row("me", "Your name", officer() ? esc(officer()) : "Not set", `<form class="mname" data-me-form>
@@ -109,7 +109,7 @@ function optionsSync(){
 }
 
 /* Which pop-out is open. Kept across a redraw, so choosing an item leaves its list in view with the new tick. */
-let optOpenSub = null, optHoverT = null;
+let optOpenSub = null, optHoverT = null, optPointer = "mouse";
 function optSub(mi){
   const p = document.getElementById("opt-panel");
   clearTimeout(optHoverT);
@@ -159,6 +159,7 @@ function buildOptions(){
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !panel.hidden){ optionsOpen(false); btn.focus(); } });
   /* Hover opens a row's pop-out: at once when none is open, after a short wait when another is, and never while the
    * pointer is inside the open one (the diagonal from "Viewing as" to its list crosses the rows below it). */
+  panel.addEventListener("pointerdown", e => { optPointer = e.pointerType; });
   panel.addEventListener("pointerover", e => {
     if (e.pointerType === "touch") return;
     if (e.target.closest(".msub")){ clearTimeout(optHoverT); return; }
@@ -182,7 +183,11 @@ function buildOptions(){
     if (b.dataset.close != null){ optionsOpen(false); return; }
     if (b.classList.contains("mr")){
       const mi = b.closest(".mi"); if (mi.classList.contains("locked")) return;
-      optSub(mi.classList.contains("open") ? null : mi);
+      clearTimeout(optHoverT);
+      /* With a mouse, pointing at the row has already opened its list, so a click keeps it open instead of closing it
+       * again (UAT 30 Nov: a tester clicked "Viewing as" and saw no roles). Touch and keyboard still toggle it. */
+      const keep = e.detail !== 0 && optPointer === "mouse" && mi.classList.contains("open");
+      if (!keep) optSub(mi.classList.contains("open") ? null : mi);
       /* from the keyboard, focus goes into the list it opened (plain buttons, no menu roles: pre-UAT 25 Nov) */
       if (e.detail === 0 && mi.classList.contains("open")){ const f = mi.querySelector('.msub [aria-pressed="true"], .msub button, .msub input'); if (f) f.focus(); }
       return;

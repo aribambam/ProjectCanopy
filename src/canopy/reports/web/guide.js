@@ -63,8 +63,8 @@ function renderGuide(){
     an IC is where someone lives, not necessarily where they farm. Their block is the 250 m square around their largest
     saved field, scored by the same model as everyone else's.</p>
 
-    <h2>The second opinion</h2>
-    <p>After an officer decides, a second opinion says whether the decision holds up or names the one thing worth a
+    <h2>The AI opinion</h2>
+    <p>After an officer decides, an AI opinion (from Claude) says whether the decision holds up or names the one thing worth a
     second look. It only sees what the page shows, never a farmer's name, and it never tells the officer to change
     their decision. Without an AI key it shows fixed sample answers, marked "Sample".</p>
 

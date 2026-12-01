@@ -59,6 +59,17 @@ function phonePartsFor(ans, level = PHONE_DECISION_LEVEL){
   return survey.concat(telco);
 }
 const phoneShiftFor = (ans, level) => phonePartsFor(ans, level).reduce((s, x) => s + x.v, 0);
+/* Where an applicant's phone data alone ranks among every applicant with phone data (UAT 30 Nov: a held-back farmer has
+ * no satellite score for phone data to move, but the officer still wants to know what it says). share: the fraction of
+ * applicants whose phone data points to more risk (small = among the riskiest). null when there is no phone data. */
+function phoneOnlyRank(ans){
+  if (!ans || noPhoneData(ans)) return null;
+  if (!phone.shiftsAll) phone.shiftsAll = Object.values(phone.data.applicants || {}).filter(a => !noPhoneData(a)).map(a => phoneShiftFor(a));
+  const all = phone.shiftsAll, me = phoneShiftFor(ans);
+  if (!all.length) return null;
+  const riskier = all.filter(v => v > me + 1e-12).length, safer = all.filter(v => v < me - 1e-12).length;
+  return {share: Math.max(1, riskier + 1) / all.length, pct: Math.floor(safer / all.length * 100), shift: me};
+}
 /* Small pushes read as typical: under a tenth of the spread of satellite scores. */
 const phoneTypical = v => Math.abs(v) < 0.1 * phone.data.score_sd;
 /* How common each answer is among the current applicants: recomputed from the applicants on every load,

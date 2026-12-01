@@ -133,7 +133,7 @@ function fullRecord(c, p, app, parts){
   return `<div class="fr-h"><h2>Full record <span class="sub">simulated</span></h2>
       ${window.CANOPY_STATIC ? "" : `<a class="btn" href="/api/plots/${encodeURIComponent(c.plot)}/phone.xlsx${namesOn() ? "" : "?names=0"}" download>Download phone record (.xlsx)</a>`}</div>
     ${none ? `<p class="note">No smartphone, so no phone data is used: every push is 0.</p>` : ""}
-    <div class="tbl-wrap"><table class="fr-tbl"><thead><tr><th>Factor</th><th>Applicant</th><th>Typical</th><th class="r">Same answer</th><th class="r">Weight</th><th class="r">Push</th><th></th></tr></thead>
+    <div class="tbl-wrap"><table class="fr-tbl"><thead><tr><th>Factor</th><th>Applicant</th><th>Typical</th><th class="r" title="How many of this season's applicants gave the same answer">Applicants with same answer</th><th class="r">Weight</th><th class="r">Push</th><th></th></tr></thead>
       <tbody>${rows}<tr class="fr-tot"><td colspan="5">Phone data in total${phoneOn() ? ` · rank ${p.sat_rank} → ${p.risk_rank}${moved ? "" : " (same)"}` : ""}</td><td class="num r">${sg(total)}</td><td>${bar(Math.max(-maxV, Math.min(maxV, total)))}</td></tr></tbody></table></div>
     <p class="note">Typical = the nearest answer to the average applicant’s. Push = how far this answer moves the score from typical (+ raises risk, − lowers it); Weight = how strongly that factor counts. Prepaid values are compared on a log scale. Weight 0: no signal found at this strength. <a href="#/how/${encodeURIComponent(c.plot)}/whatif">Try other answers</a></p>
     <h3 class="fr-sub">Top-ups, month by month</h3>
@@ -145,8 +145,20 @@ function fullRecord(c, p, app, parts){
  * did): the record is shown for reference, under a banner. */
 const phoneOffBanner = () => phoneOn() ? "" : `<div class="alert"><b>Phone data is not used under the current policy (satellite only).</b> The record below is shown for reference; it moves no rank and no decision.</div>`;
 function mobileStep(c, p, d, app, parts, scored){
-  if (!scored) return `<section class="card"><p class="note">This block is held back, so it has no score for phone data to move.</p></section>
-    ${phonePart(c, app, parts, scored)}`;
+  /* Held back (UAT 30 Nov: "without phone data the officer has nothing to go on"): no satellite score for phone data to
+   * move, so the phone data is rated on its own, beside the same reasons and checks as a scored case. */
+  if (!scored){
+    if (!app) return `<section class="card"><p class="note">No mobile data for this block.</p></section>`;
+    const ph = phoneOnlyRank(app);
+    return `${phoneOffBanner()}
+    <section class="card step"><span class="n">1</span><div class="body"><h2>Phone data alone <span class="sub">simulated</span></h2>
+      ${ph ? phoneDistChart(ph) : `<p>No smartphone, so there is no phone data to rate.</p>`}
+      <p class="lead">The block is held back, so there is no satellite score for phone data to move. This rates the phone data on its own
+        against every applicant's, to help you decide; it does not decide by itself.</p></div></section>
+    <section class="card step"><span class="n">2</span><div class="body"><h2>Top reasons</h2>${phoneReasons(app, parts)}</div></section>
+    <section class="card step"><span class="n">3</span><div class="body"><h2>Quick checks</h2>${phoneChecks(app)}</div></section>
+    <section class="card step"><span class="n">4</span><div class="body"><h2>Answers <span class="sub">simulated</span></h2>${phonePart(c, app, parts, scored, true)}</div></section>`;
+  }
   if (!app) return `<section class="card"><p class="note">No mobile data for this block.</p></section>`;
   return `${phoneOffBanner()}
     <section class="card step"><span class="n">1</span><div class="body"><h2>Phone score <span class="sub">simulated</span></h2>${phoneScoreCard(p, d, app)}</div></section>
@@ -155,14 +167,71 @@ function mobileStep(c, p, d, app, parts, scored){
     <section class="card step full-rec"><span class="n">4</span><div class="body">${fullRecord(c, p, app, parts)}</div></section>`;
 }
 
-/* Under Step 2: the outcome as a chain, styled like the Monitor chain. */
+/* Where a held-back farmer's phone data alone falls among every applicant with phone data (UAT 1 Dec: a chart, in Mobile
+ * analytics only). Columns count applicants by how far their phone data points toward risk, stacked by band, ranked on
+ * phone data the way the book's bands are (Elevated = riskiest 10%, Moderate = the next 20%, Low = the rest); the line
+ * is this farmer. A table under it gives the same counts. */
+function phoneDistChart(ph){
+  const all = phone.shiftsAll, n = all.length, NB = 28, K = ["low", "mod", "elev"];
+  const lo = Math.min(...all), hi = Math.max(...all), w = (hi - lo) / NB || 1, b = bandOf(ph.share);
+  const bins = Array.from({length: NB}, () => ({low: 0, mod: 0, elev: 0})), tot = {low: 0, mod: 0, elev: 0};
+  all.slice().sort((x, y) => y - x).forEach((v, i) => {   /* riskiest first: rank i + 1 sets the band */
+    const k = bandOf((i + 1) / n).k; bins[Math.min(NB - 1, Math.floor((v - lo) / w))][k]++; tot[k]++; });
+  const top = Math.max(...bins.map(c => c.low + c.mod + c.elev)), name = k => RISK_BANDS.find(r => r.k === k).t;
+  const x = Math.max(0.5, Math.min(99.5, (ph.shift - lo) / (hi - lo) * 100));
+  const cols = bins.map(c => { const s = c.low + c.mod + c.elev;
+    const tip = s ? `${s} applicant${s === 1 ? "" : "s"}: ${K.filter(k => c[k]).map(k => `${c[k]} ${name(k)}`).join(", ")}` : "No applicants";
+    return `<span class="pd-c" data-tip="${tip}">${K.filter(k => c[k]).map(k => `<i class="pd-${k}" style="height:${c[k] / top * 100}%"></i>`).join("")}</span>`; }).join("");
+  return `<div class="rg-top"><b class="rg-b">${b.t} risk</b><span class="sub">riskier than ${ph.pct}% of applicants on phone data</span></div>
+    <figure class="pd" aria-label="Applicants by phone data, from lower to higher risk: ${tot.low} Low, ${tot.mod} Moderate, ${tot.elev} Elevated. This farmer is ${b.t}, riskier than ${ph.pct}% of applicants.">
+      <div class="pd-key" aria-hidden="true">${K.map(k => `<span><i class="pd-${k}"></i>${name(k)} <span class="sub">${tot[k]}</span></span>`).join("")}</div>
+      <div class="pd-plot"><span class="pd-y" aria-hidden="true">${top} applicants</span>
+        <div class="pd-cols">${cols}</div>
+        <span class="pd-me${x > 70 ? " end" : ""}" style="left:${x}%"><span>This farmer</span></span></div>
+      <div class="pd-x" aria-hidden="true"><span>← Lower risk</span><span>Higher risk →</span></div>
+      <details class="pd-tab"><summary>As a table</summary><table><thead><tr><th>Band</th><th>Applicants</th><th>Share</th></tr></thead><tbody>
+        ${K.slice().reverse().map(k => `<tr${k === b.k ? ' class="me"' : ""}><td>${name(k)}${k === b.k ? " (this farmer)" : ""}</td><td>${tot[k]}</td><td>${Math.round(tot[k] / n * 100)}%</td></tr>`).join("")}
+      </tbody></table></details></figure>`;
+}
+
+/* Under Step 2: the outcome as a dial on the book's risk bands (UAT 1 Dec, T1: "show the score in a range like the FICO
+ * credit score ranges"; Arielle chose the dial from the outcome sampler). Low = safest 70%, Moderate = next 20%,
+ * Elevated = riskiest 10%; the hatched end is the decline zone under the current policy. The solid needle is the rank the
+ * decision uses; with phone data in the policy, the dashed needle is the satellite rank alone. Held back: grey, not rated. */
+function dialSVG(t, tSat, held, zone){
+  const cx = 150, cy = 150, r = 118, w = 22, ang = u => Math.PI * (1 + u), g = .006;
+  const P = (rr, a) => [cx + rr * Math.cos(a), cy + rr * Math.sin(a)];
+  const arc = (u0, u1) => { const [x0, y0] = P(r, ang(u0)), [x1, y1] = P(r, ang(u1));
+    return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`; };
+  const seg = (u0, u1, c) => `<path d="${arc(u0, u1)}" stroke="${held ? "var(--muted)" : c}" stroke-width="${w}" fill="none"/>`;
+  let s = `<defs><pattern id="dial-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="5" fill="var(--surface)"/></pattern></defs>
+    ${seg(0, .7 - g, "var(--p1)")}${seg(.7 + g, .9 - g, "var(--p2)")}${seg(.9 + g, 1, "var(--p3)")}`;
+  if (!held){
+    if (zone > 0) s += `<path d="${arc(1 - zone, 1)}" stroke="url(#dial-hatch)" stroke-width="${w}" fill="none"/>`;
+    const needle = (u, ghost) => { const [x, y] = P(r - 30, ang(u));
+      return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(2)}" y2="${y.toFixed(2)}" stroke="var(--ink)" stroke-width="${ghost ? 2 : 4}" stroke-linecap="round"${ghost ? ' stroke-dasharray="3 5" opacity=".55"' : ""}/>`; };
+    if (tSat != null) s += needle(tSat, true);
+    s += needle(t) + `<circle cx="${cx}" cy="${cy}" r="8" fill="var(--ink)"/>`;
+  }
+  return s + `<text x="${cx - r}" y="${cy + 24}" text-anchor="middle">Lower risk</text><text x="${cx + r}" y="${cy + 24}" text-anchor="middle">Higher risk</text>`;
+}
 function outcomeChain(p, d, app, scored){
-  const n = state.portfolio.n_scored, on = phoneOn() && !!app && scored, none = app && noPhoneData(app);
-  const step = (q, a) => `<li><span class="q">${q}</span><span class="a">${a}</span></li>`;
-  return `<section class="card chain"><h2>Outcome <span class="sub">${phoneOn() ? "Satellite + Mobile" : "Satellite only"}</span></h2><ol class="chain-steps">
-    ${scored ? step("Satellite rank", `${p.sat_rank} <span class="sub">of ${n}</span>`) : step("Satellite rank", "–")}
-    ${on ? step("Mobile", none ? (p.risk_rank !== p.sat_rank ? "No phone data · moved by others" : "No phone data") : placesText(p.risk_rank - p.sat_rank)) : ""}
-    ${on ? step("Final rank", `${p.risk_rank} <span class="sub">of ${n}</span>`) : ""}
-    ${step("Recommended", decisionPill(d))}
-  </ol></section>`;
+  const n = state.portfolio.n_scored, nd = nDeclined(), on = phoneOn() && !!app && scored, none = app && noPhoneData(app);
+  const T = r => Math.min(.995, Math.max(.005, 1 - r / n));
+  const rank = scored ? (phoneOn() ? p.risk_rank : p.sat_rank) : null, b = scored ? bandOf(rank / n) : null;
+  const ghost = on && Math.abs(T(p.sat_rank) - T(rank)) > .006;
+  const fact = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`, of = r => `${r} <span class="sub">of ${n}</span>`;
+  const ph = !scored && app ? phoneOnlyRank(app) : null;
+  const facts = scored ? fact("Satellite rank", of(p.sat_rank))
+      + fact("Phone data", !phoneOn() ? "Not used" : !app ? "No record" : none ? (p.risk_rank !== p.sat_rank ? "None · moved by others" : "None") : placesText(p.risk_rank - p.sat_rank))
+      + fact("Final rank", of(rank)) + fact("Recommended", decisionPill(d))
+    : fact("Satellite rank", "Held back") + fact("Phone data", ph ? `${bandOf(ph.share).t} <span class="sub">on its own</span>` : "None")
+      + fact("Final rank", "–") + fact("Recommended", decisionPill(d));
+  const label = scored ? `${b.t} risk, rank ${rank} of ${n}${rank <= nd ? ", in the decline zone" : ""}` : "Not rated: held back";
+  return `<section class="card chain dial-card"><h2>Outcome <span class="sub">${phoneOn() ? "Satellite + Mobile" : "Satellite only"}</span></h2>
+    <div class="dial-wrap"><div class="dial"><svg viewBox="0 0 300 186" role="img" aria-label="${label}">${dialSVG(scored ? T(rank) : 0, ghost ? T(p.sat_rank) : null, !scored, nd / n)}</svg>
+      <div class="dial-mid">${scored ? `<b>${b.t} risk</b><span>rank ${rank} of ${n}</span>${rank <= nd ? `<span class="zn">In the decline zone</span>` : ""}` : `<b>Not rated</b><span>held back</span>`}</div></div>
+    <div><dl class="dial-facts">${facts}</dl>
+      ${scored ? `<div class="rg-key" aria-hidden="true">${ghost ? `<span><i class="k-ghost"></i>Dashed: satellite alone</span><span><i class="k-fin"></i>Solid: ${on ? "with phone data" : "satellite"}</span>` : ""}${nd ? `<span><i class="k-zone"></i>Decline zone (current policy)</span>` : ""}</div>` : ""}</div></div>
+  </section>`;
 }

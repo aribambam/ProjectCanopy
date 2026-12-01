@@ -23,6 +23,18 @@ const FEATURES = {
   dip_depth:                   {name:"Radar dips",                     unit:"dB",     dp:1, mean:"The lowest radar reading in each half-year, over the last two years. Shallower dips mean more risk on this rule."},
   prior_missed:                {name:"Earlier seasons left unplanted",  unit:"",       dp:0, mean:"How many earlier seasons the block showed no planting, from its own record."},
 };
+/* Which way is better for each measurement (UAT 30 Nov, T1: colour what is worse than normal red and what is better
+ * green, so deviations show at a glance). 1: higher is better, -1: lower is better; left out: neither. */
+const FEATURE_GOOD = {cycles_per_year:1, season_length_std_days:-1, peak_amplitude_mean_db:1, peak_amplitude_std_db:-1,
+  growth_rate_mean_db_per_day:1, consistency_score:1, flood_anomaly_count:-1, n_canonical_events:1, calendar_synchrony_days:-1,
+  prior_missed:-1};
+/* Better, worse or about typical: against the median of all blocks, ignoring gaps under a tenth of the range. */
+function measVerdict(m){
+  const g = FEATURE_GOOD[m.feature], span = m.pool_max - m.pool_min;
+  if (!g || !(span > 0) || m.constant_in_batch) return null;
+  const d = (m.value - m.pool_median) / span * g;
+  return Math.abs(d) < 0.1 ? {k:"typ", t:"Typical"} : d > 0 ? {k:"good", t:"Better"} : {k:"bad", t:"Worse"};
+}
 const REASONS = {
   amplitude_shortfall: "crop grew far less than usual",
   missed_season: "season not planted",
@@ -479,11 +491,11 @@ function seasonNote(c, date){
 /* Part 2: this applicant's six answers and prepaid history, what each did, and why they came out this way. */
 function phonePart(c, app, parts, scored, inFold = false, whatIf = true){
   if (!app) return `<section class="card"><p class="note">No mobile data for this block.</p></section>`;
-  const S = applicantShares(), used = phoneOn() && scored;
+  const S = applicantShares(), used = phoneOn();
   const maxV = Math.max(...parts.map(x => Math.abs(x.v)), 1e-9);
   const rows = parts.map(({q, v}, i) => `${q.fmt && !(parts[i - 1] || {}).q?.fmt ? `<span class="ph-sep">Prepaid history, last 12 months</span>` : ""}
     <span class="ph-pn" data-ref="phone:${q.f}">${esc(q.q)}: <b>${esc(answerText(q, app))}</b></span>
-    <span class="sub">${q.fmt ? "" : `${Math.round((S[q.f][app[q.f]] || 0) * 100)}%`}</span>
+    <span class="sub">${q.fmt ? "" : `${Math.round((S[q.f][app[q.f]] || 0) * 100)}% of applicants`}</span>
     ${!used ? "<span></span><span></span>" : phoneTypical(v) ? `<span class="sub">About typical</span><span class="ph-bar ph-none"></span>`
       : `<span>${phoneTag(v)}</span><span class="ph-bar"><i style="width:${Math.abs(v) / maxV * 100}%;background:var(${v > 0 ? "--up" : "--down"})"></i></span>`}`).join("");
   return `<section class="${inFold ? "" : "card "}phone-part">
@@ -492,7 +504,7 @@ function phonePart(c, app, parts, scored, inFold = false, whatIf = true){
       <b>SIM ${app.sim_other ? "registered to someone else" : app.phone_use_frequency === 0 ? "none: no phone" : "in the applicant's own name"}</b>
 </div></div>`}
     ${noPhoneData(app) ? `<div class="check"><span class="ck neutral"></span><div><b>No smartphone: ${scored ? "the phone data doesn't change the score" : "no phone data, and the block is held back (no score yet)"}</b></div></div>` : ""}
-    <p class="note">% = share of current applicants with the same answer.${scored && whatIf ? ` <a href="#/how/${encodeURIComponent(c.plot)}/whatif">Try other answers</a>` : ""}</p>
+    <p class="note">% of applicants = how many of this season's applicants gave the same answer (not a weight).${scored && whatIf ? ` <a href="#/how/${encodeURIComponent(c.plot)}/whatif">Try other answers</a>` : ""}</p>
   </section>`;
 }
 
@@ -567,6 +579,7 @@ async function renderCase(name){
     <div class="step-pane" data-pane="1"${caseStep.n === 1 ? "" : " hidden"}>
     <section class="card step"><span class="n">1</span><div class="body">
       <h2>Location</h2>
+      <p class="lead">Where the block is. Outline the farmer's own fields to read their planting record.</p>
             <div class="minimap" id="cmap"></div>
       <p class="note" id="cmap-key" hidden>Dashed: block · Outlined: fields</p>
       <p class="coords mono">${fmt(c.lat,5)}° N, ${fmt(c.lon,5)}° E</p>
@@ -575,25 +588,31 @@ async function renderCase(name){
     </div></section>
     <section class="card step"><span class="n">2</span><div class="body">
       <h2>Radar time series <span class="sub">to ${lastObs || "–"}</span></h2>
+      <p class="lead">Sentinel-1 radar sends a signal down and measures the echo, about every 12 days, through cloud and at night.
+        The line drops when the field is flooded for planting, climbs as the rice grows and falls again at harvest. Each shaded band is a season found;
+        a normal season shows the full dip and climb. The score reads this line.</p>
       <div class="chart-wrap" id="radar"></div>
       ${seasonCard(c)}
     </div></section>
     <details class="card fold" id="step3"><summary><span class="n">3</span><span class="fold-t"><h2>Imagery</h2><span class="sub">Sentinel-2, monthly</span></span></summary><div class="body">
+      <p class="lead">Sentinel-2 takes ordinary photos from above: green is crop, brown is bare or flooded land. Cloud often hides the field
+        (Kedah is cloudy much of the year), so the photos are for checking by eye and the score uses the radar.</p>
       <div id="tl"><button class="btn" id="tl-load" type="button">Load monthly photos</button>
         </div>
     </div></details>
     <details class="card fold" id="step4"><summary><span class="n">4</span><span class="fold-t"><h2>Measurements</h2><span class="sub">${c.measurements.length} indicators</span></span></summary><div class="body">
-      <p class="note">Bar: all blocks · Tick: median · Dot: this block</p>
+      <p class="lead">Numbers read from the radar record, each compared with the typical block (the middle of all blocks).
+        <span class="mv mv-good">Better</span> or <span class="mv mv-bad">Worse</span> than typical shows at a glance; on each line the dot is this block and the tick is typical.</p>
       <div class="meas" id="meas"></div>
     </div></details>
     ${scored ? `<details class="card fold" id="step5"><summary><span class="n">5</span><span class="fold-t"><h2>Score drivers</h2>${topShap.length ? `<span class="sub">${topShap.map(s => esc(fname(s.feature))).join(" · ")}</span>` : ""}</span></summary><div class="body">
-      ${dipServed() ? "" : `<p class="note">Effect of each input on the score, with the others held at typical values.</p>`}
+      <p class="lead">What pushed this farmer's risk up or down.${dipServed() ? "" : " Each input's effect, with the others held at typical values."}</p>
       <div class="chart-wrap" id="wf"></div>
     </div></details>
     <details class="card fold" id="step7"><summary><span class="n">6</span><span class="fold-t"><h2>Field scores</h2></span></summary><div class="body" id="plots">
       <p class="loading">Loading plots…</p>
     </div></details>` : `<section class="card step"><span class="n">5</span><div class="body"><h2>Field scores</h2>
-      <p class="note">None: held back, not scored.${outlineBtn(name) ? ` Outline the farmer's field to read its own planting record.` : ""}</p>${outlineBtn(name)}</div></section>`}
+      ${heldFieldsNote(name)}</div></section>`}
     <div class="stepnav"><span class="sub">${scored ? `Satellite alone: rank ${pp.sat_rank} of ${P.n_scored}${pp.sat_rank <= nDeclined() ? `, inside the decline zone (riskiest ${nDeclined()})` : ""}.` : "Held back: not scored."}</span>
       <button type="button" class="btn primary" data-step="2">Next: Mobile analytics ›</button></div>
     </div>
@@ -630,6 +649,26 @@ async function renderCase(name){
  * was concluded. Twice a year the whole plain plants in one wave; each chip answers "did this block plant in that wave,
  * and did the crop come up properly?" Pointing at a chip lights up its wave on the chart. */
 const SEASON_VERDICT = {missed_season:["missed", "✗"], amplitude_shortfall:["weak crop", "!"], flood_damage:["flood damage", "!"]};
+/* A link to a part of the same page: scrolls to it (the page's own links are routes, so no #anchors). */
+document.addEventListener("click", e => {
+  const j = e.target.closest && e.target.closest("[data-jump]");
+  if (!j) return;
+  const el = document.getElementById(j.dataset.jump);
+  if (el){ e.preventDefault(); el.scrollIntoView({behavior:"smooth", block:"center"}); }
+});
+
+/* The book's risk bands by rank share (narrative.RANK_BANDS): Elevated = riskiest 10%, Moderate = next 20%, Low = the rest. */
+const RISK_BANDS = [{k:"low", t:"Low", from:0.30}, {k:"mod", t:"Moderate", from:0.10}, {k:"elev", t:"Elevated", from:0}];
+const bandOf = share => RISK_BANDS.find(b => share > b.from) || RISK_BANDS[2];
+
+/* Section 5 on a held-back block (UAT 30 Nov, T1: it asked for an outline that was already there). */
+function heldFieldsNote(name){
+  const r = ownFields[name], n = r && r.fields ? r.fields.length : 0;
+  if (n) return `<p class="lead">The block is held back, so it has no score of its own. The ${n === 1 ? "field" : `${n} fields`} outlined for this farmer
+    ${n === 1 ? "has its" : "have their"} own planting record and field rank: see <button type="button" class="linkish" data-jump="own-outline">Officer’s fields</button> under Location.</p>`;
+  return `<p class="lead">The block is held back, so it has no score of its own.${outlineBtn(name) ? " Outline the farmer's field to read its own planting record." : ""}</p>${outlineBtn(name)}`;
+}
+
 function seasonCard(c){
   const rows = c.history.map(h => {
     const v = h.excluded_from_training ? {k:"out", m:"–", t:"left out"}
@@ -639,7 +678,8 @@ function seasonCard(c){
   });
   rows.sort((a, b) => a.at.localeCompare(b.at));
   const counted = c.history.filter(h => !h.excluded_from_training), ok = counted.filter(h => !h.distress).length;
-  return `<div class="seasons"><div class="sv-h"><span class="k">Seasons</span><span class="sub">${counted.length ? `${ok} of ${counted.length} normal` : "none detected"}</span></div>
+  const k = !counted.length ? "" : ok === counted.length ? "good" : ok / counted.length < 0.75 ? "bad" : "";
+  return `<div class="seasons"><div class="sv-h"><span class="k">Seasons</span><span class="sub">${counted.length ? `${ok} of ${counted.length} normal` : "none detected"}</span>${k ? `<span class="mv mv-${k}">${k === "good" ? "All normal" : "Below normal"}</span>` : ""}</div>
     <div class="sv-row">${rows.map(r => r.html).join("")}</div></div>`;
 }
 function wireSeasons(){
@@ -908,7 +948,7 @@ function drawRadar(c){
 
 function drawMeasurements(c){
   const W = 200, H = 22;
-  let s = `<span class="hd">Measurement</span><span class="hd">This block</span><span class="hd">vs all blocks</span>`;
+  let s = `<span class="hd">Measurement</span><span class="hd">This block</span><span class="hd">Among all blocks</span>`;
   c.measurements.forEach((m, i) => {
     const f = FEATURES[m.feature] || {name:m.feature, unit:"", dp:2, mean:""};
     let strip;
@@ -920,11 +960,12 @@ function drawMeasurements(c){
       strip = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(f.name)}: this block ${fmt(m.value,f.dp)}, range ${fmt(m.pool_min,f.dp)} to ${fmt(m.pool_max,f.dp)}">
         <line x1="8" x2="${W-8}" y1="11" y2="11" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/>
         <line x1="${sx(m.pool_median)}" x2="${sx(m.pool_median)}" y1="4" y2="18" stroke="var(--faint)" stroke-width="1.5"/>
-        <circle cx="${vx}" cy="11" r="5.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="1.5"/>
+        <circle cx="${vx}" cy="11" r="5.5" fill="var(${{good:"--green", bad:"--red"}[(measVerdict(m) || {}).k] || "--soft"})" stroke="var(--surface)" stroke-width="1.5"/>
         <title>Range ${fmt(m.pool_min,f.dp)} to ${fmt(m.pool_max,f.dp)}, middle ${fmt(m.pool_median,f.dp)}</title></svg>`;
     }
     if (i) s += `<span class="row-sep"></span>`;
-    s += `<span class="nm" tabindex="0" data-tip="${esc(f.mean)}">${esc(f.name)}</span><span class="vl">${fmt(m.value, f.dp)}${f.unit ? " " + f.unit : ""}</span><span>${strip}</span>`;
+    const v = measVerdict(m), typ = m.constant_in_batch || m.pool_max === m.pool_min ? "" : `<span class="mn">typical ${fmt(m.pool_median, f.dp)}</span>`;
+    s += `<span class="nm" tabindex="0" data-tip="${esc(f.mean)}">${esc(f.name)}</span><span class="vl"><span>${fmt(m.value, f.dp)}${f.unit ? " " + f.unit : ""}${v ? ` <span class="mv mv-${v.k}">${v.t}</span>` : ""}</span>${typ}</span><span>${strip}</span>`;
   });
   document.getElementById("meas").innerHTML = s;
 }

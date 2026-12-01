@@ -122,8 +122,10 @@ async function drawInsights(){
       "", "who an app could reach", ["sim"]));
   }
 
-  el.innerHTML = `<div class="ins-h"><h2>Insights</h2><span class="sub">The whole book under the current policy</span></div><div class="ins-wrap">${cards.join("")}</div>
+  el.innerHTML = `<div class="ins-h"><h2>Insights</h2><span class="sub">The whole book under the current policy</span></div>
+    <div class="ov" id="ov"></div><div class="ins-wrap">${cards.join("")}</div>
     <div class="ins-links"><a class="btn pill-btn" href="#/book">Open the full table ›</a><a class="btn pill-btn" href="#/brief">Season brief ›</a></div>`;
+  drawOverview();
 }
 /* Districts ranked, each with a bar on one scale (s, 0 to 1) and a line under its name. */
 const distList = (rows, link) => `<ol class="ins-dist">${rows.map(([z, s, line]) => `<li><b>${link ? `<button type="button" class="linkish" data-${link}="${esc(z)}" title="List this district's loans">${esc(z)}</button>` : esc(z)}</b><i style="--s:${s.toFixed(3)}" aria-hidden="true"></i><span>${line}</span></li>`).join("")}</ol>`;
@@ -132,3 +134,88 @@ const zoneLine = x => `of ${x.n} scored blocks: ${pctf(x.fbShare * 1000, 1000)}%
 const caughtText = H => Object.keys(H.caught).map(y => Math.round(H.caught[y] * 100) + "%").join(" / ");
 const liftText = H => Object.keys(H.caught).map(y => (H.profit_lift[y] > 0 ? "+" : "") + Math.round(H.profit_lift[y] * 100) + "%").join(" / ");
 const tonnes = t => (Math.round(t / 100) * 100).toLocaleString();
+
+/* Overview at the top of Insights (UAT 1 Dec, T1 sent a Power BI credit-risk page as the model; Arielle chose filters
+ * down the side). Tiles, the book by risk band, a breakdown with a "by" switch and a district table, all driven by one
+ * set of filters. Worked out from the same data and helpers as the rest of the page, under the current policy. */
+const ov = {f:{}, by:"zone"};
+const OV_BANDS = ["Low", "Moderate", "Elevated", "Held back"];
+const OV_COL = {"Low":"var(--p1)", "Moderate":"var(--p2)", "Elevated":"var(--p3)", "Held back":"var(--muted)"};
+const OV_FILTERS = [
+  ["zone", "District"], ["band", "Risk band", OV_BANDS], ["decision", "Decision", ["Approve", "Decline", "Held back", "Field visit"]],
+  ["by", "Decided by", ["Score", "Officer", "Waiting for officer"]],
+  ["season", "This season", ["On track", "Watch", "Falling behind", "No planting flood yet", "Held back", "Not read", "No loan"]],
+  ["past", "Bad seasons before", ["None", "1", "2 or more"]], ["size", "Field size", ["Under 2 ha", "2–4 ha", "4–5 ha", "5 ha or more"]],
+  ["phone", "Smartphone", ["Yes", "No"]], ["momo", "Mobile money", ["Yes", "No"]]];
+const OV_GROUPS = [["zone", "district"], ["size", "field size"], ["past", "bad seasons before"], ["season", "this season"], ["phone", "smartphone"], ["decision", "decision"]];
+function ovRows(){
+  const D = ins.data, P = state.portfolio, n = P.n_scored, yn = v => v === 1 ? "Yes" : v === 0 ? "No" : "–";
+  return P.plots.map(p => {
+    const B = D.blocks[p.plot] || {}, A = applicant(p.plot) || {}, k = officerCall(p.plot), s = decisionFor(p), loan = hasLoan(p), ha = B.area_ha || 0;
+    return {zone: B.zone || "–", band: p.route !== "auto" ? "Held back" : band(p.risk_rank, n).t,
+      decision: k === "approve" ? "Approve" : k === "decline" ? "Decline" : k === "visit" ? "Field visit" : {approve:"Approve", decline:"Decline", review:"Held back"}[s],
+      by: k ? "Officer" : s === "review" ? "Waiting for officer" : "Score",
+      season: loan ? ((seasonOf(p.plot) || {}).status || "Not read") : "No loan",
+      past: B.repeat_bad == null ? "–" : B.repeat_bad === 0 ? "None" : B.repeat_bad === 1 ? "1" : "2 or more",
+      size: ha < 2 ? "Under 2 ha" : ha < 4 ? "2–4 ha" : ha < 5 ? "4–5 ha" : "5 ha or more",
+      phone: yn(A.smartphone), momo: yn(A.mobile_money_account)};
+  });
+}
+function drawOverview(){
+  const el = document.getElementById("ov");
+  if (!el || !ins.data) return;
+  const all = ovRows(), R = all.filter(r => OV_FILTERS.every(([k]) => !ov.f[k] || r[k] === ov.f[k]));
+  const vals = (k, order) => { const v = [...new Set(all.map(r => r[k]))]; return order ? order.filter(x => v.includes(x)) : v.filter(x => x !== "–").sort(); };
+  const on = OV_FILTERS.filter(([k]) => ov.f[k]), T = ins.data.terms, cnt = (G, k, v) => G.filter(r => r[k] === v).length;
+  /* tiles */
+  const ap = R.filter(r => r.decision === "Approve"), dec = cnt(R, "decision", "Decline"), held = cnt(R, "decision", "Held back");
+  const rated = ap.filter(r => bandShare(r.band) != null), exp = rated.reduce((s, r) => s + bandShare(r.band), 0);
+  const tile = (v, k, s) => `<div class="ov-tile"><div class="ov-v">${v}</div><div class="ov-k">${k}</div><div class="ov-s">${s}</div></div>`;
+  const tiles = tile(`${pctf(ap.length, R.length)}%`, "Approved", `${ap.length} of ${R.length} farmers`) + tile(`${pctf(dec, R.length)}%`, "Declined", `${dec} farmers`)
+    + tile(held, "Held back", "waiting for an officer") + tile(rm(ap.length * T.principal_rm), "Lent", `${ap.length} loans of RM${T.principal_rm.toLocaleString()}`)
+    + tile(`${rated.length ? (exp / rated.length * 100).toFixed(1) : "0.0"}%`, "Expected bad seasons", "of loans, from band rates in testing");
+  /* the book by risk band, as a donut */
+  const bc = OV_BANDS.map(b => [b, cnt(R, "band", b)]), live = bc.filter(x => x[1]);
+  const pt = (r, a) => `${(100 + r * Math.sin(a)).toFixed(2)} ${(100 - r * Math.cos(a)).toFixed(2)}`;
+  let a0 = 0, ring = "";
+  if (live.length === 1) ring = `<circle cx="100" cy="100" r="76" fill="none" stroke="${OV_COL[live[0][0]]}" stroke-width="32" data-tip="${live[0][0]}: ${live[0][1]} farmers (100%)"/>`;
+  else live.forEach(([b, v]) => { const d = v / R.length * Math.PI * 2, g = .012, a = a0 + g, z = a0 + d - g, L = z - a > Math.PI ? 1 : 0;
+    ring += `<path d="M${pt(92, a)}A92 92 0 ${L} 1 ${pt(92, z)}L${pt(60, z)}A60 60 0 ${L} 0 ${pt(60, a)}Z" fill="${OV_COL[b]}" data-tip="${b}: ${v} farmers (${pctf(v, R.length)}%)"/>`; a0 += d; });
+  const donut = R.length ? `<div class="ov-donut"><div class="ov-fig"><svg viewBox="0 0 200 200" role="img" aria-label="Farmers by risk band: ${bc.map(([b, v]) => `${b} ${v}`).join(", ")}">${ring}</svg>
+      <div class="ov-mid"><b>${R.length}</b><span>farmers</span></div></div>
+      <ul class="ov-leg">${bc.map(([b, v]) => `<li><i style="background:${OV_COL[b]}"></i><span>${b}</span><b>${v}</b><span class="p">${pctf(v, R.length)}%</span></li>`).join("")}</ul></div>` : `<p class="note">No farmers match these filters.</p>`;
+  /* the breakdown, by the chosen field, each bar split by band */
+  const [gk, gname] = OV_GROUPS.find(g => g[0] === ov.by), gf = OV_FILTERS.find(f => f[0] === gk);
+  const cats = vals(gk, gf[2]).map(v => [v, R.filter(r => r[gk] === v)]).filter(x => x[1].length);
+  if (gk === "zone") cats.sort((x, y) => y[1].length - x[1].length);
+  const top = Math.max(1, ...cats.map(x => x[1].length));
+  const bars = cats.length ? cats.map(([v, G]) => `<div class="ov-bar"><span class="lab">${esc(v)}</span><span class="trk" style="width:${G.length / top * 100}%">${OV_BANDS.map(b => { const m = cnt(G, "band", b);
+      return m ? `<i style="flex:${m}; background:${OV_COL[b]}" data-tip="${esc(v)} · ${b}: ${m} of ${G.length} (${pctf(m, G.length)}%)"></i>` : ""; }).join("")}</span><span class="n">${G.length}</span></div>`).join("") : `<p class="note">No farmers match these filters.</p>`;
+  /* districts */
+  const Z = vals("zone").map(z => [z, R.filter(r => r.zone === z)]).filter(x => x[1].length).sort((x, y) => y[1].length - x[1].length);
+  const line = (z, G) => { const L = G.filter(r => r.season !== "No loan"), fb = cnt(L, "season", "Falling behind"), A = cnt(G, "decision", "Approve");
+    return `<td>${esc(z)}</td><td>${G.length}</td><td>${cnt(G, "band", "Elevated")}</td><td>${A}</td><td>${cnt(G, "decision", "Decline")}</td><td>${cnt(G, "decision", "Held back")}</td><td>${rm(A * T.principal_rm)}</td><td>${fb} <span class="sub">(${pctf(fb, L.length)}%)</span></td>`; };
+  const table = Z.length ? `<div class="ov-tbl"><table><thead><tr><th>District</th><th>Farmers</th><th>Elevated</th><th>Approved</th><th>Declined</th><th>Held back</th><th>Lent</th><th>Falling behind</th></tr></thead>
+    <tbody>${Z.map(([z, G]) => `<tr>${line(z, G)}</tr>`).join("")}</tbody><tfoot><tr>${line("Total", R)}</tr></tfoot></table></div>` : `<p class="note">No farmers match these filters.</p>`;
+  const sel = (id, label, opts, cur) => `<label>${label}<select data-ov="${id}"><option value="">All</option>${opts.map(v => `<option${cur === v ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>`;
+  el.innerHTML = `<div class="ov-main">
+      <p class="ov-showing">${on.length ? `Showing ${R.length} of ${all.length} farmers · ${on.map(([k, t]) => `${t}: ${esc(ov.f[k])}`).join(" · ")}` : `All ${all.length} farmers · ${esc(policyName())} policy`}</p>
+      <div class="ov-tiles">${tiles}</div>
+      <div class="ov-row">
+        <section class="ov-panel"><h3>Farmers by risk band</h3><p class="sub">Every applicant · <a href="#/book">see them in the table</a></p>${donut}</section>
+        <section class="ov-panel"><div class="ov-ph"><div><h3>Farmers by ${gname}</h3><p class="sub">Split by risk band</p></div>
+          <select data-ovby aria-label="Group by">${OV_GROUPS.map(([g, t]) => `<option value="${g}"${g === ov.by ? " selected" : ""}>By ${t}</option>`).join("")}</select></div>
+          <div class="ins-keys">${OV_BANDS.map(b => `<span><i style="background:${OV_COL[b]}"></i>${b}</span>`).join("")}</div><div class="ov-bars">${bars}</div></section>
+      </div>
+      <section class="ov-panel"><h3>Districts</h3><p class="sub">Approvals, declines and how this season is going</p>${table}</section>
+      <div class="ins-foot">${srcChips(["real", "sim", "est", "exp"])}<span>Smartphone and mobile money are simulated · this season is the Monitor's · lent and expected bad seasons are estimates</span></div>
+    </div>
+    <aside class="ov-filt" aria-label="Filters"><div class="ov-fh"><b>Filters</b><button type="button" class="linkish" data-ovclear${on.length ? "" : " disabled"}>Clear all</button></div>
+      ${OV_FILTERS.map(([k, t, order]) => sel(k, t, vals(k, order), ov.f[k])).join("")}</aside>`;
+}
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.ov !== undefined){ ov.f[t.dataset.ov] = t.value; drawOverview(); const s = document.querySelector(`[data-ov="${t.dataset.ov}"]`); if (s) s.focus(); }
+  else if (t.dataset && t.dataset.ovby !== undefined){ ov.by = t.value; drawOverview(); const s = document.querySelector("[data-ovby]"); if (s) s.focus(); }
+});
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-ovclear]")){ ov.f = {}; drawOverview(); } });

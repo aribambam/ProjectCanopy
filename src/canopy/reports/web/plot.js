@@ -44,6 +44,11 @@ async function renderCheckPlot(focus){
     <div class="card">
       <h2>${focus && person(focus) ? `${esc(whoName(focus))}’s fields` : "Outline the plot"}</h2>
       ${focus ? `<p class="note" id="d-note">Click one of the farmer’s fields (bright outlines) or draw one.</p>` : ""}
+      <ol class="draw-how" aria-label="How to outline a field">
+        <li><b>Pick</b> a field the satellite found: click a yellow outline on the map.</li>
+        <li>None there? <b>Find fields here</b> looks around the centre of the map.</li>
+        <li>Or <b>Draw outline</b>: click each corner of the field, then click the first corner again.</li>
+      </ol>
 
       <div class="draw-tools" role="toolbar" aria-label="Drawing tools">
         <button class="btn" id="d-draw">Draw outline</button>
@@ -54,7 +59,7 @@ async function renderCheckPlot(focus){
         <button class="btn" id="d-find" title="Finds the paddy fields within 400 m of the map's centre, from the satellite images">Find fields here</button>
         <button class="btn ghost" id="d-unfind" hidden>Hide found fields</button>
       </div>
-      <p class="note" id="d-hint">${DRAW_HINT}</p>
+      <p class="lead" id="d-hint" aria-live="polite">${DRAW_HINT}</p>
       ${focus ? "" : `<form class="d-goto" id="d-goto"><label><span class="sr">Go to a village or GPS point</span>
         <input id="d-goto-q" list="d-goto-v" autocomplete="off" placeholder="Go to: village, or 6.1234, 100.3456"></label>
         <datalist id="d-goto-v"></datalist><button class="btn" type="submit">Go</button><span class="error" id="d-goto-err" role="alert"></span></form>`}
@@ -419,7 +424,7 @@ function clearDrawing(){
   if (draw.poly){ draw.poly.remove(); draw.poly = null; }
   if (draw.adjLayer){ draw.adjLayer.remove(); draw.adjLayer = null; }
   draw.picked = null;
-  draw.target = {kind: "new"}; draw.base = null; draw.unchanged = false;
+  draw.target = {kind: "new"}; draw.base = null; draw.baseName = null; draw.unchanged = false;
   document.getElementById("d-hint").textContent = DRAW_HINT;
   setResult("");
   setTools();
@@ -450,6 +455,9 @@ async function useOutline(geometry, source, opts = {}){
   if (draw.line){ draw.line.remove(); draw.line = null; }
   if (draw.poly) draw.poly.remove();
   draw.poly = L.geoJSON(geometry, {style: draw.unchanged ? SAVED_LOOK : WORK_STYLE}).addTo(draw.map);
+  /* a found field keeps its name once picked (UAT 30 Nov: the label went with the hover and the field lost its name) */
+  draw.baseName = opts.base ? outlineName(opts.base) : null;
+  if (draw.baseName) draw.poly.bindTooltip(esc(draw.baseName), {permanent: true, direction: "center", className: "plot-num plot-name"});
   draw.picked = geometry;
   document.getElementById("d-hint").textContent = draw.unchanged ? DRAW_HINT : PICKED_HINT;
   setTools();
@@ -501,7 +509,7 @@ function renderResult(res, source){
   const wins = res.history || b.history;
   const ticks = wins.map(h => `${MON[+h.window_id.slice(5, 7) - 1]}<br>’${h.window_id.slice(2, 4)}`);
   document.getElementById("d-result").innerHTML = `
-    <h2>Result</h2>
+    <h2>Result${draw.baseName ? `: <span class="mono">${esc(draw.baseName)}</span>` : ""}</h2>
     <p class="sub">${esc(source)} · ${res.area_ha.toFixed(2)} ha</p>
     ${fieldDoubts(res, source)}
     <div class="answers draw-answers">
