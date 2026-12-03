@@ -318,13 +318,13 @@ function decideSection(c, p, d, app, parts, scored){
         : `<span class="sh-t">${d === "approve" && !isNewId(c.plot) ? "Approved by score" : "Not decided yet"}</span>`}
         ${E && E.by ? `<span class="sub">by ${esc(E.by)}</span>` : ""}
         <span class="sub sh-why">Read only: decisions are signed by an underwriter.</span></div>
-      <div class="sh-notes"><h3>Case notes <span class="sub">anything worth keeping, before or after the decision</span></h3><div id="notes"><p class="loading">Loading notes…</p></div></div></section>`;
+      <div class="sh-notes"><h3>Case notes</h3><div id="notes"><p class="loading">Loading notes…</p></div></div></section>`;
   }
   if (straightThrough(c.plot, d)) return `<section class="card sheet" id="decide" aria-label="Officer decision">
     <h2>Officer decision</h2>
     <div class="sh-auto"><span class="pill approve">Approved by score</span><span class="sub">No officer decision needed.</span>
       <button type="button" class="btn ghost" id="decide-override">Override</button></div>
-    <div class="sh-notes"><h3>Case notes <span class="sub">anything worth keeping, before or after the decision</span></h3><div id="notes"><p class="loading">Loading notes…</p></div></div>
+    <div class="sh-notes"><h3>Case notes</h3><div id="notes"><p class="loading">Loading notes…</p></div></div>
   </section>`;
   return `<section class="card sheet" id="decide" aria-label="Officer decision">
     <h2>Officer decision</h2>
@@ -334,7 +334,7 @@ function decideSection(c, p, d, app, parts, scored){
     <p class="sh-msg" id="sh-msg" role="status"></p>
     <div class="sh-clear" id="sh-clear">${clearLine(c.plot)}</div>
     <div id="ask-slot">${askSection(c, p, d, app, parts, scored, pickedCall(c.plot) || officerCall(c.plot))}</div>
-    <div class="sh-notes"><h3>Case notes <span class="sub">anything worth keeping, before or after the decision</span></h3><div id="notes"><p class="loading">Loading notes…</p></div></div>
+    <div class="sh-notes"><h3>Case notes</h3><div id="notes"><p class="loading">Loading notes…</p></div></div>
     <div class="sh-sign" id="sh-sign">${signBar(c.plot)}</div>
   </section>`;
 }

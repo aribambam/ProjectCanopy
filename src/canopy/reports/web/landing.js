@@ -137,61 +137,60 @@ function landingUnderwriter(){
 }
 
 /* The Monitoring landing (2026-11-24, sampler option A, Arielle's pick): the same shape as the underwriter's page.
- * Everything here is about loans already out this season, read by the mid-season score (experimental). */
-const TRANCHE_SHARE = 0.5;   /* placeholder: the second tranche taken as half the loan until real terms exist */
+ * Since 1 Dec 2026 a plot watch (watch.js): how the loans' plots are doing this season, from the satellite alone,
+ * read by the mid-season score (experimental), with the moves of the last two weeks. No calls, no tranche. */
 const NEEDS_HELP = ["Falling behind", "No planting flood yet"];
-const ACTION_STATUS = {hold:"Falling behind", call:"No planting flood yet", check:NOT_READ, watch:"Watch", release:"On track"};
-
+const MON_ORDER = ["Falling behind", "No planting flood yet", "Watch", "On track", NOT_READ];
 function monitorFigures(){
   const P = state.portfolio, M = season.data.meta, loans = loansOut();
-  const by = {hold:0, call:0, check:0, watch:0, release:0}; loans.forEach(p => by[actionFor(p)]++);
   const st = s => loans.filter(p => seasonRow(p).status === s).length;
+  const before = s => loans.filter(p => { const x = seasonOf(p.plot); return x && x.status_before === s; }).length;
   const help = loans.filter(p => NEEDS_HELP.includes(seasonRow(p).status));
   const principal = ((P.holdout_policy || {}).terms || {}).principal_rm ?? 3000;
   const T = (season.data.tested || []).filter(x => x.days === 90).sort((a, b) => a.fold.localeCompare(b.fold));
-  return {loans, by, help, principal, T, days:M.days, start:M.season_start, radarTo:M.archive_end, live:!!M.live,
+  const sev = p => { const x = seasonOf(p.plot); return x ? [WATCH_SEV[x.status_before], WATCH_SEV[x.status]] : [null, null]; };
+  const worse = loans.filter(p => { const [a, b] = sev(p); return a && b && b > a; }).length, better = loans.filter(p => { const [a, b] = sev(p); return a && b && b < a; }).length;
+  return {loans, help, principal, T, days:M.days, daysBefore:M.days_before, start:M.season_start, radarTo:M.archive_end, live:!!M.live, replay:!!M.replay,
+    st, before, worse, better, hasBefore: M.days_before != null,
     on:st("On track"), watch:st("Watch"), behind:st("Falling behind"), noflood:st("No planting flood yet"), notread:st(NOT_READ)};
 }
-const MON_TIP = {get hold(){ return `Held by the rule (now: ${trancheName()}): call the farmer, then hold the second tranche. Falling behind = the riskiest 10% of read loans this season, a fixed share`; },
-  call:"No planting flood seen yet: worth asking why", check:"Not read this season (held back by the mid-season score, or a new applicant): check by hand before releasing anything",
-  watch:"Slower than most: keep in view", release:"On track: release the second tranche"};
-function monPipelineTile(m){
-  /* each outcome opens the list filtered to it (pre-UAT 25 Nov: they looked like buttons and weren't) */
-  const out = (a, need) => `<button type="button" class="pl-out${need ? " need" : ""}" data-mshow="${esc(ACTION_STATUS[a])}" title="${esc(MON_TIP[a])}. Click to list them">${kindDot(ACTION_STATUS[a])}${ACTIONS[a][0]}<b>${m.by[a].toLocaleString()}</b></button>`;
-  return `<div class="w wide pipeline"><span class="k" title="What to do with each loan, from its status at day ${m.days}. Statuses come from the mid-season score: experimental.">Loans this season</span>
+function monStatusTile(m){
+  /* each status opens the list filtered to it, worst first */
+  const out = s => { const n = m.st(s), d = m.hasBefore && s !== NOT_READ ? n - m.before(s) : null;
+    return `<button type="button" class="pl-out${NEEDS_HELP.includes(s) ? " need" : ""}" data-mshow="${esc(s)}" data-morder="worst" title="${esc(STATUS_MEANS[s] || "")} Click to list them.">${kindDot(s)}${esc(statusName(s))}<b>${n.toLocaleString()}</b>${d ? `<span class="sub">${d > 0 ? "+" : "−"}${Math.abs(d)} in 2 weeks</span>` : ""}</button>`; };
+  return `<div class="w wide pipeline"><span class="k" title="Each loan's plot by its status at day ${m.days}. Statuses come from the mid-season score: experimental.">Plots this season</span>
     <div class="pl">
       <div class="pl-st" title="Approved by the score with no officer override, or by an officer"><b>${m.loans.length.toLocaleString()}</b><span>loans out</span></div><span class="pl-arr" aria-hidden="true">›</span>
       <div class="pl-st" title="Read by the mid-season score on radar to ${esc(wbDate(m.radarTo))}"><b>Day ${m.days}</b><span>read</span></div><span class="pl-arr" aria-hidden="true">›</span>
-      <div class="pl-outs">${out("hold", true)}${m.by.call ? out("call", true) : ""}${m.by.check ? out("check", true) : ""}${out("watch")}${out("release")}</div>
+      <div class="pl-outs">${MON_ORDER.filter(s => s !== NOT_READ || m.notread).map(out).join("")}</div>
     </div></div>`;
 }
 function landingMonitoring(){
-  const q = monQueue(), done = monReviewed(), left = q.filter(p => !done.has(p.plot)), m = monitorFigures();
-  const by = a => left.filter(p => actionFor(p) === a).length, calls = m.by.hold + m.by.call + m.by.check;
+  const m = monitorFigures(), look = m.behind + m.noflood;
   return {
     label:`Monitor · This season <button type="button" class="info" title="${esc(seasonDayNote())}" aria-label="${esc(seasonDayNote())}">i</button>`,
-    lead:`<div class="big">${left.length || "All"} <small>${left.length ? `loan${left.length === 1 ? "" : "s"} to act on` : "reviewed"}</small></div>
-      <span class="sub">of ${m.loans.length} loans</span>
-      ${chips([["decline", `${by("hold")} call, then hold tranche`], ["review", `${by("call")} call the farmer`], ["record", `${by("check")} to check by hand`]].filter(([, t]) => !t.startsWith("0 ")))}
-      <div>${startBtn(left, q)}</div>`,
-    tiles: `<div class="w loans"><span class="k" title="The season opened ${esc(wbDate(m.start))}; today's reading rests on radar to ${esc(wbDate(m.radarTo))}${m.live ? "" : " (archived example)"}">Season</span>
-        <b>Day ${m.days}</b><span class="sub">radar to ${esc(wbDate(m.radarTo))}${m.live ? "" : " · archived example"}</span></div>`
-      + `<div class="w loans"><span class="k" title="The full loan (RM${m.principal.toLocaleString()}, illustrative) on every loan to call: ${m.by.hold} to hold, ${m.by.call} to ask about planting, ${m.by.check} not read this season">Exposure at risk</span>
-        <b>${rmShort(calls * m.principal)}</b><span class="sub">${calls} loan${calls === 1 ? "" : "s"} to call</span></div>`
-      + monPipelineTile(m),
+    lead:`<div class="big">${look} <small>plot${look === 1 ? "" : "s"} to look at</small></div>
+      <span class="sub">of ${m.loans.length} loans, at day ${m.days}</span>
+      ${chips([["decline", `${m.behind} at risk`], ["review", `${m.noflood} no planting seen`], ["record", `${m.watch} slow`]].filter(([, t]) => !t.startsWith("0 ")))}
+      <div><button type="button" class="btn primary pill-btn" data-mshow="all" data-morder="worst">See the ranking, worst first ›</button></div>`,
+    tiles: `<div class="w loans"><span class="k" title="${esc(seasonDayNote())}">Season</span>
+        <b>Day ${m.days}</b><span class="sub">${m.replay ? `replay of the ${monthYear(m.start)} season` : `radar to ${esc(wbDate(m.radarTo))}${m.live ? "" : " · archived example"}`}</span></div>`
+      + (m.hasBefore ? `<div class="w loans"><span class="k" title="Plots whose status moved between day ${m.daysBefore} and day ${m.days}. Statuses are fixed shares, so some moves are plots swapping places at the band edges.">Two weeks</span>
+        <b><span class="wmv down">${m.worse}</span> <span class="wmv up">${m.better}</span></b><span class="sub">worse · better since day ${m.daysBefore}</span></div>` : "")
+      + monStatusTile(m),
     book: `<div class="insights" id="mon-book"><p class="loading">Loading this season's loans…</p></div>`,
   };
 }
 
-/* This season's loans (2026-11-24): six cards under the tiles, as on the underwriter's page. The repeat record needs
- * each block's past seasons (/api/insights), so the cards are drawn once that has loaded. */
+/* This season's loans: cards under the tiles, as on the underwriter's page. The repeat record needs each block's past
+ * seasons (/api/insights), so the cards are drawn once that has loaded. */
 async function drawMonitorBook(){
   const el = document.getElementById("mon-book");
   if (!el) return;
   try { await loadInsights(); } catch(e){ el.innerHTML = `<p class="note">This season's loans are not available: ${esc(e.message)}</p>`; return; }
   if (!document.body.contains(el)) return;
   const m = monitorFigures(), D = ins.data, hk = (k, why) => `<span title="${esc(why)}" style="cursor:help">${k}</span>`;
-  /* where help is needed: each district's share of its loans falling behind or not yet flooded; then its villages */
+  /* where plots are struggling: each district's share of its loans at risk or with no planting seen; then its villages */
   const dist = {};
   m.loans.forEach(p => { const z = (person(p.plot) || {}).district; if (!z) return;
     const d = dist[z] || (dist[z] = {z, n:0, help:[]}); d.n++; if (m.help.includes(p)) d.help.push(p); });
@@ -201,23 +200,25 @@ async function drawMonitorBook(){
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])) : [];
   const maxS = Math.max(...ranked.map(d => d.help.length / d.n), .01);
   const repeat = m.help.filter(p => ((D.blocks[p.plot] || {}).repeat_bad || 0) >= 2).length;
-  const tranche = m.by.hold * m.principal * TRANCHE_SHARE;
+  /* the biggest drops in the ranking over two weeks */
+  /* plots now slow, at risk or not planted that lost the most places: big moves inside On track are mostly plots with
+   * near-equal scores swapping places, so they are left out */
+  const R = watchRanks(), drops = m.loans.filter(p => (R.by[p.plot] || {}).mv < 0 && WATCH_SEV[seasonRow(p).status] >= 2).sort((a, b) => R.by[a.plot].mv - R.by[b.plot].mv).slice(0, 5);
   const cards = [
     insCard(hk("On track", "Planted and growing as expected, by the mid-season score"), `${pctOf(m.on, m.loans.length)}%`, `${m.on.toLocaleString()} of ${m.loans.length.toLocaleString()} loans at day ${m.days}`,
-      stackBar([[m.on, "var(--accent)", "On track"], [m.watch, "var(--watch)", "Watch"], [m.behind, "var(--bad)", "Falling behind"], [m.noflood, "var(--faint)", "No flood yet"], [m.notread, "color-mix(in srgb, var(--faint) 50%, transparent)", "Not read"]]),
+      stackBar([[m.on, "var(--accent)", "On track"], [m.watch, "var(--watch)", "Slow"], [m.behind, "var(--bad)", "At risk"], [m.noflood, "var(--faint)", "No planting seen"], [m.notread, "color-mix(in srgb, var(--faint) 50%, transparent)", "Not read"]]),
       "", ["exp"], true),
-    insCard(hk("Calls to make", `Loans held by the rule (now: ${trancheName()}), with no planting flood yet, or not read this season, split by why`), `${m.by.hold + m.by.call + m.by.check}`,
-      `${m.by.hold} before holding a tranche${m.by.call ? ` · ${m.by.call} to ask about planting` : ""}${m.by.check ? ` · ${m.by.check} not read` : ""}`, "", "", ["exp"]),
-    top ? insCard(hk("Where calls are needed", `Each district's loans falling behind or with no planting flood yet, as a share of its loans. Districts with under 20 loans are not ranked${few.length ? ` (${few.map(d => `${d.z}, ${d.n}`).join("; ")})` : ""}.`),
-      esc(top.z), `${top.help.length} of ${top.n} loans falling behind or not flooded${villages.length ? ` · most near ${villages.slice(0, 2).map(([v, k]) => `${esc(v)} (${k})`).join(", ")}` : ""}`,
+    top ? insCard(hk("Where plots are struggling", `Each district's loans at risk or with no planting seen, as a share of its loans. Districts with under 20 loans are not ranked${few.length ? ` (${few.map(d => `${d.z}, ${d.n}`).join("; ")})` : ""}.`),
+      esc(top.z), `${top.help.length} of ${top.n} loans at risk or not planted${villages.length ? ` · most near ${villages.slice(0, 2).map(([v, k]) => `${esc(v)} (${k})`).join(", ")}` : ""}`,
       distList(ranked.map(d => [d.z, d.help.length / d.n / maxS, `${d.help.length} of ${d.n} loans · ${pctOf(d.help.length, d.n)}%`]), "mshowq"), "", ["exp"], true) : "",
-    insCard(hk("Tranche held", `Loans whose second tranche waits on a call; the rule is set in Options (now: ${trancheName()}). The tranche is taken as ${Math.round(TRANCHE_SHARE * 100)}% of an RM${m.principal.toLocaleString()} loan until real terms exist`),
-      `${m.by.hold}`, `≈ ${rmShort(tranche)} waiting`, "", "", ["est"]),
-    insCard(hk("Repeat record", "Loans falling behind or not yet flooded this season that also had 2 or more bad seasons from 2021 to 2025: the calls to make first"),
+    drops.length ? insCard(hk("Falling fastest", `Loans now slow, at risk or not planted that lost the most places in the ranking between day ${m.daysBefore} and day ${m.days}`),
+      esc(whoName(drops[0].plot)), `down ${-R.by[drops[0].plot].mv} places in two weeks, now ${esc(statusName(seasonRow(drops[0]).status).toLowerCase())}`,
+      `<ol class="wdrops">${drops.map(p => `<li><a href="${caseHref(p.plot)}">${esc(whoName(p.plot))}</a>${mvHTML(p.plot)}<span class="sub">${esc(statusName(seasonRow(p).status))}</span></li>`).join("")}</ol>`, "", ["exp"]) : "",
+    insCard(hk("Repeat record", "Loans at risk or not planted this season that also had 2 or more bad seasons from 2021 to 2025: the plots to look at first"),
       `${repeat}`, "struggling now, with 2+ bad seasons before", "", "", ["real", "exp"]),
     m.T.length ? insCard(hk("How early the warning is", "How well the mid-season score at day 90 told bad seasons apart in testing (AUC: 0.5 is a coin toss, 1 is perfect). This model was not re-tested at today's checkpoint."),
       m.T.map(x => x.all.toFixed(2)).join(" / "), `mid-season score at day 90, ${m.T.map(x => x.fold).join(" / ")}`, "", "", ["exp"], true) : ""];
-  el.innerHTML = `<div class="ins-h"><h2>This season's loans</h2><span class="sub">Day ${m.days}${m.live ? "" : " · archived example"}</span></div>
+  el.innerHTML = `<div class="ins-h"><h2>This season's loans</h2><span class="sub">Day ${m.days}${m.replay ? ` · replay of the ${monthYear(m.start)} season` : m.live ? "" : " · archived example"}</span></div>
     <div class="ins-wrap">${cards.join("")}</div>`;
 }
 
@@ -227,7 +228,7 @@ function landingAdmin(){
     label:"Policy · The whole book",
     lead:`<div class="big">${Math.round(nd / P.n_scored * 100)}% <small>declined</small></div>
       <span class="sub">${nd} of ${P.n_scored} farmers</span>
-      ${chips([["approve", phoneOn() ? "Satellite + mobile" : "Satellite only"], ["decline", `Hold tranche: ${esc(trancheName())}`]])}
+      ${chips([["approve", phoneOn() ? "Satellite + mobile" : "Satellite only"]])}
       <div><button type="button" class="btn pill-btn" id="land-opt">Change in Options</button></div>`,
     tiles: (B ? tile("Back-tests", `${B.passed} of ${B.n} passed`, B.passed === B.n ? "ok" : "bad", B.live ? "live seasons" : "2024 and 2025 hold-out seasons") : "")
       + (I ? tile("Inputs", MON_WORD[I.verdict], monDot(I.verdict), `largest shift among the inputs that can raise an alarm: ${esc(monName(I.worst).toLowerCase())}, PSI ${I.worst_psi.toFixed(2)}${unalarmedNote(I)}`) : "")

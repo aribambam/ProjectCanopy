@@ -4,9 +4,9 @@
  * a behavioural score -- it also sees how the current season is going. */
 
 const SEASON_STATUS = {
-  "Falling behind":        {color:"--r5", order:0, help:"Among the riskiest 10% of scored blocks this season."},
-  "No planting flood yet": {color:"--ink", order:1, help:"The radar hasn't seen this block flood for planting this season."},
-  "Watch":                 {color:"--r3", order:2, help:"The next 20% by risk."},
+  "Falling behind":        {color:"--r5", order:0, help:"At risk: among the riskiest 10% of read loans this season."},
+  "No planting flood yet": {color:"--ink", order:1, help:"No planting seen: the radar hasn't seen this plot flood for planting this season."},
+  "Watch":                 {color:"--r3", order:2, help:"Slow: the next 20% by risk."},
   "On track":              {color:"--accent", order:3, help:"The remaining 70%."},
   "Not read this season":  {color:"--faint", order:5, help:"No reading this season: held back by the mid-season score, or a new applicant whose block isn't in the season's scoring. Check by hand."},
   "Held back":             {color:"--faint", order:4, help:"Held back for a person (same as the credit score): no planting seen in the last two seasons, or too little history."},

@@ -6,7 +6,7 @@
  * (#/field/<block>, #/plot), so a case can be linked, printed and reached with the browser's back button. The map,
  * the queue and the rule stay put between cases; only the middle is redrawn. */
 
-const wb = {hero:null, view:"2d", phase:"decide", tranche:1, pin:{list:false, map:false}, lastPin:{list:true, map:false}, qtab:"todo", mtab:"watch", mfilter:"all", mq:"", mpage:0, sel:null, kind:null};
+const wb = {hero:null, view:"2d", phase:"decide", tranche:1, pin:{list:false, map:false}, lastPin:{list:true, map:false}, qtab:"todo", mtab:"watch", mfilter:"all", mq:"", mpage:0, morder:"best", sel:null, kind:null};
 function wbLoadPref(){ try {
   const s = JSON.parse(sessionStorage.getItem("canopy.wb")) || {};
   if (s.view === "2d" || s.view === "3d") wb.view = s.view;
@@ -14,6 +14,7 @@ function wbLoadPref(){ try {
   if ([1, 2, 3].includes(s.tranche)) wb.tranche = s.tranche;
   if (s.qtab === "todo" || s.qtab === "all") wb.qtab = s.qtab;
   if (s.mtab === "watch" || s.mtab === "all") wb.mtab = s.mtab;
+  if (s.morder === "best" || s.morder === "worst") wb.morder = s.morder;
 } catch(e){}
   try {   /* pins are kept between visits */
     const p = JSON.parse(localStorage.getItem("canopy.pins")) || {};
@@ -22,7 +23,7 @@ function wbLoadPref(){ try {
     else if (wb.pin.list || wb.pin.map) wb.lastPin = {...wb.pin};
   } catch(e){}
 }
-function wbSavePref(){ try { sessionStorage.setItem("canopy.wb", JSON.stringify({view:wb.view, phase:wb.phase, tranche:wb.tranche, qtab:wb.qtab, mtab:wb.mtab})); } catch(e){} }
+function wbSavePref(){ try { sessionStorage.setItem("canopy.wb", JSON.stringify({view:wb.view, phase:wb.phase, tranche:wb.tranche, qtab:wb.qtab, mtab:wb.mtab, morder:wb.morder})); } catch(e){} }
 const monitoring = () => wb.phase === "monitor" && !!season.data;
 const wbBuilt = () => !!document.getElementById("wb-main");
 
@@ -200,7 +201,7 @@ function wbLegend(){
   if (!el) return;
   const ramp = v => `<span class="ramp">${[1, 2, 3, 4, 5].map(k => `<b style="background:var(--${v}${k})"></b>`).join("")}</span>`;
   if (monitoring()){
-    el.innerHTML = Object.entries(M2_SEASON).map(([s, [c]]) => `<span><i style="background:${c}"></i>${esc(s)}</span>`).join("")
+    el.innerHTML = Object.entries(M2_SEASON).map(([s, [c]]) => `<span><i style="background:${c}"></i>${esc(statusName(s))}</span>`).join("")
       + `<span><i class="hollow"></i>no loan</span>${wb.view === "3d" ? "<span>taller = riskier</span>" : ""}`;
     return;
   }
@@ -404,7 +405,7 @@ function wbSeasonCard(){
     <h2>This season <span class="tag sim">${seasonLabel()}</span></h2>
     <p class="sub">${seasonDayNote()} · all ${d.plots.length} blocks read, loans or not (the Monitor desk counts loans only)</p>
     <div class="wb-season-list">${Object.keys(SEASON_STATUS).filter(s => counts[s]).map(s =>
-      `<p><b>${esc(s)}</b> <span class="num">${counts[s]}</span> <span class="sub">${esc(SEASON_STATUS[s].help)}</span></p>`).join("")}</div>
+      `<p><b>${esc(statusName(s))}</b> <span class="num">${counts[s]}</span> <span class="sub">${esc(SEASON_STATUS[s].help)}</span></p>`).join("")}</div>
       </section>`;
 }
 

@@ -52,7 +52,7 @@ function phoneScoreCard(p, d, app){
 
 /* 2. Top reasons: the three answers that moved the score most, in plain words. */
 function phoneReasons(app, parts){
-  if (noPhoneData(app)) return `<p>No smartphone, so no phone data is used.</p>`;
+  if (noPhoneData(app)) return `<p aria-label="None">—</p>`;
   const moving = parts.filter(x => !phoneTypical(x.v)).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)), top = moving.slice(0, 3);
   if (!top.length) return `<p>Every answer is about typical, so phone data barely moves this case.</p>`;
   return `<div class="rsn">${top.map((x, i) => `<div data-ref="phone:${x.q.f}"><span class="ix">${i + 1}</span><span>${esc(plainReason(x.q, app))}</span>${phoneTag(x.v)}</div>`).join("")}</div>
@@ -63,9 +63,9 @@ function phoneReasons(app, parts){
 function phoneChecks(app){
   const c = (ok, t, d) => `<div class="check"><span class="ck ${ok ? "ok" : "warn"}"></span><div><b>${t}</b><span class="sub">${d}</span></div></div>`;
   const noPhone = app.phone_use_frequency === 0;
+  if (noPhone) return `<p aria-label="None">—</p>`;   /* no phone: step 1 already says so (UAT 2 Dec) */
   return `<div class="qchecks">
-    ${noPhone ? c(true, "No phone", "satellite score only")
-      : c(!app.sim_other, app.sim_other ? "SIM in someone else's name" : "SIM in own name", app.sim_other ? "answers not linked to this record" : "matches the applicant")}
+    ${c(!app.sim_other, app.sim_other ? "SIM in someone else's name" : "SIM in own name", app.sim_other ? "answers not linked to this record" : "matches the applicant")}
     ${app.sim_tenure_months == null ? "" : c(app.sim_tenure_months >= 12, `Same SIM for ${yrsText(app.sim_tenure_months)}`, app.sim_tenure_months >= 12 ? "not a new number" : "a new number")}
     ${app.days_since_last_topup == null ? "" : c(app.days_since_last_topup <= 30, `Topped up ${agoText(app.days_since_last_topup)}`, app.days_since_last_topup <= 30 ? "number is in use" : "number may be out of use")}
   </div>`;
@@ -151,13 +151,12 @@ function mobileStep(c, p, d, app, parts, scored){
     if (!app) return `<section class="card"><p class="note">No mobile data for this block.</p></section>`;
     const ph = phoneOnlyRank(app);
     return `${phoneOffBanner()}
-    <section class="card step"><span class="n">1</span><div class="body"><h2>Phone data alone <span class="sub">simulated</span></h2>
-      ${ph ? phoneDistChart(ph) : `<p>No smartphone, so there is no phone data to rate.</p>`}
-      <p class="lead">The block is held back, so there is no satellite score for phone data to move. This rates the phone data on its own
-        against every applicant's, to help you decide; it does not decide by itself.</p></div></section>
+    <section class="card step"><span class="n">1</span><div class="body"><h2>Phone data <span class="sub">simulated</span></h2>
+      ${ph ? `${phoneDistChart(ph)}<p class="lead">The block is held back, so there is no satellite score for phone data to move. This rates the phone data on its own
+        against every applicant's, to help you decide; it does not decide by itself.</p>` : `<p>No smartphone data available.</p>`}</div></section>
     <section class="card step"><span class="n">2</span><div class="body"><h2>Top reasons</h2>${phoneReasons(app, parts)}</div></section>
     <section class="card step"><span class="n">3</span><div class="body"><h2>Quick checks</h2>${phoneChecks(app)}</div></section>
-    <section class="card step"><span class="n">4</span><div class="body"><h2>Answers <span class="sub">simulated</span></h2>${phonePart(c, app, parts, scored, true)}</div></section>`;
+    <section class="card step"><span class="n">4</span><div class="body"><h2>Answers</h2>${phonePart(c, app, parts, scored, true)}</div></section>`;
   }
   if (!app) return `<section class="card"><p class="note">No mobile data for this block.</p></section>`;
   return `${phoneOffBanner()}
@@ -228,7 +227,7 @@ function outcomeChain(p, d, app, scored){
     : fact("Satellite rank", "Held back") + fact("Phone data", ph ? `${bandOf(ph.share).t} <span class="sub">on its own</span>` : "None")
       + fact("Final rank", "–") + fact("Recommended", decisionPill(d));
   const label = scored ? `${b.t} risk, rank ${rank} of ${n}${rank <= nd ? ", in the decline zone" : ""}` : "Not rated: held back";
-  return `<section class="card chain dial-card"><h2>Outcome <span class="sub">${phoneOn() ? "Satellite + Mobile" : "Satellite only"}</span></h2>
+  return `<section class="card chain dial-card"><h2>Outcome &amp; Risk Band</h2>
     <div class="dial-wrap"><div class="dial"><svg viewBox="0 0 300 186" role="img" aria-label="${label}">${dialSVG(scored ? T(rank) : 0, ghost ? T(p.sat_rank) : null, !scored, nd / n)}</svg>
       <div class="dial-mid">${scored ? `<b>${b.t} risk</b><span>rank ${rank} of ${n}</span>${rank <= nd ? `<span class="zn">In the decline zone</span>` : ""}` : `<b>Not rated</b><span>held back</span>`}</div></div>
     <div><dl class="dial-facts">${facts}</dl>

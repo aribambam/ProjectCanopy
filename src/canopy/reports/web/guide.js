@@ -34,15 +34,16 @@ function renderGuide(){
     season the radar could not read), so an officer looks before the farmer is told.</p>
 
     <h2>Monitoring a loan</h2>
-    <p>During the season the Monitoring officer works the loans already out. The mid-season score (experimental) reads
-    each block's radar and gives it a status: <b>Falling behind</b> is the riskiest 10% of the read loans, a fixed share;
-    <b>Watch</b> the next 20%; <b>On track</b> the rest. <b>No planting flood yet</b> means the radar has not seen the
-    field flooded for planting, and <b>Not read this season</b> a loan the score could not read.</p>
-    <p>The Policy admin sets which statuses hold the second tranche (now: ${esc(trancheName())}). A held loan is called
-    first, then its tranche held; a loan with no flood yet is called to ask why, and its tranche is released unless the
-    call says otherwise; a loan not read is checked by hand before anything is released. Each call is recorded on the
-    case (reached or not, tranche held or released, a note) and leaves the To call list for everyone. The To call list
-    can be downloaded as a call sheet.</p>
+    <p>During the season the Monitoring officer watches the plots of the loans already out, from the satellite alone.
+    The mid-season score (experimental) reads each plot's radar and gives it a status: <b>At risk</b> is the riskiest
+    10% of the read loans, a fixed share; <b>Slow</b> the next 20%; <b>On track</b> the rest. <b>No planting seen</b>
+    means the radar has not seen the field flooded for planting, and <b>Not read</b> a loan the score could not read.</p>
+    <p>The loans are ranked from best performing (1) to worst, with the places each gained or lost in the last two
+    weeks. A case shows the plot's radar line this season against its own past seasons and its district, when it
+    flooded for planting, how far it has grown, and whether its neighbours are flagged too (an area-wide problem points
+    to weather or water rather than one farm). <b>Flag for review</b> passes a plot to the lender's own follow-up;
+    Canopy doesn't call farmers or hold payments. Until the 2026 test is read, the season shown is a replay of the
+    October 2025 season.</p>
 
     <h2>The officer's fields</h2>
     <p>An officer can save a farmer's fields from the plot check: one of the outlines on the map, one adjusted, or one

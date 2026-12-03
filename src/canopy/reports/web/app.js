@@ -299,7 +299,7 @@ async function route(){
       if (state.approval == null) state.approval = state.portfolio.default_approval_rate ?? 0.97;
       try { phone.data = await getJSON("/api/mobile"); } catch(e){ phone.data = null; }
       try { people.data = await getJSON("/api/people"); } catch(e){ people.data = null; }
-      await Promise.all([loadOfficerFarms(), loadNewApplicants(), loadOfficerCalls(), loadPolicy(), loadMonitorCalls()]);
+      await Promise.all([loadOfficerFarms(), loadNewApplicants(), loadOfficerCalls(), loadPolicy(), loadWatchFlags()]);
       try { state.refresh = await getJSON("/api/refresh"); } catch(e){ state.refresh = null; }
       try { state.stability = await getJSON("/api/stability"); } catch(e){ state.stability = null; }
       applyPhone();
@@ -491,19 +491,18 @@ function seasonNote(c, date){
 /* Part 2: this applicant's six answers and prepaid history, what each did, and why they came out this way. */
 function phonePart(c, app, parts, scored, inFold = false, whatIf = true){
   if (!app) return `<section class="card"><p class="note">No mobile data for this block.</p></section>`;
-  const S = applicantShares(), used = phoneOn();
+  const S = applicantShares(), used = phoneOn(), none = noPhoneData(app);   /* no smartphone: no push, so no effect to show (UAT 2 Dec) */
   const maxV = Math.max(...parts.map(x => Math.abs(x.v)), 1e-9);
   const rows = parts.map(({q, v}, i) => `${q.fmt && !(parts[i - 1] || {}).q?.fmt ? `<span class="ph-sep">Prepaid history, last 12 months</span>` : ""}
     <span class="ph-pn" data-ref="phone:${q.f}">${esc(q.q)}: <b>${esc(answerText(q, app))}</b></span>
     <span class="sub">${q.fmt ? "" : `${Math.round((S[q.f][app[q.f]] || 0) * 100)}% of applicants`}</span>
-    ${!used ? "<span></span><span></span>" : phoneTypical(v) ? `<span class="sub">About typical</span><span class="ph-bar ph-none"></span>`
+    ${!used ? "<span></span><span></span>" : none ? `<span class="sub" aria-label="No effect">—</span><span></span>` : phoneTypical(v) ? `<span class="sub">About typical</span><span class="ph-bar ph-none"></span>`
       : `<span>${phoneTag(v)}</span><span class="ph-bar"><i style="width:${Math.abs(v) / maxV * 100}%;background:var(${v > 0 ? "--up" : "--down"})"></i></span>`}`).join("");
   return `<section class="${inFold ? "" : "card "}phone-part">
     <div class="ph-case${used ? "" : " no-effect"}">${rows}</div>
     ${inFold ? "" : `<div class="check"><span class="ck ${app.sim_other ? "warn" : app.phone_use_frequency === 0 ? "neutral" : "ok"}"></span><div>
       <b>SIM ${app.sim_other ? "registered to someone else" : app.phone_use_frequency === 0 ? "none: no phone" : "in the applicant's own name"}</b>
 </div></div>`}
-    ${noPhoneData(app) ? `<div class="check"><span class="ck neutral"></span><div><b>No smartphone: ${scored ? "the phone data doesn't change the score" : "no phone data, and the block is held back (no score yet)"}</b></div></div>` : ""}
     <p class="note">% of applicants = how many of this season's applicants gave the same answer (not a weight).${scored && whatIf ? ` <a href="#/how/${encodeURIComponent(c.plot)}/whatif">Try other answers</a>` : ""}</p>
   </section>`;
 }
@@ -558,22 +557,22 @@ async function renderCase(name){
   const record = scored && c.record ? `
     <div class="alert"><b>Season record incomplete.</b> No seasons found ${gapSpan(c.record)}.</div>`
     /* why a held-back case was held back, and what to do (pre-UAT 25 Nov: the page never said) */
-    : !scored && pp.route_reasons ? `<div class="alert"><b>Held back: ${esc(heldShort(pp.route_reasons))}.</b> The score can't read this
-      block, so an officer decides. Check the radar and photos below, outline the farmer's fields if you can, and consider a field visit.</div>` : "";
+    : !scored && pp.route_reasons ? `<div class="alert"><b>Held back: ${esc(heldShort(pp.route_reasons))}.</b> Check the radar and photos below, outline the farmer's fields if you can, and consider a field visit.</div>` : "";
 
   if (!season.data){ try { await loadSeason(); } catch(e){} }
   await loadOwnFields(name);
+  if (monitoring()) await loadWatch();
   if (tok !== routeTok) return;
   const mon = monitoring();
   $app.innerHTML = `
     <div class="case-head">
       <div class="intro case-id">${avatar(name)}<div>
-        <h1>${person(name) ? `<span class="${namesOn() ? "" : "mono"}">${esc(whoName(name))}</span>` : `Block <span class="mono">${esc(c.plot)}</span>`} ${mon ? actionPill(actionFor(pp)) : `<span id="case-call">${callPill(officerCall(name), d, name)}</span>`}</h1>
+        <h1>${person(name) ? `<span class="${namesOn() ? "" : "mono"}">${esc(whoName(name))}</span>` : `Block <span class="mono">${esc(c.plot)}</span>`} ${mon ? statusPill(seasonRow(pp).status) : `<span id="case-call">${callPill(officerCall(name), d, name)}</span>`}</h1>
         ${whoLine(name)}
       </div></div>
       <div class="case-act"><a class="btn" href="#/" title="Close (Esc)">✕ Close</a></div>
     </div>
-    ${mon ? monQueueBar(name) + monitorChain(pp) + monCallCard(name) : queueBar(name)}
+    ${mon ? monQueueBar(name) + watchCard(name) : queueBar(name)}
     ${record}
     ${caseStepper()}
     <div class="step-pane" data-pane="1"${caseStep.n === 1 ? "" : " hidden"}>
@@ -627,7 +626,7 @@ async function renderCase(name){
     </div></details>` : ""}
     ${historyFold(name)}`;
 
-  if (mon) wireMonQueueBar(name);
+  if (mon) wireWatch(name);
   wireHistory(name);
   document.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => {
     setCaseStep(+b.dataset.step); document.querySelector(`.stepper [data-step="${caseStep.n}"]`).focus({preventScroll:true}); }));

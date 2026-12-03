@@ -19,9 +19,9 @@ const BK_ORDER = {
   smart: r => r.smart == null ? null : +r.smart,
 };
 const bk = {tab:"blocks", sort:{k:"rank", dir:1}, f:{q:"", zone:"", band:"", d:"", st:"", by:""}, rows:null};
-const BK_CHECKS = [[30, "Planting floods seen"], [60, "Crop rising"], [100, "Mid-season score"], [130, "Second tranche decided"], [160, "Harvest"]];
+const BK_CHECKS = [[30, "Planting floods seen"], [60, "Crop rising"], [100, "Mid-season score"], [130, "Late season"], [160, "Harvest"]];
 
-const bkPolicy = () => `Decline: ${esc(policyName())} · ${phoneOn() ? "Satellite + mobile" : "Satellite only"} · Hold tranche: ${esc(trancheName())}`;
+const bkPolicy = () => `Decline: ${esc(policyName())} · ${phoneOn() ? "Satellite + mobile" : "Satellite only"}`;
 const bkXlsx = () => `/api/book.xlsx?approval=${state.approval}&phone=${phoneOn() ? 1 : 0}&tranche=${encodeURIComponent(trancheName())}${namesOn() ? "" : "&names=0"}`;
 const bkViews = which => `<nav class="bk-views" aria-label="View">
   <a href="#/book"${which === "book" ? ' aria-current="page"' : ""}>Table</a><a href="#/brief"${which === "brief" ? ' aria-current="page"' : ""}>Season brief</a></nav>`;
@@ -72,7 +72,7 @@ function bookTable(){
       <td class="num"${x.off ? ` title="${farmText(x.off.n, x.off.ha)}, saved by officers"` : ""}>${x.off ? x.off.ha.toFixed(2) : dash}</td><td class="num">${x.rank ?? dash}</td>
       <td><span class="bk-pill bk-${x.band.replace(" ", "")}">${x.band}</span></td><td><span class="bk-pill bk-${x.d}">${BK_DEC[x.d]}</span></td><td>${esc(BK_BY[x.by] || "–")}</td>
       <td><span class="bk-sv">${[...x.g].map((c, i) => bkCell(c, W[i])).join("")}</span></td><td class="num">${x.missed}</td><td class="num">${x.weak}</td>
-      <td class="${x.st === "Falling behind" ? "bk-st-fb" : x.st === "Watch" ? "bk-st-w" : x.st === "On track" ? "" : "bk-st-nf"}">${esc(x.st || dash)}</td>
+      <td class="${x.st === "Falling behind" ? "bk-st-fb" : x.st === "Watch" ? "bk-st-w" : x.st === "On track" ? "" : "bk-st-nf"}">${x.st ? esc(statusName(x.st)) : dash}</td>
       <td>${x.smart == null ? dash : x.smart ? "Yes" : "No"}</td>
       <td class="num">${x.topup != null ? "RM" + Math.round(x.topup) : dash}</td></tr>`).join("");
   } else {
@@ -108,7 +108,7 @@ async function renderBook(){
       ${sel("band", "Band", BK_BANDS.filter(b => has("band", b)).map(b => [b, b]))}
       ${sel("d", "Decision", Object.entries(BK_DEC).filter(([v]) => has("d", v)))}
       ${sel("by", "Decided by", Object.entries(BK_BY).filter(([v]) => has("by", v)))}
-      ${sel("st", "This season", Object.keys(SEASON_STATUS).filter(s => has("st", s)).map(s => [s, s]))}
+      ${sel("st", "This season", Object.keys(SEASON_STATUS).filter(s => has("st", s)).map(s => [s, statusName(s)]))}
       <span class="bk-count" id="bk-count"></span>
       ${window.CANOPY_STATIC ? "" : `<a class="btn bk-dl" id="bk-dl" href="${xlsx}" download title="Every farmer, whatever the filters above">Download full table (Excel)</a>`}
     </div>
@@ -146,10 +146,10 @@ async function renderBrief(){
   const rows = BK_CHECKS.map(([d, t]) => ({d, t}));
   if (now && !rows.some(r => r.d === now.days)) rows.push({d:now.days, t:"Latest"});
   rows.sort((a, b) => a.d - b.d);
-  const parts = now ? [[now.on, "var(--accent)", "On track"], [now.watch, "var(--watch)", "Watch"], [now.behind, "var(--bad)", "Falling behind"], [now.noflood, "var(--faint)", "No flood yet"]] : [];
+  const parts = now ? [[now.on, "var(--accent)", "On track"], [now.watch, "var(--watch)", "Slow"], [now.behind, "var(--bad)", "At risk"], [now.noflood, "var(--faint)", "No planting seen"]] : [];
   const check = r => now && r.d === now.days
     ? `<tr><td>${r.t}</td><td class="num">${r.d}</td><td><div class="br-stack">${parts.map(([v, c, l]) => v ? `<i style="flex:${v}; background:${c}" title="${l}: ${v}"></i>` : "").join("")}</div>
-        <span class="br-dim">${parts.map(([v]) => v).join(" · ")}</span></td><td>${now.hold ? `Call ${now.hold} farmer${now.hold === 1 ? "" : "s"} before holding their second tranche` : "Release every second tranche"}</td></tr>`
+        <span class="br-dim">${parts.map(([v]) => v).join(" · ")}</span></td><td>${now.behind + now.noflood ? `${now.behind + now.noflood} plot${now.behind + now.noflood === 1 ? "" : "s"} to look at (at risk or no planting seen)` : "Every plot on track or slow"}</td></tr>`
     : `<tr class="br-todo"><td>${r.t}</td><td class="num">${r.d}</td><td>${now && r.d < now.days ? "not saved for this season" : "fills in at the next refresh"}</td><td></td></tr>`;
   const mx = Math.max(...S.map(s => s.bad / s.n), .01);
   $app.innerHTML = `<div class="bk">

@@ -407,9 +407,41 @@ def stability():
     return _STABILITY["v"]
 
 
+PLOT_WATCH_FILE = SCORES_DIR / "plot_watch.json"
+_PLOT_WATCH = {"mtime": None, "v": None}
+
+
+def _plot_watch():
+    """data/scores/plot_watch.json (run_plot_watch.py), re-read when it changes; None when it isn't there."""
+    try:
+        m = PLOT_WATCH_FILE.stat().st_mtime
+    except FileNotFoundError:
+        return None
+    if _PLOT_WATCH["mtime"] != m:
+        _PLOT_WATCH.update(mtime=m, v=json.loads(PLOT_WATCH_FILE.read_text()))
+    return _PLOT_WATCH["v"]
+
+
+@app.get("/api/plot-watch")
+def plot_watch():
+    """Each plot's radar line this season and in its two past main seasons, for the Monitor desk's plot watch."""
+    pw = _plot_watch()
+    if pw is None:
+        raise HTTPException(404, "Plot watch not built -- run `notebooks/run_plot_watch.py` first.")
+    return {"meta": pw["meta"], "curves": pw["curves"]}
+
+
 @app.get("/api/monitoring")
 def monitoring():
-    """Mid-season monitoring score for the season under way (run_monitoring.py)."""
+    """Mid-season monitoring score for the season under way (run_monitoring.py). While the 2026 season is sealed for
+    E4, the Monitor desk shows the plot-watch replay of the last unsealed season instead (run_plot_watch.py, 1 Dec):
+    the same model and statuses, plus each loan's reading two weeks earlier."""
+    pw = _plot_watch()
+    if pw is not None:
+        reg = pd.read_csv(PLOTS_REGISTRY, comment="#")[["name", "lat", "lon"]].set_index("name")
+        rows = [{**r, "lat": _clean(reg.at[r["plot"], "lat"]) if r["plot"] in reg.index else None,
+                 "lon": _clean(reg.at[r["plot"], "lon"]) if r["plot"] in reg.index else None} for r in pw["plots"]]
+        return {"meta": pw["meta"], "plots": rows, "tested": _nowcast_tested()}
     path, meta_path = SCORES_DIR / "monitoring.csv", SCORES_DIR / "monitoring_meta.json"
     if not path.exists():
         raise HTTPException(503, "Monitoring scores not found -- run `notebooks/run_monitoring.py` first.")
@@ -424,13 +456,7 @@ def monitoring():
                        "rank": None if pd.isna(r["rank"]) else int(r["rank"])})
     # Re-test of 6 Nov (notebooks/weak_harvest_checks.py nowcast): the monitoring model's family on the 584 blocks,
     # within-season AUC on the radar labels, test seasons 2024 and 2025.
-    tested_path = Path("data/evaluation/weak_nowcast.csv")
-    tested = None
-    if tested_path.exists():
-        t = pd.read_csv(tested_path, dtype={"fold": str})
-        t = t[t["model"] == "xgb_bagged"]
-        tested = [{"days": int(r["days"]), "fold": str(r["fold"]), "all": float(r["all"]), "missed": float(r["missed"]),
-                   "weak": float(r["weak"]), "weak_bad": int(r["weak_bad"])} for _, r in t.iterrows()]
+    tested = _nowcast_tested()
     meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
     # While the weekly refresh is on hold no new radar arrives, so the season shown is the archived reading, whatever
     # the last rebuild wrote (pre-UAT 2026-11-25).
@@ -440,6 +466,17 @@ def monitoring():
     except Exception:
         pass
     return {"meta": meta, "plots": rows, "tested": tested}
+
+
+def _nowcast_tested():
+    """The monitoring model family's within-season AUC on the radar labels (re-test of 6 Nov), or None."""
+    tested_path = Path("data/evaluation/weak_nowcast.csv")
+    if not tested_path.exists():
+        return None
+    t = pd.read_csv(tested_path, dtype={"fold": str})
+    t = t[t["model"] == "xgb_bagged"]
+    return [{"days": int(r["days"]), "fold": str(r["fold"]), "all": float(r["all"]), "missed": float(r["missed"]),
+             "weak": float(r["weak"]), "weak_bad": int(r["weak_bad"])} for _, r in t.iterrows()]
 
 
 @app.get("/api/plots/{name}/s1view")
@@ -1485,6 +1522,44 @@ def add_monitor_call(name: str, body: dict):
         tmp.write_text(json.dumps(rows, indent=1, ensure_ascii=False))
         tmp.replace(MONITOR_FILE)
     return entry
+
+
+# ---------- plot watch: flagged for review (1 Dec 2026) ----------
+# The Monitor desk only watches plots; "Flag for review" hands a plot to the lender's own follow-up. Kept on the server
+# so every officer sees the same flags; each flag is signed and dated, and unflagging removes it.
+WATCH_FLAGS_FILE = Path("data/notes/watch_flags.json")
+_FLAGS_LOCK = threading.Lock()
+
+
+def _flags_read() -> dict:
+    try:
+        return json.loads(WATCH_FLAGS_FILE.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+@app.get("/api/watch-flags")
+def watch_flags():
+    """{case: {by, at}} for every plot flagged for review."""
+    return _flags_read()
+
+
+@app.post("/api/plots/{name}/watch-flag")
+def set_watch_flag(name: str, body: dict):
+    """body: author, on (true to flag, false to clear)."""
+    _open_case(name)
+    author = _officer(body.get("author"))
+    with _FLAGS_LOCK:
+        flags = _flags_read()
+        if body.get("on"):
+            flags[name] = {"by": author, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        else:
+            flags.pop(name, None)
+        WATCH_FLAGS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = WATCH_FLAGS_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(flags, indent=1, ensure_ascii=False))
+        tmp.replace(WATCH_FLAGS_FILE)
+    return flags.get(name) or {}
 
 
 # ---------- the lending policy (pre-UAT 2026-11-25) ----------

@@ -71,13 +71,13 @@ async function drawInsights(){
   /* 1. how the season is going */
   if (now){
     cards.push(insCard("This season", `${pctf(now.on, F.loans.length)}% <small>of loans on track</small>`, `Day ${now.days} · ${F.loans.length} loans`,
-      stackBar([[now.on, "var(--accent)", "On track"], [now.watch, "var(--watch)", "Watch"], [now.behind, "var(--bad)", "Falling behind"], [now.noflood, "var(--faint)", "No flood yet"], [now.notread, "color-mix(in srgb, var(--faint) 50%, transparent)", "Not read"]]),
+      stackBar([[now.on, "var(--accent)", "On track"], [now.watch, "var(--watch)", "Slow"], [now.behind, "var(--bad)", "At risk"], [now.noflood, "var(--faint)", "No planting seen"], [now.notread, "color-mix(in srgb, var(--faint) 50%, transparent)", "Not read"]]),
       now.live ? "" : "archived example", ["exp"]));
   }
 
   /* 2. where help is needed most: districts, ranked (2026-11-24: by name, where a 3 x 3 grid once said "South-east") */
   const maxS = Math.max(...ranked.map(x => x.fbShare + x.repShare), .01), few = zones.filter(x => x.n < 20);
-  cards.push(insCard("Districts to watch", esc(ranked[0] ? ranked[0].z : "–"), "scored blocks falling behind this season, plus those with 2+ bad seasons before",
+  cards.push(insCard("Districts to watch", esc(ranked[0] ? ranked[0].z : "–"), "scored blocks at risk this season, plus those with 2+ bad seasons before",
     distList(ranked.map(x => [x.z, (x.fbShare + x.repShare) / maxS, zoneLine(x)])),
     few.length ? `${few.map(x => esc(x.z)).join(", ")}: under 20 blocks, not ranked` : "", ["real", "exp"], true));
 
@@ -130,7 +130,7 @@ async function drawInsights(){
 /* Districts ranked, each with a bar on one scale (s, 0 to 1) and a line under its name. */
 const distList = (rows, link) => `<ol class="ins-dist">${rows.map(([z, s, line]) => `<li><b>${link ? `<button type="button" class="linkish" data-${link}="${esc(z)}" title="List this district's loans">${esc(z)}</button>` : esc(z)}</b><i style="--s:${s.toFixed(3)}" aria-hidden="true"></i><span>${line}</span></li>`).join("")}</ol>`;
 /* Wording shared with the Season brief. */
-const zoneLine = x => `of ${x.n} scored blocks: ${pctf(x.fbShare * 1000, 1000)}% falling behind · ${pctf(x.repShare * 1000, 1000)}% with 2+ bad seasons`;
+const zoneLine = x => `of ${x.n} scored blocks: ${pctf(x.fbShare * 1000, 1000)}% at risk · ${pctf(x.repShare * 1000, 1000)}% with 2+ bad seasons`;
 const caughtText = H => Object.keys(H.caught).map(y => Math.round(H.caught[y] * 100) + "%").join(" / ");
 const liftText = H => Object.keys(H.caught).map(y => (H.profit_lift[y] > 0 ? "+" : "") + Math.round(H.profit_lift[y] * 100) + "%").join(" / ");
 const tonnes = t => (Math.round(t / 100) * 100).toLocaleString();
@@ -144,7 +144,7 @@ const OV_COL = {"Low":"var(--p1)", "Moderate":"var(--p2)", "Elevated":"var(--p3)
 const OV_FILTERS = [
   ["zone", "District"], ["band", "Risk band", OV_BANDS], ["decision", "Decision", ["Approve", "Decline", "Held back", "Field visit"]],
   ["by", "Decided by", ["Score", "Officer", "Waiting for officer"]],
-  ["season", "This season", ["On track", "Watch", "Falling behind", "No planting flood yet", "Held back", "Not read", "No loan"]],
+  ["season", "This season", ["On track", "Slow", "At risk", "No planting seen", "Not read", "No loan"]],
   ["past", "Bad seasons before", ["None", "1", "2 or more"]], ["size", "Field size", ["Under 2 ha", "2–4 ha", "4–5 ha", "5 ha or more"]],
   ["phone", "Smartphone", ["Yes", "No"]], ["momo", "Mobile money", ["Yes", "No"]]];
 const OV_GROUPS = [["zone", "district"], ["size", "field size"], ["past", "bad seasons before"], ["season", "this season"], ["phone", "smartphone"], ["decision", "decision"]];
@@ -155,7 +155,7 @@ function ovRows(){
     return {zone: B.zone || "–", band: p.route !== "auto" ? "Held back" : band(p.risk_rank, n).t,
       decision: k === "approve" ? "Approve" : k === "decline" ? "Decline" : k === "visit" ? "Field visit" : {approve:"Approve", decline:"Decline", review:"Held back"}[s],
       by: k ? "Officer" : s === "review" ? "Waiting for officer" : "Score",
-      season: loan ? ((seasonOf(p.plot) || {}).status || "Not read") : "No loan",
+      season: loan ? statusName(seasonRow(p).status) : "No loan",
       past: B.repeat_bad == null ? "–" : B.repeat_bad === 0 ? "None" : B.repeat_bad === 1 ? "1" : "2 or more",
       size: ha < 2 ? "Under 2 ha" : ha < 4 ? "2–4 ha" : ha < 5 ? "4–5 ha" : "5 ha or more",
       phone: yn(A.smartphone), momo: yn(A.mobile_money_account)};
@@ -193,9 +193,9 @@ function drawOverview(){
       return m ? `<i style="flex:${m}; background:${OV_COL[b]}" data-tip="${esc(v)} · ${b}: ${m} of ${G.length} (${pctf(m, G.length)}%)"></i>` : ""; }).join("")}</span><span class="n">${G.length}</span></div>`).join("") : `<p class="note">No farmers match these filters.</p>`;
   /* districts */
   const Z = vals("zone").map(z => [z, R.filter(r => r.zone === z)]).filter(x => x[1].length).sort((x, y) => y[1].length - x[1].length);
-  const line = (z, G) => { const L = G.filter(r => r.season !== "No loan"), fb = cnt(L, "season", "Falling behind"), A = cnt(G, "decision", "Approve");
+  const line = (z, G) => { const L = G.filter(r => r.season !== "No loan"), fb = cnt(L, "season", "At risk"), A = cnt(G, "decision", "Approve");
     return `<td>${esc(z)}</td><td>${G.length}</td><td>${cnt(G, "band", "Elevated")}</td><td>${A}</td><td>${cnt(G, "decision", "Decline")}</td><td>${cnt(G, "decision", "Held back")}</td><td>${rm(A * T.principal_rm)}</td><td>${fb} <span class="sub">(${pctf(fb, L.length)}%)</span></td>`; };
-  const table = Z.length ? `<div class="ov-tbl"><table><thead><tr><th>District</th><th>Farmers</th><th>Elevated</th><th>Approved</th><th>Declined</th><th>Held back</th><th>Lent</th><th>Falling behind</th></tr></thead>
+  const table = Z.length ? `<div class="ov-tbl"><table><thead><tr><th>District</th><th>Farmers</th><th>Elevated</th><th>Approved</th><th>Declined</th><th>Held back</th><th>Lent</th><th>At risk</th></tr></thead>
     <tbody>${Z.map(([z, G]) => `<tr>${line(z, G)}</tr>`).join("")}</tbody><tfoot><tr>${line("Total", R)}</tr></tfoot></table></div>` : `<p class="note">No farmers match these filters.</p>`;
   const sel = (id, label, opts, cur) => `<label>${label}<select data-ov="${id}"><option value="">All</option>${opts.map(v => `<option${cur === v ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>`;
   el.innerHTML = `<div class="ov-main">

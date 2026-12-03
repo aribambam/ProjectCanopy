@@ -315,7 +315,7 @@ async function renderApplicant(id){
       <div class="case-act">${edit ? `<a class="btn" href="#/new/${encodeURIComponent(id)}/edit">Edit details</a>` : ""}<a class="btn" href="#/" title="Close (Esc)">✕ Close</a></div>
     </div>
     ${open ? "" : `<div class="alert"><b>Withdrawn</b> by ${esc(a.withdrawn_by)}, ${noteTime(a.withdrawn_at)}${a.withdrawn_why ? `: ${esc(a.withdrawn_why)}` : ""}.</div>`}
-    ${monitoring() ? monQueueBar(id) + monCallCard(id) : ""}
+    ${monitoring() ? monQueueBar(id) + watchCard(id) : ""}
     ${caseStepper(a.phone_data && a.phone_data.source === "upload" ? "applicant’s data" : "simulated")}
     <div class="step-pane" data-pane="1"${caseStep.n === 1 ? "" : " hidden"}>
     <section class="card step"><span class="n">1</span><div class="body">
@@ -342,7 +342,7 @@ async function renderApplicant(id){
     ${historyFold(id)}
     ${edit ? `<div class="na-wd" id="na-wd"><button type="button" class="btn ghost" id="na-withdraw">Withdraw this application</button></div>` : ""}`;
   wireHistory(id, a.log);
-  if (monitoring()) wireMonQueueBar(id);
+  if (monitoring()) wireWatch(id);
   document.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => {
     setCaseStep(+b.dataset.step); const st = document.querySelector(`.stepper [data-step="${caseStep.n}"]`); if (st) st.focus({preventScroll: true}); }));
   if (document.getElementById("radar")) drawRadar({plot: id, radar: a.radar, history: a.block.score.history || [], events: a.block.score.events || []});

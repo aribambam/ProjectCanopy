@@ -1364,3 +1364,40 @@ button.pl-out:hover{border-color:var(--accent)}
 .ov-fh .linkish:disabled{color:var(--faint); cursor:default; text-decoration:none}
 @media (max-width:900px){ .ov{grid-template-columns:minmax(0,1fr)} .ov-filt{order:-1; position:static; grid-template-columns:repeat(2,minmax(0,1fr))} .ov-fh{grid-column:1/-1} .ov-row{grid-template-columns:minmax(0,1fr)} }
 @media (max-width:460px){ .ov-donut{grid-template-columns:minmax(0,1fr)} }
+
+/* Plot watch (1 Dec 2026): the Monitor desk's ranked list and the case's plot card */
+:root{--w-dist:#3A7CA5; --w-past:#A9A9B4}
+:root[data-theme="dark"]{--w-dist:#7FB3D5; --w-past:#5C5C66}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){--w-dist:#7FB3D5; --w-past:#5C5C66} }
+.wmv{font-weight:600; font-variant-numeric:tabular-nums; font-size:13px; white-space:nowrap; justify-self:end}
+.wmv.up{color:var(--green)} .wmv.down{color:var(--red)} .wmv.same{color:var(--faint); font-weight:400}
+.q-title{flex:1; margin:0; font-size:15px; font-weight:500}
+.q-note{margin:2px 0 6px; font-size:12px}
+.q-head .q-search{margin:0; flex:1; min-width:0}
+.wseg{display:inline-flex; gap:3px; background:var(--sunk); padding:3px; border-radius:9px; flex:none}
+.wseg button{border:0; background:transparent; border-radius:7px; padding:5px 8px; font:500 12.5px var(--sans); color:var(--soft); cursor:pointer; white-space:nowrap}
+.wseg button[aria-pressed="true"]{background:var(--surface); color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.wflag{color:var(--bad); font-weight:600}
+.wcard h2{display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 10px}
+.wline{display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; font-size:14px; margin:4px 0 8px}
+.wline .wmv{font-size:14px}
+.wkey{display:flex; flex-wrap:wrap; gap:4px 16px; font-size:12.5px; color:var(--soft); margin:6px 0}
+.wkey i{display:inline-block; width:18px; height:0; border-top:2.5px solid; vertical-align:4px; margin-right:6px}
+.wfig{position:relative; height:300px; margin:2px 0 10px}
+.wfig svg{position:absolute; inset:0; width:100%; height:100%; overflow:visible}
+.wfig text{font:12px var(--sans); fill:var(--faint)}
+.wfig .wtoday{fill:var(--ink); font-weight:500}
+.wfig .wlab{fill:var(--soft); font-size:12.5px; font-weight:500; paint-order:stroke; stroke:var(--surface); stroke-width:4px}
+.wreads{display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px}
+.wread{background:var(--sunk); border-radius:12px; padding:11px 13px}
+.wread h3{margin:0 0 3px; font-size:12.5px; font-weight:600; color:var(--soft)}
+.wread b{font-size:16px; font-weight:600; display:block}
+.wread p{margin:2px 0 0; font-size:13px; color:var(--soft)}
+.wacts{display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:12px}
+.wacts .btn.on{background:var(--ink); color:var(--surface); border-color:var(--ink)}
+.wdrops{margin:4px 0 0; padding-left:20px; font-size:13.5px; display:grid; gap:4px}
+.wdrops li{display:list-item} .wdrops li .wmv{margin:0 6px}
+.q-row.wrow .who{grid-column:2} .q-row.wrow .wmv{grid-column:3; grid-row:1} .q-row.wrow .q-why{grid-column:2 / -1}
+.q-row.wrow .q-rank{font-weight:600; color:var(--ink); justify-content:flex-end; padding-right:4px}
+.q-row.wrow .who{overflow:hidden}
+.pl-out .sub{order:3; margin-left:8px; font-weight:400; font-size:12px; white-space:nowrap}

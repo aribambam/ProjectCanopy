@@ -61,7 +61,6 @@ function optionsPanel(){
     ${row("ap", "Decline", esc(policyName()), POLICIES.map(([v, t]) => item("data-ap", v, `${t} <span class="sub">${declinedAt(v)} declined</span>`, Math.abs(v - state.approval) < 1e-9)).join(""), lock)}
     ${hasPhone ? row("ph", "Score with", phoneOn() ? "Satellite + mobile" : "Satellite only",
         item("data-ph", 1, `Satellite + mobile <span class="tag sim">Simulated</span>`, phoneOn()) + item("data-ph", 0, "Satellite only", !phoneOn()), lock) : ""}
-    ${row("tr", "Hold tranche for", esc(trancheName()), TRANCHE_RULES.map(([v, t]) => item("data-tr", v, `Hold for ${t.replace(/^\+ /, "+ ")}`, v === wb.tranche)).join(""), lock)}
     ${state.policyMeta && state.policyMeta.by ? `<div class="mtext"><span>Policy last changed by ${esc(state.policyMeta.by)}, ${noteTime(state.policyMeta.at)}</span></div>` : ""}
     ${R || I ? `<div class="msep" role="separator"></div>${row("data", "Data", dataStatus().t,
         `<div class="mtext">${R ? `<span>Radar to ${wbDate(R.radar_to)}</span>${R.ran_at && !window.CANOPY_STATIC ? `<span>Last refresh ${wbDate(R.ran_at)}${R.state === "failed" ? " (failed)" : ""}</span>` : ""}` : ""}${I ? `<span>${I.verdict === "watch" ? "Some inputs differ a little from training. No action needed; the Policy admin keeps an eye on it." : `Inputs: ${MON_WORD[I.verdict].toLowerCase()}`}</span>` : ""}</div>`, false)}` : ""}
