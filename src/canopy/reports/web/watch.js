@@ -12,14 +12,13 @@ const WATCH_NAME = {"Falling behind":"At risk", "No planting flood yet":"No plan
 WATCH_NAME[NOT_READ] = "Not read";
 const statusName = s => WATCH_NAME[s] || s;
 const WATCH_SEV = {"Falling behind":3, "No planting flood yet":3, "Watch":2, "On track":1};
-const watch = {data:null, failed:false, flags:{}, ranks:null, typ:{}, med:{}};
+const watch = {data:null, failed:false, ranks:null, typ:{}, med:{}};
 
 async function loadWatch(){
   if (watch.data || watch.failed) return watch.data;
   try { watch.data = await getJSON("/api/plot-watch"); } catch(e){ watch.failed = true; }
   return watch.data;
 }
-async function loadWatchFlags(){ if (window.CANOPY_STATIC) return; try { watch.flags = await getJSON("/api/watch-flags"); } catch(e){ watch.flags = {}; } }
 const watchReplay = () => !!(season.data && season.data.meta && season.data.meta.replay);
 
 /* Each loan's place, 1 = best performing on the season's reading, now and two weeks earlier; mv = places gained. */
@@ -67,21 +66,13 @@ function neighbours(name){
   return {flagged:nb.filter(([s]) => WATCH_SEV[s.status] >= 2).length, n:nb.length, far:nb.length ? nb[nb.length - 1][1] : 0};
 }
 
-const WATCH_LEDE = {
-  "Falling behind": d => `This plot's crop is behind most plots this season: among the riskiest 10% on the radar at day ${d}.`,
-  "No planting flood yet": d => `The radar hasn't seen this plot flood for planting by day ${d}. The farmer may have planted late, or not at all this season.`,
-  "Watch": () => "The crop is a little behind: the next 20% on the radar. Worth keeping in view.",
-  "On track": () => "The crop is growing like most plots this season. Nothing to do."};
-
 /* Part of the case in Monitor: how this plot is doing this season. */
 function watchCard(name){
   const p = loansOut().find(x => x.plot === name);
   if (!p) return `<section class="card chain"><h2>This season</h2><p class="note">No loan on this block, so the Monitor doesn't watch it.</p></section>`;
-  const s = seasonRow(p), M = season.data.meta, R = wRank(name), raw = seasonOf(name) || {}, z = watchDistrict(name);
-  const before = raw.status_before && WATCH_SEV[raw.status_before] && WATCH_SEV[raw.status_before] !== WATCH_SEV[s.status] ? `, was ${statusName(raw.status_before)}` : "";
-  const head = `<h2>This season <span class="sub">day ${M.days}${watchReplay() ? ` · replay of the ${monthYear(M.season_start)} season` : ""}</span>
-      <span class="tag exp" title="The mid-season score is experimental: it was not re-tested at this checkpoint">Experimental</span></h2>`;
-  if (s.status === NOT_READ) return `<section class="card wcard">${head}<div class="wline">${statusPill(s.status)}</div>
+  const s = seasonRow(p), M = season.data.meta, raw = seasonOf(name) || {}, z = watchDistrict(name);
+  const head = `<h2>This season <span class="sub">day ${M.days}${watchReplay() ? ` · replay of the ${monthYear(M.season_start)} season` : ""}</span></h2>`;
+  if (s.status === NOT_READ) return `<section class="card wcard">${head}
     <p class="lead">The satellite doesn't read this plot this season${p.isNew ? " (a new applicant's plot isn't in the season's scoring)" : " (held back since approval)"}. Check it by hand.</p></section>`;
   const showTiming = watchReplay() || !timingHeld(), D = districtFigures(z), nb = neighbours(name);
   const box = (h, b, t) => `<div class="wread"><h3>${h}</h3><b>${b}</b><p>${t}</p></div>`;
@@ -97,16 +88,11 @@ function watchCard(name){
   }
   if (nb) reads += box("Neighbours", nb.flagged >= 5 ? "Area-wide" : nb.flagged <= 1 ? "This plot only" : "A few nearby",
     `${nb.flagged} of the ${nb.n} nearest loans (within ${nb.far.toFixed(1)} km) flagged${nb.flagged >= 5 ? ": likely weather or water" : nb.flagged <= 1 ? ": the problem looks local to this plot" : ""}`);
-  const f = watch.flags[name];
-  const flag = window.CANOPY_STATIC ? "" : `<div class="wacts"><button type="button" class="btn${f ? " on" : ""}" id="w-flag" aria-pressed="${!!f}">${f ? "Flagged for review" : "Flag for review"}</button>
-    <span class="sub">${f ? `by ${esc(f.by)}, ${noteTime(f.at)} · ` : ""}Passes the plot to the lender's own follow-up. Canopy only watches the plot.</span></div>`;
   const past = (M.past_seasons || []).map(d => d.slice(0, 4));
   return `<section class="card wcard">${head}
-    <div class="wline">${statusPill(s.status)}${R.pr ? `<span>Rank <b>${R.pr}</b> of ${watchRanks().n}</span>${mvHTML(name)}<span class="sub">since day ${M.days_before ?? "–"}${before}</span>` : ""}</div>
-    <p class="lead">${(WATCH_LEDE[s.status] || (() => ""))(M.days)}</p>
     ${showTiming && watch.data && (watch.data.curves[name] || {}).c ? `<div class="wkey" aria-hidden="true"><span><i style="border-color:var(--ink)"></i>This plot, this season</span><span><i style="border-color:var(--w-dist)"></i>${esc(z || "District")} typical, this season</span>${past.map((y, i) => `<span><i style="border-color:var(--w-past);${i ? "" : "border-top-style:dashed"}"></i>This plot, ${y} season</span>`).join("")}</div>
     <div class="wfig" id="wfig"></div>` : showTiming ? "" : `<p class="note">This season's radar lines and planting timing stay hidden until the 2026 test is read.</p>`}
-    ${reads ? `<div class="wreads">${reads}</div>` : ""}${flag}</section>`;
+    ${reads ? `<div class="wreads">${reads}</div>` : ""}</section>`;
 }
 
 /* The plot's radar line this season (to today) against its district's typical line and its own two past main seasons. */
@@ -148,20 +134,7 @@ function drawWatchChart(name){
   hit.addEventListener("mouseleave", () => { xh.setAttribute("visibility", "hidden"); tipHide(); });
 }
 let watchRO = null;
-async function wireWatch(name){
-  const flag = document.getElementById("w-flag");
-  if (flag) flag.addEventListener("click", async () => {
-    const on = !watch.flags[name], who = await officerName();
-    if (!who) return;
-    flag.disabled = true;
-    try {
-      const r = await postJSON(`/api/plots/${encodeURIComponent(name)}/watch-flag`, {author:who, on});
-      if (on) watch.flags[name] = r; else delete watch.flags[name];
-      try { localStorage.setItem(OFFICER_KEY, who); } catch(e){}
-      announce(on ? "Flagged for review." : "Flag removed.");
-      route();
-    } catch(e){ flag.disabled = false; alert(`Not saved: ${e.message}`); }
-  });
+function wireWatch(name){
   if (!document.getElementById("wfig")) return;
   drawWatchChart(name);
   if (watchRO) watchRO.disconnect();

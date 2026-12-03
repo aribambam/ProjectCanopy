@@ -151,7 +151,7 @@ function mobileStep(c, p, d, app, parts, scored){
     if (!app) return `<section class="card"><p class="note">No mobile data for this block.</p></section>`;
     const ph = phoneOnlyRank(app);
     return `${phoneOffBanner()}
-    <section class="card step"><span class="n">1</span><div class="body"><h2>Phone data <span class="sub">simulated</span></h2>
+    <section class="card step"><span class="n">1</span><div class="body"><h2>Phone data</h2>
       ${ph ? `${phoneDistChart(ph)}<p class="lead">The block is held back, so there is no satellite score for phone data to move. This rates the phone data on its own
         against every applicant's, to help you decide; it does not decide by itself.</p>` : `<p>No smartphone data available.</p>`}</div></section>
     <section class="card step"><span class="n">2</span><div class="body"><h2>Top reasons</h2>${phoneReasons(app, parts)}</div></section>
@@ -160,7 +160,7 @@ function mobileStep(c, p, d, app, parts, scored){
   }
   if (!app) return `<section class="card"><p class="note">No mobile data for this block.</p></section>`;
   return `${phoneOffBanner()}
-    <section class="card step"><span class="n">1</span><div class="body"><h2>Phone score <span class="sub">simulated</span></h2>${phoneScoreCard(p, d, app)}</div></section>
+    <section class="card step"><span class="n">1</span><div class="body"><h2>Phone score</h2>${phoneScoreCard(p, d, app)}</div></section>
     <section class="card step"><span class="n">2</span><div class="body"><h2>Top reasons</h2>${phoneReasons(app, parts)}</div></section>
     <section class="card step"><span class="n">3</span><div class="body"><h2>Quick checks</h2>${phoneChecks(app)}</div></section>
     <section class="card step full-rec"><span class="n">4</span><div class="body">${fullRecord(c, p, app, parts)}</div></section>`;

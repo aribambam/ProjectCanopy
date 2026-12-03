@@ -299,7 +299,7 @@ async function route(){
       if (state.approval == null) state.approval = state.portfolio.default_approval_rate ?? 0.97;
       try { phone.data = await getJSON("/api/mobile"); } catch(e){ phone.data = null; }
       try { people.data = await getJSON("/api/people"); } catch(e){ people.data = null; }
-      await Promise.all([loadOfficerFarms(), loadNewApplicants(), loadOfficerCalls(), loadPolicy(), loadWatchFlags()]);
+      await Promise.all([loadOfficerFarms(), loadNewApplicants(), loadOfficerCalls(), loadPolicy()]);
       try { state.refresh = await getJSON("/api/refresh"); } catch(e){ state.refresh = null; }
       try { state.stability = await getJSON("/api/stability"); } catch(e){ state.stability = null; }
       applyPhone();
@@ -313,6 +313,7 @@ async function route(){
     }
     if (hp){ location.replace(`#/how/${encodeURIComponent(hp[1] || defaultWhatIf())}/whatif`); return; }
     if (h === "#/guide"){ wbTeardown(); setNav(null); renderGuide(); window.scrollTo(0, 0); return; }
+    if (h === "#/read-radar"){ wbTeardown(); setNav(null); window.scrollTo(0, 0); await renderRadarGuide(); return; }   /* how to read the radar chart (3 Dec) */
     if (h === "#/book" || h === "#/brief"){   /* the full table and the Season brief (book.js): Policy admin only */
       if (!isAdmin()){ wbTeardown(); setNav(null); notForRole(h === "#/book" ? "The full table" : "The season brief", "the Policy admin"); return; }
       wbTeardown(); setNav("portfolio"); wb.kind = h.slice(2);
@@ -407,6 +408,18 @@ function newMap(id, opts){
 /* ---------- case file ---------- */
 let radarX = null;
 
+/* In the Monitor desk's replay, the case stops at the replay date like the This season card does: the radar, the
+ * season chips and the photos end there, so the rest of the replayed season and its verdict aren't on the page.
+ * A planting seen before that date keeps its start; its band ends at the date. */
+function asOfReplay(c){
+  if (!monitoring() || !watchReplay()) return c;
+  const cut = season.data.meta.archive_end, day = 864e5, t = new Date(cut).getTime();
+  return {...c, cut, radar:c.radar.filter(r => r.date <= cut), history:c.history.filter(h => h.window_end <= cut),
+    events:c.events.filter(e => e.transplant_date <= cut).map(e => {
+      const left = (t - new Date(e.transplant_date).getTime()) / day;
+      return e.length_days > left ? {...e, length_days:left, status:"still growing on " + cut} : e; })};
+}
+
 function landCheck(c){
   const seasons = c.events.length;
   const rice = seasons >= 3;
@@ -429,8 +442,9 @@ async function loadTimelapse(c){
   catch (e){
     if (window.CANOPY_STATIC){ el.innerHTML = `<p class="note">Monthly photos for this block run only in the local version.</p>`; return; }
     el.innerHTML = `<p class="error">Couldn't load the photos: ${esc(e.message)}</p>`; return; }
-  const frames = m.frames.filter(f => f.url);
-  const total = m.frames.length;
+  const seen = m.frames.filter(f => !c.cut || (f.date || f.month + "-01") <= c.cut);
+  const frames = seen.filter(f => f.url);
+  const total = seen.length;
   if (!frames.length){ el.innerHTML = `<p class="sub">No cloud-free images.</p>`; return; }
   el.innerHTML = `
     <div class="tl">
@@ -544,14 +558,14 @@ async function renderCase(name){
   const tok = routeTok;
   if (caseStep.name !== name){ caseStep.name = name; caseStep.n = 1; }
   if (!caseCache[name]) $app.innerHTML = `<p class="loading">Loading ${esc(whoName(name))}…</p>`;
-  const c = await getCase(name);
+  const full = await getCase(name);
   if (tok !== routeTok) return;   /* the lender has already moved on */
+  let c = full;
   const P = state.portfolio;
   const scored = c.route === "auto";
   const pp = P.plots.find(p => p.plot === name);
   const d = decisionFor(pp);
   const app = applicant(name), parts = app ? phonePartsFor(app) : [];
-  const lastObs = c.radar.length ? c.radar.map(r => r.date).sort().pop() : null;
   const topShap = scored ? [...c.contributions].filter(s => !isConstant(c, s.feature)).sort((a,b) => Math.abs(b.logodds) - Math.abs(a.logodds)).slice(0, 2) : [];
 
   const record = scored && c.record ? `
@@ -564,6 +578,8 @@ async function renderCase(name){
   if (monitoring()) await loadWatch();
   if (tok !== routeTok) return;
   const mon = monitoring();
+  c = asOfReplay(full);
+  const lastObs = c.radar.length ? c.radar.map(r => r.date).sort().pop() : null;
   $app.innerHTML = `
     <div class="case-head">
       <div class="intro case-id">${avatar(name)}<div>
@@ -587,9 +603,8 @@ async function renderCase(name){
     </div></section>
     <section class="card step"><span class="n">2</span><div class="body">
       <h2>Radar time series <span class="sub">to ${lastObs || "–"}</span></h2>
-      <p class="lead">Sentinel-1 radar sends a signal down and measures the echo, about every 12 days, through cloud and at night.
-        The line drops when the field is flooded for planting, climbs as the rice grows and falls again at harvest. Each shaded band is a season found;
-        a normal season shows the full dip and climb. The score reads this line.</p>
+      <p class="lead">Each dot is one radar reading of the block, about every 12 days, through cloud. Low means water, high means crop:
+        a healthy season dips when the field is flooded for planting, then climbs as the rice grows. <a href="#/read-radar">How to read this chart, with examples ›</a></p>
       <div class="chart-wrap" id="radar"></div>
       ${seasonCard(c)}
     </div></section>
@@ -600,18 +615,15 @@ async function renderCase(name){
         </div>
     </div></details>
     <details class="card fold" id="step4"><summary><span class="n">4</span><span class="fold-t"><h2>Measurements</h2><span class="sub">${c.measurements.length} indicators</span></span></summary><div class="body">
-      <p class="lead">Numbers read from the radar record, each compared with the typical block (the middle of all blocks).
-        <span class="mv mv-good">Better</span> or <span class="mv mv-bad">Worse</span> than typical shows at a glance; on each line the dot is this block and the tick is typical.</p>
       <div class="meas" id="meas"></div>
     </div></details>
     ${scored ? `<details class="card fold" id="step5"><summary><span class="n">5</span><span class="fold-t"><h2>Score drivers</h2>${topShap.length ? `<span class="sub">${topShap.map(s => esc(fname(s.feature))).join(" · ")}</span>` : ""}</span></summary><div class="body">
-      <p class="lead">What pushed this farmer's risk up or down.${dipServed() ? "" : " Each input's effect, with the others held at typical values."}</p>
       <div class="chart-wrap" id="wf"></div>
     </div></details>
-    <details class="card fold" id="step7"><summary><span class="n">6</span><span class="fold-t"><h2>Field scores</h2></span></summary><div class="body" id="plots">
+    ` : ""}
+    <details class="card fold" id="step7"><summary><span class="n">${scored ? 6 : 5}</span><span class="fold-t"><h2>Field scores</h2></span></summary><div class="body" id="plots">
       <p class="loading">Loading plots…</p>
-    </div></details>` : `<section class="card step"><span class="n">5</span><div class="body"><h2>Field scores</h2>
-      ${heldFieldsNote(name)}</div></section>`}
+    </div>${scored ? "" : `<div class="body">${heldFieldsNote(name)}</div>`}</details>
     <div class="stepnav"><span class="sub">${scored ? `Satellite alone: rank ${pp.sat_rank} of ${P.n_scored}${pp.sat_rank <= nDeclined() ? `, inside the decline zone (riskiest ${nDeclined()})` : ""}.` : "Held back: not scored."}</span>
       <button type="button" class="btn primary" data-step="2">Next: Mobile analytics ›</button></div>
     </div>
@@ -663,9 +675,8 @@ const bandOf = share => RISK_BANDS.find(b => share > b.from) || RISK_BANDS[2];
 /* Section 5 on a held-back block (UAT 30 Nov, T1: it asked for an outline that was already there). */
 function heldFieldsNote(name){
   const r = ownFields[name], n = r && r.fields ? r.fields.length : 0;
-  if (n) return `<p class="lead">The block is held back, so it has no score of its own. The ${n === 1 ? "field" : `${n} fields`} outlined for this farmer
-    ${n === 1 ? "has its" : "have their"} own planting record and field rank: see <button type="button" class="linkish" data-jump="own-outline">Officer’s fields</button> under Location.</p>`;
-  return `<p class="lead">The block is held back, so it has no score of its own.${outlineBtn(name) ? " Outline the farmer's field to read its own planting record." : ""}</p>${outlineBtn(name)}`;
+  if (n) return `<p class="note">The ${n === 1 ? "field" : `${n} fields`} outlined for this farmer ${n === 1 ? "has its" : "have their"} own field rank: see <button type="button" class="linkish" data-jump="own-outline">Officer’s fields</button> under Location.</p>`;
+  return outlineBtn(name) ? `<p class="note">Outline the farmer's own field to read its planting record and field rank.</p>${outlineBtn(name)}` : "";
 }
 
 function seasonCard(c){
@@ -839,7 +850,7 @@ async function renderPlots(c, caseMap){
       <td>${f.drivers.map(d => `${esc(fname(d.feature))} <span class="${d.logodds > 0 ? "dir-up" : "dir-down"}">${d.logodds > 0 ? "raises" : "lowers"}</span>`).join("; ")}</td>
     </tr>` : `<tr class="muted-row">
       <td class="num">–</td><td>${esc(outlineName(f.field, r.n_in_square))}</td><td class="num">${fmt(f.area_ha, 2)} ha</td>
-      <td colspan="2">Not scored: ${esc(heldShort(f.reason))}</td></tr>`).join("");
+      ${r.square_route === "auto" ? `<td colspan="2">Not scored: ${esc(heldShort(f.reason))}</td>` : `<td class="num">–</td><td>–</td>`}</tr>`).join("");
   el.innerHTML = `${lede}
     <div class="minimap" id="pmap2"></div>
     <div class="legend"><span><span class="ramp"><b style="background:var(--r1)"></b><b style="background:var(--r2)"></b><b style="background:var(--r3)"></b><b style="background:var(--r4)"></b><b style="background:var(--r5)"></b></span>lower → higher risk</span><span><i class="ring"></i>not scored</span></div>
@@ -933,6 +944,9 @@ function drawRadar(c){
     s += `<polyline fill="none" stroke="${shades[i % 2]}" stroke-width="1" opacity=".35" points="${pts.map(r => `${x(r.date).toFixed(1)},${y(r.vh).toFixed(1)}`).join(" ")}"/>`;
     pts.forEach(r => s += `<circle cx="${x(r.date).toFixed(1)}" cy="${y(r.vh).toFixed(1)}" r="2.3" fill="${shades[i % 2]}"><title>${r.date}: ${r.vh.toFixed(1)} dB (${o.replace("_", " pass, orbit ")})</title></circle>`);
   });
+  if (c.cut){ const cx = x(c.cut);
+    s += `<rect x="${cx}" y="${pad.t}" width="${Math.max(0, W - pad.r - cx)}" height="${plotB - pad.t}" fill="var(--sunk)" opacity=".7"/>
+      <line x1="${cx}" x2="${cx}" y1="${pad.t}" y2="${plotB}" stroke="var(--ink)" stroke-width="1.5"/><text x="${cx + 8}" y="${pad.t + 16}">not seen yet</text>`; }
   s += `<line class="axis" x1="${pad.l}" x2="${W-pad.r}" y1="${plotB}" y2="${plotB}"/>`;
   s += `<line id="radar-cursor" x1="0" x2="0" y1="${pad.t}" y2="${plotB}" stroke="var(--ink)" stroke-width="1.5" visibility="hidden"/>`;
   radarX = x;
@@ -947,7 +961,7 @@ function drawRadar(c){
 
 function drawMeasurements(c){
   const W = 200, H = 22;
-  let s = `<span class="hd">Measurement</span><span class="hd">This block</span><span class="hd">Among all blocks</span>`;
+  let s = `<span class="hd">Measurement</span><span class="hd">This block</span><span class="hd">Vs median</span>`;
   c.measurements.forEach((m, i) => {
     const f = FEATURES[m.feature] || {name:m.feature, unit:"", dp:2, mean:""};
     let strip;
@@ -960,10 +974,10 @@ function drawMeasurements(c){
         <line x1="8" x2="${W-8}" y1="11" y2="11" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/>
         <line x1="${sx(m.pool_median)}" x2="${sx(m.pool_median)}" y1="4" y2="18" stroke="var(--faint)" stroke-width="1.5"/>
         <circle cx="${vx}" cy="11" r="5.5" fill="var(${{good:"--green", bad:"--red"}[(measVerdict(m) || {}).k] || "--soft"})" stroke="var(--surface)" stroke-width="1.5"/>
-        <title>Range ${fmt(m.pool_min,f.dp)} to ${fmt(m.pool_max,f.dp)}, middle ${fmt(m.pool_median,f.dp)}</title></svg>`;
+        <title>Range ${fmt(m.pool_min,f.dp)} to ${fmt(m.pool_max,f.dp)}, median ${fmt(m.pool_median,f.dp)}</title></svg>`;
     }
     if (i) s += `<span class="row-sep"></span>`;
-    const v = measVerdict(m), typ = m.constant_in_batch || m.pool_max === m.pool_min ? "" : `<span class="mn">typical ${fmt(m.pool_median, f.dp)}</span>`;
+    const v = measVerdict(m), typ = m.constant_in_batch || m.pool_max === m.pool_min ? "" : `<span class="mn">median ${fmt(m.pool_median, f.dp)}</span>`;
     s += `<span class="nm" tabindex="0" data-tip="${esc(f.mean)}">${esc(f.name)}</span><span class="vl"><span>${fmt(m.value, f.dp)}${f.unit ? " " + f.unit : ""}${v ? ` <span class="mv mv-${v.k}">${v.t}</span>` : ""}</span>${typ}</span><span>${strip}</span>`;
   });
   document.getElementById("meas").innerHTML = s;
@@ -982,8 +996,8 @@ function drawContributions(c){
   const step = [0.5, 1, 2, 5, 10, 20, 50].find(t => m / t <= 3) || 50;
   /* plain words for officers (pre-UAT 25 Nov): what raises or lowers the risk and by how much on the score's own
    * 0-100 scale, no raw score; a key says which colour is which */
-  let s = `<p class="note wf-key"><span><i style="background:var(--up)"></i>raises the risk</span><span><i style="background:var(--down)"></i>lowers it</span>
-    <span>Points: how much this one input moves the score (0 to 100), against a block where it is typical.</span></p>
+  let s = `<p class="note wf-key"><span><i style="background:var(--up)"></i>raises risk</span><span><i style="background:var(--down)"></i>lowers risk</span>
+    <span>How much the input moves the score (0–100): radar rows against the median reading on those dates, the others against their average.</span></p>
     <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="What moves this block's score most: ${rows.slice(0, 3).map(r => `${fname(r.feature)} ${r.pts > 0 ? "raises" : "lowers"} it by ${Math.abs(r.pts).toFixed(1)} points`).join("; ")}">`;
   for (let v = -Math.floor(m / step) * step; v <= m; v += step) {
     s += `<line class="grid" x1="${x(v)}" x2="${x(v)}" y1="${top-6}" y2="${H-8}"/><text x="${x(v)}" y="${top-12}" text-anchor="middle">${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)}${v ? " pts" : ""}</text>`;
@@ -993,7 +1007,7 @@ function drawContributions(c){
     const fill = constant ? "var(--muted)" : r.pts > 0 ? "var(--up)" : "var(--down)";
     const x1 = Math.min(x(0), x(r.pts)), w = Math.max(2, Math.abs(x(r.pts) - x(0)));
     s += `<text x="${labelW-12}" y="${yy+19}" text-anchor="end" style="fill:var(--ink)">${esc(fname(r.feature))}${constant ? " *" : ""}</text>
-      <rect x="${x1}" y="${yy+6}" width="${w}" height="${rowH-12}" rx="3" fill="${fill}"><title>${esc(fname(r.feature))} ${r.pts > 0 ? "raises" : "lowers"} the risk score by ${Math.abs(r.pts).toFixed(1)} points against a typical block</title></rect>
+      <rect x="${x1}" y="${yy+6}" width="${w}" height="${rowH-12}" rx="3" fill="${fill}"><title>${esc(fname(r.feature))} ${r.pts > 0 ? "raises" : "lowers"} the risk score by ${Math.abs(r.pts).toFixed(1)} points against ${r.feature.startsWith("radar_") ? "the median reading on those dates" : "its average"}</title></rect>
       <text x="${x(Math.max(0, r.pts)) + 6}" y="${yy+19}">${r.pts >= 0 ? "+" : "−"}${Math.abs(r.pts).toFixed(1)} pts</text>`;
   });
   s += `<line x1="${x0}" x2="${x0}" y1="${top-6}" y2="${H-8}" stroke="var(--faint)"/></svg>`;

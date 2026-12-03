@@ -100,7 +100,7 @@ function monQueueList(follow){
   drawPager("pager", rows.length, shown.page, pg => { wb.mpage = pg; monQueueList(); });
   document.getElementById("q-list").innerHTML = shown.rows.map(({p, s, r}) => `<a class="q-row wrow ${kindCls(s.status)}" href="${caseHref(p.plot)}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
       <span class="q-rank num" title="Rank on the season's reading, 1 = best">${r.pr ?? "–"}</span>${whoCell(p.plot)}${mvHTML(p.plot)}
-      <span class="q-why">${esc(statusName(s.status))}${watch.flags[p.plot] ? ` · <b class="wflag">Flagged</b>` : ""}</span></a>`).join("") || `<p class="sub">No loans match.</p>`;
+      <span class="q-why">${esc(statusName(s.status))}</span></a>`).join("") || `<p class="sub">No loans match.</p>`;
   wbQueueHover();
 }
 
@@ -109,7 +109,7 @@ function monQueueBar(name){
   const q = monQueue(), i = q.findIndex(p => p.plot === name), R = wRank(name);
   const prev = i > 0 ? q[i - 1] : null, next = i >= 0 ? q[i + 1] : null;
   return `<nav class="queue-bar" aria-label="Loans this season">
-    <span><b>${R.pr ? `Rank ${R.pr} of ${watchRanks().n}` : "Not ranked"}</b> ${R.pr ? mvHTML(name) : ""} <span class="sub">${i >= 0 ? `${i + 1} of ${q.length} in the list` : "not in the list's filter"}</span></span>
+    <span><b>${R.pr ? `Rank ${R.pr} of ${watchRanks().n}` : "Not ranked"}</b> ${R.pr ? mvHTML(name) : ""}</span>
     <span class="queue-acts">
       ${prev ? `<a class="btn" href="${caseHref(prev.plot)}">‹ Previous</a>` : ""}
       ${next ? `<a class="btn" href="${caseHref(next.plot)}">Next ›</a>` : ""}

@@ -1524,44 +1524,6 @@ def add_monitor_call(name: str, body: dict):
     return entry
 
 
-# ---------- plot watch: flagged for review (1 Dec 2026) ----------
-# The Monitor desk only watches plots; "Flag for review" hands a plot to the lender's own follow-up. Kept on the server
-# so every officer sees the same flags; each flag is signed and dated, and unflagging removes it.
-WATCH_FLAGS_FILE = Path("data/notes/watch_flags.json")
-_FLAGS_LOCK = threading.Lock()
-
-
-def _flags_read() -> dict:
-    try:
-        return json.loads(WATCH_FLAGS_FILE.read_text())
-    except (FileNotFoundError, json.JSONDecodeError):
-        return {}
-
-
-@app.get("/api/watch-flags")
-def watch_flags():
-    """{case: {by, at}} for every plot flagged for review."""
-    return _flags_read()
-
-
-@app.post("/api/plots/{name}/watch-flag")
-def set_watch_flag(name: str, body: dict):
-    """body: author, on (true to flag, false to clear)."""
-    _open_case(name)
-    author = _officer(body.get("author"))
-    with _FLAGS_LOCK:
-        flags = _flags_read()
-        if body.get("on"):
-            flags[name] = {"by": author, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-        else:
-            flags.pop(name, None)
-        WATCH_FLAGS_FILE.parent.mkdir(parents=True, exist_ok=True)
-        tmp = WATCH_FLAGS_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(flags, indent=1, ensure_ascii=False))
-        tmp.replace(WATCH_FLAGS_FILE)
-    return flags.get(name) or {}
-
-
 # ---------- the lending policy (pre-UAT 2026-11-25) ----------
 # The decline share, scoring with or without phone data, and the second-tranche rule, set by the Policy admin. Kept on
 # the server so every officer works to the same policy (it lived in one browser tab until 25 Nov), with a log of who

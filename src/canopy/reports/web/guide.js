@@ -41,8 +41,8 @@ function renderGuide(){
     <p>The loans are ranked from best performing (1) to worst, with the places each gained or lost in the last two
     weeks. A case shows the plot's radar line this season against its own past seasons and its district, when it
     flooded for planting, how far it has grown, and whether its neighbours are flagged too (an area-wide problem points
-    to weather or water rather than one farm). <b>Flag for review</b> passes a plot to the lender's own follow-up;
-    Canopy doesn't call farmers or hold payments. Until the 2026 test is read, the season shown is a replay of the
+    to weather or water rather than one farm). Canopy only watches the plots; following up with the farmer is the
+    lender's own business. Until the 2026 test is read, the season shown is a replay of the
     October 2025 season.</p>
 
     <h2>The officer's fields</h2>

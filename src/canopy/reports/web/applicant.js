@@ -326,6 +326,7 @@ async function renderApplicant(id){
     </div></section>
     ${a.block && (a.radar || []).length ? `<section class="card step"><span class="n">2</span><div class="body">
       <h2>Radar time series <span class="sub">their block, to ${wbDate(a.radar.reduce((m, r) => r.date > m ? r.date : m, ""))}</span></h2>
+      <p class="lead">Low means water, high means crop: a healthy season dips at planting, then climbs as the rice grows. <a href="#/read-radar">How to read this chart ›</a></p>
       <div class="chart-wrap" id="radar"></div>
       ${seasonCard({history: a.block.score.history || []})}
     </div></section>` : ""}
