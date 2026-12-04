@@ -428,7 +428,38 @@ def plot_watch():
     pw = _plot_watch()
     if pw is None:
         raise HTTPException(404, "Plot watch not built -- run `notebooks/run_plot_watch.py` first.")
-    return {"meta": pw["meta"], "curves": pw["curves"]}
+    return {"meta": pw["meta"], "curves": {**pw["curves"], **_drawn_watch(pw["meta"])}}
+
+
+_DRAWN_WATCH = {"key": None, "v": {}}
+
+
+def _drawn_watch(meta: dict) -> dict:
+    """New applicants' radar lines from the fields an officer saved on the case (5 Dec, edge case 3), read from the radar
+    cached when each field was saved (canopy.reports.plot_watch.drawn_watch: no Earth Engine call, nothing sealed).
+    Rebuilt when the saved fields or the replay change."""
+    try:
+        m = OUTLINES_FILE.stat().st_mtime
+    except FileNotFoundError:
+        return {}
+    key = (m, meta.get("archive_end"))
+    if _DRAWN_WATCH["key"] != key:
+        from canopy.reports.plot_watch import drawn_watch
+        by = {}
+        for r in _saved_read():
+            if r["plot"].startswith("new_") and r.get("status") == "current":
+                by.setdefault(r["plot"], []).append((r["geometry"], r.get("area_ha")))
+        v = {}
+        for name, fields in by.items():
+            try:
+                got = drawn_watch(meta, fields)
+            except Exception as e:   # one bad field file mustn't take the Monitor down
+                print(f"drawn watch {name}: {e}")
+                continue
+            if got:
+                v[name] = got
+        _DRAWN_WATCH.update(key=key, v=v)
+    return _DRAWN_WATCH["v"]
 
 
 @app.get("/api/monitoring")

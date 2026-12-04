@@ -301,6 +301,8 @@ async function renderApplicant(id){
   catch(e){ $app.innerHTML = `<p class="error">Couldn't load this applicant: ${esc(e.message)}</p>`; return; }
   if (tok !== routeTok) return;
   if (!newApps.data[id] && a.status === "open") await loadNewApplicants();
+  if (monitoring()) await loadWatch();   /* the radar line from the fields saved on the case (5 Dec) */
+  if (tok !== routeTok) return;
   ownFields[id] = {fields: a.fields, past: a.past, farm: a.farm};
   const open = a.status === "open", edit = open && canAddApplicant();
   const dec = naDecision(a);

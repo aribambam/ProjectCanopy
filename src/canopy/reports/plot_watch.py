@@ -148,3 +148,51 @@ def run(replay_date: pd.Timestamp = REPLAY_DATE, log=print) -> dict:
     OUT_PATH.write_text(json.dumps(out, separators=(",", ":")))
     log(f"wrote {OUT_PATH} ({len(rows)} plots)")
     return out
+
+
+def drawn_watch(meta: dict, fields: list) -> dict | None:
+    """A new applicant's own fields, as saved on the case by an officer, read the way the replay reads a loan (5 Dec,
+    edge case 3: an approved new applicant had nothing to watch). fields = [(geometry, area_ha), ...].
+
+    Only the radar cached when the field was saved is read (data/drawn); this never calls Earth Engine, so a field
+    with no cached radar is skipped. Readings on or after the seal are dropped, and the season line stops at the
+    replay date, as for every loan. No rank or status: the season model was trained on the 250 m blocks, not on drawn
+    fields, so the line is shown to judge by eye. Several fields make one line, the area-weighted mean of each field's
+    line; the planting-flood timing and growth are the largest field's."""
+    from shapely.geometry import shape
+    from canopy.data.drawn_plot import DRAWN_DIR, outline_key
+
+    seal, start = pd.Timestamp(meta["sealed_from"]), pd.Timestamp(meta["season_start"])
+    cut = pd.Timestamp(meta["archive_end"]) + pd.Timedelta(days=1)
+    got = []
+    for g, ha in fields:
+        geom = shape(g)
+        cached = sorted(DRAWN_DIR.glob(f"{outline_key(geom)}_*.parquet"))
+        if not cached:
+            continue
+        t = pd.read_parquet(cached[-1])
+        t = t[t["date"] < seal].reset_index(drop=True)   # never hold a sealed reading
+        got.append({"geom": geom, "ha": float(ha or 0), "t": t,
+                    "c": _curve(t, start, meta["days"], cut=cut),
+                    "p": [_curve(t, pd.Timestamp(d), CURVE_END) for d in meta["past_seasons"]]})
+    if not got:
+        return None
+
+    def wmean(lines, w):
+        n = max((len(x) for x in lines), default=0)
+        out = []
+        for i in range(n):
+            v = [(x[i], k) for x, k in zip(lines, w) if i < len(x) and x[i] is not None]
+            out.append(round(sum(a * k for a, k in v) / sum(k for _, k in v), 1) if v and sum(k for _, k in v) > 0 else None)
+        return out
+
+    w = [g["ha"] or 1.0 for g in got]
+    big = max(got, key=lambda g: g["ha"])
+    e = early_season_features(big["t"], start, cut)
+    _f = lambda v, dp: None if v is None or pd.isna(v) else round(float(v), dp)
+    from shapely.ops import unary_union
+    c = unary_union([g["geom"] for g in got]).centroid
+    return {"c": wmean([g["c"] for g in got], w), "p": [wmean([g["p"][k] for g in got], w) for k in range(len(meta["past_seasons"]))],
+            "drawn": {"fields": len(got), "area_ha": round(sum(g["ha"] for g in got), 2), "lat": round(c.y, 6), "lon": round(c.x, 6),
+                      "days_to_flood": None if pd.isna(e.get("days_to_flood", np.nan)) else int(e["days_to_flood"]),
+                      "rise_since_min_db": _f(e.get("rise_since_min_db"), 2), "flood_seen": _f(e.get("flood_seen"), 2)}}

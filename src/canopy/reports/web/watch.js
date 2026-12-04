@@ -59,8 +59,10 @@ function districtTypical(z){
   return (watch.typ[z] = Array.from({length:L}, (_, i) => wMedian(C.map(c => c[i]))));
 }
 /* The 10 nearest loans and how many of them are flagged (at risk, no planting seen or slow). */
+/* A new applicant's own fields as read for the Monitor (5 Dec): where they are, and the largest field's timing. */
+const drawnRead = name => (watch.data && (watch.data.curves[name] || {}).drawn) || null;
 function neighbours(name){
-  const me = seasonOf(name);
+  const d = drawnRead(name), me = seasonOf(name) || (d && {plot:name, lat:d.lat, lon:d.lon});
   if (!me || me.lat == null) return null;
   const km = (a, b) => Math.hypot((a.lat - b.lat) * 111, (a.lon - b.lon) * 111 * Math.cos(a.lat * Math.PI / 180));
   const nb = loansOut().map(p => seasonOf(p.plot)).filter(s => s && s.plot !== name && s.lat != null).map(s => [s, km(me, s)]).sort((a, b) => a[1] - b[1]).slice(0, 10);
@@ -98,15 +100,21 @@ function watchSays(s, raw, D, z, nb){
 function watchCard(name){
   const p = loansOut().find(x => x.plot === name);
   if (!p) return `<section class="card chain"><h2>This season</h2><p class="note">No loan on this block, so the Monitor doesn't watch it.</p></section>`;
-  const s = seasonRow(p), M = season.data.meta, raw = seasonOf(name) || {}, z = watchDistrict(name);
+  const s = seasonRow(p), M = season.data.meta, drawn = p.isNew ? drawnRead(name) : null, raw = seasonOf(name) || drawn || {}, z = watchDistrict(name);
   const head = `<h2>This season <span class="sub">day ${M.days}${watchReplay() ? ` · replay of the ${monthYear(M.season_start)} season` : ""}</span></h2>`;
   const late = declinedAfter(p);
   const lateNote = late ? `<p class="alert">Declined by ${esc(late.by || "an officer")}${late.at ? ` on ${esc(wbDate(late.at))}` : ""}, after the loan was made. The loan is still out, so the Monitor keeps watching the plot.</p>` : "";
   /* A loan the season can't rank (held back, approved by an officer) still shows its radar line, with no rank or
    * status (UAT 4 Dec); only a plot with no line at all is left to a check by hand. */
   const unranked = s.status === NOT_READ, line = watch.data && (watch.data.curves[name] || {}).c;
-  if (unranked && (p.isNew || !(line && line.length))) return `<section class="card wcard">${head}${lateNote}
-    <p class="lead">The satellite doesn't read this plot this season${p.isNew ? " (a new applicant's plot isn't in the season's scoring)" : " (held back since approval)"}. Check it by hand.</p></section>`;
+  if (unranked && !(line && line.length)) return `<section class="card wcard">${head}${lateNote}
+    <p class="lead">${p.isNew ? "No field is saved on this new applicant's case, so the satellite has nothing to read. Save the farmer's fields on the case, or check the plot by hand."
+      : "The satellite doesn't read this plot this season (held back since approval). Check it by hand."}</p></section>`;
+  /* an approved new applicant: the line is the officer's saved fields, read like every loan but not ranked (5 Dec) */
+  const nf = drawn ? drawn.fields : 0, ha = drawn ? `${drawn.area_ha.toFixed(2)} ha` : "";
+  const unrankedLead = p.isNew
+    ? `A new applicant, so the plot has no rank or status. The line is ${nf > 1 ? `the ${nf} fields saved on the case (${ha}), and the timing is the largest field's` : `the field saved on the case (${ha})`}. Judge it by eye against the district.`
+    : "Held back since approval, so the plot has no rank or status. Its radar line this season is below to judge by eye.";
   const showTiming = watchReplay() || !timingHeld(), D = districtFigures(z), nb = neighbours(name);
   const box = (h, b, t) => `<div class="wread"><h3>${h}</h3><b>${b}</b><p>${t}</p></div>`;
   let reads = "";
@@ -123,7 +131,7 @@ function watchCard(name){
     `${nb.flagged} of the ${nb.n} nearest loans (within ${nb.far.toFixed(1)} km) flagged${nb.flagged >= 5 ? ": likely weather or water" : nb.flagged <= 1 ? ": the problem looks local to this plot" : ""}`);
   const past = (M.past_seasons || []).map(d => d.slice(0, 4));
   return `<section class="card wcard">${head}${lateNote}
-    ${unranked ? `<p class="lead">Held back since approval, so the plot has no rank or status. Its radar line this season is below to judge by eye.</p>` : showTiming ? watchSays(s, raw, D, z, nb) : ""}
+    ${unranked ? `<p class="lead">${unrankedLead}</p>` : showTiming ? watchSays(s, raw, D, z, nb) : ""}
     ${showTiming && watch.data && (watch.data.curves[name] || {}).c ? `<div class="wkey" aria-hidden="true"><span><i style="border-color:var(--ink)"></i>This plot, this season</span><span><i style="border-color:var(--w-dist)"></i>${esc(z || "District")} typical, this season</span>${past.map((y, i) => `<span><i style="border-color:var(--w-past);${i ? "" : "border-top-style:dashed"}"></i>This plot, ${y} season</span>`).join("")}</div>
     <div class="wfig" id="wfig"></div>` : showTiming ? "" : `<p class="note">This season's radar lines and planting timing stay hidden until the 2026 test is read.</p>`}
     ${reads ? `<div class="wreads">${reads}</div>` : ""}</section>`;
