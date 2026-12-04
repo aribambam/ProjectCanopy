@@ -685,10 +685,18 @@ function heldFieldsNote(name){
  * detail; T1 on 30 Nov also needed help to find the decision). What the score recommends, up to three plain reasons
  * taken from the evidence further down (the season record, the radar stretch that moved the score most, the phone data),
  * what happens next, and a way straight to the decision. Underwriter desk only. */
+/* The risk band in the summary (5 Dec, option 1b): a small copy of the Outcome card's dial, with the band in words. */
+function csumDial(pp, scored){
+  const n = state.portfolio.n_scored, nd = nDeclined();
+  if (!scored) return `<div class="dial csum-dial"><svg viewBox="0 0 300 186" role="img" aria-label="Not rated: held back">${dialSVG(0, null, true, nd / n)}</svg></div><span class="csum-band">Not rated</span>`;
+  const rank = pp.risk_rank, band = bandOf(rank / n), t = Math.min(.995, Math.max(.005, 1 - rank / n));
+  return `<div class="dial csum-dial"><svg viewBox="0 0 300 186" role="img" aria-label="${band.t} risk, rank ${rank} of ${n}">${dialSVG(t, null, false, nd / n)}</svg></div><span class="csum-band">${band.t} risk</span>`;
+}
 function caseSummary(c, pp, d, app, scored, name){
   const n = state.portfolio.n_scored, nd = nDeclined(), k = officerCall(name), reasons = [];
-  /* ▲ raises the risk, ▼ lowers it; a fact that does neither has no mark (5 Dec: the "Check" tag read as an instruction) */
-  const why = (dir, t) => reasons.push(`<li><span class="ar ar-${dir || "none"}"${dir === "up" ? ' aria-label="Raises risk"' : dir === "down" ? ' aria-label="Lowers risk"' : ""}>${dir === "up" ? "▲" : dir === "down" ? "▼" : ""}</span><span>${t}</span></li>`);
+  /* numbered (5 Dec: the arrows left the reasons ragged); the number's colour follows the direction, which each reason
+   * also says in words: purple raises the risk, green lowers it, grey neither */
+  const why = (dir, t) => reasons.push({dir, t});
   /* the season record: the bad seasons by name, or that every season was normal */
   const counted = c.history.filter(h => !h.excluded_from_training), bad = counted.filter(h => h.distress).reverse();   /* newest first */
   if (!scored && pp.route_reasons) why("check", `Held back: ${esc(heldShort(pp.route_reasons))}`);
@@ -702,35 +710,35 @@ function caseSummary(c, pp, d, app, scored, name){
     const top = [...c.contributions].filter(r => !isConstant(c, r.feature))
       .map(r => ({...r, pts:(c.p_distress - sigmoid(lp - r.logodds)) * 100})).sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts))[0];
     if (top && Math.abs(top.pts) >= 0.5){
-      const w = top.feature.startsWith("radar_") ? `Its ${span(top.feature.split("_")[1], top.feature.split("_")[2])} radar` : esc(fname(top.feature));
-      why(top.pts > 0 ? "up" : "down", `${w} ${top.pts > 0 ? "adds most to" : "lowers"} the risk most (${top.pts > 0 ? "+" : "−"}${Math.abs(top.pts).toFixed(1)} of 100)`.replace("adds most to the risk most", "adds most to the risk"));
+      /* credit-reason wording (5 Dec): "Largest adverse factor: Jun–Oct 2024 radar (+2.3 points)", points on the 0-100 score */
+      const w = top.feature.startsWith("radar_") ? `${span(top.feature.split("_")[1], top.feature.split("_")[2])} radar` : esc(fname(top.feature));
+      why(top.pts > 0 ? "up" : "down", `Largest ${top.pts > 0 ? "adverse" : "favourable"} factor: ${w} (${top.pts > 0 ? "+" : "−"}${Math.abs(top.pts).toFixed(1)} points)`);
     }
   }
   /* the phone data (simulated): how far it moved the farmer, or that it doesn't count */
   if (scored && phoneOn() && app){
-    if (noPhoneData(app)) why("", `No smartphone, so phone data doesn't change the score`);
+    if (noPhoneData(app)) why("", `No smartphone: phone data not used`);
     else if (pp.sat_rank !== pp.risk_rank){
       const m = pp.sat_rank - pp.risk_rank;   /* > 0: moved towards rank 1, the riskiest */
-      why(m > 0 ? "up" : "down", `Phone data (simulated) moved them ${Math.abs(m)} place${Math.abs(m) === 1 ? "" : "s"} ${m > 0 ? "riskier" : "safer"}`);
+      why(m > 0 ? "up" : "down", `Phone data (simulated): ${Math.abs(m)} place${Math.abs(m) === 1 ? "" : "s"} ${m > 0 ? "higher" : "lower"} risk`);   /* the Outcome card's words */
     }
   }
   const rec = d === "approve" ? ["approve", "Approve"] : d === "decline" ? ["decline", "Decline"] : ["review", "Held back"];
-  const where = !scored ? "Not scored, so an officer decides"
+  const where = !scored ? ""
     : `Rank ${pp.risk_rank} of ${n} (1 = riskiest) · ${d === "decline" ? `inside the riskiest ${nd}, which are declined` : `outside the riskiest ${nd}`}`;
   const next = k ? (decidedBy(name) || "An officer has decided.")
     : d === "approve" ? "Goes through without an officer. Override if you know better."
-    : d === "decline" ? "An officer confirms before the farmer is told."
-    : "Check the radar and photos below, outline the farmer's fields if you can, and consider a field visit.";
+    : d === "decline" ? "An officer confirms before the farmer is told." : "";
   /* two columns (5 Dec, option B): the recommendation and the way to the decision on the left, the reasons on the right */
   return `<section class="card csum" aria-label="Summary">
     <div class="csum-l">
-      <span class="k">Recommendation</span><b class="csum-v csum-${rec[0]}">${rec[1]}</b><span class="sub">${where}</span>
+      <span class="k">Recommendation</span><b class="csum-v csum-${rec[0]}">${rec[1]}</b>${csumDial(pp, scored)}${where ? `<span class="sub">${where}</span>` : ""}
       <button type="button" class="btn${k || d === "approve" ? "" : " primary"}" data-goto="decide">${k ? "See the decision" : d === "approve" ? "Decision" : "Go to the decision"} ›</button>
     </div>
     <div class="csum-r">
       <span class="k">Reasons</span>
-      ${reasons.length ? `<ul class="csum-why">${reasons.slice(0, 3).join("")}</ul>` : ""}
-      <p class="csum-next">${next}</p>
+      ${reasons.length ? `<ol class="csum-why">${reasons.slice(0, 3).map((r, i) => `<li><span class="csum-n csum-n-${r.dir || "none"}"${r.dir === "up" ? ' title="Raises risk"' : r.dir === "down" ? ' title="Lowers risk"' : ""}>${i + 1}</span><span>${r.t}</span></li>`).join("")}</ol>` : ""}
+      ${next ? `<p class="csum-next">${next}</p>` : ""}
     </div>
   </section>`;
 }
