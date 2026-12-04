@@ -146,7 +146,7 @@ async function renderBrief(){
   const rows = BK_CHECKS.map(([d, t]) => ({d, t}));
   if (now && !rows.some(r => r.d === now.days)) rows.push({d:now.days, t:"Latest"});
   rows.sort((a, b) => a.d - b.d);
-  const parts = now ? [[now.on, "var(--accent)", "On track"], [now.watch, "var(--watch)", "Slow"], [now.behind, "var(--bad)", "At risk"], [now.noflood, "var(--faint)", "No planting seen"]] : [];
+  const parts = now ? [[now.on, "var(--accent)", "On track"], [now.watch, "var(--watch)", "Slow"], [now.behind, "var(--bad)", "At risk"], [now.noflood, "var(--faint)", "Not planted"]] : [];
   const check = r => now && r.d === now.days
     ? `<tr><td>${r.t}</td><td class="num">${r.d}</td><td><div class="br-stack">${parts.map(([v, c, l]) => v ? `<i style="flex:${v}; background:${c}" title="${l}: ${v}"></i>` : "").join("")}</div>
         <span class="br-dim">${parts.map(([v]) => v).join(" · ")}</span></td><td>${now.behind + now.noflood ? `${now.behind + now.noflood} plot${now.behind + now.noflood === 1 ? "" : "s"} to look at (at risk or no planting seen)` : "Every plot on track or slow"}</td></tr>`

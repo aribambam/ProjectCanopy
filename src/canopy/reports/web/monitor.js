@@ -34,6 +34,13 @@ const loansOut = () => [...state.portfolio.plots.filter(hasLoan),
 const seasonRow = p => { const s = seasonOf(p.plot); return s && s.status !== "Held back" ? s : {status:NOT_READ, rank:null, held:!!s}; };
 /* The Monitor desk works loans only: a block with no loan can't be opened there (map, list or address). */
 const canOpenCase = name => !monitoring() || loansOut().some(p => p.plot === name);
+/* What the Monitor shows instead of a case with no loan: farmers without a loan aren't monitored (UAT 4 Dec). */
+function notLoan(name){
+  $app.innerHTML = `<article class="guide"><h1>${esc(whoName(name))} has no loan this season</h1>
+    <p>The Monitor watches the plots of farmers with a loan, so there is nothing to follow here. Their application is on the Decide desk.</p>
+    <p><a class="btn primary" href="#/">Back to the loans</a></p></article>`;
+  afterRoute();
+}
 const timingHeld = () => !(state.refresh && state.refresh.on_hold === false);
 function actionFor(p){
   if (!hasLoan(p)) return "none";
@@ -70,16 +77,16 @@ function monRows(){
 const monQueue = () => monRows().map(x => x.p);
 
 function monQueueHTML(){
-  return `<div class="q-top"><h2 class="q-title">Loans this season <span class="q-count">${loansOut().length}</span></h2>${wbPinBtn("list")}</div>
+  const tip = `Ranked on the season's reading, 1 = best. The green or red number is the places gained or lost since day ${season.data.meta.days_before ?? "–"}.`;
+  return `<div class="q-top"><h2 class="q-title"><span class="nm" tabindex="0" data-tip="${esc(tip)}">Loans this season</span> <span class="q-count">${loansOut().length}</span></h2>${wbPinBtn("list")}</div>
     <div class="filters q-filters" role="group" aria-label="Filter loans">${MON_FILTERS.map(f => `<button type="button" class="chip" data-mf="${esc(f)}"></button>`).join("")}</div>
     <div class="q-head"><input type="search" id="mq" class="search q-search" placeholder="Search name, village or block" aria-label="Search loans" autocomplete="off">
-      <span class="wseg" role="group" aria-label="Order"><button type="button" data-mo="best">Best first</button><button type="button" data-mo="worst">Worst first</button></span></div>
-    <p class="sub q-note">Ranked on the season's reading, 1 = best. <span class="wmv up">+3</span> up, <span class="wmv down">−3</span> down since day ${season.data.meta.days_before ?? "–"}.</p>
+      <button type="button" class="btn q-sort" id="mo"></button></div>
     <div class="q-list" id="q-list"></div><div class="pager" id="pager"></div>`;
 }
 function monQueueWire(){
   document.querySelectorAll(".chip[data-mf]").forEach(b => b.addEventListener("click", () => { wb.mfilter = b.dataset.mf; wb.mpage = 0; monQueueList(); }));
-  document.querySelectorAll("[data-mo]").forEach(b => b.addEventListener("click", () => { wb.morder = b.dataset.mo; wb.mpage = 0; wbSavePref(); monQueueList(); }));
+  document.getElementById("mo").addEventListener("click", () => { wb.morder = wb.morder === "worst" ? "best" : "worst"; wb.mpage = 0; wbSavePref(); monQueueList(); tipHide(); });
   const s = document.getElementById("mq");
   s.value = wb.mq;
   s.addEventListener("input", () => { wb.mq = s.value; wb.mpage = 0; monQueueList(); });
@@ -92,7 +99,9 @@ function monQueueList(follow){
     b.setAttribute("aria-pressed", String(b.dataset.mf === wb.mfilter));
     b.innerHTML = `${kindDot(b.dataset.mf)}${b.dataset.mf === "all" ? "All" : esc(statusName(b.dataset.mf))} ${count(b.dataset.mf)}`;
   });
-  document.querySelectorAll("[data-mo]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mo === (wb.morder || "best"))));
+  /* one button for the order (UAT 4 Dec): the arrow points the way the ranks run, the tip names the order */
+  const mo = document.getElementById("mo"), worst = wb.morder === "worst", ot = worst ? "Descending order" : "Ascending order";
+  mo.innerHTML = worst ? "↓" : "↑"; mo.setAttribute("aria-label", ot); mo.dataset.tip = ot;
   const rows = monRows();
   if (follow && wb.sel){ const i = rows.findIndex(r => r.p.plot === wb.sel); if (i >= 0) wb.mpage = Math.floor(i / PAGE); }
   const shown = pageSlice(rows, wb.mpage);

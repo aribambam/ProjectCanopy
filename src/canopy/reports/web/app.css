@@ -224,9 +224,6 @@ a.chip{text-decoration:none}
   .split{grid-template-columns:1fr}
   .answers{grid-template-columns:1fr}
   .figures{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .meas{grid-template-columns:1fr 1fr}
-  .meas .hd:nth-child(n+3){display:none}
-  .meas .mn{grid-column:1/-1}
 }
 @media (max-width:560px){
   .bar{padding:10px 16px; flex-wrap:wrap}
@@ -1264,8 +1261,13 @@ button.pl-out:hover{border-color:var(--accent)}
 .mv-good{color:var(--green); background:var(--green-bg)}
 .mv-bad{color:var(--red); background:var(--red-bg)}
 .mv-typ{color:var(--soft); background:var(--sunk)}
-.meas .vl{display:flex; flex-direction:column; gap:1px}
-.meas{grid-template-columns:minmax(150px,1.1fr) 150px minmax(160px,1.6fr)}
+.meas{grid-template-columns:minmax(170px,1.2fr) max-content max-content minmax(180px,2fr) 64px; gap:8px 24px}
+.meas .vl, .meas .mn{white-space:nowrap; font-family:var(--mono); font-variant-numeric:tabular-nums}
+.meas .ms-bar{justify-self:stretch; min-width:0} .meas .ms-bar svg{display:block; width:100%; max-width:360px; height:auto; margin-left:-8px}
+.meas .hd-span{grid-column:span 2}
+.meas .vd{font-size:13px; font-weight:500; color:var(--soft)}
+.meas .vd-good{color:var(--green)} .meas .vd-bad{color:var(--red)}
+@media (max-width:720px){ .meas{grid-template-columns:1fr max-content max-content max-content; gap:8px 12px} .meas .ms-bar{display:none} .meas .hd-span{grid-column:auto} }
 .sv-h .mv{align-self:center}
 /* risk band headline (phone-only chart) and the Outcome dial's key */
 .rg-top{display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; margin-bottom:12px}
@@ -1287,7 +1289,6 @@ button.pl-out:hover{border-color:var(--accent)}
 .dial-facts dt{font-size:12px; color:var(--faint)}
 .dial-facts dd{margin:2px 0 0; font-size:16px; font-weight:600}
 @media (max-width:700px){ .dial-wrap{grid-template-columns:minmax(0,1fr)} }
-@media (max-width:560px){ .meas{grid-template-columns:1fr 1fr} }
 .draw-how{margin:4px 0 12px; padding-left:20px; font-size:13.5px; color:var(--soft)}
 .draw-how li{margin:2px 0}
 .draw-how b{color:var(--ink); font-weight:600}
@@ -1414,3 +1415,7 @@ button.pl-out:hover{border-color:var(--accent)}
 .rg-dl dd{margin:0}
 .rg-open{margin:4px 0 0}
 @media (max-width:560px){ .rg-dl{grid-template-columns:1fr} .rg-dl dd{margin-bottom:6px} }
+
+/* the Monitor list's order: one arrow button beside the search (UAT 4 Dec) */
+.q-head .q-sort{padding:4px 0; width:34px; font-size:16px; line-height:1.2; flex:none}
+.q-title .nm[data-tip]{text-decoration:underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset:3px}

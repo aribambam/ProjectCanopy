@@ -9,17 +9,17 @@ const SVGNS = "http://www.w3.org/2000/svg";
 
 /* ---------- plain-language vocabulary ---------- */
 const FEATURES = {
-  cycles_per_year:             {name:"Seasons per year",               unit:"",       dp:2, mean:"How often the block produces a harvest. MADA's target is 2."},
-  season_length_mean_days:     {name:"Typical season length",          unit:"days",   dp:0, mean:"Flood-to-dry span of a season, as the radar sees it."},
-  season_length_std_days:      {name:"Season length variation",        unit:"days",   dp:1, mean:"How much season length changes from one season to the next."},
-  peak_amplitude_mean_db:      {name:"Typical peak growth",            unit:"dB",     dp:2, mean:"How far the radar signal climbs by peak growth. Stands in for crop vigour."},
-  peak_amplitude_std_db:       {name:"Peak growth variation",          unit:"dB",     dp:2, mean:"Good-year / bad-year swings in crop vigour."},
-  growth_rate_mean_db_per_day: {name:"Growth speed",                   unit:"dB/day", dp:3, mean:"How fast the crop establishes after planting."},
+  cycles_per_year:             {name:"Seasons per year",               unit:"",       dp:2, mean:"How many crops the block grows a year. MADA's target is 2."},
+  season_length_mean_days:     {name:"Typical season length",          unit:"days",   dp:0, mean:"The usual number of days from the planting flood to the field drying after harvest."},
+  season_length_std_days:      {name:"Season length variation",        unit:"days",   dp:1, mean:"How much the season length changes from one season to the next. Higher means less steady."},
+  peak_amplitude_mean_db:      {name:"Typical peak growth",            unit:"dB",     dp:2, mean:"How far the radar line climbs in a usual season. A taller climb means a fuller crop."},
+  peak_amplitude_std_db:       {name:"Peak growth variation",          unit:"dB",     dp:2, mean:"How much that climb changes from season to season. Higher means good and poor seasons swing more."},
+  growth_rate_mean_db_per_day: {name:"Growth speed",                   unit:"dB/day", dp:3, mean:"How fast the radar line climbs after planting: how quickly the crop gets going."},
   consistency_score:           {name:"Overall regularity",             unit:"of 1",   dp:2, mean:"How regular the whole cropping pattern is, combined into one number."},
-  flood_anomaly_count:         {name:"Unexpected floods",              unit:"",       dp:0, mean:"Flood signatures outside the normal planting window."},
+  flood_anomaly_count:         {name:"Unexpected floods",              unit:"",       dp:0, mean:"Floods seen outside the plain's planting times."},
   n_canonical_events:          {name:"Seasons on record",              unit:"",       dp:0, mean:"Total cropping seasons seen since 2021."},
   observed_years:              {name:"Length of satellite record",     unit:"years",  dp:1, mean:"Identical for every block in this batch, so it cannot tell blocks apart."},
-  calendar_synchrony_days:     {name:"Days off the irrigation schedule", unit:"days", dp:1, mean:"How far planting strays from the regional schedule."},
+  calendar_synchrony_days:     {name:"Days off the irrigation schedule", unit:"days", dp:1, mean:"How many days, on average, the block plants away from the plain's irrigation schedule."},
   dip_depth:                   {name:"Radar dips",                     unit:"dB",     dp:1, mean:"The lowest radar reading in each half-year, over the last two years. Shallower dips mean more risk on this rule."},
   prior_missed:                {name:"Earlier seasons left unplanted",  unit:"",       dp:0, mean:"How many earlier seasons the block showed no planting, from its own record."},
 };
@@ -589,12 +589,12 @@ async function renderCase(name){
       <div class="case-act"><a class="btn" href="#/" title="Close (Esc)">✕ Close</a></div>
     </div>
     ${mon ? monQueueBar(name) + watchCard(name) : queueBar(name)}
-    ${record}
-    ${caseStepper()}
-    <div class="step-pane" data-pane="1"${caseStep.n === 1 ? "" : " hidden"}>
+    ${mon ? "" : record}
+    ${mon ? "" : caseStepper()}
+    <div class="step-pane" data-pane="1"${mon || caseStep.n === 1 ? "" : " hidden"}>
     <section class="card step"><span class="n">1</span><div class="body">
       <h2>Location</h2>
-      <p class="lead">Where the block is. Outline the farmer's own fields to read their planting record.</p>
+      <p class="lead">${mon ? "Where the plot is." : "Where the block is. Outline the farmer's own fields to read their planting record."}</p>
             <div class="minimap" id="cmap"></div>
       <p class="note" id="cmap-key" hidden>Dashed: block · Outlined: fields</p>
       <p class="coords mono">${fmt(c.lat,5)}° N, ${fmt(c.lon,5)}° E</p>
@@ -614,6 +614,8 @@ async function renderCase(name){
       <div id="tl"><button class="btn" id="tl-load" type="button">Load monthly photos</button>
         </div>
     </div></details>
+    ${mon ? `</div>
+` : `
     <details class="card fold" id="step4"><summary><span class="n">4</span><span class="fold-t"><h2>Measurements</h2><span class="sub">${c.measurements.length} indicators</span></span></summary><div class="body">
       <div class="meas" id="meas"></div>
     </div></details>
@@ -633,6 +635,7 @@ async function renderCase(name){
     ${mon ? "" : decideSection(c, pp, d, app, parts, scored)}
     <div class="stepnav"><button type="button" class="btn" data-step="1">‹ Back: Satellite</button></div>
     </div>
+    `}
     ${mon ? `<details class="card fold nonum" id="step6" open><summary><span class="fold-t"><h2>Case notes</h2></span></summary><div class="body" id="notes">
       <p class="loading">Loading notes…</p>
     </div></details>` : ""}
@@ -649,8 +652,7 @@ async function renderCase(name){
   drawRadar(c);
   wireSeasons();
   document.getElementById("tl-load").addEventListener("click", async () => { await loadTimelapse(c); const r = document.getElementById("tl-range"); if (r) r.focus(); });
-  drawMeasurements(c);
-  if (scored) drawContributions(c);
+  if (!mon){ drawMeasurements(c); if (scored) drawContributions(c); }
   renderPlots(c, caseMap);
   renderOwnOutline(c.plot, caseMap);
   renderNotes(c.plot);
@@ -959,26 +961,33 @@ function drawRadar(c){
   document.getElementById("radar").innerHTML = s;
 }
 
+/* One line per measurement: this block, the median of all scored blocks, the block on the range of all blocks (dot)
+ * against the median (tick), and Better / Worse / Typical in its own column (UAT round 1, 3 Dec: the pills under the
+ * values made the rows ragged). */
 function drawMeasurements(c){
-  const W = 200, H = 22;
-  let s = `<span class="hd">Measurement</span><span class="hd">This block</span><span class="hd">Vs median</span>`;
+  const W = 320, H = 22;
+  let s = `<span class="hd">Measurement</span><span class="hd">This block</span><span class="hd">Median</span><span class="hd hd-span">Vs median</span>`;
   c.measurements.forEach((m, i) => {
     const f = FEATURES[m.feature] || {name:m.feature, unit:"", dp:2, mean:""};
+    const flat = m.constant_in_batch || m.pool_max === m.pool_min, v = measVerdict(m);
     let strip;
-    if (m.constant_in_batch || m.pool_max === m.pool_min){
+    if (flat){
       strip = `<span class="flag">Same for every block</span>`;
     } else {
-      const sx = v => 8 + (v - m.pool_min) / (m.pool_max - m.pool_min) * (W - 16);
+      const sx = x => 8 + (x - m.pool_min) / (m.pool_max - m.pool_min) * (W - 16);
       const vx = Math.max(8, Math.min(W - 8, sx(m.value)));
-      strip = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(f.name)}: this block ${fmt(m.value,f.dp)}, range ${fmt(m.pool_min,f.dp)} to ${fmt(m.pool_max,f.dp)}">
+      strip = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(f.name)}: this block ${fmt(m.value,f.dp)}, median ${fmt(m.pool_median,f.dp)}, range ${fmt(m.pool_min,f.dp)} to ${fmt(m.pool_max,f.dp)}">
         <line x1="8" x2="${W-8}" y1="11" y2="11" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/>
-        <line x1="${sx(m.pool_median)}" x2="${sx(m.pool_median)}" y1="4" y2="18" stroke="var(--faint)" stroke-width="1.5"/>
-        <circle cx="${vx}" cy="11" r="5.5" fill="var(${{good:"--green", bad:"--red"}[(measVerdict(m) || {}).k] || "--soft"})" stroke="var(--surface)" stroke-width="1.5"/>
+        <line x1="${sx(m.pool_median)}" x2="${sx(m.pool_median)}" y1="3" y2="19" stroke="var(--faint)" stroke-width="1.5"/>
+        <circle cx="${vx}" cy="11" r="5.5" fill="var(${{good:"--green", bad:"--red"}[(v || {}).k] || "--soft"})" stroke="var(--surface)" stroke-width="1.5"/>
         <title>Range ${fmt(m.pool_min,f.dp)} to ${fmt(m.pool_max,f.dp)}, median ${fmt(m.pool_median,f.dp)}</title></svg>`;
     }
     if (i) s += `<span class="row-sep"></span>`;
-    const v = measVerdict(m), typ = m.constant_in_batch || m.pool_max === m.pool_min ? "" : `<span class="mn">median ${fmt(m.pool_median, f.dp)}</span>`;
-    s += `<span class="nm" tabindex="0" data-tip="${esc(f.mean)}">${esc(f.name)}</span><span class="vl"><span>${fmt(m.value, f.dp)}${f.unit ? " " + f.unit : ""}${v ? ` <span class="mv mv-${v.k}">${v.t}</span>` : ""}</span>${typ}</span><span>${strip}</span>`;
+    s += `<span class="nm" tabindex="0" data-tip="${esc(f.mean)}">${esc(f.name)}</span>
+      <span class="vl">${fmt(m.value, f.dp)}${f.unit ? " " + f.unit : ""}</span>
+      <span class="mn">${flat ? "–" : fmt(m.pool_median, f.dp)}</span>
+      <span class="ms-bar">${strip}</span>
+      <span class="vd${v ? " vd-" + v.k : ""}">${v ? v.t : ""}</span>`;
   });
   document.getElementById("meas").innerHTML = s;
 }

@@ -71,7 +71,7 @@ async function drawInsights(){
   /* 1. how the season is going */
   if (now){
     cards.push(insCard("This season", `${pctf(now.on, F.loans.length)}% <small>of loans on track</small>`, `Day ${now.days} · ${F.loans.length} loans`,
-      stackBar([[now.on, "var(--accent)", "On track"], [now.watch, "var(--watch)", "Slow"], [now.behind, "var(--bad)", "At risk"], [now.noflood, "var(--faint)", "No planting seen"], [now.notread, "color-mix(in srgb, var(--faint) 50%, transparent)", "Not read"]]),
+      stackBar([[now.on, "var(--accent)", "On track"], [now.watch, "var(--watch)", "Slow"], [now.behind, "var(--bad)", "At risk"], [now.noflood, "var(--faint)", "Not planted"], [now.notread, "color-mix(in srgb, var(--faint) 50%, transparent)", "Not read"]]),
       now.live ? "" : "archived example", ["exp"]));
   }
 
@@ -144,7 +144,7 @@ const OV_COL = {"Low":"var(--p1)", "Moderate":"var(--p2)", "Elevated":"var(--p3)
 const OV_FILTERS = [
   ["zone", "District"], ["band", "Risk band", OV_BANDS], ["decision", "Decision", ["Approve", "Decline", "Held back", "Field visit"]],
   ["by", "Decided by", ["Score", "Officer", "Waiting for officer"]],
-  ["season", "This season", ["On track", "Slow", "At risk", "No planting seen", "Not read", "No loan"]],
+  ["season", "This season", ["On track", "Slow", "At risk", "Not planted", "Not read", "No loan"]],
   ["past", "Bad seasons before", ["None", "1", "2 or more"]], ["size", "Field size", ["Under 2 ha", "2–4 ha", "4–5 ha", "5 ha or more"]],
   ["phone", "Smartphone", ["Yes", "No"]], ["momo", "Mobile money", ["Yes", "No"]]];
 const OV_GROUPS = [["zone", "district"], ["size", "field size"], ["past", "bad seasons before"], ["season", "this season"], ["phone", "smartphone"], ["decision", "decision"]];

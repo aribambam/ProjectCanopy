@@ -206,7 +206,7 @@ async function drawMonitorBook(){
   const R = watchRanks(), drops = m.loans.filter(p => (R.by[p.plot] || {}).mv < 0 && WATCH_SEV[seasonRow(p).status] >= 2).sort((a, b) => R.by[a.plot].mv - R.by[b.plot].mv).slice(0, 5);
   const cards = [
     insCard(hk("On track", "Planted and growing as expected, by the mid-season score"), `${pctOf(m.on, m.loans.length)}%`, `${m.on.toLocaleString()} of ${m.loans.length.toLocaleString()} loans at day ${m.days}`,
-      stackBar([[m.on, "var(--accent)", "On track"], [m.watch, "var(--watch)", "Slow"], [m.behind, "var(--bad)", "At risk"], [m.noflood, "var(--faint)", "No planting seen"], [m.notread, "color-mix(in srgb, var(--faint) 50%, transparent)", "Not read"]]),
+      stackBar([[m.on, "var(--accent)", "On track"], [m.watch, "var(--watch)", "Slow"], [m.behind, "var(--bad)", "At risk"], [m.noflood, "var(--faint)", "Not planted"], [m.notread, "color-mix(in srgb, var(--faint) 50%, transparent)", "Not read"]]),
       "", ["exp"], true),
     top ? insCard(hk("Where plots are struggling", `Each district's loans at risk or with no planting seen, as a share of its loans. Districts with under 20 loans are not ranked${few.length ? ` (${few.map(d => `${d.z}, ${d.n}`).join("; ")})` : ""}.`),
       esc(top.z), `${top.help.length} of ${top.n} loans at risk or not planted${villages.length ? ` · most near ${villages.slice(0, 2).map(([v, k]) => `${esc(v)} (${k})`).join(", ")}` : ""}`,

@@ -8,7 +8,7 @@
  * the Oct 2025 season (reports/plot_watch.py), so nothing of the sealed season is shown. */
 
 /* The statuses in plain words (UAT 30 Nov, T1: "Falling behind" read as missed payments). The server's keys stay. */
-const WATCH_NAME = {"Falling behind":"At risk", "No planting flood yet":"No planting seen", "Watch":"Slow", "On track":"On track", "Held back":"Not read"};
+const WATCH_NAME = {"Falling behind":"At risk", "No planting flood yet":"Not planted", "Watch":"Slow", "On track":"On track", "Held back":"Not read"};
 WATCH_NAME[NOT_READ] = "Not read";
 const statusName = s => WATCH_NAME[s] || s;
 const WATCH_SEV = {"Falling behind":3, "No planting flood yet":3, "Watch":2, "On track":1};

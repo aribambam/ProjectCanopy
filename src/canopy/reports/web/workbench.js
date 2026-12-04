@@ -31,7 +31,9 @@ const wbBuilt = () => !!document.getElementById("wb-main");
 async function workbench(kind, name){
   if (kind === "case" && !state.portfolio.plots.some(p => p.plot === name)){ wbTeardown(); notFound(`There is no block called ${esc(name)}. Search the list by name, village or block.`); return; }
   if (kind === "done" && !(state.portfolio.plots.some(p => p.plot === name) || person(name))){ wbTeardown(); notFound(`There is no case called ${esc(name)}.`); return; }
-  if (kind === "case" && !canOpenCase(name)){ wbTeardown(); notForRole(`${whoName(name)}'s case`, "the Decide desk: this block has no loan this season"); return; }
+  /* the Monitor's season must be in before the loan check, or a first load or reload lets any block through (UAT 4 Dec) */
+  if (kind === "case" && wb.phase === "monitor" && !season.data){ try { await loadSeason(); } catch(e){} }
+  if (kind === "case" && !canOpenCase(name)){ wbTeardown(); notLoan(name); return; }
   if (!wbBuilt()) await wbShell();
   $app = document.getElementById("wb-main");
   wb.kind = kind; wb.sel = kind !== "overview" ? name || null : null;

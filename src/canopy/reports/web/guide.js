@@ -36,7 +36,7 @@ function renderGuide(){
     <h2>Monitoring a loan</h2>
     <p>During the season the Monitoring officer watches the plots of the loans already out, from the satellite alone.
     The mid-season score (experimental) reads each plot's radar and gives it a status: <b>At risk</b> is the riskiest
-    10% of the read loans, a fixed share; <b>Slow</b> the next 20%; <b>On track</b> the rest. <b>No planting seen</b>
+    10% of the read loans, a fixed share; <b>Slow</b> the next 20%; <b>On track</b> the rest. <b>Not planted</b>
     means the radar has not seen the field flooded for planting, and <b>Not read</b> a loan the score could not read.</p>
     <p>The loans are ranked from best performing (1) to worst, with the places each gained or lost in the last two
     weeks. A case shows the plot's radar line this season against its own past seasons and its district, when it
