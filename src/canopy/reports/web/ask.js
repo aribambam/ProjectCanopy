@@ -298,10 +298,17 @@ function signBar(name){
 /* Who signed the decision, and when, and why when it went against the score. */
 const decidedBy = name => { const E = officerEntry(name); return E && E.by ? `Decided by ${esc(E.by)}, ${noteTime(E.at)}${E.why ? `. Reason: ${esc(E.why)}` : ""}` : ""; };
 /* The case header shows the officer's own decision. Without one: blocks the score approves go through without an officer
- * (they are not in the to-do list), so "Approved by score"; declined and held-back blocks wait, so "No decision". */
-const callPill = (k, d, name) => k ? `<span class="pill ${k === "visit" ? "visit" : k}">${CALL_DONE[k]}</span>`
-  : isNewId(name) ? `<span class="pill none">Awaiting officer decision</span>`   /* a new applicant always needs an officer */
-  : d === "approve" ? `<span class="pill approve">Approved by score</span>` : `<span class="pill none">No decision</span>`;
+ * (they are not in the to-do list), so "Approved by score"; declined and held-back blocks wait for an officer, and say so
+ * in the To do list's own words (UAT T3, 4 Dec: the list said "Declined, record incomplete" while the case said "No
+ * decision"). Dashed = not final yet. */
+const callPill = (k, d, name) => {
+  if (k) return `<span class="pill ${k === "visit" ? "visit" : k}">${CALL_DONE[k]}</span>`;
+  if (isNewId(name)) return `<span class="pill none">Awaiting officer decision</span>`;   /* a new applicant always needs an officer */
+  if (d === "approve") return `<span class="pill approve">Approved by score</span>`;
+  if (d === "review") return `<span class="pill review">Held back · awaiting officer</span>`;
+  const p = state.portfolio.plots.find(x => x.plot === name);
+  return `<span class="pill decline wait">Declined by score · ${p && p.record ? "record incomplete" : "awaiting officer"}</span>`;
+};
 /* Straight through (2026-11-23): one of the 584 the score approves needs no officer, so its sheet is one line with
  * Override; overriding opens the full choice and the second opinion. Declined and held-back cases, and every new
  * applicant (entered by an officer, on hand-drawn fields and an uploaded or simulated phone record), get the full

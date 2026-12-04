@@ -123,3 +123,23 @@ ONLINE = {
                       "find where the decision is made."),
 }
 OUTCOMES = [("A", "Done, on my own"), ("H", "Done, but I needed help"), ("N", "I couldn't do it"), ("S", "Skipped")]
+
+# Round 2 (from T3, 4 Dec 2026): the Monitor no longer records calls or holds the second payment (1 Dec: it watches the
+# plot from the satellite only), so task 7 and the monitoring statement are reworded for these testers. T1 and T2 keep
+# the round 1 wording above. The task number and statement position are unchanged, so results line up; read T3+'s task 7
+# and use6 as the round 2 versions.
+ROUND2 = ("T3", "T4", "T5")
+ROUND2_TASKS = {
+    "7": dict(ask="Switch to the Monitoring officer view. Which loan's plot is doing worst this season? Open it and "
+                  "say what its This season chart shows. Then write a short case note.",
+              ok="Options > Viewing as > Monitoring officer; opens the worst-ranked loan (ascending/descending arrow, "
+                 "or the At risk filter); describes the chart (e.g. no planting flood yet, behind its district or its "
+                 "past seasons); saves a case note.",
+              watch="Do they find the order arrow or the filters? Do they understand the chart, or use How to read "
+                    "this chart?",
+              online="Switch to the Monitoring officer view (in Options). Find the loan whose plot is doing worst this "
+                     "season and open it. Look at its This season chart (there is a guide to reading it if you need "
+                     "one), then write a short case note.",
+              answer="Which loan's plot was doing worst, and what did its chart show you?"),
+}
+ROUND2_USE = {5: "The monitoring view showed clearly which plots were doing badly this season."}

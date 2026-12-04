@@ -66,6 +66,33 @@ function neighbours(name){
   return {flagged:nb.filter(([s]) => WATCH_SEV[s.status] >= 2).length, n:nb.length, far:nb.length ? nb[nb.length - 1][1] : 0};
 }
 
+/* What the season's reading means for the loan, in one plain sentence above the chart (UAT T3, 4 Dec: she found the
+ * worst loan but couldn't tell what its chart meant; T1 on 30 Nov asked for the graphs in layman's language). Built from
+ * the same figures as the three readings under the chart. */
+function watchSays(s, raw, D, z, nb){
+  const dz = esc(z || "the district"), pct = Math.round(D.flooded * 100);
+  const late = raw.days_to_flood != null && raw.days_to_flood - D.dtf > 4 ? Math.round(raw.days_to_flood - D.dtf) : 0;
+  const slow = raw.rise_since_min_db != null && raw.rise_since_min_db - D.rise <= -1;
+  const bad = s.status === "Falling behind" || s.status === "No planting flood yet";
+  let k = "ok", t;
+  if (s.status === "No planting flood yet"){
+    k = "bad"; t = `No planting seen yet, while ${pct}% of ${dz}'s loans have planted. With no crop this season, there may be no harvest to repay from.`;
+  } else if (s.status === "Falling behind"){
+    const what = late && slow ? `Planted ${late} days later than most of ${dz}, and growing more slowly`
+      : late ? `Planted ${late} days later than most of ${dz}` : slow ? `Planted, but growing more slowly than ${dz}` : "Doing worse than most loans this season";
+    k = "bad"; t = `${what}. A weaker harvest could make repayment harder.`;
+  } else if (s.status === "Watch"){
+    k = "watch"; t = `Slower than most loans${late ? ` (planted ${late} days late)` : slow ? " (growing more slowly)" : ""}, but not among the worst. Worth another look at the next reading.`;
+  } else {
+    t = `Planted and growing like ${dz}. Nothing points to a problem with the harvest.`;
+  }
+  if (nb && s.status !== "On track"){
+    if (nb.flagged >= 5) t += ` Most nearby loans are flagged too, which points to weather or water supply rather than the farmer.`;
+    else if (bad && nb.flagged <= 1) t += ` Nearby loans are not flagged, so the problem looks like this plot's own.`;
+  }
+  return `<p class="wsays wsays-${k}"><b>${esc(statusName(s.status))}.</b> ${t}</p>`;
+}
+
 /* Part of the case in Monitor: how this plot is doing this season. */
 function watchCard(name){
   const p = loansOut().find(x => x.plot === name);
@@ -93,7 +120,7 @@ function watchCard(name){
     `${nb.flagged} of the ${nb.n} nearest loans (within ${nb.far.toFixed(1)} km) flagged${nb.flagged >= 5 ? ": likely weather or water" : nb.flagged <= 1 ? ": the problem looks local to this plot" : ""}`);
   const past = (M.past_seasons || []).map(d => d.slice(0, 4));
   return `<section class="card wcard">${head}
-    ${unranked ? `<p class="lead">Held back since approval, so the plot has no rank or status. Its radar line this season is below to judge by eye.</p>` : ""}
+    ${unranked ? `<p class="lead">Held back since approval, so the plot has no rank or status. Its radar line this season is below to judge by eye.</p>` : showTiming ? watchSays(s, raw, D, z, nb) : ""}
     ${showTiming && watch.data && (watch.data.curves[name] || {}).c ? `<div class="wkey" aria-hidden="true"><span><i style="border-color:var(--ink)"></i>This plot, this season</span><span><i style="border-color:var(--w-dist)"></i>${esc(z || "District")} typical, this season</span>${past.map((y, i) => `<span><i style="border-color:var(--w-past);${i ? "" : "border-top-style:dashed"}"></i>This plot, ${y} season</span>`).join("")}</div>
     <div class="wfig" id="wfig"></div>` : showTiming ? "" : `<p class="note">This season's radar lines and planting timing stay hidden until the 2026 test is read.</p>`}
     ${reads ? `<div class="wreads">${reads}</div>` : ""}</section>`;

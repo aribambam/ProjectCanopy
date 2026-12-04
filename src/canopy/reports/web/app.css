@@ -1419,3 +1419,23 @@ button.pl-out:hover{border-color:var(--accent)}
 /* the Monitor list's order: one arrow button beside the search (UAT 4 Dec) */
 .q-head .q-sort{padding:4px 0; width:34px; font-size:16px; line-height:1.2; flex:none}
 .q-title .nm[data-tip]{text-decoration:underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset:3px}
+
+/* a score decision still waiting for an officer (UAT T3, 4 Dec) */
+.pill.wait{background:transparent; border:1px dashed currentColor}
+
+/* the case summary, first on the Decide desk (UAT T3, 4 Dec; two columns, 5 Dec) */
+.csum{padding:20px 24px; margin-bottom:16px; display:grid; grid-template-columns:minmax(220px,300px) minmax(0,1fr); gap:28px; align-items:start}
+.csum .k{display:block; font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--soft); margin-bottom:6px}
+.csum-l{display:flex; flex-direction:column; align-items:flex-start; gap:6px; padding-right:24px; border-right:1px solid var(--line)}
+.csum-l .btn{margin-top:8px}
+.csum-v{font-size:26px; font-weight:600; line-height:1.1}
+.csum-approve{color:var(--accent)} .csum-decline{color:var(--bad)} .csum-review{color:var(--soft)}
+.csum-why{list-style:none; margin:0; padding:0; display:grid; gap:8px}
+.csum-why li{display:flex; align-items:baseline; font-size:15px}
+.csum .ar{flex:none; width:20px; font-size:11px} .csum .ar-up{color:var(--bad)} .csum .ar-down{color:var(--accent)}
+.csum-next{margin:12px 0 0; font-size:14px; color:var(--soft)}
+@media (max-width:720px){ .csum{grid-template-columns:minmax(0,1fr); gap:16px} .csum-l{padding:0 0 16px; border-right:0; border-bottom:1px solid var(--line)} }
+
+/* the Monitor's plain reading above the chart (UAT T3, 4 Dec) */
+.wsays{margin:4px 0 14px; padding:12px 16px; border-radius:10px; font-size:15px; line-height:1.5; background:var(--sunk); border-left:4px solid var(--accent)}
+.wsays-watch{border-left-color:var(--watch)} .wsays-bad{border-left-color:var(--bad)}

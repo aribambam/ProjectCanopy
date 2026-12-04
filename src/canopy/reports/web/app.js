@@ -568,10 +568,7 @@ async function renderCase(name){
   const app = applicant(name), parts = app ? phonePartsFor(app) : [];
   const topShap = scored ? [...c.contributions].filter(s => !isConstant(c, s.feature)).sort((a,b) => Math.abs(b.logodds) - Math.abs(a.logodds)).slice(0, 2) : [];
 
-  const record = scored && c.record ? `
-    <div class="alert"><b>Season record incomplete.</b> No seasons found ${gapSpan(c.record)}.</div>`
-    /* why a held-back case was held back, and what to do (pre-UAT 25 Nov: the page never said) */
-    : !scored && pp.route_reasons ? `<div class="alert"><b>Held back: ${esc(heldShort(pp.route_reasons))}.</b> Check the radar and photos below, outline the farmer's fields if you can, and consider a field visit.</div>` : "";
+  /* the record-incomplete and held-back alerts are part of the case summary now (caseSummary, 4 Dec) */
 
   if (!season.data){ try { await loadSeason(); } catch(e){} }
   await loadOwnFields(name);
@@ -589,7 +586,7 @@ async function renderCase(name){
       <div class="case-act"><a class="btn" href="#/" title="Close (Esc)">✕ Close</a></div>
     </div>
     ${mon ? monQueueBar(name) + watchCard(name) : queueBar(name)}
-    ${mon ? "" : record}
+    ${mon ? "" : caseSummary(c, pp, d, app, scored, name)}
     ${mon ? "" : caseStepper()}
     <div class="step-pane" data-pane="1"${mon || caseStep.n === 1 ? "" : " hidden"}>
     <section class="card step"><span class="n">1</span><div class="body">
@@ -645,6 +642,9 @@ async function renderCase(name){
   wireHistory(name);
   document.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => {
     setCaseStep(+b.dataset.step); document.querySelector(`.stepper [data-step="${caseStep.n}"]`).focus({preventScroll:true}); }));
+  document.querySelectorAll("[data-goto]").forEach(b => b.addEventListener("click", () => {
+    setCaseStep(2); const t = document.getElementById(b.dataset.goto);
+    if (t){ t.scrollIntoView({behavior:"smooth", block:"start"}); t.setAttribute("tabindex", "-1"); t.focus({preventScroll:true}); } }));
   if (!mon) wireDecide(name);
   if (document.getElementById("topups")) drawTopups(c);
   document.querySelectorAll("[data-jump]").forEach(b => b.addEventListener("click", () => document.getElementById(b.dataset.jump).scrollIntoView({behavior:"smooth"})));
@@ -681,6 +681,59 @@ function heldFieldsNote(name){
   return outlineBtn(name) ? `<p class="note">Outline the farmer's own field to read its planting record and field rank.</p>${outlineBtn(name)}` : "";
 }
 
+/* The case's summary, first on the page (UAT T3, 4 Dec: "summary of the scoring recommendation and why" before the
+ * detail; T1 on 30 Nov also needed help to find the decision). What the score recommends, up to three plain reasons
+ * taken from the evidence further down (the season record, the radar stretch that moved the score most, the phone data),
+ * what happens next, and a way straight to the decision. Underwriter desk only. */
+function caseSummary(c, pp, d, app, scored, name){
+  const n = state.portfolio.n_scored, nd = nDeclined(), k = officerCall(name), reasons = [];
+  /* ▲ raises the risk, ▼ lowers it; a fact that does neither has no mark (5 Dec: the "Check" tag read as an instruction) */
+  const why = (dir, t) => reasons.push(`<li><span class="ar ar-${dir || "none"}"${dir === "up" ? ' aria-label="Raises risk"' : dir === "down" ? ' aria-label="Lowers risk"' : ""}>${dir === "up" ? "▲" : dir === "down" ? "▼" : ""}</span><span>${t}</span></li>`);
+  /* the season record: the bad seasons by name, or that every season was normal */
+  const counted = c.history.filter(h => !h.excluded_from_training), bad = counted.filter(h => h.distress).reverse();   /* newest first */
+  if (!scored && pp.route_reasons) why("check", `Held back: ${esc(heldShort(pp.route_reasons))}`);
+  else if (c.record) why("check", `No seasons found ${esc(gapSpan(c.record))}`);
+  const named = bad.slice(0, 3).map(h => `${esc((SEASON_VERDICT[h.reasons[0]] || [REASONS[h.reasons[0]] || "bad"])[0])} ${monthYear(h.window_start)}`);
+  if (bad.length) why("up", `${bad.length} of ${counted.length} seasons went badly: ${named.join(", ")}${bad.length > 3 ? ` and ${bad.length - 3} more` : ""}`);
+  else if (counted.length) why("down", `All ${counted.length} seasons on record were planted and grew normally`);
+  /* the radar stretch that moved the score most, when it isn't already the bad season named above */
+  if (scored && c.contributions.length){
+    const lp = logit(c.p_distress);
+    const top = [...c.contributions].filter(r => !isConstant(c, r.feature))
+      .map(r => ({...r, pts:(c.p_distress - sigmoid(lp - r.logodds)) * 100})).sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts))[0];
+    if (top && Math.abs(top.pts) >= 0.5){
+      const w = top.feature.startsWith("radar_") ? `Its ${span(top.feature.split("_")[1], top.feature.split("_")[2])} radar` : esc(fname(top.feature));
+      why(top.pts > 0 ? "up" : "down", `${w} ${top.pts > 0 ? "adds most to" : "lowers"} the risk most (${top.pts > 0 ? "+" : "−"}${Math.abs(top.pts).toFixed(1)} of 100)`.replace("adds most to the risk most", "adds most to the risk"));
+    }
+  }
+  /* the phone data (simulated): how far it moved the farmer, or that it doesn't count */
+  if (scored && phoneOn() && app){
+    if (noPhoneData(app)) why("", `No smartphone, so phone data doesn't change the score`);
+    else if (pp.sat_rank !== pp.risk_rank){
+      const m = pp.sat_rank - pp.risk_rank;   /* > 0: moved towards rank 1, the riskiest */
+      why(m > 0 ? "up" : "down", `Phone data (simulated) moved them ${Math.abs(m)} place${Math.abs(m) === 1 ? "" : "s"} ${m > 0 ? "riskier" : "safer"}`);
+    }
+  }
+  const rec = d === "approve" ? ["approve", "Approve"] : d === "decline" ? ["decline", "Decline"] : ["review", "Held back"];
+  const where = !scored ? "Not scored, so an officer decides"
+    : `Rank ${pp.risk_rank} of ${n} (1 = riskiest) · ${d === "decline" ? `inside the riskiest ${nd}, which are declined` : `outside the riskiest ${nd}`}`;
+  const next = k ? (decidedBy(name) || "An officer has decided.")
+    : d === "approve" ? "Goes through without an officer. Override if you know better."
+    : d === "decline" ? "An officer confirms before the farmer is told."
+    : "Check the radar and photos below, outline the farmer's fields if you can, and consider a field visit.";
+  /* two columns (5 Dec, option B): the recommendation and the way to the decision on the left, the reasons on the right */
+  return `<section class="card csum" aria-label="Summary">
+    <div class="csum-l">
+      <span class="k">Recommendation</span><b class="csum-v csum-${rec[0]}">${rec[1]}</b><span class="sub">${where}</span>
+      <button type="button" class="btn${k || d === "approve" ? "" : " primary"}" data-goto="decide">${k ? "See the decision" : d === "approve" ? "Decision" : "Go to the decision"} ›</button>
+    </div>
+    <div class="csum-r">
+      <span class="k">Reasons</span>
+      ${reasons.length ? `<ul class="csum-why">${reasons.slice(0, 3).join("")}</ul>` : ""}
+      <p class="csum-next">${next}</p>
+    </div>
+  </section>`;
+}
 function seasonCard(c){
   const rows = c.history.map(h => {
     const v = h.excluded_from_training ? {k:"out", m:"–", t:"left out"}

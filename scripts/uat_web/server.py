@@ -47,14 +47,17 @@ NO_CACHE = {"Cache-Control": "no-cache"}
 
 
 def content(_req):
+    r2 = CODE in getattr(C, "ROUND2", ())   # round 2 testers (T3 on) get the reworded Monitor task and statement
+    on = {**C.ONLINE, **({n: {**C.ONLINE[n], **v} for n, v in C.ROUND2_TASKS.items()} if r2 else {})}
+    use = [C.ROUND2_USE.get(i, u) for i, u in enumerate(C.USE)] if r2 else C.USE
     tasks = [dict(n=t["n"], t=t["t"], role=t["role"], core=t["core"],
-                  text=C.ONLINE[t["n"]]["online"].replace("{code}", CODE),
-                  answer=C.ONLINE[t["n"]].get("answer"),
-                  props=[dict(file=f, label=l) for f, l in C.ONLINE[t["n"]].get("props", [])]) for t in C.TASKS]
+                  text=on[t["n"]]["online"].replace("{code}", CODE),
+                  answer=on[t["n"]].get("answer"),
+                  props=[dict(file=f, label=l) for f, l in on[t["n"]].get("props", [])]) for t in C.TASKS]
     ai_live = bool(os.environ.get("ANTHROPIC_API_KEY")) or ASK_KEY_FILE.exists()
     if not ai_live:
         tasks = [t for t in tasks if t["n"] != "9"]
-    return JSONResponse(dict(code=CODE, tasks=tasks, ui=C.UI, use=C.USE, func=C.FUNC, comments=C.COMMENTS,
+    return JSONResponse(dict(code=CODE, tasks=tasks, ui=C.UI, use=use, func=C.FUNC, comments=C.COMMENTS,
                              outcomes=C.OUTCOMES), headers=NO_CACHE)
 
 

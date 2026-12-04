@@ -7,6 +7,8 @@ Every tester starts from the same state, and nothing a tester does reaches the r
   scripts/uat.sh stop         stop the UAT copy and close its browser window
   scripts/uat.sh status       what is pinned, and whether the copy is running
   scripts/uat.sh pin          take a fresh copy of the code and data (only after a deliberate fix, between testers)
+  scripts/uat.sh pin-tester T3   give one tester their own pinned copy of today's code (round 2, 4 Dec): the
+                               others keep theirs and their links keep working. Then: scripts/uat.sh online T3
 
 Online, so testers can take part from their own computer (each tester gets a private link):
   scripts/uat.sh online T1 T2         start a copy for each tester and print their links (keeps what they have done so far)
@@ -65,32 +67,35 @@ def say(msg):
     print(msg, flush=True)
 
 
-def pin():
-    """Copy the code and link the current data snapshot into data/uat/run. Notes are not copied."""
-    stop(quiet=True)
+def pin(run=None, record=None):
+    """Copy the code and link the current data snapshot into data/uat/run (or a tester's own run folder, which leaves
+    every other copy running). Notes are not copied."""
+    if run is None:
+        stop(quiet=True)
+    RUN_ = run or RUN
     snap_root = (REPO / "data" / "live" / "current").resolve()
     if not (snap_root / "data").is_dir():
         sys.exit(f"No data snapshot at {snap_root}")
-    if RUN.exists():
-        shutil.rmtree(RUN)
-    (RUN / "data").mkdir(parents=True)
-    shutil.copytree(REPO / "src", RUN / "src", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    if RUN_.exists():
+        shutil.rmtree(RUN_)
+    (RUN_ / "data").mkdir(parents=True)
+    shutil.copytree(REPO / "src", RUN_ / "src", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     # Code that finds files next to itself (IC reader, plot finder, config) looks in RUN, so link those in.
-    os.symlink(REPO / "config", RUN / "config")
-    os.symlink(REPO / "tools", RUN / "tools")
+    os.symlink(REPO / "config", RUN_ / "config")
+    os.symlink(REPO / "tools", RUN_ / "tools")
     os.symlink((snap_root / "notebooks").resolve() if (snap_root / "notebooks").exists() else REPO / "notebooks",
-               RUN / "notebooks")
+               RUN_ / "notebooks")
     for entry in sorted((snap_root / "data").iterdir()):
         if entry.name in ("notes", "ask", "e4") or entry.name.startswith("."):
             continue
-        os.symlink(entry.resolve(), RUN / "data" / entry.name)
-    if (REPO / "data" / "bin").is_dir() and not (RUN / "data" / "bin").exists():
-        os.symlink(REPO / "data" / "bin", RUN / "data" / "bin")
+        os.symlink(entry.resolve(), RUN_ / "data" / entry.name)
+    if (REPO / "data" / "bin").is_dir() and not (RUN_ / "data" / "bin").exists():
+        os.symlink(REPO / "data" / "bin", RUN_ / "data" / "bin")
     commit = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"], capture_output=True,
                             text=True).stdout.strip()
     dirty = subprocess.run(["git", "-C", str(REPO), "status", "--porcelain", "src"], capture_output=True,
                            text=True).stdout.strip()
-    (UAT / "pinned.json").write_text(json.dumps({
+    (record or UAT / "pinned.json").write_text(json.dumps({
         "pinned_at": datetime.now().isoformat(timespec="seconds"), "commit": commit,
         "uncommitted_code_changes": bool(dirty), "snapshot": str(snap_root)}, indent=1))
     say(f"Pinned code {commit}{' (with uncommitted changes)' if dirty else ''} and data snapshot {snap_root.name}.")
@@ -231,9 +236,26 @@ def _alive(pid):
         return False
 
 
+def pin_tester(code):
+    """A tester's own pinned copy of today's code (data/uat/run_T3), for a later round: the shared pin, and every other
+    tester's copy and link, stay as they are. Their folder is made fresh, linked to it."""
+    if not code.replace("-", "").replace("_", "").isalnum():
+        sys.exit(f"Tester codes are letters and numbers, like T3 (got {code!r}).")
+    if code in _online():
+        sys.exit(f"{code}'s copy is running. Stop it first, or pick a new tester code.")
+    run = UAT / f"run_{code}"
+    pin(run=run, record=UAT / f"pinned_{code}.json")
+    if (TESTERS / code).exists():
+        shutil.rmtree(TESTERS / code)
+    make_tester_dir(code, fresh=True)
+    say(f"{code} has their own copy. Start their link with: scripts/uat.sh online {code}")
+
+
 def make_tester_dir(code, fresh):
-    """The tester's own folder: links to the pinned copy for everything except their notes and second-opinion cache."""
+    """The tester's own folder: links to the pinned copy (their own, if pin-tester made one) for everything except
+    their notes and second-opinion cache."""
     d = TESTERS / code
+    RUN = UAT / f"run_{code}" if (UAT / f"run_{code}").is_dir() else globals()["RUN"]
     if fresh and d.exists():
         shutil.rmtree(d)
     if d.exists():
@@ -456,6 +478,10 @@ if __name__ == "__main__":
         stop()
     elif cmd == "pin":
         pin()
+    elif cmd == "pin-tester":
+        if len(args) < 2:
+            sys.exit("Usage: scripts/uat.sh pin-tester T3")
+        pin_tester(args[1])
     elif cmd == "status":
         status()
     elif cmd == "online":
