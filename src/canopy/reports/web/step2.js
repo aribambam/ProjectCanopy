@@ -43,16 +43,27 @@ function phoneScoreCard(p, d, app){
   const zone = r => r <= nd ? `<span class="zn">in the decline zone</span>` : "";
   if (!on) return `<div class="ranks"><div><span class="k">Satellite</span><b>Rank ${sat} <small>of ${n}</small></b>${zone(sat)}</div></div>
 `;
-  return `<div class="ranks">
+  /* 5 Dec (option 2): the dial lives here, dashed needle = satellite alone, solid = with phone data; the end-of-step
+   * Outcome & Risk Band card is gone, since the summary at the top now gives the band and the recommendation */
+  const T = r => Math.min(.995, Math.max(.005, 1 - r / n)), m = sat - fin, ghost = Math.abs(T(sat) - T(fin)) > .006;
+  const crossed = (sat <= nd) !== (fin <= nd) ? `, ${fin <= nd ? "into" : "out of"} the decline zone` : "";
+  const say = none ? (m ? `No smartphone, so this farmer's score is unchanged. The rank moved ${Math.abs(m)} place${Math.abs(m) === 1 ? "" : "s"} only because other farmers' phone data moved them.` : "No smartphone, so phone data doesn't change this farmer's rank.")
+    : m === 0 ? "Phone data (simulated) didn't change the rank."
+    : `Phone data (simulated) moved the farmer ${Math.abs(m)} place${Math.abs(m) === 1 ? "" : "s"} ${m > 0 ? "riskier" : "safer"}${crossed}.`;
+  const label = `Satellite alone rank ${sat}, with phone data rank ${fin} of ${n}`;
+  return `<div class="ph-dial">
+    <div class="dial"><svg viewBox="0 0 300 186" role="img" aria-label="${label}">${dialSVG(T(fin), ghost ? T(sat) : null, false, nd / n)}</svg></div>
+    <div><div class="ranks">
       <div><span class="k">Satellite alone</span><b>Rank ${sat}</b>${zone(sat)}</div>
       <span class="to" aria-hidden="true">→</span>
       <div><span class="k">${none ? "No smartphone" : "With phone data"}</span><b>Rank ${fin} <small>of ${n}</small></b>${zone(fin)}</div></div>
-    ${none && fin !== sat ? `<p class="note">No phone data, so this farmer's score is unchanged. The rank moved because other farmers' phone data moved them.</p>` : ""}`;
+    <p class="ph-say">${say}</p>
+    <div class="rg-key" aria-hidden="true">${ghost ? `<span><i class="k-ghost"></i>Dashed: satellite alone</span><span><i class="k-fin"></i>Solid: ${none ? "rank now" : "with phone data"}</span>` : `<span><i class="k-fin"></i>${none ? "Rank now" : "Rank with phone data"}</span>`}${nd ? `<span><i class="k-zone"></i>Decline zone (current policy)</span>` : ""}</div></div></div>`;
 }
 
 /* 2. Top reasons: the three answers that moved the score most, in plain words. */
 function phoneReasons(app, parts){
-  if (noPhoneData(app)) return `<p aria-label="None">—</p>`;
+  if (noPhoneData(app)) return `<p class="note">No smartphone: phone data not used.</p>`;   /* the summary's words (5 Dec: was a bare dash) */
   const moving = parts.filter(x => !phoneTypical(x.v)).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)), top = moving.slice(0, 3);
   if (!top.length) return `<p>Every answer is about typical, so phone data barely moves this case.</p>`;
   return `<div class="rsn">${top.map((x, i) => `<div data-ref="phone:${x.q.f}"><span class="ix">${i + 1}</span><span>${esc(plainReason(x.q, app))}</span>${phoneTag(x.v)}</div>`).join("")}</div>
@@ -193,7 +204,7 @@ function phoneDistChart(ph){
       </tbody></table></details></figure>`;
 }
 
-/* Under Step 2: the outcome as a dial on the book's risk bands (UAT 1 Dec, T1: "show the score in a range like the FICO
+/* The risk dial, in the case summary and Mobile analytics card 1 (5 Dec): the book's risk bands (UAT 1 Dec, T1: "show the score in a range like the FICO
  * credit score ranges"; Arielle chose the dial from the outcome sampler). Low = safest 70%, Moderate = next 20%,
  * Elevated = riskiest 10%; the hatched end is the decline zone under the current policy. The solid needle is the rank the
  * decision uses; with phone data in the policy, the dashed needle is the satellite rank alone. Held back: grey, not rated. */
@@ -213,24 +224,4 @@ function dialSVG(t, tSat, held, zone){
     s += needle(t) + `<circle cx="${cx}" cy="${cy}" r="8" fill="var(--ink)"/>`;
   }
   return s + `<text x="${cx - r}" y="${cy + 24}" text-anchor="middle">Lower risk</text><text x="${cx + r}" y="${cy + 24}" text-anchor="middle">Higher risk</text>`;
-}
-function outcomeChain(p, d, app, scored){
-  const n = state.portfolio.n_scored, nd = nDeclined(), on = phoneOn() && !!app && scored, none = app && noPhoneData(app);
-  const T = r => Math.min(.995, Math.max(.005, 1 - r / n));
-  const rank = scored ? (phoneOn() ? p.risk_rank : p.sat_rank) : null, b = scored ? bandOf(rank / n) : null;
-  const ghost = on && Math.abs(T(p.sat_rank) - T(rank)) > .006;
-  const fact = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`, of = r => `${r} <span class="sub">of ${n}</span>`;
-  const ph = !scored && app ? phoneOnlyRank(app) : null;
-  const facts = scored ? fact("Satellite rank", of(p.sat_rank))
-      + fact("Phone data", !phoneOn() ? "Not used" : !app ? "No record" : none ? (p.risk_rank !== p.sat_rank ? "None · moved by others" : "None") : placesText(p.risk_rank - p.sat_rank))
-      + fact("Final rank", of(rank)) + fact("Recommended", decisionPill(d))
-    : fact("Satellite rank", "Held back") + fact("Phone data", ph ? `${bandOf(ph.share).t} <span class="sub">on its own</span>` : "None")
-      + fact("Final rank", "–") + fact("Recommended", decisionPill(d));
-  const label = scored ? `${b.t} risk, rank ${rank} of ${n}${rank <= nd ? ", in the decline zone" : ""}` : "Not rated: held back";
-  return `<section class="card chain dial-card"><h2>Outcome &amp; Risk Band</h2>
-    <div class="dial-wrap"><div class="dial"><svg viewBox="0 0 300 186" role="img" aria-label="${label}">${dialSVG(scored ? T(rank) : 0, ghost ? T(p.sat_rank) : null, !scored, nd / n)}</svg>
-      <div class="dial-mid">${scored ? `<b>${b.t} risk</b><span>rank ${rank} of ${n}</span>${rank <= nd ? `<span class="zn">In the decline zone</span>` : ""}` : `<b>Not rated</b><span>held back</span>`}</div></div>
-    <div><dl class="dial-facts">${facts}</dl>
-      ${scored ? `<div class="rg-key" aria-hidden="true">${ghost ? `<span><i class="k-ghost"></i>Dashed: satellite alone</span><span><i class="k-fin"></i>Solid: ${on ? "with phone data" : "satellite"}</span>` : ""}${nd ? `<span><i class="k-zone"></i>Decline zone (current policy)</span>` : ""}</div>` : ""}</div></div>
-  </section>`;
 }

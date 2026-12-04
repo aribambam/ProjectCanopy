@@ -57,8 +57,8 @@ def main():
     for f in WEB_DIR.iterdir():
         if f.is_file():
             shutil.copy(f, SITE / f.name)
-        elif f.name == "vendor":       # map libraries and fonts, so the site needs no outside scripts
-            shutil.copytree(f, SITE / f.name, dirs_exist_ok=True)
+        elif f.name in ("vendor", "img"):   # map libraries and fonts, so the site needs no outside scripts; the
+            shutil.copytree(f, SITE / f.name, dirs_exist_ok=True)   # landing pages' role pictures (4 Dec: were missing)
     page = SITE / "index.html"
     page.write_text(page.read_text().replace(
         "<head>", '<head>\n<meta name="robots" content="noindex, nofollow">\n<script>window.CANOPY_STATIC = true;</script>', 1))

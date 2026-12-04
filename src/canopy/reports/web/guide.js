@@ -38,7 +38,7 @@ function renderGuide(){
     The mid-season score (experimental) reads each plot's radar and gives it a status: <b>At risk</b> is the riskiest
     10% of the read loans, a fixed share; <b>Slow</b> the next 20%; <b>On track</b> the rest. <b>Not planted</b>
     means the radar has not seen the field flooded for planting, and <b>Not read</b> a loan the score could not read.</p>
-    <p>The loans are ranked from best performing (1) to worst, with the places each gained or lost in the last two
+    <p>The loans are ranked from riskiest (1) to best, as on the Decide desk, with the places each moved better or worse in the last two
     weeks. A case shows the plot's radar line this season against its own past seasons and its district, when it
     flooded for planting, how far it has grown, and whether its neighbours are flagged too (an area-wide problem points
     to weather or water rather than one farm). Canopy only watches the plots; following up with the farmer is the

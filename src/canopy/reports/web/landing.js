@@ -212,7 +212,7 @@ async function drawMonitorBook(){
       esc(top.z), `${top.help.length} of ${top.n} loans at risk or not planted${villages.length ? ` · most near ${villages.slice(0, 2).map(([v, k]) => `${esc(v)} (${k})`).join(", ")}` : ""}`,
       distList(ranked.map(d => [d.z, d.help.length / d.n / maxS, `${d.help.length} of ${d.n} loans · ${pctOf(d.help.length, d.n)}%`]), "mshowq"), "", ["exp"], true) : "",
     drops.length ? insCard(hk("Falling fastest", `Loans now slow, at risk or not planted that lost the most places in the ranking between day ${m.daysBefore} and day ${m.days}`),
-      esc(whoName(drops[0].plot)), `down ${-R.by[drops[0].plot].mv} places in two weeks, now ${esc(statusName(seasonRow(drops[0]).status).toLowerCase())}`,
+      esc(whoName(drops[0].plot)), `${-R.by[drops[0].plot].mv} places worse in two weeks, now ${esc(statusName(seasonRow(drops[0]).status).toLowerCase())}`,
       `<ol class="wdrops">${drops.map(p => `<li><a href="${caseHref(p.plot)}">${esc(whoName(p.plot))}</a>${mvHTML(p.plot)}<span class="sub">${esc(statusName(seasonRow(p).status))}</span></li>`).join("")}</ol>`, "", ["exp"]) : "",
     insCard(hk("Repeat record", "Loans at risk or not planted this season that also had 2 or more bad seasons from 2021 to 2025: the plots to look at first"),
       `${repeat}`, "struggling now, with 2+ bad seasons before", "", "", ["real", "exp"]),

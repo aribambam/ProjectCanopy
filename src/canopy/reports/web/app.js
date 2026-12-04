@@ -628,7 +628,6 @@ async function renderCase(name){
     </div>
     <div class="step-pane" data-pane="2"${caseStep.n === 2 ? "" : " hidden"}>
     ${mobileStep(c, pp, d, app, parts, scored)}
-    ${outcomeChain(pp, d, app, scored)}
     ${mon ? "" : decideSection(c, pp, d, app, parts, scored)}
     <div class="stepnav"><button type="button" class="btn" data-step="1">‹ Back: Satellite</button></div>
     </div>
@@ -704,10 +703,13 @@ function caseSummary(c, pp, d, app, scored, name){
   const named = bad.slice(0, 3).map(h => `${esc((SEASON_VERDICT[h.reasons[0]] || [REASONS[h.reasons[0]] || "bad"])[0])} ${monthYear(h.window_start)}`);
   if (bad.length) why("up", `${bad.length} of ${counted.length} seasons went badly: ${named.join(", ")}${bad.length > 3 ? ` and ${bad.length - 3} more` : ""}`);
   else if (counted.length) why("down", `All ${counted.length} seasons on record were planted and grew normally`);
-  /* the radar stretch that moved the score most, when it isn't already the bad season named above */
+  /* the input that moved the score most */
   if (scored && c.contributions.length){
     const lp = logit(c.p_distress);
-    const top = [...c.contributions].filter(r => !isConstant(c, r.feature))
+    /* skip a radar period that overlaps a bad season already named in reason 2, and take the next input (5 Dec) */
+    const shown = bad.slice(0, 3), repeats = f => { if (!f.startsWith("radar_")) return false; const [, a0, b0] = f.split("_");
+      return shown.some(h => h.window_start <= b0 && h.window_end >= a0); };
+    const top = [...c.contributions].filter(r => !isConstant(c, r.feature) && !repeats(r.feature))
       .map(r => ({...r, pts:(c.p_distress - sigmoid(lp - r.logodds)) * 100})).sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts))[0];
     if (top && Math.abs(top.pts) >= 0.5){
       /* credit-reason wording (5 Dec): "Largest adverse factor: Jun–Oct 2024 radar (+2.3 points)", points on the 0-100 score */

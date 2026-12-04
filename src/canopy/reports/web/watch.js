@@ -1,8 +1,8 @@
 /* Plot watch (1 Dec 2026): the Monitor desk as an early warning on each loan's plot, from the satellite alone.
  * Arielle chose it from the plot-watch sampler after UAT round 1: Canopy has the plot's radar mid-season, not the
  * farmer's phone or repayment records, so the desk shows how each plot is doing and leaves calls and tranches to the
- * lender. Loans are ranked from best performing (1) to worst on the season's reading, with the places gained (+) or
- * lost (-) since the reading two weeks earlier. A case shows the plot's radar line this season against its own past
+ * lender. Loans are ranked from riskiest (1) to best on the season's reading, with the places better (+) or
+ * worse (-) since the reading two weeks earlier. A case shows the plot's radar line this season against its own past
  * seasons and its district's typical line, when it flooded for planting and how far it has grown against the
  * district, and whether its neighbours are flagged too. Until the 2026 test (E4) is read, the season is a replay of
  * the Oct 2025 season (reports/plot_watch.py), so nothing of the sealed season is shown. */
@@ -21,21 +21,22 @@ async function loadWatch(){
 }
 const watchReplay = () => !!(season.data && season.data.meta && season.data.meta.replay);
 
-/* Each loan's place, 1 = best performing on the season's reading, now and two weeks earlier; mv = places gained. */
+/* Each loan's place on the season's reading, 1 = riskiest as on the Decide desk (5 Dec: was 1 = best), now and two weeks
+ * earlier; mv = places better (a higher number), so +3 is green and −3 red. */
 function watchRanks(){
   const loans = loansOut(), key = `${season.data ? season.data.meta.archive_end : ""}|${loans.length}`;
   if (watch.ranks && watch.ranks.key === key) return watch.ranks;
   const rows = loans.map(p => ({p, s:seasonOf(p.plot)})).filter(r => r.s && r.s.status !== "Held back"), by = {};
-  const place = (k, out) => rows.filter(r => r.s[k] != null).sort((a, b) => b.s[k] - a.s[k]).forEach((r, i) => { (by[r.p.plot] = by[r.p.plot] || {})[out] = i + 1; });
+  const place = (k, out) => rows.filter(r => r.s[k] != null).sort((a, b) => a.s[k] - b.s[k]).forEach((r, i) => { (by[r.p.plot] = by[r.p.plot] || {})[out] = i + 1; });
   place("rank", "pr"); place("rank_before", "pr0");
-  Object.values(by).forEach(x => { x.mv = x.pr != null && x.pr0 != null ? x.pr0 - x.pr : null; });
+  Object.values(by).forEach(x => { x.mv = x.pr != null && x.pr0 != null ? x.pr - x.pr0 : null; });
   return (watch.ranks = {key, by, n:rows.filter(r => r.s.rank != null).length});
 }
 const wRank = name => watchRanks().by[name] || {};
 function mvHTML(name){
   const m = wRank(name).mv, d = season.data && season.data.meta.days_before;
   if (m == null) return `<span class="wmv same" aria-hidden="true">–</span>`;
-  const t = m > 0 ? `Up ${m} place${m === 1 ? "" : "s"}` : m < 0 ? `Down ${-m} place${m === -1 ? "" : "s"}` : "Same place";
+  const t = m > 0 ? `${m} place${m === 1 ? "" : "s"} better` : m < 0 ? `${-m} place${m === -1 ? "" : "s"} worse` : "Same place";
   return `<span class="wmv ${m > 0 ? "up" : m < 0 ? "down" : "same"}" title="${t} since day ${d}" aria-label="${t} since day ${d}">${m > 0 ? "+" : m < 0 ? "−" : ""}${Math.abs(m)}</span>`;
 }
 
@@ -99,10 +100,12 @@ function watchCard(name){
   if (!p) return `<section class="card chain"><h2>This season</h2><p class="note">No loan on this block, so the Monitor doesn't watch it.</p></section>`;
   const s = seasonRow(p), M = season.data.meta, raw = seasonOf(name) || {}, z = watchDistrict(name);
   const head = `<h2>This season <span class="sub">day ${M.days}${watchReplay() ? ` · replay of the ${monthYear(M.season_start)} season` : ""}</span></h2>`;
+  const late = declinedAfter(p);
+  const lateNote = late ? `<p class="alert">Declined by ${esc(late.by || "an officer")}${late.at ? ` on ${esc(wbDate(late.at))}` : ""}, after the loan was made. The loan is still out, so the Monitor keeps watching the plot.</p>` : "";
   /* A loan the season can't rank (held back, approved by an officer) still shows its radar line, with no rank or
    * status (UAT 4 Dec); only a plot with no line at all is left to a check by hand. */
   const unranked = s.status === NOT_READ, line = watch.data && (watch.data.curves[name] || {}).c;
-  if (unranked && (p.isNew || !(line && line.length))) return `<section class="card wcard">${head}
+  if (unranked && (p.isNew || !(line && line.length))) return `<section class="card wcard">${head}${lateNote}
     <p class="lead">The satellite doesn't read this plot this season${p.isNew ? " (a new applicant's plot isn't in the season's scoring)" : " (held back since approval)"}. Check it by hand.</p></section>`;
   const showTiming = watchReplay() || !timingHeld(), D = districtFigures(z), nb = neighbours(name);
   const box = (h, b, t) => `<div class="wread"><h3>${h}</h3><b>${b}</b><p>${t}</p></div>`;
@@ -119,7 +122,7 @@ function watchCard(name){
   if (nb) reads += box("Neighbours", nb.flagged >= 5 ? "Area-wide" : nb.flagged <= 1 ? "This plot only" : "A few nearby",
     `${nb.flagged} of the ${nb.n} nearest loans (within ${nb.far.toFixed(1)} km) flagged${nb.flagged >= 5 ? ": likely weather or water" : nb.flagged <= 1 ? ": the problem looks local to this plot" : ""}`);
   const past = (M.past_seasons || []).map(d => d.slice(0, 4));
-  return `<section class="card wcard">${head}
+  return `<section class="card wcard">${head}${lateNote}
     ${unranked ? `<p class="lead">Held back since approval, so the plot has no rank or status. Its radar line this season is below to judge by eye.</p>` : showTiming ? watchSays(s, raw, D, z, nb) : ""}
     ${showTiming && watch.data && (watch.data.curves[name] || {}).c ? `<div class="wkey" aria-hidden="true"><span><i style="border-color:var(--ink)"></i>This plot, this season</span><span><i style="border-color:var(--w-dist)"></i>${esc(z || "District")} typical, this season</span>${past.map((y, i) => `<span><i style="border-color:var(--w-past);${i ? "" : "border-top-style:dashed"}"></i>This plot, ${y} season</span>`).join("")}</div>
     <div class="wfig" id="wfig"></div>` : showTiming ? "" : `<p class="note">This season's radar lines and planting timing stay hidden until the 2026 test is read.</p>`}

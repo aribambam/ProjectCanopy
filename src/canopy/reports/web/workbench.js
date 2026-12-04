@@ -6,7 +6,7 @@
  * (#/field/<block>, #/plot), so a case can be linked, printed and reached with the browser's back button. The map,
  * the queue and the rule stay put between cases; only the middle is redrawn. */
 
-const wb = {hero:null, view:"2d", phase:"decide", tranche:1, pin:{list:false, map:false}, lastPin:{list:true, map:false}, qtab:"todo", mtab:"watch", mfilter:"all", mq:"", mpage:0, morder:"best", sel:null, kind:null};
+const wb = {hero:null, view:"2d", phase:"decide", tranche:1, pin:{list:false, map:false}, lastPin:{list:true, map:false}, qtab:"todo", mtab:"watch", mfilter:"all", mq:"", mpage:0, morder:"worst", sel:null, kind:null};
 function wbLoadPref(){ try {
   const s = JSON.parse(sessionStorage.getItem("canopy.wb")) || {};
   if (s.view === "2d" || s.view === "3d") wb.view = s.view;

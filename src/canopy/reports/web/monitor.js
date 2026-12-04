@@ -24,7 +24,12 @@ const seasonOf = name => seasonBy()[name] || null;
 /* A loan is out when the score approved and no officer overrode it, or an officer approved (2026-11-24: an officer's
  * approval of a held-back farmer counts; a decline or a field visit keeps it out, as on the underwriter's page).
  * A new applicant has a loan only when an officer approved them. */
-const hasLoan = p => { const k = officerCall(p.plot); return p.isNew ? k === "approve" : k ? k === "approve" : seasonDecision(p) === "approve"; };
+/* A loan the season's score made stays a loan if an officer declines the farmer later: the money is already lent, so the
+ * Monitor keeps watching it and says so (edge-case check, 4 Dec: it used to vanish). An officer's approval adds a loan
+ * the score declined or held back; a new applicant is a loan only once approved. */
+const hasLoan = p => { const k = officerCall(p.plot); return p.isNew ? k === "approve" : seasonDecision(p) === "approve" || k === "approve"; };
+/* the officer's decline that came after the season's loan was made, if any */
+const declinedAfter = p => !p.isNew && seasonDecision(p) === "approve" && officerCall(p.plot) === "decline" ? officerEntry(p.plot) : null;
 /* Every loan out, one set for every desk (pre-UAT 25 Nov: the desks counted 545, 547 and 550): the book's blocks and the
  * new applicants an officer approved, the latter as plain records with no rank. */
 const newLoan = a => ({plot:a.id, isNew:true, route:"new", risk_rank:null});
@@ -63,7 +68,7 @@ const seasonDayNote = () => {
 const monScored = () => season.data.plots.filter(p => p.rank != null).length;
 const STATUS_ORDER = s => (SEASON_STATUS[s] || {order:9}).order;
 
-/* The loans this season, ranked from best performing (1) to worst on the season's reading, in the list's filter,
+/* The loans this season, ranked from riskiest (1) to best on the season's reading, in the list's filter,
  * search and order; Previous / Next on a case walk the same list. */
 const MON_FILTERS = ["all", "Falling behind", "No planting flood yet", "Watch", "On track", NOT_READ];
 function monRows(){
@@ -71,13 +76,13 @@ function monRows(){
   let rows = loansOut().map(p => ({p, s:seasonRow(p), r:R.by[p.plot] || {}}));
   if (wb.mfilter !== "all") rows = rows.filter(x => x.s.status === wb.mfilter);
   rows = rows.filter(x => matchesQuery(x.p.plot, wb.mq));
-  const dir = wb.morder === "worst" ? -1 : 1;
+  const dir = wb.morder === "worst" ? 1 : -1;   /* 1 = riskiest, so worst first is ascending */
   return rows.sort((a, b) => (a.r.pr == null) - (b.r.pr == null) || dir * ((a.r.pr ?? 0) - (b.r.pr ?? 0)) || a.p.plot.localeCompare(b.p.plot));
 }
 const monQueue = () => monRows().map(x => x.p);
 
 function monQueueHTML(){
-  const tip = `Ranked on the season's reading, 1 = best. The green or red number is the places gained or lost since day ${season.data.meta.days_before ?? "–"}.`;
+  const tip = `Ranked on the season's reading, 1 = riskiest, as on the Decide desk. The green or red number is the places better or worse since day ${season.data.meta.days_before ?? "–"}.`;
   return `<div class="q-top"><h2 class="q-title"><span class="nm" tabindex="0" data-tip="${esc(tip)}">Loans this season</span> <span class="q-count">${loansOut().length}</span></h2>${wbPinBtn("list")}</div>
     <div class="filters q-filters" role="group" aria-label="Filter loans">${MON_FILTERS.map(f => `<button type="button" class="chip" data-mf="${esc(f)}"></button>`).join("")}</div>
     <div class="q-head"><input type="search" id="mq" class="search q-search" placeholder="Search name, village or block" aria-label="Search loans" autocomplete="off">
@@ -101,15 +106,15 @@ function monQueueList(follow){
     b.hidden = b.dataset.mf === NOT_READ && !count(NOT_READ) && wb.mfilter !== NOT_READ;   /* no empty "Not read 0" */
   });
   /* one button for the order (UAT 4 Dec): the arrow points the way the ranks run, the tip names the order */
-  const mo = document.getElementById("mo"), worst = wb.morder === "worst", ot = worst ? "Descending order" : "Ascending order";
-  mo.innerHTML = worst ? "↓" : "↑"; mo.setAttribute("aria-label", ot); mo.dataset.tip = ot;
+  const mo = document.getElementById("mo"), worst = wb.morder === "worst", ot = worst ? "Ascending order" : "Descending order";
+  mo.innerHTML = worst ? "↑" : "↓"; mo.setAttribute("aria-label", ot); mo.dataset.tip = ot;
   const rows = monRows();
   if (follow && wb.sel){ const i = rows.findIndex(r => r.p.plot === wb.sel); if (i >= 0) wb.mpage = Math.floor(i / PAGE); }
   const shown = pageSlice(rows, wb.mpage);
   wb.mpage = shown.page;
   drawPager("pager", rows.length, shown.page, pg => { wb.mpage = pg; monQueueList(); });
   document.getElementById("q-list").innerHTML = shown.rows.map(({p, s, r}) => `<a class="q-row wrow ${kindCls(s.status)}" href="${caseHref(p.plot)}" data-plot="${p.plot}"${p.plot === wb.sel ? ' aria-current="true"' : ""}>
-      <span class="q-rank num" title="Rank on the season's reading, 1 = best">${r.pr ?? "–"}</span>${whoCell(p.plot)}${mvHTML(p.plot)}
+      <span class="q-rank num" title="Rank on the season's reading, 1 = riskiest">${r.pr ?? "–"}</span>${whoCell(p.plot)}${mvHTML(p.plot)}
       <span class="q-why">${esc(statusName(s.status))}</span></a>`).join("") || `<p class="sub">No loans match.</p>`;
   wbQueueHover();
 }

@@ -1296,9 +1296,9 @@ button.pl-out:hover{border-color:var(--accent)}
 /* Phone data alone, as a chart (UAT 1 Dec): applicants by phone data, stacked by band, with this farmer's line.
  * One violet hue, darker = riskier on light, brighter = riskier on dark (validated: adjacent ΔE ≥ 18). */
 .pd{margin:4px 0 12px}
-.pd, .dial-card, .ov, .csum{--p1:#C2A6D8; --p2:#8A64B0; --p3:#4E2D6E}
-:root[data-theme="dark"] :is(.pd, .dial-card, .ov, .csum){--p1:#6B5290; --p2:#AA86D4; --p3:#E2CCF8}
-@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) :is(.pd, .dial-card, .ov, .csum){--p1:#6B5290; --p2:#AA86D4; --p3:#E2CCF8} }
+.pd, .dial-card, .ov, .csum, .ph-dial{--p1:#C2A6D8; --p2:#8A64B0; --p3:#4E2D6E}
+:root[data-theme="dark"] :is(.pd, .dial-card, .ov, .csum, .ph-dial){--p1:#6B5290; --p2:#AA86D4; --p3:#E2CCF8}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) :is(.pd, .dial-card, .ov, .csum, .ph-dial){--p1:#6B5290; --p2:#AA86D4; --p3:#E2CCF8} }
 .pd .pd-low{background:var(--p1)} .pd .pd-mod{background:var(--p2)} .pd .pd-elev{background:var(--p3)}
 .pd-key{display:flex; flex-wrap:wrap; gap:4px 16px; font-size:12.5px; margin-bottom:10px}
 .pd-key i{display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px}
@@ -1446,3 +1446,9 @@ button.pl-out:hover{border-color:var(--accent)}
 /* the small risk dial in the case summary (5 Dec, option 1b) */
 .dial.csum-dial{width:190px; max-width:190px; margin:6px 0 0}
 .csum-band{font-size:16px; font-weight:600; margin-top:-2px}
+
+/* the two-needle dial in Mobile analytics card 1 (5 Dec, option 2) */
+.ph-dial{display:grid; grid-template-columns:minmax(0,260px) minmax(0,1fr); gap:16px 32px; align-items:center}
+.ph-dial .dial{margin:0; max-width:260px}
+.ph-say{margin:12px 0 8px; font-size:15px}
+@media (max-width:720px){ .ph-dial{grid-template-columns:1fr} }
