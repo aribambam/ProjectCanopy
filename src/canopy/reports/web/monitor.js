@@ -98,6 +98,7 @@ function monQueueList(follow){
   document.querySelectorAll(".chip[data-mf]").forEach(b => {
     b.setAttribute("aria-pressed", String(b.dataset.mf === wb.mfilter));
     b.innerHTML = `${kindDot(b.dataset.mf)}${b.dataset.mf === "all" ? "All" : esc(statusName(b.dataset.mf))} ${count(b.dataset.mf)}`;
+    b.hidden = b.dataset.mf === NOT_READ && !count(NOT_READ) && wb.mfilter !== NOT_READ;   /* no empty "Not read 0" */
   });
   /* one button for the order (UAT 4 Dec): the arrow points the way the ranks run, the tip names the order */
   const mo = document.getElementById("mo"), worst = wb.morder === "worst", ot = worst ? "Descending order" : "Ascending order";

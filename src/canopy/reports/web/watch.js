@@ -72,7 +72,10 @@ function watchCard(name){
   if (!p) return `<section class="card chain"><h2>This season</h2><p class="note">No loan on this block, so the Monitor doesn't watch it.</p></section>`;
   const s = seasonRow(p), M = season.data.meta, raw = seasonOf(name) || {}, z = watchDistrict(name);
   const head = `<h2>This season <span class="sub">day ${M.days}${watchReplay() ? ` · replay of the ${monthYear(M.season_start)} season` : ""}</span></h2>`;
-  if (s.status === NOT_READ) return `<section class="card wcard">${head}
+  /* A loan the season can't rank (held back, approved by an officer) still shows its radar line, with no rank or
+   * status (UAT 4 Dec); only a plot with no line at all is left to a check by hand. */
+  const unranked = s.status === NOT_READ, line = watch.data && (watch.data.curves[name] || {}).c;
+  if (unranked && (p.isNew || !(line && line.length))) return `<section class="card wcard">${head}
     <p class="lead">The satellite doesn't read this plot this season${p.isNew ? " (a new applicant's plot isn't in the season's scoring)" : " (held back since approval)"}. Check it by hand.</p></section>`;
   const showTiming = watchReplay() || !timingHeld(), D = districtFigures(z), nb = neighbours(name);
   const box = (h, b, t) => `<div class="wread"><h3>${h}</h3><b>${b}</b><p>${t}</p></div>`;
@@ -90,6 +93,7 @@ function watchCard(name){
     `${nb.flagged} of the ${nb.n} nearest loans (within ${nb.far.toFixed(1)} km) flagged${nb.flagged >= 5 ? ": likely weather or water" : nb.flagged <= 1 ? ": the problem looks local to this plot" : ""}`);
   const past = (M.past_seasons || []).map(d => d.slice(0, 4));
   return `<section class="card wcard">${head}
+    ${unranked ? `<p class="lead">Held back since approval, so the plot has no rank or status. Its radar line this season is below to judge by eye.</p>` : ""}
     ${showTiming && watch.data && (watch.data.curves[name] || {}).c ? `<div class="wkey" aria-hidden="true"><span><i style="border-color:var(--ink)"></i>This plot, this season</span><span><i style="border-color:var(--w-dist)"></i>${esc(z || "District")} typical, this season</span>${past.map((y, i) => `<span><i style="border-color:var(--w-past);${i ? "" : "border-top-style:dashed"}"></i>This plot, ${y} season</span>`).join("")}</div>
     <div class="wfig" id="wfig"></div>` : showTiming ? "" : `<p class="note">This season's radar lines and planting timing stay hidden until the 2026 test is read.</p>`}
     ${reads ? `<div class="wreads">${reads}</div>` : ""}</section>`;
