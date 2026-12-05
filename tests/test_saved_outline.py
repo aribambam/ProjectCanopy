@@ -40,7 +40,6 @@ def test_one_outline_scores_as_the_field_layer_does(field):
 
 @pytest.fixture
 def saved(monkeypatch, tmp_path):
-    monkeypatch.setattr(api, "OUTLINES_FILE", tmp_path / "case_outlines.json")
     monkeypatch.setattr(drawn_plot, "radar_series", lambda geom, end: (_series("mada_0002__s7"), True))
 
 

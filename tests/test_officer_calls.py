@@ -16,8 +16,9 @@ client = TestClient(api.app)
 
 
 @pytest.fixture
-def store(monkeypatch, tmp_path):
-    monkeypatch.setattr(api, "CALLS_FILE", tmp_path / "officer_calls.json")
+def store(tmp_path):
+    """Each test's own notes database (tests/conftest.py)."""
+    return tmp_path
 
 
 def test_a_decision_is_signed_changed_and_cleared_with_its_history(store):
@@ -61,7 +62,6 @@ def test_a_stale_page_is_refused_a_repeat_kept_once_and_the_reason_kept(store):
 
 
 def test_notes_need_a_real_case_and_a_double_save_is_kept_once(monkeypatch, tmp_path):
-    monkeypatch.setattr(api, "NOTES_FILE", tmp_path / "case_notes.json")
     assert client.post("/api/plots/mada_9999/notes", json={"author": "Aina", "text": "hi"}).status_code == 404
     assert client.post("/api/plots/mada_0002/notes", json={"author": {"x": 1}, "text": "hi"}).status_code == 422
     for _ in range(2):
@@ -71,7 +71,6 @@ def test_notes_need_a_real_case_and_a_double_save_is_kept_once(monkeypatch, tmp_
 
 def test_the_policy_is_kept_on_the_server_with_a_log_and_the_season_book_stays(monkeypatch, tmp_path):
     """Pre-UAT 2026-11-25: the policy lived in one browser tab and rewrote the loans already out."""
-    monkeypatch.setattr(api, "POLICY_FILE", tmp_path / "policy.json")
     p0 = client.get("/api/policy").json()
     assert p0["approval"] == pytest.approx(0.95) and p0["phone"] is True and p0["tranche"] == 1 and p0["log"] == []
     assert client.put("/api/policy", json={"author": "Admin", "approval": 0.5}).status_code == 422
@@ -83,7 +82,6 @@ def test_the_policy_is_kept_on_the_server_with_a_log_and_the_season_book_stays(m
 
 def test_a_monitoring_call_is_kept_on_the_server(monkeypatch, tmp_path):
     """Pre-UAT 2026-11-25: 'Mark reviewed' was a tick in one browser; the call's outcome had nowhere to go."""
-    monkeypatch.setattr(api, "MONITOR_FILE", tmp_path / "monitor_calls.json")
     url = "/api/plots/mada_0002/monitor"
     assert client.post(url, json={"author": "Mona", "outcome": "maybe"}).status_code == 422
     body = {"author": "Mona", "outcome": "reached", "tranche": "hold", "note": "Replanting after the flood"}

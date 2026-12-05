@@ -1,7 +1,7 @@
 /* The officer's fields for a case (2026-11-22). From the plot check an officer saves the farmer's fields to the case:
  * one of our outlines as it is, one adjusted, or one drawn; a farmer can have several. The case's Location card lists
  * them with their own planting record and the field model's score, with Adjust and Remove. An adjusted or removed
- * field stays in the case's history with who and when (api.py, data/notes/case_outlines.json). The officer's fields
+ * field stays in the case's history with who and when (api.py; the fields table of data/notes/canopy.db). The officer's fields
  * are part of the case's file (farm line under the name, the full table and its download), labelled as the
  * officer's; the lending decision stays the block's. Read only for Monitoring and Policy admin; not in the saved
  * online copy (no server). */

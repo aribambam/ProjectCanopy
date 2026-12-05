@@ -15,8 +15,9 @@ sheet, or a simulated one for testing) and scores them:
 A new applicant is kept apart from the 584: not in the Portfolio's counts, ranks, back-tests, Insights or the full
 table. The page says where their score would fall among the 584 ("would rank 37 of 584"); the 584 do not move.
 
-Stored beside the case notes (data/notes/new_applicants.json, git-ignored): names, ages and phone numbers an officer
-typed. Nothing here is sent to the second opinion. A withdrawn applicant is kept in the file with who and when.
+Stored beside the case notes in the notes database (canopy.reports.store: the applicants, applicant_log, phone_records
+and block_scores tables of data/notes/canopy.db, git-ignored; a JSON file until 5 Dec 2026): names, ages and phone
+numbers an officer typed. Nothing here is sent to the second opinion. A withdrawn applicant is kept with who and when.
 Phone data: the uploaded sheet is the officer's; "Simulate" copies the answers and top-ups of one simulated farmer,
 picked at random, and is labelled as simulated.
 """
@@ -36,9 +37,10 @@ import pandas as pd
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 
+from canopy.reports import store
+
 router = APIRouter()
 
-APPLICANTS_FILE = Path("data/notes/new_applicants.json")
 _LOCK = threading.Lock()
 ID_RE = re.compile(r"^new_\d{4}$")
 PHONE_NO_RE = re.compile(r"^\+?[0-9(][0-9 \-().]*$")   # what may be typed; the digits are counted separately
@@ -68,15 +70,12 @@ def _now() -> str:
 
 
 def _read() -> list:
-    return json.loads(APPLICANTS_FILE.read_text()) if APPLICANTS_FILE.exists() else []
+    return store.applicants()
 
 
-def _write(rows: list) -> None:
-    APPLICANTS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    tmp = APPLICANTS_FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(rows, indent=1, ensure_ascii=False,
-                              default=lambda o: o.item() if hasattr(o, "item") else str(o)))
-    tmp.replace(APPLICANTS_FILE)
+def _write(rec: dict) -> None:
+    """Save one applicant's record (the applicants, applicant_log, phone_records and block_scores tables)."""
+    store.save_applicant(rec)
 
 
 def _find(rows: list, aid: str) -> dict:
@@ -354,8 +353,7 @@ def create_applicant(body: dict):
                "created_by": author, **d, "phone_data": None, "block": None,
                "log": [{"at": now, "by": author, "what": "Applicant added" + (
                    " (details read from their IC; the photo and IC number were not kept)" if body.get("from_ic") else "")}]}
-        rows.append(rec)
-        _write(rows)
+        _write(rec)
     return _full(rec)
 
 
@@ -377,7 +375,7 @@ def edit_applicant(aid: str, body: dict):
         if changed:
             rec.update(d)
             rec["log"].append({"at": _now(), "by": author, "what": "Details changed: " + ", ".join(changed)})
-            _write(rows)
+            _write(rec)
     return _full(rec)
 
 
@@ -392,7 +390,7 @@ def withdraw_applicant(aid: str, author: str, reason: str = ""):
             raise HTTPException(409, "Already withdrawn.")
         rec.update(status="withdrawn", withdrawn_at=_now(), withdrawn_by=author, withdrawn_why=why or None)
         rec["log"].append({"at": rec["withdrawn_at"], "by": author, "what": f"Withdrawn: {why}" if why else "Withdrawn"})
-        _write(rows)
+        _write(rec)
     return {"withdrawn": aid}
 
 
@@ -622,7 +620,7 @@ def _set_phone(aid: str, pd_: dict, author: str) -> dict:
         rec["phone_data"] = {**pd_, "at": _now(), "by": author}
         what = "Phone record uploaded" if pd_["source"] == "upload" else "Phone record simulated"
         rec["log"].append({"at": rec["phone_data"]["at"], "by": author, "what": what})
-        _write(rows)
+        _write(rec)
     _reopen_decision(aid, author, "phone record changed after the decision")
     return _full(rec)
 
@@ -723,6 +721,6 @@ def score_applicant(aid: str, body: dict):
             raise HTTPException(409, "This applicant was withdrawn.")
         rec["block"] = block
         rec["log"].append({"at": now, "by": author, "what": "Scored"})
-        _write(rows)
+        _write(rec)
     _reopen_decision(aid, author, "scored again after the decision")
     return _full(rec)

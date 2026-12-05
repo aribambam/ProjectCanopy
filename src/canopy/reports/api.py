@@ -438,9 +438,9 @@ def _drawn_watch(meta: dict) -> dict:
     """New applicants' radar lines from the fields an officer saved on the case (5 Dec, edge case 3), read from the radar
     cached when each field was saved (canopy.reports.plot_watch.drawn_watch: no Earth Engine call, nothing sealed).
     Rebuilt when the saved fields or the replay change."""
-    try:
-        m = OUTLINES_FILE.stat().st_mtime
-    except FileNotFoundError:
+    from canopy.reports import store
+    m = store.fields_stamp()
+    if not m[0]:
         return {}
     key = (m, meta.get("archive_end"))
     if _DRAWN_WATCH["key"] != key:
@@ -1413,22 +1413,13 @@ def ask(facts: dict):
 
 # ---------- case notes (2026-11-10) ----------
 # Officers write their own note on a case. Notes are append-only: a changed note is saved as a new entry, so the
-# earlier ones stay as the archive. Kept under data/ (git-ignored); there are no logins in this prototype, so the
-# officer's name is typed in.
-NOTES_FILE = Path("data/notes/case_notes.json")
+# earlier ones stay as the archive. There are no logins in this prototype, so the officer's name is typed in.
+# Everything officers write is kept in one SQLite database (canopy.reports.store, data/notes/canopy.db, 5 Dec 2026;
+# JSON files in data/notes until then).
+from canopy.reports import store  # noqa: E402
+
 _NOTES_LOCK = threading.Lock()
 _NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
-
-
-def _notes_read() -> list:
-    return json.loads(NOTES_FILE.read_text()) if NOTES_FILE.exists() else []
-
-
-def _notes_write(notes: list) -> None:
-    NOTES_FILE.parent.mkdir(parents=True, exist_ok=True)
-    tmp = NOTES_FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(notes, indent=1, ensure_ascii=False))
-    tmp.replace(NOTES_FILE)
 
 
 def _officer(value) -> str:
@@ -1442,7 +1433,7 @@ def _officer(value) -> str:
 def case_notes(name: str):
     if not _NAME_RE.match(name):
         raise HTTPException(404, "Unknown block.")
-    return {"notes": sorted((n for n in _notes_read() if n["plot"] == name), key=lambda n: n["saved_at"], reverse=True)}
+    return {"notes": sorted(store.notes(name), key=lambda n: n["saved_at"], reverse=True)}
 
 
 def _open_case(name: str):
@@ -1464,34 +1455,33 @@ def add_case_note(name: str, body: dict):
     note = {"id": uuid.uuid4().hex[:12], "plot": name, "author": author, "text": text,
             "saved_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     with _NOTES_LOCK:
-        notes = _notes_read()
-        last = next((n for n in reversed(notes) if n["plot"] == name), None)
+        notes = store.notes(name)
+        last = notes[-1] if notes else None
         if last and last["author"] == author and last["text"] == text and \
                 (datetime.fromisoformat(note["saved_at"]) - datetime.fromisoformat(last["saved_at"])).total_seconds() < 30:
             return last   # the same note sent twice (a double-click): kept once
-        notes.append(note)
-        _notes_write(notes)
+        store.add_note(note)
     return note
 
 
 
 # ---------- officer decisions (2026-11-23) ----------
 # Approve, Decline or Field visit on a case or a new applicant, signed with the officer's name. Kept on the server
-# beside the case notes, so every browser sees the same decision and it reaches the full table; until 23 Nov they
-# were kept in one browser only. Append-only: a changed or cleared decision is a new entry, so the history stays.
-CALLS_FILE = Path("data/notes/officer_calls.json")
+# beside the case notes (the decisions table), so every browser sees the same decision and it reaches the full table;
+# until 23 Nov they were kept in one browser only. Append-only: a changed or cleared decision is a new entry, so the
+# history stays.
 _CALLS_LOCK = threading.Lock()
 CALL_KINDS = ("approve", "decline", "visit")
 
 
 def _calls_read() -> list:
-    return json.loads(CALLS_FILE.read_text()) if CALLS_FILE.exists() else []
+    return store.decisions()
 
 
 def officer_calls_current() -> dict:
     """{case: {k, at, by}} for every case whose latest entry is a decision (not a clearing)."""
     cur = {}
-    for c in _calls_read():          # append-only, so the file's order is the order they were made
+    for c in _calls_read():          # append-only, so the table's order is the order they were made
         cur[c["plot"]] = c
     return {p: {"k": c["call"], "at": c["at"], "by": c["author"], **({"why": c["reason"]} if c.get("reason") else {})}
             for p, c in cur.items() if c["call"]}
@@ -1504,15 +1494,11 @@ CALL_WORD = {"approve": "approved", "decline": "declined", "visit": "field visit
 # What came of a call about a loan this season: reached or not, the second tranche held or released, and a note, signed
 # by the monitoring officer. Kept on the server like the decisions (it was a tick in one browser until 25 Nov), so the
 # desk's "to act on" count is the same for everyone. Append-only: a later call adds an entry.
-MONITOR_FILE = Path("data/notes/monitor_calls.json")
 _MONITOR_LOCK = threading.Lock()
 
 
 def _monitor_read() -> list:
-    try:
-        return json.loads(MONITOR_FILE.read_text())
-    except (FileNotFoundError, json.JSONDecodeError):
-        return []
+    return store.monitor_calls()
 
 
 @app.get("/api/monitor-calls")
@@ -1526,7 +1512,7 @@ def monitor_calls():
 
 @app.get("/api/plots/{name}/monitor")
 def case_monitor_calls(name: str):
-    return {"calls": [c for c in reversed(_monitor_read()) if c["plot"] == name]}
+    return {"calls": store.monitor_calls(name)[::-1]}
 
 
 @app.post("/api/plots/{name}/monitor")
@@ -1543,15 +1529,11 @@ def add_monitor_call(name: str, body: dict):
     entry = {"id": uuid.uuid4().hex[:12], "plot": name, "author": author, "outcome": outcome, "tranche": tranche,
              "note": note, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     with _MONITOR_LOCK:
-        rows = _monitor_read()
-        last = next((c for c in reversed(rows) if c["plot"] == name), None)
+        rows = store.monitor_calls(name)
+        last = rows[-1] if rows else None
         if last and all(last[k] == entry[k] for k in ("author", "outcome", "tranche", "note")):
             return last   # the same call sent twice (a double-click): kept once
-        rows.append(entry)
-        MONITOR_FILE.parent.mkdir(parents=True, exist_ok=True)
-        tmp = MONITOR_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(rows, indent=1, ensure_ascii=False))
-        tmp.replace(MONITOR_FILE)
+        store.add_monitor_call(entry)
     return entry
 
 
@@ -1561,7 +1543,6 @@ def add_monitor_call(name: str, body: dict):
 # changed what and when. A change applies to decisions from then on: the loans already out this season keep the policy
 # they were made under ("season_book"), so the Monitor desk's book doesn't change when the intake policy does.
 # A demo: anyone can pick the Policy admin role; a real deployment would check the login.
-POLICY_FILE = Path("data/notes/policy.json")
 _POLICY_LOCK = threading.Lock()
 POLICY_SHARES = (1.0, 0.95, 0.90, 0.70)     # web/app.js POLICIES: None, Top 5%, Elevated, Elevated + Moderate
 
@@ -1572,10 +1553,7 @@ def _policy_default() -> dict:
 
 
 def _policy_read() -> dict:
-    try:
-        return {**_policy_default(), **json.loads(POLICY_FILE.read_text())}
-    except (FileNotFoundError, json.JSONDecodeError):
-        return _policy_default()
+    return {**_policy_default(), **store.policy()}
 
 
 @app.get("/api/policy")
@@ -1611,11 +1589,7 @@ def policy_put(body: dict):
                 P["tranche"] = body["tranche"]
         if what:
             P["at"], P["by"] = datetime.now(timezone.utc).isoformat(timespec="seconds"), author
-            P["log"].append({"at": P["at"], "by": author, "what": "; ".join(what)})
-            POLICY_FILE.parent.mkdir(parents=True, exist_ok=True)
-            tmp = POLICY_FILE.with_suffix(".tmp")
-            tmp.write_text(json.dumps(P, indent=1, ensure_ascii=False))
-            tmp.replace(POLICY_FILE)
+            store.save_policy(P, {"at": P["at"], "by": author, "what": "; ".join(what)})
     return policy_get()
 
 
@@ -1628,7 +1602,7 @@ def officer_calls():
 def case_calls(name: str):
     if not _NAME_RE.match(name):
         raise HTTPException(404, "Unknown case.")
-    return {"calls": [c for c in reversed(_calls_read()) if c["plot"] == name]}
+    return {"calls": store.decisions(name)[::-1]}
 
 
 @app.post("/api/plots/{name}/call")
@@ -1650,8 +1624,8 @@ def set_officer_call(name: str, body: dict):
     if body.get("browser_date"):
         entry["browser_date"] = str(body["browser_date"])[:10]
     with _CALLS_LOCK:
-        rows = _calls_read()
-        prev = next((c for c in reversed(rows) if c["plot"] == name), None)
+        rows = store.decisions(name)
+        prev = rows[-1] if rows else None
         was = prev["call"] if prev else None
         if prev and was == call:
             return prev   # a repeat (double-click, or a second tab sending the same): nothing new to record
@@ -1661,11 +1635,7 @@ def set_officer_call(name: str, body: dict):
             raise HTTPException(409, f"This case was changed by {who} while you had it open "
                                      f"(now: {CALL_WORD.get(was, 'no decision')}). Look again before deciding.")
         entry["was"] = was
-        rows.append(entry)
-        CALLS_FILE.parent.mkdir(parents=True, exist_ok=True)
-        tmp = CALLS_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(rows, indent=1, ensure_ascii=False))
-        tmp.replace(CALLS_FILE)
+        store.add_decision(entry)
     return entry
 
 
@@ -1675,30 +1645,13 @@ def set_officer_call(name: str, body: dict):
 # planting record and scores it with the field model (canopy.reports.outline_scoring). Nothing is overwritten: an
 # adjusted or removed field stays in the case's history with who and when. The officer's fields are part of the
 # case's file (case page, the full table and its download) and are labelled as the officer's; the lending decision
-# stays the block's. Kept beside the case notes (data/notes, git-ignored).
-OUTLINES_FILE = Path("data/notes/case_outlines.json")
+# stays the block's. Kept beside the case notes (the fields table).
 _OUTLINES_LOCK = threading.Lock()
 MAX_FIELD_OVERLAP = 0.2       # a new field may share at most this much of its area with a field already saved
 
 
-OLD_STATUS = {"replaced": "adjusted", "deleted": "removed"}   # one outline per case, 2026-11-22 morning
-
-
-def _saved_read() -> list:
-    rows = json.loads(OUTLINES_FILE.read_text()) if OUTLINES_FILE.exists() else []
-    for r in rows:      # outlines saved before a case could hold several fields read as field 1
-        r.setdefault("first_saved_at", r["saved_at"])
-        r.setdefault("replaces", None)
-        r.setdefault("base", None)
-        r["status"] = OLD_STATUS.get(r["status"], r["status"])
-    return rows
-
-
-def _saved_write(rows: list) -> None:
-    OUTLINES_FILE.parent.mkdir(parents=True, exist_ok=True)
-    tmp = OUTLINES_FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(rows, indent=1, ensure_ascii=False, default=lambda o: o.item() if hasattr(o, "item") else str(o)))
-    tmp.replace(OUTLINES_FILE)
+def _saved_read(case: str | None = None) -> list:
+    return store.fields(case)
 
 
 def _case_label(name: str) -> str:
@@ -1759,7 +1712,7 @@ def _case_square(name: str):
 
 def officer_fields(name: str) -> dict:
     """{fields: the case's current fields in save order, numbered, past: replaced or removed, farm: totals}."""
-    rows = [r for r in _saved_read() if r["plot"] == name]
+    rows = _saved_read(name)
     # numbered in the order first saved; two saved in the same second keep the order their first versions were written
     pos, by_id = {r["id"]: i for i, r in enumerate(rows)}, {r["id"]: r for r in rows}
 
@@ -1896,12 +1849,7 @@ def save_case_outline(name: str, body: dict):
            "in_block": None if ctx["square"] is None else bool(ctx["square"].contains(geom.centroid)),
            "planting": planting.summarise(hist), "history": hist, "score": sc}
     with _OUTLINES_LOCK:
-        rows = _saved_read()
-        for r in rows:
-            if r["id"] == replaces:
-                r.update(status="adjusted", ended_at=now, ended_by=author)
-        rows.append(rec)
-        _saved_write(rows)
+        store.save_field(rec, replaces)
     return rec
 
 
@@ -1910,12 +1858,9 @@ def remove_case_outline(name: str, fid: str, author: str):
     _case_ctx(name)
     author = _officer(author)
     with _OUTLINES_LOCK:
-        rows = _saved_read()
-        cur = next((r for r in rows if r["plot"] == name and r["id"] == fid and r["status"] == "current"), None)
-        if cur is None:
+        cur = next((r for r in _saved_read(name) if r["id"] == fid and r["status"] == "current"), None)
+        if cur is None or not store.end_field(fid, "removed", datetime.now(timezone.utc).isoformat(timespec="seconds"), author):
             raise HTTPException(404, "No such field on this case.")
-        cur.update(status="removed", ended_at=datetime.now(timezone.utc).isoformat(timespec="seconds"), ended_by=author)
-        _saved_write(rows)
     return {"removed": fid}
 
 # New applicants (2026-11-22): farmers who are not among the 584 (canopy.reports.new_applicants).

@@ -90,7 +90,6 @@ def test_a_photo_of_a_card_is_read(kw):
 
 @mac
 def test_the_endpoint_reads_and_keeps_nothing(monkeypatch, tmp_path):
-    monkeypatch.setattr(NA, "APPLICANTS_FILE", tmp_path / "new_applicants.json")
     client = TestClient(api.app)
     before = set(p.name for p in tmp_path.iterdir())
     r = client.post("/api/ic-scan", json={"data": base64.b64encode(specimen()).decode()})

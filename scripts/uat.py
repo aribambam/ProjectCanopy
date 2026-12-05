@@ -21,8 +21,8 @@ Online, so testers can take part from their own computer (each tester gets a pri
 How it is kept the same for every tester:
   - Pinned build. On the first start, the code (src/) is copied and the weekly refresh's data snapshot is noted, in
     data/uat/run. Later code changes or a weekly refresh do not reach the UAT copy until `pin` is run again.
-  - Clean notes. `start` empties the copy's own data/notes (decisions, notes, monitoring calls, outlines, new
-    applicants, policy) and its second-opinion cache. The real data/notes is never read or written.
+  - Clean notes. `start` empties the copy's own data/notes (its notes database: decisions, notes, monitoring calls,
+    outlines, new applicants, policy) and its second-opinion cache. The real data/notes is never read or written.
   - Clean browser. Chrome opens with its own new profile each time, so the officer name, role and options a tester
     set are not remembered for the next one. Use this window only; it is closed by the next `start` or `stop`.
 
@@ -191,6 +191,28 @@ def start(keep=False):
         f"code {p['commit']}, data {Path(p['snapshot']).name}). A fresh Chrome window is opening.")
 
 
+# Where each kind of record lives: a table of the notes database (data/notes/canopy.db, since 5 Dec 2026), or the JSON
+# file it was kept in before (a session saved earlier, or a copy whose server still runs the older code).
+_TABLES = {"officer_calls.json": "SELECT case_id AS plot, call, reason FROM decisions ORDER BY rowid",
+           "case_notes.json": "SELECT case_id AS plot, text FROM case_notes ORDER BY rowid",
+           "monitor_calls.json": "SELECT id FROM monitor_calls", "new_applicants.json": "SELECT id FROM applicants",
+           "case_outlines.json": "SELECT id FROM fields"}
+
+
+def _saved_rows(folder: Path, name: str) -> list:
+    db = folder / "canopy.db"
+    if db.exists():
+        import sqlite3
+        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        con.row_factory = sqlite3.Row
+        try:
+            return [dict(r) for r in con.execute(_TABLES[name])]
+        finally:
+            con.close()
+    f = folder / name
+    return json.loads(f.read_text()) if f.exists() else []
+
+
 def save(label):
     notes = TESTERS / label / "data" / "notes" if (TESTERS / label).is_dir() else RUN / "data" / "notes"
     if not notes.exists():
@@ -202,8 +224,7 @@ def save(label):
     for name, what in (("officer_calls.json", "decisions"), ("case_notes.json", "notes"),
                        ("monitor_calls.json", "monitoring calls"), ("new_applicants.json", "new applicants"),
                        ("case_outlines.json", "plot outlines")):
-        f = dest / name
-        rows = json.loads(f.read_text()) if f.exists() else []
+        rows = _saved_rows(dest, name)
         summary.append(f"  {what}: {len(rows)}")
         if name == "officer_calls.json":
             summary += [f"    {r.get('plot')}: {r.get('call') or 'withdrawn'}"

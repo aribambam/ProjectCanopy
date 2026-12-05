@@ -213,7 +213,7 @@ function wireAsk(){
 }
 
 /* ---------- the officer's decision (2026-11-20) ---------- */
-/* Kept on the server since 23 Nov (/api/officer-calls, data/notes/officer_calls.json), signed with the officer's name,
+/* Kept on the server since 23 Nov (/api/officer-calls; the decisions table of data/notes/canopy.db), signed with the officer's name,
  * so every browser sees the same decision and it reaches the full table; a change is a new entry, the history stays.
  * Until then they lived in one browser: those are copied over once, on first load. The saved online copy has no
  * server and keeps them in the browser. A call also marks the case reviewed. Nothing is sent to the farmer. */

@@ -769,7 +769,7 @@ function wireSeasons(){
 }
 
 /* ---------- case notes: the officer's own write-up ----------
- * Saved on the server (api.py, data/notes/); the saved online copy keeps them in this browser instead.
+ * Saved on the server (api.py; data/notes/canopy.db); the saved online copy keeps them in this browser instead.
  * Append-only: saving again adds a new note, so earlier ones stay as the archive. */
 const OFFICER_KEY = "canopy.officer", LOCAL_NOTES = "canopy.notes";
 const officer = () => { try { return localStorage.getItem(OFFICER_KEY) || ""; } catch(e){ return ""; } };

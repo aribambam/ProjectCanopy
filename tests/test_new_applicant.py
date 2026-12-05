@@ -54,8 +54,6 @@ def test_a_held_back_block_is_held_back_for_the_same_reason():
 
 @pytest.fixture
 def store(monkeypatch, tmp_path):
-    monkeypatch.setattr(NA, "APPLICANTS_FILE", tmp_path / "new_applicants.json")
-    monkeypatch.setattr(api, "OUTLINES_FILE", tmp_path / "case_outlines.json")
     field_ts = pd.read_parquet(Path("data/fieldlevel_s2/s1/mada_0002__s7.parquet"))
     # the applicant's block (a 250 m square) gets a served block's series, a field a served field's
     monkeypatch.setattr(drawn_plot, "radar_series",
@@ -182,7 +180,6 @@ def test_a_place_never_planted_is_held_back_not_a_crash():
 def test_a_withdrawn_applicant_is_read_only_and_a_new_phone_record_reopens_the_decision(store, monkeypatch, tmp_path):
     """Pre-UAT 2026-11-25: withdrawn applicants could still be edited and decided; a phone record replaced after the
     decision left "Approved" beside a score that now said Decline."""
-    monkeypatch.setattr(api, "CALLS_FILE", tmp_path / "officer_calls.json")
     a = client.post("/api/applicants", json=WHO).json()
     aid = a["id"]
     assert client.post(f"/api/plots/{aid}/call", json={"call": "approve", "author": "Aina"}).status_code == 200
