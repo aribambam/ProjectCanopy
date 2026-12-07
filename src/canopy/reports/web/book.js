@@ -135,7 +135,7 @@ async function renderBook(){
 /* ---------- the Season brief ---------- */
 /* Same naming rule as the hand-check (evaluation/handcheck.py): a season opened by June is the off-season. */
 const briefSeasonName = iso => `${iso.slice(0, 4)} ${+iso.slice(5, 7) <= 6 ? "off-season" : "main season"}`;
-const brTag = k => `<span class="ins-src ins-${SRC[k][0]}" title="${esc(SRC_MEANS[k])}">${SRC[k][1]}</span>`;
+const brTag = k => k === "real" ? "" : `<span class="ins-src ins-${SRC[k][0]}" title="${esc(SRC_MEANS[k])}">${SRC[k][1]}</span>`;   /* 7 Dec: real data goes unlabelled */
 
 async function renderBrief(){
   $app.innerHTML = `<p class="loading">Loading the brief…</p>`;
@@ -161,8 +161,8 @@ async function renderBrief(){
       <div class="br-figs">
         ${fig(L, `loans out, ${rm(F.out)}`, "est")}
         ${fig(now ? `${pctf(now.on, L)}%` : "–", `on track${now ? ` at day ${now.days}` : ""}`, "exp")}
-        ${fig(`~${Math.round(F.expBad)}`, "loans at risk of a bad season", "est")}
-        ${fig(`~${tonnes(F.expected)} t`, "padi expected", "est")}
+        ${fig(`${Math.round(F.expBad)}`, "loans at risk of a bad season", "est")}
+        ${fig(`${tonnes(F.expected)} t`, "padi expected", "est")}
       </div>
       <section class="br-sec"><h3>Month by month ${brTag("exp")}</h3>
         <div class="br-chk-wrap"><table class="br-chk"><thead><tr><th>Checkpoint</th><th class="num">Day</th><th>On track, watch, falling behind, no flood</th><th>Action</th></tr></thead>

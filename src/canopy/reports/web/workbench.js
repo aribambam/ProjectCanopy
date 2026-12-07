@@ -346,13 +346,13 @@ function wbDataLong(){
 /* ---------- is the model still working? (canopy.evaluation.stability, 2026-11-06) ---------- */
 const MON_NAMES = {radar_median_vh:"Radar level, last 12 months", radar_p5_vh:"Flood dips, last 12 months", score:"Score (against launch)"};
 const monName = c => MON_NAMES[c] || (FEATURES[c] || {name:c}).name;
-const MON_WORD = {stable:"Stable", watch:"Watch", shifted:"Shifted", passed:"Passed", failed:"Failed"};
+const MON_WORD = {stable:"Steady", watch:"Slight change", shifted:"Large change", passed:"Passed", failed:"Failed"};   /* 7 Dec: plain words for PSI bands */
 const monDot = v => v === "shifted" || v === "failed" ? "bad" : v === "watch" ? "hold" : "ok";
 function wbMonShort(){
   const S = state.stability, I = S && S.inputs;
   if (!I) return "";
   const alarm = state.refresh && state.refresh.alarm;
-  return `<span class="wb-sep" aria-hidden="true"></span><i class="wb-dot ${alarm ? "bad" : monDot(I.verdict)}" aria-hidden="true"></i>${alarm ? "Model alarm" : `Inputs: ${MON_WORD[I.verdict].toLowerCase()}`}`;
+  return `<span class="wb-sep" aria-hidden="true"></span><i class="wb-dot ${alarm ? "bad" : monDot(I.verdict)}" aria-hidden="true"></i>${alarm ? "Model alarm" : `Incoming data: ${MON_WORD[I.verdict].toLowerCase()}`}`;
 }
 function wbMonitorCard(){
   const S = state.stability;
@@ -370,14 +370,14 @@ function wbMonitorCard(){
     <h2>Model monitoring</h2>
     ${alarm ? `<div class="alert"><b>Alarm.</b> ${esc(alarm)}</div>` : ""}
     <div class="mon-rows">
-      <div class="mon-row"><span class="q">Input stability</span><span class="a"><i class="wb-dot ${monDot(I.verdict)}"></i>Inputs ${MON_WORD[I.verdict].toLowerCase()}</span>
+      <div class="mon-row"><span class="q">Input stability</span><span class="a"><i class="wb-dot ${monDot(I.verdict)}"></i>Incoming data: ${MON_WORD[I.verdict].toLowerCase()}</span>
         <span class="d">Largest shift among the inputs that can raise an alarm: ${esc(monName(I.worst))} (PSI ${I.worst_psi.toFixed(2)})${unalarmedNote(I)}</span></div>
       <div class="mon-row"><span class="q">Performance</span><span class="a"><i class="wb-dot ${passed === shown.length ? "ok" : "bad"}"></i>Back-tests: ${passed} of ${shown.length} passed</span>
         <span class="d">${live.length ? "Live seasons" : "2024 and 2025 hold-out seasons"}</span></div>
     </div>
     <details class="more"><summary>All inputs</summary>
       <div class="tbl-wrap"><table class="mon-tbl"><thead><tr><th>Input</th><th>PSI</th><th>Reading</th><th>Role</th><th>Training</th><th>Today</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="note">PSI: below 0.10 stable, 0.10–0.25 watch, above 0.25 shifted.</p>
+      <p class="note">PSI: below 0.10 steady, 0.10–0.25 slight change, above 0.25 large change.</p>
     </details>
     ${bts.length ? `<details class="more"><summary>Back-test details</summary>
       <div class="tbl-wrap"><table class="mon-tbl"><thead><tr><th>Season</th><th>AUC, all</th><th>Unplanted</th><th>Weak harvests</th><th>Mix</th><th>Bad rate: Elevated</th><th>Low</th><th>Result</th></tr></thead><tbody>

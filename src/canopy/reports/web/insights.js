@@ -150,8 +150,8 @@ const OV_FILTERS = [
   ["by", "Decided by", ["Score", "Officer", "Waiting for officer"]],
   ["season", "This season", ["On track", "Slow", "At risk", "Not planted", "Not read", "No loan"]],
   ["past", "Bad seasons before", ["None", "1", "2 or more"]], ["size", "Field size", ["Under 2 ha", "2–4 ha", "4–5 ha", "5 ha or more"]],
-  ["phone", "Smartphone", ["Yes", "No"]], ["momo", "Mobile money", ["Yes", "No"]]];
-const OV_GROUPS = [["zone", "district"], ["size", "field size"], ["past", "bad seasons before"], ["season", "this season"], ["phone", "smartphone"], ["decision", "decision"]];
+  ["phone", "Smartphone (simulated)", ["Yes", "No"]], ["momo", "Mobile money (simulated)", ["Yes", "No"]]];   /* 7 Dec: the label carries it, not a footer */
+const OV_GROUPS = [["zone", "district"], ["size", "field size"], ["past", "bad seasons before"], ["season", "this season"], ["phone", "smartphone (simulated)"], ["decision", "decision"]];
 function ovRows(){
   const D = ins.data, P = state.portfolio, n = P.n_scored, yn = v => v === 1 ? "Yes" : v === 0 ? "No" : "–";
   return P.plots.map(p => {
@@ -203,7 +203,7 @@ function drawOverview(){
     <tbody>${Z.map(([z, G]) => `<tr>${line(z, G)}</tr>`).join("")}</tbody><tfoot><tr>${line("Total", R)}</tr></tfoot></table></div>` : `<p class="note">No farmers match these filters.</p>`;
   const sel = (id, label, opts, cur) => `<label>${label}<select data-ov="${id}"><option value="">All</option>${opts.map(v => `<option${cur === v ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>`;
   el.innerHTML = `<div class="ov-main">
-      <p class="ov-showing">${on.length ? `Showing ${R.length} of ${all.length} farmers (${on.map(([k, t]) => `${t}: ${esc(ov.f[k])}`).join(", ")})` : `All ${all.length} farmers, ${esc(policyName())} policy`}</p>
+      <p class="ov-showing">${on.length ? `Showing ${R.length} of ${all.length} farmers (${on.map(([k, t]) => `${t}: ${esc(ov.f[k])}`).join(", ")})` : ""}</p>
       <div class="ov-tiles">${tiles}</div>
       <div class="ov-row">
         <section class="ov-panel"><h3>Farmers by risk band</h3><p class="sub"><a href="#/book">See them in the table</a></p>${donut}</section>
@@ -212,7 +212,6 @@ function drawOverview(){
           <div class="ins-keys">${OV_BANDS.map(b => `<span><i style="background:${OV_COL[b]}"></i>${b}</span>`).join("")}</div><div class="ov-bars">${bars}</div></section>
       </div>
       <section class="ov-panel"><h3>Districts</h3>${table}</section>
-      <div class="ins-foot">${srcChips(["real", "sim", "est", "exp"])}<span>Smartphone and mobile money are simulated. This season is the Monitor's. Lent and expected bad seasons are estimates.</span></div>
     </div>
     <aside class="ov-filt" aria-label="Filters"><div class="ov-fh"><b>Filters</b><button type="button" class="linkish" data-ovclear${on.length ? "" : " disabled"}>Clear all</button></div>
       ${OV_FILTERS.map(([k, t, order]) => sel(k, t, vals(k, order), ov.f[k])).join("")}</aside>`;

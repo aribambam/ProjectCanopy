@@ -230,10 +230,11 @@ function landingAdmin(){
       <span class="sub">${nd} of ${P.n_scored} farmers</span>
       ${chips([["approve", phoneOn() ? "Satellite + mobile" : "Satellite only"]])}
       <div><button type="button" class="btn pill-btn" id="land-opt">Change in Options</button></div>`,
-    tiles: (B ? tile("Back-tests", `${B.passed} of ${B.n} passed`, B.passed === B.n ? "ok" : "bad", B.live ? "live seasons" : "2024 and 2025 hold-out seasons") : "")
-      + (I ? tile("Inputs", MON_WORD[I.verdict], monDot(I.verdict), `largest shift among the inputs that can raise an alarm: ${esc(monName(I.worst).toLowerCase())}, PSI ${I.worst_psi.toFixed(2)}${unalarmedNote(I)}`) : "")
-      + (H ? tile("Caught", Object.values(H.caught).map(v => `${Math.round(v * 100)}%`).join(" / "), null,
-          `of bad seasons, declining the riskiest ${Math.round(H.declined_share * 100)}% (${Object.keys(H.caught).join(" / ")})`, true) : ""),
+    /* 7 Dec: in a banker's words; PSI and the method sit in the hover text and on How it's built */
+    tiles: (B ? tile(`<span title="Pass: AUC 0.60 or more, and the Elevated band has more bad seasons than Low">Model checks</span>`, `${B.passed} of ${B.n} passed`, B.passed === B.n ? "ok" : "bad", B.live ? "Live seasons" : "Tested on the 2024 and 2025 seasons") : "")
+      + (I ? tile(`<span title="${esc(`Population stability index (PSI) ${I.worst_psi.toFixed(2)} on the input that moved most${unalarmedNote(I)}.`)}">Incoming data</span>`, MON_WORD[I.verdict], monDot(I.verdict), `Most changed: ${esc(monName(I.worst).toLowerCase())}`) : "")
+      + (H ? tile("Bad seasons caught", Object.values(H.caught).map(v => `${Math.round(v * 100)}%`).join(" / "), null,
+          `${Object.keys(H.caught).join(" / ")} tests, declining the riskiest ${Math.round(H.declined_share * 100)}%`, true) : ""),
   };
 }
 

@@ -1476,3 +1476,8 @@ button.pl-out:hover{background:var(--sunk)}
 .foot{display:flex; flex-wrap:wrap; gap:4px 22px}
 .step > .n{display:none}
 .meas .vl .u{font-family:var(--sans); color:var(--soft)}   /* units in the text font; only the figure is mono */
+/* Insights (7 Dec): the same grouped look as the landing page; the five headline figures share one panel */
+.ov-tile, .ov-panel, .ov-filt{border-color:transparent; border-radius:14px}
+.ov-tiles{gap:0; background:var(--surface); border-radius:14px; overflow:hidden}
+.ov-tiles .ov-tile{background:transparent; border:0; border-radius:0; box-shadow:-1px -1px 0 var(--hair)}
+:root[data-theme="dark"] :is(.ov-panel, .ov-filt), :root[data-theme="dark"] .ov-tiles{outline:1px solid var(--hair)}

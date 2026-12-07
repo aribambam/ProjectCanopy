@@ -63,7 +63,7 @@ function optionsPanel(){
         item("data-ph", 1, `Satellite + mobile <span class="tag sim">Simulated</span>`, phoneOn()) + item("data-ph", 0, "Satellite only", !phoneOn()), lock) : ""}
     ${state.policyMeta && state.policyMeta.by ? `<div class="mtext"><span>Policy last changed by ${esc(state.policyMeta.by)}, ${noteTime(state.policyMeta.at)}</span></div>` : ""}
     ${R || I ? `<div class="msep" role="separator"></div>${row("data", "Data", dataStatus().t,
-        `<div class="mtext">${R ? `<span>Radar to ${wbDate(R.radar_to)}</span>${R.ran_at && !window.CANOPY_STATIC ? `<span>Last refresh ${wbDate(R.ran_at)}${R.state === "failed" ? " (failed)" : ""}</span>` : ""}` : ""}${I ? `<span>${I.verdict === "watch" ? "Some inputs differ a little from training. No action needed; the Policy admin keeps an eye on it." : `Inputs: ${MON_WORD[I.verdict].toLowerCase()}`}</span>` : ""}</div>`, false)}` : ""}
+        `<div class="mtext">${R ? `<span>Radar to ${wbDate(R.radar_to)}</span>${R.ran_at && !window.CANOPY_STATIC ? `<span>Last refresh ${wbDate(R.ran_at)}${R.state === "failed" ? " (failed)" : ""}</span>` : ""}` : ""}${I ? `<span>${I.verdict === "watch" ? "Some inputs differ a little from training. No action needed; the Policy admin keeps an eye on it." : `Incoming data: ${MON_WORD[I.verdict].toLowerCase()}`}</span>` : ""}</div>`, false)}` : ""}
     ${window.CANOPY_STATIC || state.role === "monitoring" ? "" : `<div class="msep" role="separator"></div><a class="mr mlink" href="#/plot" data-close>Check a new plot</a>`}`;
 }
 
