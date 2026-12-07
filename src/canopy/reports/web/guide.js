@@ -5,7 +5,6 @@ function renderGuide(){
   const P = state.portfolio, n = P.n_scored, nd = nDeclined();
   $app.innerHTML = `<article class="guide">
     <h1>How decisions work</h1>
-    <p class="sub">A short guide to what the dashboard decides, what it leaves to an officer, and what it cannot see.</p>
 
     <h2>The score</h2>
     <p>Each farmer on the book is scored on the 250 m block they farm (squares placed across the plain, so their fields can run past its edge), from Sentinel-1 radar since 2021: how

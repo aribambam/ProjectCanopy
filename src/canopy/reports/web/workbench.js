@@ -244,7 +244,7 @@ function wbQueue(){
     ${wb.qtab === "todo" ? `
       <div class="q-head">
         <span class="sub">${all.length ? "" : "Nothing to review."}</span>
-        ${all.length ? `<a class="btn primary" href="${caseHref(all[0].plot)}">Start ›</a>` : ""}
+        ${all.length ? `<a class="btn primary" href="${caseHref(all[0].plot)}">Start</a>` : ""}
       </div>
       <div class="q-list" id="q-list">${newQueueHTML()}${TODO_GROUPS.map(([g, title]) => {
         const rows = q.filter(p => todoGroup(p) === g), nv = g === "visit" ? newVisits() : [];
@@ -340,7 +340,7 @@ function wbDataShort(){
 function wbDataLong(){
   const R = state.refresh;
   if (!R) return "";
-  return `<p class="note wb-data-long">Radar to ${wbDate(R.radar_to)}${R.ran_at && !window.CANOPY_STATIC ? ` · last refresh ${wbDate(R.ran_at)}${R.state === "failed" ? " (failed)" : ""}` : ""}</p>`;
+  return `<p class="note wb-data-long">Radar to ${wbDate(R.radar_to)}${R.ran_at && !window.CANOPY_STATIC ? `. Last refresh ${wbDate(R.ran_at)}${R.state === "failed" ? " (failed)" : ""}` : ""}</p>`;
 }
 
 /* ---------- is the model still working? (canopy.evaluation.stability, 2026-11-06) ---------- */
@@ -405,7 +405,7 @@ function wbSeasonCard(){
   d.plots.forEach(p => counts[p.status] = (counts[p.status] || 0) + 1);
   return `<section class="card wb-season">
     <h2>This season <span class="tag sim">${seasonLabel()}</span></h2>
-    <p class="sub">${seasonDayNote()} · all ${d.plots.length} blocks read, loans or not (the Monitor desk counts loans only)</p>
+    <p class="sub">${seasonDayNote()}. All ${d.plots.length} blocks, loans or not.</p>
     <div class="wb-season-list">${Object.keys(SEASON_STATUS).filter(s => counts[s]).map(s =>
       `<p><b>${esc(statusName(s))}</b> <span class="num">${counts[s]}</span> <span class="sub">${esc(SEASON_STATUS[s].help)}</span></p>`).join("")}</div>
       </section>`;

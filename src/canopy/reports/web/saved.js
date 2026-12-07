@@ -37,7 +37,7 @@ const ownDriver = s => s.p_distress == null || !s.drivers.length ? "–"
 function ownPast(past){
   if (!past.length) return "";
   return `<details class="more own-past"><summary>Earlier versions (${past.length})</summary><ul>${past.map(o =>
-    `<li>${fmt(o.area_ha, 2)} ha · saved by ${esc(o.author)}, ${noteTime(o.saved_at)} · ${o.status} by ${esc(o.ended_by)}, ${noteTime(o.ended_at)}</li>`).join("")}</ul></details>`;
+    `<li>${fmt(o.area_ha, 2)} ha, saved by ${esc(o.author)}, ${noteTime(o.saved_at)} (${o.status} by ${esc(o.ended_by)}, ${noteTime(o.ended_at)})</li>`).join("")}</ul></details>`;
 }
 
 /* Fields outside the block (2026-11-23): each has its own planting record, but the decision reads only the block's
@@ -54,7 +54,7 @@ async function renderOwnOutline(plot, caseMap){
   if (land) land.innerHTML = landLine(plot);
   if (!r.fields.length){ el.innerHTML = outlineBtn(plot) + ownPast(r.past); return; }
   const key = document.getElementById("cmap-key");
-  if (key && r.fields.length){ key.textContent = "Dashed: block · Yellow: fields found · Green: officer’s fields"; key.hidden = false; }
+  if (key && r.fields.length){ key.textContent = "Dashed: block. Yellow: fields found. Green: officer’s fields."; key.hidden = false; }
   if (caseMap && maps.includes(caseMap.map)){
     const n = r.fields.length;
     savedLayer = L.featureGroup(r.fields.map(f => L.geoJSON(f.geometry, {style:SAVED_STYLE})
@@ -62,13 +62,13 @@ async function renderOwnOutline(plot, caseMap){
   }
   const F = r.farm, edit = canEditOutline(), enc = encodeURIComponent(plot);
   el.innerHTML = `<div class="own">
-    <div class="own-h"><b>Officer’s fields</b><span class="sub">${farmText(F.n, F.ha)} · planted ${F.planted} of ${F.decided} seasons</span></div>
+    <div class="own-h"><b>Officer’s fields</b><span class="sub">${farmText(F.n, F.ha)}, planted ${F.planted} of ${F.decided} seasons</span></div>
     <div class="tbl-wrap"><table class="own-tbl">
       <thead><tr><th>Field</th><th class="num">Area</th><th>Planted</th><th>Field rank</th><th>Top driver</th><th>Saved</th>${edit ? "<th></th>" : ""}</tr></thead>
       <tbody>${r.fields.map(f => `<tr data-ref="officer:${f.no}">
         <td>${esc(fieldName(plot, f.no, r.fields.length))}${f.in_block === false ? ` <span class="off-tag out-tag" tabindex="0" title="${OUTSIDE_TIP}">outside block</span>` : ""}</td><td class="num">${fmt(f.area_ha, 2)} ha</td>
         <td>${f.planting.planted} of ${f.planting.decided}</td><td>${ownScore(f.score)}</td><td>${ownDriver(f.score)}</td>
-        <td class="sub" title="${esc(f.source)}${f.in_block ? "" : " · outside the block"}">${esc(f.author)}, ${noteTime(f.saved_at)}</td>
+        <td class="sub" title="${esc(f.source)}${f.in_block ? "" : ", outside the block"}">${esc(f.author)}, ${noteTime(f.saved_at)}</td>
         ${edit ? `<td class="own-row-acts"><a href="#/plot/${enc}/${encodeURIComponent(f.id)}">Adjust</a><button type="button" class="linkish" data-rm="${f.id}" data-no="${esc(fieldName(plot, f.no, r.fields.length))}">Remove</button></td>` : ""}
       </tr>`).join("")}</tbody></table></div>
     <p class="note">Field rank: same field model as Field scores (1 = riskiest). The block’s score still decides.</p>

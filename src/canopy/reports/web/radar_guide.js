@@ -85,7 +85,7 @@ function rgChart(el, c, pts, from, to, opt = {}){
     const t = from + (e.clientX - el.getBoundingClientRect().left - m.l) / (W - m.l - m.r) * (to - from);
     const p = span.reduce((b, q) => Math.abs(q.t - t) < Math.abs(b.t - t) ? q : b);
     xh.setAttribute("x1", X(p.t)); xh.setAttribute("x2", X(p.t)); xh.setAttribute("visibility", "visible");
-    tipEl.textContent = `${wbDate(p.d)} · ${p.v.toFixed(1)} dB`;
+    tipEl.textContent = `${wbDate(p.d)}, ${p.v.toFixed(1)} dB`;
     tipEl.hidden = false; tipEl.style.left = `${Math.min(e.pageX + 12, scrollX + innerWidth - tipEl.offsetWidth - 8)}px`; tipEl.style.top = `${e.pageY + 14}px`;
   });
   hit.addEventListener("mouseleave", () => { xh.setAttribute("visibility", "hidden"); tipHide(); });
@@ -103,16 +103,15 @@ async function renderRadarGuide(){
     F[k] = {h:rgShape(P[k], S[k].h), prev:S[k].prev && rgShape(P[k], S[k].prev), next:S[k].next && rgShape(P[k], S[k].next)};
   }
   const st = F.step.h, who = n => esc(typeof whoName === "function" ? whoName(n) : n);
-  const open = n => `<a href="#/field/${encodeURIComponent(n)}">Open ${who(n)}'s case ›</a>`;
+  const open = n => `<a href="#/field/${encodeURIComponent(n)}">Open ${who(n)}'s case</a>`;
   const nbLow = k => [F[k].prev, F[k].next].filter(Boolean).map(f => rgDb(f.flood.s)).join(" and "), nbRise = k => Math.min(...[F[k].prev, F[k].next].filter(Boolean).map(f => f.rise));
   const ex = (k, title, see, means, weigh) => `<section class="rg-ex"><h3>${title} ${rgChip(S[k].h)}</h3>
       <div class="rg-fig" id="rg-${k}"></div>
       <dl class="rg-dl"><dt>What you see</dt><dd>${see}</dd><dt>What it means</dt><dd>${means}</dd><dt>What to weigh</dt><dd>${weigh}</dd></dl>
       <p class="rg-open">${open(RG_EX[k].plot)}</p></section>`;
   $app.innerHTML = `<article class="guide rg">
-    <p><button type="button" class="linkish" id="rg-back">‹ Back</button></p>
+    <p><button type="button" class="linkish" id="rg-back">Back</button></p>
     <h1>How to read the radar</h1>
-    <p class="sub">The radar chart in Step 1 of a case, explained on real blocks.</p>
 
     <h2>What the chart shows</h2>
     <p>Each dot is one reading of the block by the Sentinel-1 satellite, about every 12 days. The radar sees through
@@ -131,7 +130,6 @@ async function renderRadarGuide(){
     <p>${open(RG_EX.step.plot)}</p>
 
     <h2>Three seasons to compare</h2>
-    <p>Each chart below shows one season with the normal seasons before and after it, so you can see the difference on the same block.</p>
     ${ex("normal", "A normal season",
       `A deep dip${F.normal.h ? ` (down to ${rgDb(F.normal.h.flood.s)})` : ""}, then a full climb${F.normal.h && F.normal.h.rise ? ` (about ${F.normal.h.rise.toFixed(0)} dB)` : ""}, the same shape as the seasons either side.`,
       "The field was flooded, planted and grew a full crop.",

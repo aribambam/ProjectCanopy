@@ -133,7 +133,7 @@ async function renderNewForm(editId){
   const back = editId ? caseHref(editId) : "#/";
   $app.innerHTML = `
     <div class="case-head"><div class="intro"><h1>${editId ? `Edit ${esc(a.name)}’s details` : "New applicant"}</h1>
-      <p class="sub">${editId ? "Changes are kept in the applicant’s history." : "A farmer who is not among the 584. Next you save their fields, add their phone record and score them."}</p></div>
+      ${editId ? `<p class="sub">Changes are kept in the applicant’s history.</p>` : ""}</div>
       <div class="case-act"><a class="btn" href="${back}">✕ ${editId ? "Cancel" : "Close"}</a></div></div>
     <section class="card"><form id="na-form" class="na-form" novalidate>
       <div class="na-scan">
@@ -312,7 +312,7 @@ async function renderApplicant(id){
       <div class="intro case-id">${avatar(id)}<div>
         <h1><span class="${namesOn() ? "" : "mono"}">${esc(newApps.data[id] ? whoName(id) : namesOn() ? a.name : a.farmer_id || id)}</span> ${NEW_TAG} ${dec && !a.stale ? `<span id="case-call">${callPill(officerCall(id), dec.d, id)}</span>` : ""}</h1>
         ${whoLine(id)}
-        ${namesOn() ? `<p class="case-land">${a.address ? `${esc(a.address)} · ` : ""}${esc(a.phone)} · added by ${esc(a.created_by)}, ${noteTime(a.created_at)}</p>` : ""}
+        ${namesOn() ? `<p class="case-land">${a.address ? `${esc(a.address)}<br>` : ""}${esc(a.phone)}. Added by ${esc(a.created_by)}, ${noteTime(a.created_at)}</p>` : ""}
       </div></div>
       <div class="case-act">${edit ? `<a class="btn" href="#/new/${encodeURIComponent(id)}/edit">Edit details</a>` : ""}<a class="btn" href="#/" title="Close (Esc)">✕ Close</a></div>
     </div>
@@ -327,20 +327,20 @@ async function renderApplicant(id){
       <div id="own-outline">${open ? outlineBtn(id) : ""}</div>
     </div></section>
     ${a.block && (a.radar || []).length ? `<section class="card step"><span class="n">2</span><div class="body">
-      <h2>Radar time series <span class="sub">their block, to ${wbDate(a.radar.reduce((m, r) => r.date > m ? r.date : m, ""))}</span></h2>
-      <p class="lead">Low means water, high means crop: a healthy season dips at planting, then climbs as the rice grows. <a href="#/read-radar">How to read this chart ›</a></p>
+      <h2>Radar time series <span class="sub">their block, to ${wbDate(a.radar.reduce((m, r) => r.date > m ? r.date : m, ""))}</span> <button type="button" class="info" title="${RADAR_TIP}" aria-label="${RADAR_TIP}">i</button></h2>
+      <p class="lead"><a href="#/read-radar">How to read this chart</a></p>
       <div class="chart-wrap" id="radar"></div>
       ${seasonCard({history: a.block.score.history || []})}
     </div></section>` : ""}
     <section class="card step"><span class="n">${a.block && (a.radar || []).length ? 3 : 2}</span><div class="body" id="na-score">${satCard(a, dec, edit)}</div></section>
     <div class="stepnav"><span></span>
-      <button type="button" class="btn primary" data-step="2">Next: Mobile analytics ›</button></div>
+      <button type="button" class="btn primary" data-step="2">Next: Mobile analytics</button></div>
     </div>
     <div class="step-pane" data-pane="2"${caseStep.n === 2 ? "" : " hidden"}>
     <section class="card step"><span class="n">1</span><div class="body" id="na-phone">${phoneCard(a, edit)}</div></section>
     ${dec && !a.stale ? `<section class="card step"><span class="n">2</span><div class="body">${summaryCard(a, dec)}</div></section>` : ""}
     ${dec && !a.stale && open && !monitoring() ? decideSection(...naCaseArgs(a, dec)) : ""}
-    <div class="stepnav"><button type="button" class="btn" data-step="1">‹ Back: Satellite</button></div>
+    <div class="stepnav"><button type="button" class="btn" data-step="1">Back: Satellite</button></div>
     </div>
     ${historyFold(id)}
     ${edit ? `<div class="na-wd" id="na-wd"><button type="button" class="btn ghost" id="na-withdraw">Withdraw this application</button></div>` : ""}`;
@@ -363,7 +363,7 @@ async function renderApplicant(id){
   /* the applicant's own key, set after the case code (which writes the 584's key) (pre-UAT 25 Nov) */
   const key = document.getElementById("cmap-key");
   if (key && m){
-    key.textContent = [a.block ? "White dashed: the block scored" : a.pin ? "White dot: GPS pin" : `Around ${a.village.village}`, a.fields.length ? "Green: their fields" : ""].filter(Boolean).join(" · ");
+    key.textContent = [a.block ? "White dashed: the block scored" : a.pin ? "White dot: GPS pin" : `Around ${a.village.village}`, a.fields.length ? "Green: their fields" : ""].filter(Boolean).join(". ") + ".";
     key.hidden = false;
   }
   if (!edit) document.querySelectorAll("#own-outline .own-row-acts, #own-outline .own-acts").forEach(e => e.remove());
@@ -422,7 +422,7 @@ function satCard(a, dec, edit){
   return `<h2>Satellite score</h2>${stale}
     <div class="answers two na-sum">
       <div class="answer"><span class="q" title="${esc(`Where the satellite score alone would put ${whoShort(a.id)} among the ${n} scored blocks (1 = riskiest); they do not move`)}">Satellite rank</span><span class="a">${dec.satRank} of ${n}</span></div>
-      <div class="answer"><span class="q" title="${esc(bd.d)}">Band</span><span class="a">${bd.t}${dec.satRank <= nDeclined() ? `<span class="sub" style="margin-left:.35em">· inside the decline zone</span>` : ""}</span></div>
+      <div class="answer"><span class="q" title="${esc(bd.d)}">Band</span><span class="a">${bd.t}${dec.satRank <= nDeclined() ? `<span class="sub">, inside the decline zone</span>` : ""}</span></div>
     </div>
     <h3 class="draw-h3">What moved the score</h3>
     <ul class="reasons" id="wf">${s.drivers.map(([f, v]) => `<li>${reasonHTML(f, v)}</li>`).join("")}</ul>

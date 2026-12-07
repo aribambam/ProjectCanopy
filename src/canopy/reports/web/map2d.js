@@ -136,7 +136,7 @@ const seasonTip = name => {
   const row = state.portfolio.plots.find(x => x.plot === name), p = seasonOf(name);
   if (!row || !hasLoan(row)) return `${whoTip(name)}<br>No loan (${decisionFor(row) === "decline" ? "declined" : "held back"})`;
   const R = wRank(name);
-  return p ? `${whoTip(name)}<br>${esc(statusName(p.status))}${R.pr ? ` · rank ${R.pr} of ${watchRanks().n}${R.mv ? ` (${R.mv > 0 ? "+" : "−"}${Math.abs(R.mv)})` : ""}` : ""}` : whoTip(name);
+  return p ? `${whoTip(name)}<br>${esc(statusName(p.status))}${R.pr ? `, rank ${R.pr} of ${watchRanks().n}${R.mv ? ` (${R.mv > 0 ? "+" : "−"}${Math.abs(R.mv)})` : ""}` : ""}` : whoTip(name);
 };
 
 /* Hovering a block lights its links and plots and dims the rest, as a graph view does. */

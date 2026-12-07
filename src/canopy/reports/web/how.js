@@ -9,7 +9,7 @@ const HOW_EXAMPLES = ["mada_0117", "mada_0086", "mada_0072"];
 function howFields(P){
   const by = Object.fromEntries(P.plots.map(p => [p.plot, p]));
   const lbl = p => p.route === "auto" ? `satellite rank ${p.sat_rank ?? p.risk_rank} of ${P.n_scored}` : "held back";
-  const out = HOW_EXAMPLES.filter(n => by[n]).map(n => [n, `worked example · ${lbl(by[n])}`]);
+  const out = HOW_EXAMPLES.filter(n => by[n]).map(n => [n, `worked example, ${lbl(by[n])}`]);
   const scored = P.plots.filter(p => p.route === "auto").sort((a, b) => (a.sat_rank ?? a.risk_rank) - (b.sat_rank ?? b.risk_rank));
   if (scored.length){
     out.push([scored[0].plot, "riskiest by satellite today"]);
@@ -37,17 +37,17 @@ async function renderHow(name){
     <div class="intro">
       <h1>Block <span class="mono">${esc(name)}</span></h1>
       <div class="filters" role="group" aria-label="Choose a field">
-        ${howFields(state.portfolio).map(([p, lbl]) => `<a class="chip" href="#/how/${p}" ${p === name ? 'aria-pressed="true"' : ""}>${p} · ${lbl}</a>`).join("")}
-        <a class="chip" href="#/field/${name}">Open this block's case file →</a>
+        ${howFields(state.portfolio).map(([p, lbl]) => `<a class="chip" href="#/how/${p}" ${p === name ? 'aria-pressed="true"' : ""}>${p}: ${lbl}</a>`).join("")}
+        <a class="chip" href="#/field/${name}">Open this block's case file</a>
       </div>
     </div>
 
     <section class="card">
       <h2>Data sources</h2>
       <div class="two-sat">
-        <div class="sat in"><b>Sentinel-1 · C-band radar</b><span class="pill approve">Model input</span>
+        <div class="sat in"><b>Sentinel-1 C-band radar</b><span class="pill approve">Model input</span>
           <p>10 m, all-weather. VH backscatter, both orbit passes.</p></div>
-        <div class="sat out"><b>Sentinel-2 · optical</b><span class="pill review">Field outlines and imagery</span>
+        <div class="sat out"><b>Sentinel-2 optical</b><span class="pill review">Field outlines and imagery</span>
           <p>10 m. Field segmentation and visual review.</p></div>
       </div>
     </section>
@@ -135,7 +135,7 @@ async function renderHow(name){
 function drawTrackChips(){
   const d = how.data;
   document.getElementById("track-chips").innerHTML = d.tracks.map((t, i) =>
-    `<button class="chip" data-t="${i}" aria-pressed="${i === how.track}">${t.track.startsWith("ASC") ? "Ascending" : "Descending"} pass · ${t.dates.length} readings</button>`).join("");
+    `<button class="chip" data-t="${i}" aria-pressed="${i === how.track}">${t.track.startsWith("ASC") ? "Ascending" : "Descending"} pass, ${t.dates.length} readings</button>`).join("");
   document.querySelectorAll("#track-chips .chip").forEach(b => b.addEventListener("click", () => {
     how.track = +b.dataset.t; drawTrackChips(); drawHowCharts();
   }));
@@ -164,7 +164,7 @@ function drawHowCharts(){
   // 1 raw + smoothed
   let c = timeChart(t, {label:"Raw readings and smoothed line"});
   document.getElementById("how-raw").innerHTML = c.svg + `</svg>
-    <p class="note">Grey: raw readings · Line: 3-point rolling median</p>`;
+    <p class="note">Grey: raw readings. Line: 3-point rolling median.</p>`;
 
   // 2 dips
   c = timeChart(t, {showRaw:false, label:"Candidate low points and accepted planting floods", extra: ({x, y, pad, W}) =>
@@ -182,7 +182,7 @@ function drawHowCharts(){
   const nd = t.minima.filter(m => m.is_dip).length, nnot = t.minima.length - nd;
   const notDark = t.minima.filter(m => !m.is_dip && !m.dark).length, notSharp = t.minima.filter(m => !m.is_dip && m.dark && !m.sharp).length;
   document.getElementById("dip-summary").innerHTML =
-    `<span style="color:var(--accent)">◯</span> ${nd} planting floods found · <span style="color:var(--r4)">✕</span> ${nnot} low points rejected (${notDark} not dark enough, ${notSharp} not a sharp enough drop).`;
+    `<span style="color:var(--accent)">◯</span> ${nd} planting floods found. <span style="color:var(--r4)">✕</span> ${nnot} low points rejected (${notDark} not dark enough, ${notSharp} not a sharp enough drop).`;
 
   // 3 seasons
   c = timeChart(t, {showRaw:false, label:"Seasons built from each planting flood", extra: ({x, pad, H}) =>
@@ -200,7 +200,7 @@ function drawHowCharts(){
   });
   t.rejections.forEach(r => { if (r.date && val(r.date) != null) marks += `<g stroke="var(--r4)" stroke-width="2"><title>Rejected season near ${r.date}: ${esc(r.reason)}</title><line x1="${c.x(r.date)-5}" y1="${c.y(val(r.date))-5}" x2="${c.x(r.date)+5}" y2="${c.y(val(r.date))+5}"/><line x1="${c.x(r.date)-5}" y1="${c.y(val(r.date))+5}" x2="${c.x(r.date)+5}" y2="${c.y(val(r.date))-5}"/></g>`; });
   document.getElementById("how-seasons").innerHTML = c.svg + marks + `</svg>
-    <p class="note">Hollow: flood, harvest · Filled: peak · ✕: rejected</p>`;
+    <p class="note">Hollow: flood, harvest. Filled: peak. ✕: rejected.</p>`;
   document.getElementById("season-table").innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Planted</th><th>Peak</th><th>Harvest</th><th>Length</th><th>Rise flood→peak</th><th>Status</th></tr></thead><tbody>
     ${t.seasons.map(s => `<tr><td class="mono">${s.transplant}</td><td class="mono">${s.peak}</td><td class="mono">${s.harvest || "–"}</td><td class="num">${s.length_days != null ? s.length_days + " days" : "–"}</td><td class="num">${s.amplitude} dB</td><td>${s.status === "complete" ? "complete" : "still in progress"}</td></tr>`).join("")}
     ${t.rejections.map(r => `<tr class="rej"><td class="mono">${r.date || "–"}</td><td colspan="4">${esc(r.reason)}</td><td>rejected</td></tr>`).join("")}
@@ -251,10 +251,10 @@ function drawWindows(){
     s += `<text x="${pad.l-10}" y="${yy+15}" text-anchor="end" style="fill:var(--ink)" class="mono">${w.window_id}</text>`;
     s += `<rect x="${x(first)}" y="${yy+6}" width="${x(w.start)-x(first)}" height="10" rx="2" fill="var(--line)"><title>Readings the model may use for this row: ${first} up to ${w.start}</title></rect>`;
     s += `<line x1="${x(w.start)}" x2="${x(w.start)}" y1="${yy+2}" y2="${yy+20}" stroke="var(--ink)" stroke-width="1.5"/>`;
-    s += `<rect x="${x(w.start)}" y="${yy+3}" width="${Math.max(4, x(w.end)-x(w.start))}" height="16" rx="3" fill="${col}"><title>${w.start} to ${w.end}: ${w.label ? "bad season (" + w.reasons.join(", ") + ")" : "normal season"}${w.in_training_table ? "" : " · no training row (fewer than 2 finished seasons before it)"}</title></rect>`;
+    s += `<rect x="${x(w.start)}" y="${yy+3}" width="${Math.max(4, x(w.end)-x(w.start))}" height="16" rx="3" fill="${col}"><title>${w.start} to ${w.end}: ${w.label ? "bad season (" + w.reasons.join(", ") + ")" : "normal season"}${w.in_training_table ? "" : ", no training row (fewer than 2 finished seasons before it)"}</title></rect>`;
     s += `<text x="${x(w.end)+8}" y="${yy+15}">${w.split === "test" ? "test" : w.split === "excluded" ? "excluded" : w.in_training_table ? "train" : "too early"}</text>`;
   });
-  s += `</svg><p class="note">Grey bar: visible history · Tick: cut-off (the season’s start) · Block: outcome (green normal, purple bad, light grey excluded). Rows are named by the plain’s season (regional window). This chart shows one test split (2025); the served model was also tested on 2024.</p>`;
+  s += `</svg><p class="note">Grey bar: visible history. Tick: cut-off (the season’s start). Block: outcome (green normal, purple bad, light grey excluded). Rows are named by the plain’s season (regional window). This chart shows one test split (2025); the served model was also tested on 2024.</p>`;
   document.getElementById("how-windows").innerHTML = s;
 
   const feats = ["cycles_per_year", "peak_amplitude_mean_db", "growth_rate_mean_db_per_day", "n_canonical_events", "observed_years"];
@@ -276,18 +276,18 @@ function drawPool(){
   P.forEach((p, i) => {
     const xx = pad.l + i * bw + bw * .18, w = bw * .64;
     const fill = p.split === "test" ? "var(--watch)" : p.split === "excluded" ? "var(--muted)" : "var(--accent)";
-    s += `<rect x="${xx}" y="${y(p.distress_rate)}" width="${w}" height="${H-pad.b-y(p.distress_rate)}" rx="3" fill="${fill}"><title>${p.window_id}: ${p.rows} rows, ${(p.distress_rate*100).toFixed(1)}% bad · record length ${p.observed_years.toFixed(2)} years for every block</title></rect>`;
+    s += `<rect x="${xx}" y="${y(p.distress_rate)}" width="${w}" height="${H-pad.b-y(p.distress_rate)}" rx="3" fill="${fill}"><title>${p.window_id}: ${p.rows} rows, ${(p.distress_rate*100).toFixed(1)}% bad, record length ${p.observed_years.toFixed(2)} years for every block</title></rect>`;
     s += `<text x="${xx+w/2}" y="${y(p.distress_rate)-6}" text-anchor="middle" style="fill:var(--ink)">${(p.distress_rate*100).toFixed(0)}%</text>`;
     s += `<text x="${xx+w/2}" y="${H-pad.b+16}" text-anchor="middle" class="mono">${p.window_id}</text>`;
-    s += `<text x="${xx+w/2}" y="${H-pad.b+32}" text-anchor="middle">${p.split === "test" ? "test" : p.split === "excluded" ? "excluded" : "train"} · ${p.rows}</text>`;
+    s += `<text x="${xx+w/2}" y="${H-pad.b+32}" text-anchor="middle">${p.split === "test" ? "test" : p.split === "excluded" ? "excluded" : "train"} (${p.rows})</text>`;
   });
-  s += `</svg><p class="note">Bad-season rate per season, over the training rows (blocks with 2+ finished seasons before the cut-off; the Policy admin’s Insights count every block with a season verdict) · Green: train · Amber: test · Grey: excluded</p>`;
+  s += `</svg><p class="note">Bad-season rate per season, over the training rows (blocks with 2+ finished seasons before the cut-off; the Policy admin’s Insights count every block with a season verdict). Green: train. Amber: test. Grey: excluded.</p>`;
   document.getElementById("how-pool").innerHTML = s;
 
   const sv = M.served || {}, ho = M.holdout || {};
   const yr = (v, f) => ho[v] && ho[v][f] ? ho[v][f] : null;
   const res = f => { const c = yr("cnn_seq_feat", f), l = yr("lr_hist_584", f), la = yr("lr_hist_all", f);
-    return c ? `${f}: <b>${c.auc.toFixed(2)}</b> (with radar noise added: ${c.lo.toFixed(2)}–${c.hi.toFixed(2)}) · logistic regression ${l.auc.toFixed(2)} (584 blocks) / ${la.auc.toFixed(2)} (all blocks)` : ""; };
+    return c ? `${f}: <b>${c.auc.toFixed(2)}</b> (with radar noise added: ${c.lo.toFixed(2)}–${c.hi.toFixed(2)}). Logistic regression ${l.auc.toFixed(2)} (584 blocks) / ${la.auc.toFixed(2)} (all blocks)` : ""; };
   const sa = M.holdout_seed_average;
   const saYears = sa ? Object.keys(sa).sort() : [];
   /* two different spreads (pre-UAT 25 Nov: both were called "runs"): the bracket above re-scores the served model with
@@ -303,7 +303,7 @@ function drawPool(){
     <div><span class="q">Class balance</span><b>Weighted</b><span class="sub">Bad seasons: ${sv.n_bad && sv.n_training_rows ? (sv.n_bad / sv.n_training_rows * 100).toFixed(1) : "–"}% of training rows.</span></div>
     <div><span class="q">Hold-out AUC</span><b>${ho.cnn_seq_feat ? "2024 / 2025" : "–"}</b><span class="sub">${res("2024")}<br>${res("2025")}${seedNote}</span></div>`;
 
-  const ob = P.map(p => `${p.window_id}: <b>${p.observed_years.toFixed(2)}</b>`).join(" · ");
+  const ob = P.map(p => `${p.window_id}: <b>${p.observed_years.toFixed(2)}</b>`).join(", ");
   const sameForAll = P.every(p => (p.observed_years_spread || 0) < 1e-6);
   document.getElementById("obs-years").innerHTML = `
     <b>Removed features</b>
@@ -325,7 +325,7 @@ async function loadS1View(name){
   el.innerHTML = `
     <div class="s1-row">${kinds.map(k => { const f = v.frames[k]; return `
       <figure class="s1-fig"><img src="${f.png}" alt="Sentinel-1 radar image of the area around ${esc(name)} on ${f.date}" width="420" height="420">
-      <figcaption><b>${LBL[k]}</b> · <span class="mono">${f.date}</span> · ${v.view_m / 1000} km window</figcaption></figure>`; }).join("")}</div>
+      <figcaption><b>${LBL[k]}</b>, <span class="mono">${f.date}</span>, ${v.view_m / 1000} km window</figcaption></figure>`; }).join("")}</div>
     <div class="s1-scale"></div><p class="note mono">${lo} dB → ${hi} dB</p>
     <h3>10 m pixels in the block</h3>
     <div class="s1-row">${kinds.map(k => { const f = v.frames[k], n = f.pixels[0].length; return `
@@ -347,7 +347,7 @@ function midSeasonCard(){
   const M = S.meta, T = S.tested || [], yrs = [...new Set(T.map(x => x.fold))].sort();
   const cell = (days, y, k) => { const r = T.find(x => x.days === days && x.fold === y); return r && r[k] != null ? r[k].toFixed(2) : "–"; };
   const rows = [90, 120].flatMap(days => [["all", "All bad seasons"], ["missed", "Unplanted seasons"], ["weak", "Weak harvests"]]
-    .map(([k, t]) => `<tr><td>Day ${days} · ${t}</td>${yrs.map(y => `<td class="num">${cell(days, y, k)}</td>`).join("")}</tr>`)).join("");
+    .map(([k, t]) => `<tr><td>${t}, day ${days}</td>${yrs.map(y => `<td class="num">${cell(days, y, k)}</td>`).join("")}</tr>`)).join("");
   const wk = T.map(x => x.weak_bad), nWeak = T.length ? (Math.min(...wk) === Math.max(...wk) ? `${Math.min(...wk)}` : `${Math.min(...wk)}–${Math.max(...wk)}`) : null;
   return `<section class="card step"><span class="n">9</span><div class="body">
       <h2>Season monitoring</h2>
@@ -361,7 +361,7 @@ function midSeasonCard(){
       <details class="more"><summary>Inputs</summary>
         <p class="note">${M.features.length - EARLY_READS.length} history features plus:</p>
         <ul class="note">${EARLY_READS.map(([, t]) => `<li>${t}</li>`).join("")}</ul>
-        <p class="note">Bagged XGBoost (${M.model.bags} bags of ${M.model.n_estimators} trees, depth ${M.model.max_depth}), trained on ${M.trained_on_rows.toLocaleString()} block-seasons at day ${M.days}. Top ${Math.round(M.bands[0].top_share * 100)}%: Falling behind · next ${Math.round((M.bands[1].top_share - M.bands[0].top_share) * 100)}%: Watch.</p></details>
+        <p class="note">Bagged XGBoost (${M.model.bags} bags of ${M.model.n_estimators} trees, depth ${M.model.max_depth}), trained on ${M.trained_on_rows.toLocaleString()} block-seasons at day ${M.days}. Top ${Math.round(M.bands[0].top_share * 100)}%: Falling behind. Next ${Math.round((M.bands[1].top_share - M.bands[0].top_share) * 100)}%: Watch.</p></details>
       ${T.length ? `<details class="more"><summary>Hold-out AUC</summary><div class="tbl-wrap"><table>
         <thead><tr><th>Within-season AUC (0.5 = coin toss)</th>${yrs.map(y => `<th>${y}</th>`).join("")}</tr></thead>
         <tbody>${rows}</tbody></table></div>

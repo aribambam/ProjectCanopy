@@ -120,12 +120,11 @@ async function renderWhatIf(name){
       <div class="wi-left">
       <section class="card phone-form">
         <label class="sub" for="ph-block">Block</label>
-        <select id="ph-block" class="select">${scored.map(p => `<option value="${p.plot}"${p.plot === phone.block ? " selected" : ""}>${p.plot} · rank ${p.risk_rank}</option>`).join("")}</select>
+        <select id="ph-block" class="select">${scored.map(p => `<option value="${p.plot}"${p.plot === phone.block ? " selected" : ""}>${p.plot}, rank ${p.risk_rank}</option>`).join("")}</select>
         <p class="note"><a href="#/field/${esc(phone.block)}">Open case file</a></p>
       </section>
       <section class="card phone-form wi-sat">
         <h2>Satellite</h2>
-        <p class="sub">Set one input to typical.</p>
         <div class="wi-opts" role="radiogroup" aria-label="Part of the satellite record to make typical">
           <label><input type="radio" name="swap" value=""${phone.swap ? "" : " checked"}> <span>As measured</span></label>
           ${parts.map(s => `<label><input type="radio" name="swap" value="${esc(s.feature)}"${phone.swap === s.feature ? " checked" : ""}> <span>${esc(fname(s.feature))} typical</span> <span class="tag ${s.logodds > 0 ? "up" : "down"}">${s.logodds > 0 ? "Raises risk" : "Lowers risk"}</span></label>`).join("")}
@@ -150,7 +149,7 @@ async function renderWhatIf(name){
           <div class="seg" role="group" aria-label="Assumed strength of phone data">
             ${phoneLevels().map(([k, t]) => `<button type="button" class="segb" data-level="${k}">${t}</button>`).join("")}
           </div>
-          <p class="note">How well phone data alone would tell bad seasons apart, as set for the simulation (AUC: 0.5 is a coin toss, 1 is perfect). Weak: 0.60 · Middle: 0.68</p>
+          <p class="note">How well phone data alone tells bad seasons apart, as set for the simulation. AUC: Weak 0.60, Middle 0.68 (0.5 is a coin toss, 1 is perfect).</p>
         </div>
       </section>
     </div>
@@ -230,7 +229,7 @@ function drawPhone(){
 
   const box = (q, r, extra) => `<div class="answer"><span class="q">${q}</span>
     <span class="a">Rank ${r} <span class="sub">of ${n}</span></span>
-    <span class="d">${band(r, n).t} · ${decisionPill(dec(r))}</span>${extra || ""}</div>`;
+    <span class="d">${band(r, n).t} ${decisionPill(dec(r))}</span>${extra || ""}</div>`;
   const change = moved === 0 ? "No change in rank"
     : `${Math.abs(moved)} place${Math.abs(moved) === 1 ? "" : "s"} ${moved > 0 ? "riskier" : "safer"}`;
   const flipped = dec(rank1) !== dec(rank0);
@@ -239,7 +238,7 @@ function drawPhone(){
   document.getElementById("ph-out").innerHTML = `
     <div class="answers ph-two">
       ${box("Current", rank0)}
-      ${box("Scenario", rank1, `<span class="d ${flipped ? "ph-flip" : ""}">${flipped ? "Decision changes · " : ""}${change}</span>`)}
+      ${box("Scenario", rank1, `<span class="d ${flipped ? "ph-flip" : ""}">${flipped ? "Decision changes. " : ""}${change}</span>`)}
     </div>
     <div id="ph-strip"></div>
     <h3 class="draw-h3">Drivers</h3>
@@ -273,7 +272,7 @@ function drawPhoneStrip(scored, L0, L1, nd){
   s += `<circle cx="${a}" cy="31" r="6" fill="var(--surface)" stroke="var(--ink)" stroke-width="2"/>
     <circle cx="${b}" cy="31" r="6" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>
     <text x="${l}" y="${H - 6}">riskiest</text><text x="${W - r}" y="${H - 6}" text-anchor="end">safest</text>
-    <text x="${W / 2}" y="${H - 6}" text-anchor="middle">○ current · ● scenario</text></svg>`;
+    <text x="${W / 2}" y="${H - 6}" text-anchor="middle">○ current, ● scenario</text></svg>`;
   document.getElementById("ph-strip").innerHTML = s;
 }
 

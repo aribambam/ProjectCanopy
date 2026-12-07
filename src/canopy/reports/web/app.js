@@ -31,7 +31,10 @@ const FEATURE_GOOD = {cycles_per_year:1, season_length_std_days:-1, peak_amplitu
 /* Better, worse or about typical: against the median of all blocks, ignoring gaps under a tenth of the range. */
 function measVerdict(m){
   const g = FEATURE_GOOD[m.feature], span = m.pool_max - m.pool_min;
-  if (!g || !(span > 0) || m.constant_in_batch) return null;
+  if (!(span > 0) || m.constant_in_batch) return null;
+  /* season length has no better side (it follows the rice variety), so it reads Longer / Shorter in grey (7 Dec) */
+  if (!g){ const d0 = (m.value - m.pool_median) / span;
+    return m.feature === "season_length_mean_days" ? (Math.abs(d0) < 0.1 ? {k:"typ", t:"Typical"} : {k:"typ", t:d0 > 0 ? "Longer" : "Shorter"}) : null; }
   const d = (m.value - m.pool_median) / span * g;
   return Math.abs(d) < 0.1 ? {k:"typ", t:"Typical"} : d > 0 ? {k:"good", t:"Better"} : {k:"bad", t:"Worse"};
 }
@@ -102,15 +105,15 @@ function queueBar(name){
   if (i < 0){   /* not on the list (an officer decided it, or the score approved it): offer the next case still to do */
     const next = q[0], k = officerCall(name);
     const why = k === "approve" || k === "decline" ? "Decided" : "No decision needed";
-    return next ? `<nav class="queue-bar" aria-label="To-do list"><span><b>${why}</b> <span class="sub">· ${q.length} still on the To do list</span></span>
-      <span class="queue-acts"><a class="btn primary" href="${caseHref(next.plot)}">Next to do ›</a></span></nav>` : "";
+    return next ? `<nav class="queue-bar" aria-label="To-do list"><span><b>${why}.</b> <span class="sub">${q.length} still on the To do list</span></span>
+      <span class="queue-acts"><a class="btn primary" href="${caseHref(next.plot)}">Next to do</a></span></nav>` : "";
   }
   const prev = q[i - 1], next = q[i + 1];
   return `<nav class="queue-bar" aria-label="To-do list">
     <span><b>To do ${i + 1} of ${q.length}</b></span>
     <span class="queue-acts">
-      ${prev ? `<a class="btn" href="${caseHref(prev.plot)}">‹ Previous</a>` : ""}
-      ${next ? `<a class="btn" href="${caseHref(next.plot)}">Next ›</a>` : ""}
+      ${prev ? `<a class="btn" href="${caseHref(prev.plot)}">Previous</a>` : ""}
+      ${next ? `<a class="btn" href="${caseHref(next.plot)}">Next</a>` : ""}
     </span></nav>`;
 }
 const dipServed = () => state.portfolio && state.portfolio.served_model === "dip";
@@ -206,7 +209,7 @@ function band(rank, n){
   const q = rank / n;
   return q <= .10 ? {t:"Elevated", d:"riskiest 10%"} : q <= .30 ? {t:"Moderate", d:"next 20%"} : {t:"Low", d:"safest 70%"};
 }
-const bandText = (rank, n) => { const b = band(rank, n); return `${b.t} <span class="sub">· ${b.d}</span>`; };
+const bandText = (rank, n) => { const b = band(rank, n); return `${b.t} <span class="sub">(${b.d})</span>`; };
 /* "About k in 100 blocks in this band had a bad season" on the hold-out (B2, 30 Oct): band rates, not a block's probability. */
 /* A band's bad-season rate in testing, averaged over the test years: a share (0-1) for sums, whole % for text. */
 function bandShare(t){
@@ -394,7 +397,7 @@ function drawPager(id, n, page, go){
  * holds 2026 pictures over some blocks: the 2026 season stays sealed (E4). Tiles redirect to the release where each
  * one last changed, so nothing newer than 18 Dec 2025 can appear. */
 const TILE_URL = "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/13192/{z}/{y}/{x}";
-const TILE_ATTR = "Imagery © Esri World Imagery Wayback, 18 Dec 2025 · Maxar, Earthstar Geographics";
+const TILE_ATTR = "Imagery © Esri World Imagery Wayback (18 Dec 2025), Maxar, Earthstar Geographics";
 function newMap(id, opts){
   if (typeof L === "undefined"){
     document.getElementById(id).innerHTML = `<div class="map-fallback">The map needs an internet connection to load. Everything else on this page works offline.</div>`;
@@ -472,7 +475,7 @@ async function loadTimelapse(c){
   const show = k => {
     i = (k + frames.length) % frames.length; const f = frames[i];
     img.src = f.url; img.alt = `Sentinel-2 photo of block ${c.plot} on ${f.date}`;
-    document.getElementById("tl-cap").innerHTML = `<b>${f.date}</b> · ${Math.round(f.clear * 100)}% cloud-free over the block${seasonNote(c, f.date)}`;
+    document.getElementById("tl-cap").innerHTML = `<b>${f.date}</b>, ${Math.round(f.clear * 100)}% cloud-free over the block${seasonNote(c, f.date)}`;
     range.value = i; range.setAttribute("aria-valuetext", f.date);
     /* the strip is one Tab stop (the current photo); the slider and ‹ › cover the rest (pre-UAT 25 Nov) */
     document.querySelectorAll("#tl-strip button").forEach(b => { const on = +b.dataset.i === i; b.setAttribute("aria-current", String(on)); b.tabIndex = on ? 0 : -1; });
@@ -496,11 +499,13 @@ async function loadTimelapse(c){
   show(0);
 }
 
+/* the radar chart's key, in the heading's i button (7 Dec: the lead paragraph under the heading went) */
+const RADAR_TIP = "One dot per radar reading, about every 12 days, through cloud. Low means water, high means crop: a healthy season dips at planting, then climbs as the rice grows.";
 function seasonNote(c, date){
   const h = c.history.find(w => date >= w.window_start && date <= w.window_end);
   if (!h) return "";
-  if (h.excluded_from_training) return " · in a season left out of training";
-  return h.distress ? ` · <span style="color:var(--bad)">recorded as a bad season (${h.reasons.map(r => REASONS[r] || r).join(", ")})</span>` : " · recorded as a normal season";
+  if (h.excluded_from_training) return ", in a season left out of training";
+  return h.distress ? `, <span style="color:var(--bad)">recorded as a bad season (${h.reasons.map(r => REASONS[r] || r).join(", ")})</span>` : ", recorded as a normal season";
 }
 /* Part 2: this applicant's six answers and prepaid history, what each did, and why they came out this way. */
 function phonePart(c, app, parts, scored, inFold = false, whatIf = true){
@@ -591,23 +596,20 @@ async function renderCase(name){
     <div class="step-pane" data-pane="1"${mon || caseStep.n === 1 ? "" : " hidden"}>
     <section class="card step"><span class="n">1</span><div class="body">
       <h2>Location</h2>
-      <p class="lead">${mon ? "Where the plot is." : "Where the block is. Outline the farmer's own fields to read their planting record."}</p>
             <div class="minimap" id="cmap"></div>
-      <p class="note" id="cmap-key" hidden>Dashed: block · Outlined: fields</p>
+      <p class="note" id="cmap-key" hidden>Dashed: block. Outlined: fields.</p>
       <p class="coords mono">${fmt(c.lat,5)}° N, ${fmt(c.lon,5)}° E</p>
       <div id="own-outline">${outlineBtn(name)}</div>
       <details class="more"><summary>Land cover</summary>${landCheck(c)}</details>
     </div></section>
     <section class="card step"><span class="n">2</span><div class="body">
-      <h2>Radar time series <span class="sub">to ${lastObs || "–"}</span></h2>
-      <p class="lead">Each dot is one radar reading of the block, about every 12 days, through cloud. Low means water, high means crop:
-        a healthy season dips when the field is flooded for planting, then climbs as the rice grows. <a href="#/read-radar">How to read this chart, with examples ›</a></p>
+      <h2>Radar time series <span class="sub">to ${lastObs || "–"}</span> <button type="button" class="info" title="${RADAR_TIP}" aria-label="${RADAR_TIP}">i</button></h2>
+      <p class="lead"><a href="#/read-radar">How to read this chart</a></p>
       <div class="chart-wrap" id="radar"></div>
       ${seasonCard(c)}
     </div></section>
     <details class="card fold" id="step3"><summary><span class="n">3</span><span class="fold-t"><h2>Imagery</h2><span class="sub">Sentinel-2, monthly</span></span></summary><div class="body">
-      <p class="lead">Sentinel-2 takes ordinary photos from above: green is crop, brown is bare or flooded land. Cloud often hides the field
-        (Kedah is cloudy much of the year), so the photos are for checking by eye and the score uses the radar.</p>
+      <p class="lead">Green: crop. Brown: bare or flooded land. For checking by eye only; the score uses radar.</p>
       <div id="tl"><button class="btn" id="tl-load" type="button">Load monthly photos</button>
         </div>
     </div></details>
@@ -616,7 +618,7 @@ async function renderCase(name){
     <details class="card fold" id="step4"><summary><span class="n">4</span><span class="fold-t"><h2>Measurements</h2><span class="sub">${c.measurements.length} indicators</span></span></summary><div class="body">
       <div class="meas" id="meas"></div>
     </div></details>
-    ${scored ? `<details class="card fold" id="step5"><summary><span class="n">5</span><span class="fold-t"><h2>Score drivers</h2>${topShap.length ? `<span class="sub">${topShap.map(s => esc(fname(s.feature))).join(" · ")}</span>` : ""}</span></summary><div class="body">
+    ${scored ? `<details class="card fold" id="step5"><summary><span class="n">5</span><span class="fold-t"><h2>Score drivers</h2>${topShap.length ? `<span class="sub">${topShap.map(s => esc(fname(s.feature))).join("; ")}</span>` : ""}</span></summary><div class="body">
       <div class="chart-wrap" id="wf"></div>
     </div></details>
     ` : ""}
@@ -624,12 +626,12 @@ async function renderCase(name){
       <p class="loading">Loading plots…</p>
     </div>${scored ? "" : `<div class="body">${heldFieldsNote(name)}</div>`}</details>
     <div class="stepnav"><span class="sub">${scored ? `Satellite alone: rank ${pp.sat_rank} of ${P.n_scored}${pp.sat_rank <= nDeclined() ? `, inside the decline zone (riskiest ${nDeclined()})` : ""}.` : "Held back: not scored."}</span>
-      <button type="button" class="btn primary" data-step="2">Next: Mobile analytics ›</button></div>
+      <button type="button" class="btn primary" data-step="2">Next: Mobile analytics</button></div>
     </div>
     <div class="step-pane" data-pane="2"${caseStep.n === 2 ? "" : " hidden"}>
     ${mobileStep(c, pp, d, app, parts, scored)}
     ${mon ? "" : decideSection(c, pp, d, app, parts, scored)}
-    <div class="stepnav"><button type="button" class="btn" data-step="1">‹ Back: Satellite</button></div>
+    <div class="stepnav"><button type="button" class="btn" data-step="1">Back: Satellite</button></div>
     </div>
     `}
     ${mon ? `<details class="card fold nonum" id="step6" open><summary><span class="fold-t"><h2>Case notes</h2></span></summary><div class="body" id="notes">
@@ -727,15 +729,14 @@ function caseSummary(c, pp, d, app, scored, name){
   }
   const rec = d === "approve" ? ["approve", "Approve"] : d === "decline" ? ["decline", "Decline"] : ["review", "Held back"];
   const where = !scored ? ""
-    : `Rank ${pp.risk_rank} of ${n} (1 = riskiest) · ${d === "decline" ? `inside the riskiest ${nd}, which are declined` : `outside the riskiest ${nd}`}`;
+    : `Rank ${pp.risk_rank} of ${n}`;
   const next = k ? (decidedBy(name) || "An officer has decided.")
-    : d === "approve" ? "Goes through without an officer. Override if you know better."
-    : d === "decline" ? "An officer confirms before the farmer is told." : "";
+    : d === "approve" ? "No officer needed." : "";
   /* two columns (5 Dec, option B): the recommendation and the way to the decision on the left, the reasons on the right */
   return `<section class="card csum" aria-label="Summary">
     <div class="csum-l">
       <span class="k">Recommendation</span><b class="csum-v csum-${rec[0]}">${rec[1]}</b>${csumDial(pp, scored)}${where ? `<span class="sub">${where}</span>` : ""}
-      <button type="button" class="btn${k || d === "approve" ? "" : " primary"}" data-goto="decide">${k ? "See the decision" : d === "approve" ? "Decision" : "Go to the decision"} ›</button>
+      <button type="button" class="btn${k || d === "approve" ? "" : " primary"}" data-goto="decide">${k ? "See the decision" : d === "approve" ? "Decision" : "Go to the decision"}</button>
     </div>
     <div class="csum-r">
       <span class="k">Reasons</span>
@@ -785,7 +786,7 @@ function askName(){
     d.className = "card name-dlg";
     d.setAttribute("aria-labelledby", "name-dlg-h");
     d.innerHTML = `<form method="dialog"><h2 id="name-dlg-h">Your name</h2>
-      <p class="sub">It signs this and goes in the case history. Asked once; change it under Options › Your name.</p>
+      <p class="sub">Signs this and goes in the case history. Change it later under Options › Your name.</p>
       <input name="me" maxlength="60" autocomplete="name" required placeholder="e.g. Aisyah Rahman" aria-label="Your name">
       <p class="error" role="alert"></p>
       <div class="own-acts"><button class="btn primary" value="ok">Sign</button><button type="button" class="btn ghost" data-no>Cancel</button></div></form>`;
@@ -806,8 +807,7 @@ const localNotes = () => { try { return JSON.parse(localStorage.getItem(LOCAL_NO
 const noteTime = iso => { const d = new Date(iso); return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 /* ---------- a case's history (pre-UAT 25 Nov): every decision with who, when, what it replaced and why; notes; and
  * the officer's fields saved, adjusted and removed; for a new applicant also its own log. Loaded when opened. ---------- */
-const historyFold = name => window.CANOPY_STATIC ? "" : `<details class="card fold nonum" id="case-hist"><summary><span class="fold-t"><h2>History</h2>
-  <span class="sub">decisions, notes and fields, newest first</span></span></summary><div class="body" id="hist-body"><p class="loading">Loading…</p></div></details>`;
+const historyFold = name => window.CANOPY_STATIC ? "" : `<details class="card fold nonum" id="case-hist"><summary><span class="fold-t"><h2>History</h2></span></summary><div class="body" id="hist-body"><p class="loading">Loading…</p></div></details>`;
 function wireHistory(name, log){
   const d = document.getElementById("case-hist");
   if (!d) return;
@@ -828,7 +828,7 @@ function wireHistory(name, log){
     (log || []).forEach(e => ev.push([e.at, e.by, e.what]));
     ev.sort((a, b) => String(b[0]).localeCompare(String(a[0])));
     body.innerHTML = ev.length ? `<ol class="hist-list">${ev.map(([at, by, what, why]) => `<li><span class="sub">${noteTime(at)}</span>
-      <span><b>${esc(what)}</b>${by ? ` · ${esc(by)}` : ""}${why ? `<span class="hist-why">${esc(why)}</span>` : ""}</span></li>`).join("")}</ol>` : `<p class="sub">Nothing recorded yet.</p>`;
+      <span><b>${esc(what)}</b>${by ? `, ${esc(by)}` : ""}${why ? `<span class="hist-why">${esc(why)}</span>` : ""}</span></li>`).join("")}</ol>` : `<p class="sub">Nothing recorded yet.</p>`;
   });
 }
 
@@ -964,7 +964,7 @@ function addPlotsToCaseMap({map, square}, r){
   if (!maps.includes(map)) return;
   square.setStyle({weight:1.5, dashArray:"4 4"});
   const outlines = r.fields.map(f => L.geoJSON(f.geometry, {style:{color:"#f6d28b", weight:1.5, fillOpacity:0}})
-    .bindTooltip(`${esc(outlineName(f.field, r.fields.length))} · ${fmt(f.area_ha, 2)} ha`)
+    .bindTooltip(`${esc(outlineName(f.field, r.fields.length))}, ${fmt(f.area_ha, 2)} ha`)
     .on("click", () => {
       const fold = document.getElementById("step7");
       if (!fold) return;
@@ -1047,7 +1047,7 @@ function drawMeasurements(c){
     }
     if (i) s += `<span class="row-sep"></span>`;
     s += `<span class="nm" tabindex="0" data-tip="${esc(f.mean)}">${esc(f.name)}</span>
-      <span class="vl">${fmt(m.value, f.dp)}${f.unit ? " " + f.unit : ""}</span>
+      <span class="vl">${fmt(m.value, f.dp)}${f.unit ? ` <span class="u">${f.unit}</span>` : ""}</span>
       <span class="mn">${flat ? "–" : fmt(m.pool_median, f.dp)}</span>
       <span class="ms-bar">${strip}</span>
       <span class="vd${v ? " vd-" + v.k : ""}">${v ? v.t : ""}</span>`;
@@ -1110,7 +1110,7 @@ function afterRoute(){
   const h = document.querySelector("#app h1");
   const nameEl = h && (h.querySelector(":scope > span:first-child") || h);   /* a case's name, not its pills */
   const name = nameEl ? nameEl.textContent.replace(/\s+/g, " ").trim() : "";
-  document.title = name ? `${name} · Project Canopy` : "Project Canopy";
+  document.title = name ? `${name} – Project Canopy` : "Project Canopy";
   if (routedOnce && h){ h.setAttribute("tabindex", "-1"); h.focus({preventScroll:true}); }
   routedOnce = true;
 }

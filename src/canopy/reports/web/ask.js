@@ -287,7 +287,7 @@ const clearLine = name => officerCall(name) && !pickedCall(name) ? `<button type
 const pickedCall = name => pick.name === name && pick.v && pick.v !== officerCall(name) ? pick.v : null;
 function signBar(name){
   const v = pickedCall(name);
-  if (!v) return officerCall(name) ? "" : `<p class="sub sh-sign-hint">Choose a decision above, add a note if you like, then sign here.</p>`;
+  if (!v) return officerCall(name) ? "" : `<p class="sub sh-sign-hint">Choose a decision above, add a note if needed, then sign.</p>`;
   const me = officer(), was = officerCall(name);
   const label = CALLS.find(([k]) => k === v)[1];
   return `<div class="sh-sign-t"><span>${was ? "Change to" : "Your decision:"} <span class="sh-t sh-${v}">${label}</span></span>
@@ -305,9 +305,9 @@ const callPill = (k, d, name) => {
   if (k) return `<span class="pill ${k === "visit" ? "visit" : k}">${CALL_DONE[k]}</span>`;
   if (isNewId(name)) return `<span class="pill none">Awaiting officer decision</span>`;   /* a new applicant always needs an officer */
   if (d === "approve") return `<span class="pill approve">Approved by score</span>`;
-  if (d === "review") return `<span class="pill review">Held back · awaiting officer</span>`;
+  if (d === "review") return `<span class="pill review">Held back, awaiting officer</span>`;
   const p = state.portfolio.plots.find(x => x.plot === name);
-  return `<span class="pill decline wait">Declined by score · ${p && p.record ? "record incomplete" : "awaiting officer"}</span>`;
+  return `<span class="pill decline wait">Declined by score, ${p && p.record ? "record incomplete" : "awaiting officer"}</span>`;
 };
 /* Straight through (2026-11-23): one of the 584 the score approves needs no officer, so its sheet is one line with
  * Override; overriding opens the full choice and the second opinion. Declined and held-back cases, and every new
@@ -370,8 +370,7 @@ function wireDecide(name){
     const held = askState.ctx && askState.ctx[2] === "review";   /* held back: there is no score to go against */
     why.innerHTML = `<label for="sh-reason">${held ? "Approving a held-back block, with no score behind it" : `${v === "approve" ? "Approving" : "Declining"} goes against the score`}. Say why (required):</label>
       <textarea id="sh-reason" rows="2" maxlength="300" placeholder="e.g. Visited: field replanted after the flood, crop looks normal"></textarea>
-      <p class="note">The reason is saved with the decision and signed with your name. Case notes, below, are for anything else
-        and stay open after the decision, so later news can be added.</p>`;
+      <p class="note">The reason is signed and saved with the decision. Case notes, below, stay open for anything else.</p>`;
     document.getElementById("sh-reason").value = text;
   };
   /* redraw the sheet's parts after a choice, a cancel or a withdrawal, keeping keyboard focus on the chosen row */
@@ -488,7 +487,7 @@ function renderDone(name){
     <div class="done-top"><span class="done-mark" aria-hidden="true">${mark}</span>
       <div><p class="done-kicker">Decision recorded</p>
       <h1 id="done-h"><span>${CALL_DONE[E.k]}: ${esc(who)}</span></h1>
-      <p class="sub">${P && P.isNew ? "New applicant" : `Block ${esc(name)}`}${P && P.village ? ` · near ${esc(P.village)}` : ""}</p></div></div>
+      <p class="sub">${P && P.isNew ? "New applicant" : `Block ${esc(name)}`}${P && P.village ? `, near ${esc(P.village)}` : ""}</p></div></div>
     <dl class="done-dl">
       <dt>Signed by</dt><dd>${E.by ? esc(E.by) : "–"}</dd>
       <dt>When</dt><dd>${E.at ? noteTime(E.at) : "–"}</dd>
@@ -497,7 +496,7 @@ function renderDone(name){
     </dl>
     <p class="done-next"><b>What happens next.</b> ${DONE_NEXT[E.k]}</p>
     <div class="done-acts">
-      ${next ? `<a class="btn primary" href="${caseHref(next.plot)}" id="done-next">Next to do ›</a><span class="sub">${todoAll().length} still to do</span>`
+      ${next ? `<a class="btn primary" href="${caseHref(next.plot)}" id="done-next">Next to do</a><span class="sub">${todoAll().length} still to do</span>`
         : `<span class="sub">Nothing left on the To do list.</span><a class="btn primary" href="#/">Back to the Portfolio</a>`}
       <a class="linkish done-back" href="${caseHref(name)}/2">View the case</a>
     </div>

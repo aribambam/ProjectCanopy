@@ -4,18 +4,18 @@
  * Pictures: img/role-*.jpg, NASA public-domain images (img/CREDITS.md). */
 
 const LANDING = {
-  underwriter: {img:"img/role-underwriter.jpg", credit:"NASA · ISS iss073e1068530",
+  underwriter: {img:"img/role-underwriter.jpg", credit:"NASA, ISS iss073e1068530",
     alt:"An orbital sunrise over Earth's horizon, photographed from the International Space Station"},
-  monitoring:  {img:"img/role-monitoring.jpg", credit:"NASA · ISS iss056e097867",
+  monitoring:  {img:"img/role-monitoring.jpg", credit:"NASA, ISS iss056e097867",
     alt:"The space station's solar arrays above Earth's glowing horizon"},
-  admin:       {img:"img/role-admin.jpg", credit:"NASA Goddard · Blue Marble 2007",
+  admin:       {img:"img/role-admin.jpg", credit:"NASA Goddard, Blue Marble 2007",
     alt:"Earth from space over Southeast Asia, with the Malay Peninsula at the centre"},
 };
 
 const tile = (k, b, dot, foot, wide) => `<div class="w${wide ? " wide" : ""}"><span class="k">${k}</span>
   <b>${dot ? `<i class="wb-dot ${dot}" aria-hidden="true"></i>` : ""}${b}</b><span class="lfoot">${foot}</span></div>`;
 const chips = list => `<div class="chips">${list.map(([kind, t]) => `<span>${kindDot(kind) || `<i class="kdot" aria-hidden="true"></i>`}${t}</span>`).join("")}</div>`;
-const startBtn = (left, all) => left.length ? `<a class="btn primary pill-btn" href="${caseHref(left[0].plot)}">${left.length === all.length ? "Start" : "Continue"}: ${esc(whoName(left[0].plot))} ›</a>` : "";
+const startBtn = (left, all) => left.length ? `<a class="btn primary pill-btn" href="${caseHref(left[0].plot)}">${left.length === all.length ? "Start with" : "Continue with"} ${esc(whoName(left[0].plot))}</a>` : "";
 
 /* The model figures every role can trust: back-tests and the hold-out AUC range, from /api/stability. */
 function backtestFigures(){
@@ -68,16 +68,16 @@ function pipelineTile(f){
   return `<div class="w wide pipeline"><span class="k" title="${f.calls} officer decision${f.calls === 1 ? "" : "s"} so far, ${f.overrides} against the score; ${f.visits} field visit${f.visits === 1 ? "" : "s"} pending">Applications</span>
     <div class="pl">
       <div class="pl-st" title="The farmers on the book plus new applicants"><b>${f.received.toLocaleString()}</b><span>received</span></div><span class="pl-arr" aria-hidden="true">›</span>
-      <div class="pl-st" title="${esc(`${f.held} held back: the score could not read them, so they went straight to an officer${f.unscoredNew ? ` · ${f.unscoredNew} new applicant${f.unscoredNew === 1 ? "" : "s"} not scored yet` : ""}`)}"><b>${f.screened.toLocaleString()}</b><span>pre-screened</span></div><span class="pl-arr" aria-hidden="true">›</span>
+      <div class="pl-st" title="${esc(`${f.held} held back: the score could not read them, so they went straight to an officer${f.unscoredNew ? `. ${f.unscoredNew} new applicant${f.unscoredNew === 1 ? "" : "s"} not scored yet` : ""}`)}"><b>${f.screened.toLocaleString()}</b><span>pre-screened</span></div><span class="pl-arr" aria-hidden="true">›</span>
       <div class="pl-outs">${out("review", "Needs an officer", f.review, true)}${out("approve", "Approved", f.approve)}${out("decline", "Declined", f.decline)}</div>
     </div>
-    ${notes.length ? `<span class="lfoot">${notes.join(" · ")}</span>` : ""}</div>`;
+    ${notes.length ? `<span class="lfoot">${notes.join(", ")}</span>` : ""}</div>`;
 }
 /* Loans disbursed: the amount, with the count and approval rate under it; the average on hover. */
 function loansTile(f, principal){
   return `<div class="w loans"><span class="k" title="An approved loan is taken as paid out at planting, at the illustrative loan size (average RM${principal.toLocaleString()}): the prototype has no disbursement records">Loans disbursed</span>
     <b>${rmShort(f.approve * principal)}</b>
-    <span class="sub">${f.approve.toLocaleString()} loans · ${pctOf(f.approve, f.received)}% approved</span></div>`;
+    <span class="sub">${f.approve.toLocaleString()} loans, ${pctOf(f.approve, f.received)}% approved</span></div>`;
 }
 /* Risk on the book: the expected loss on the approved loans, and where they sit by band. The working on hover. */
 const BANDS = [["Low", "var(--r1)"], ["Moderate", "var(--r3)"], ["Elevated", "var(--r5)"]];
@@ -95,7 +95,7 @@ function riskTile(f, P){
     + `${Math.round(lgd * 100)}% of an RM${principal.toLocaleString()} loan lost in each (illustrative terms). Policy: ${policyName()}, ${nDeclined()} of ${P.n_scored} declined.`;
   const bar = B.filter(([t]) => f.bands[t]).map(([t, c]) => `<i style="flex-grow:${f.bands[t]};background:${c}" title="${f.bands[t]} approved in the ${t} band"></i>`).join("");
   return `<div class="w risk"><span class="k" title="${esc(why)}">Risk on the book</span>
-    <b>≈ ${rmShort(expBad * principal * lgd)}</b>
+    <b>${rmShort(expBad * principal * lgd)}</b>
     <span class="sub">expected loss</span>
     <div class="ln-bar" role="img" aria-label="Approved loans by band: ${B.map(([t]) => `${f.bands[t]} ${t}`).join(", ")}">${bar}</div></div>`;
 }
@@ -111,11 +111,11 @@ function underwriterBook(f, P){
     insCard(hk("Average loan", "The placeholder loan size: every loan is the same until real amounts exist"), `RM${R.principal.toLocaleString()}`,
       `${rmShort(f.approve * R.principal)} across ${f.approve.toLocaleString()} loans`, "", "", ["est"]),
     R.rated.length ? insCard(hk("Expected bad seasons", `Each band's bad-season rate in testing, applied to its approved loans; ${Math.round(R.lgd * 100)}% of a loan lost in a bad season (illustrative terms)`),
-      `≈ ${Math.round(R.expBad)}`, `${(R.expBad / (R.banded || 1) * 100).toFixed(1)}% of approved loans · ≈ ${rmShort(R.loss)} lost`, "", "", ["est"]) : "",
+      `${Math.round(R.expBad)}`, `${(R.expBad / (R.banded || 1) * 100).toFixed(1)}% of approved loans, about ${rmShort(R.loss)} lost`, "", "", ["est"]) : "",
     insCard(hk("Approved by band", `Bands by rank among the ${n} scored: Low = safest 70%, Moderate = next 20%, Elevated = riskiest 10%${f.unbanded ? `. ${f.unbanded} approved after being held back ${f.unbanded === 1 ? "has" : "have"} no band` : ""}`),
       `${pctOf(f.bands.Low, f.approve)}% <small>Low</small>`, "", stackBar(BANDS.map(([t, c]) => [f.bands[t], c, t])), "", phoneOn() ? ["real", "sim"] : ["real"]),
     insCard(hk("Officer decisions", "Approve, decline or field visit, signed by an officer"), `${f.calls}`, `${f.overrides} against the score`, "", "", ["real"]),
-    insCard("Field visits pending", `${f.visits}`, f.visits ? "asked for, not closed yet" : "none waiting", "", "", ["real"])];
+    insCard("Field visits pending", `${f.visits}`, "", "", "", ["real"])];
   return `<div class="insights"><div class="ins-h"><h2>This season's book</h2></div>
     <div class="ins-wrap">${cards.join("")}</div></div>`;
 }
@@ -126,7 +126,7 @@ function landingUnderwriter(){
   const F = applicationFunnel(), waiting = all.length;   /* = the pipeline's "Needs an officer" */
   const principal = ((P.holdout_policy || {}).terms || {}).principal_rm ?? 3000;
   return {
-    label:"Decide · Before planting",
+    label:"Before planting",
     lead:`<div class="big">${waiting || "All"} <small>${waiting ? `farmer${waiting === 1 ? "" : "s"} to review` : "reviewed"}</small></div>
       <span class="sub">of ${F.received} applications</span>
       ${chips([["new", `${nNew} new applicant${nNew === 1 ? "" : "s"}`], ["review", `${g.held || 0} held back`], ["record", `${g.record || 0} record incomplete`], ["decline", `${g.declined || 0} declined`], ["review", `${g.visit || 0} field visit${g.visit === 1 ? "" : "s"}`]].filter(([, t]) => !t.startsWith("0 ")))}
@@ -168,15 +168,15 @@ function monStatusTile(m){
 function landingMonitoring(){
   const m = monitorFigures(), look = m.behind + m.noflood;
   return {
-    label:`Monitor · This season <button type="button" class="info" title="${esc(seasonDayNote())}" aria-label="${esc(seasonDayNote())}">i</button>`,
+    label:`This season <button type="button" class="info" title="${esc(seasonDayNote())}" aria-label="${esc(seasonDayNote())}">i</button>`,
     lead:`<div class="big">${look} <small>plot${look === 1 ? "" : "s"} to look at</small></div>
       <span class="sub">of ${m.loans.length} loans, at day ${m.days}</span>
       ${chips([["decline", `${m.behind} at risk`], ["review", `${m.noflood} no planting seen`], ["record", `${m.watch} slow`]].filter(([, t]) => !t.startsWith("0 ")))}
-      <div><button type="button" class="btn primary pill-btn" data-mshow="all" data-morder="worst">See the ranking, worst first ›</button></div>`,
+      <div><button type="button" class="btn primary pill-btn" data-mshow="all" data-morder="worst">See the ranking</button></div>`,
     tiles: `<div class="w loans"><span class="k" title="${esc(seasonDayNote())}">Season</span>
-        <b>Day ${m.days}</b><span class="sub">${m.replay ? `replay of the ${monthYear(m.start)} season` : `radar to ${esc(wbDate(m.radarTo))}${m.live ? "" : " · archived example"}`}</span></div>`
+        <b>Day ${m.days}</b><span class="sub">${m.replay ? `replay of the ${monthYear(m.start)} season` : `radar to ${esc(wbDate(m.radarTo))}${m.live ? "" : ", archived example"}`}</span></div>`
       + (m.hasBefore ? `<div class="w loans"><span class="k" title="Plots whose status moved between day ${m.daysBefore} and day ${m.days}. Statuses are fixed shares, so some moves are plots swapping places at the band edges.">Two weeks</span>
-        <b><span class="wmv down">${m.worse}</span> <span class="wmv up">${m.better}</span></b><span class="sub">worse · better since day ${m.daysBefore}</span></div>` : "")
+        <b><span class="wmv down">${m.worse}</span> <span class="wmv up">${m.better}</span></b><span class="sub">worse and better since day ${m.daysBefore}</span></div>` : "")
       + monStatusTile(m),
     book: `<div class="insights" id="mon-book"><p class="loading">Loading this season's loans…</p></div>`,
   };
@@ -209,8 +209,8 @@ async function drawMonitorBook(){
       stackBar([[m.on, "var(--accent)", "On track"], [m.watch, "var(--watch)", "Slow"], [m.behind, "var(--bad)", "At risk"], [m.noflood, "var(--faint)", "Not planted"], [m.notread, "color-mix(in srgb, var(--faint) 50%, transparent)", "Not read"]]),
       "", ["exp"], true),
     top ? insCard(hk("Where plots are struggling", `Each district's loans at risk or with no planting seen, as a share of its loans. Districts with under 20 loans are not ranked${few.length ? ` (${few.map(d => `${d.z}, ${d.n}`).join("; ")})` : ""}.`),
-      esc(top.z), `${top.help.length} of ${top.n} loans at risk or not planted${villages.length ? ` · most near ${villages.slice(0, 2).map(([v, k]) => `${esc(v)} (${k})`).join(", ")}` : ""}`,
-      distList(ranked.map(d => [d.z, d.help.length / d.n / maxS, `${d.help.length} of ${d.n} loans · ${pctOf(d.help.length, d.n)}%`]), "mshowq"), "", ["exp"], true) : "",
+      esc(top.z), `${top.help.length} of ${top.n} loans at risk or not planted${villages.length ? `, most near ${villages.slice(0, 2).map(([v, k]) => `${esc(v)} (${k})`).join(", ")}` : ""}`,
+      distList(ranked.map(d => [d.z, d.help.length / d.n / maxS, `${d.help.length} of ${d.n} loans (${pctOf(d.help.length, d.n)}%)`]), "mshowq"), "", ["exp"], true) : "",
     drops.length ? insCard(hk("Falling fastest", `Loans now slow, at risk or not planted that lost the most places in the ranking between day ${m.daysBefore} and day ${m.days}`),
       esc(whoName(drops[0].plot)), `${-R.by[drops[0].plot].mv} places worse in two weeks, now ${esc(statusName(seasonRow(drops[0]).status).toLowerCase())}`,
       `<ol class="wdrops">${drops.map(p => `<li><a href="${caseHref(p.plot)}">${esc(whoName(p.plot))}</a>${mvHTML(p.plot)}<span class="sub">${esc(statusName(seasonRow(p).status))}</span></li>`).join("")}</ol>`, "", ["exp"]) : "",
@@ -218,14 +218,14 @@ async function drawMonitorBook(){
       `${repeat}`, "struggling now, with 2+ bad seasons before", "", "", ["real", "exp"]),
     m.T.length ? insCard(hk("How early the warning is", "How well the mid-season score at day 90 told bad seasons apart in testing (AUC: 0.5 is a coin toss, 1 is perfect). This model was not re-tested at today's checkpoint."),
       m.T.map(x => x.all.toFixed(2)).join(" / "), `mid-season score at day 90, ${m.T.map(x => x.fold).join(" / ")}`, "", "", ["exp"], true) : ""];
-  el.innerHTML = `<div class="ins-h"><h2>This season's loans</h2><span class="sub">Day ${m.days}${m.replay ? ` · replay of the ${monthYear(m.start)} season` : m.live ? "" : " · archived example"}</span></div>
+  el.innerHTML = `<div class="ins-h"><h2>This season's loans</h2><span class="sub">Day ${m.days}${m.replay ? `, replay of the ${monthYear(m.start)} season` : m.live ? "" : ", archived example"}</span></div>
     <div class="ins-wrap">${cards.join("")}</div>`;
 }
 
 function landingAdmin(){
   const P = state.portfolio, nd = nDeclined(), B = backtestFigures(), I = state.stability && state.stability.inputs, H = P.holdout_policy;
   return {
-    label:"Policy · The whole book",
+    label:"The whole book",
     lead:`<div class="big">${Math.round(nd / P.n_scored * 100)}% <small>declined</small></div>
       <span class="sub">${nd} of ${P.n_scored} farmers</span>
       ${chips([["approve", phoneOn() ? "Satellite + mobile" : "Satellite only"]])}

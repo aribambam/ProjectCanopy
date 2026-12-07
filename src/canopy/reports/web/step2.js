@@ -43,29 +43,25 @@ function phoneScoreCard(p, d, app){
   const zone = r => r <= nd ? `<span class="zn">in the decline zone</span>` : "";
   if (!on) return `<div class="ranks"><div><span class="k">Satellite</span><b>Rank ${sat} <small>of ${n}</small></b>${zone(sat)}</div></div>
 `;
-  /* 5 Dec (option 2): the dial lives here, dashed needle = satellite alone, solid = with phone data; the end-of-step
-   * Outcome & Risk Band card is gone, since the summary at the top now gives the band and the recommendation */
-  const T = r => Math.min(.995, Math.max(.005, 1 - r / n)), m = sat - fin, ghost = Math.abs(T(sat) - T(fin)) > .006;
+  /* 7 Dec: the two-needle dial left this card (two gauges on one page looked doubled); the summary's dial is the
+   * one gauge, and this card says the change in two ranks and a sentence */
+  const m = sat - fin;
   const crossed = (sat <= nd) !== (fin <= nd) ? `, ${fin <= nd ? "into" : "out of"} the decline zone` : "";
   const say = none ? (m ? `No smartphone, so this farmer's score is unchanged. The rank moved ${Math.abs(m)} place${Math.abs(m) === 1 ? "" : "s"} only because other farmers' phone data moved them.` : "No smartphone, so phone data doesn't change this farmer's rank.")
     : m === 0 ? "Phone data (simulated) didn't change the rank."
     : `Phone data (simulated) moved the farmer ${Math.abs(m)} place${Math.abs(m) === 1 ? "" : "s"} ${m > 0 ? "riskier" : "safer"}${crossed}.`;
-  const label = `Satellite alone rank ${sat}, with phone data rank ${fin} of ${n}`;
-  return `<div class="ph-dial">
-    <div class="dial"><svg viewBox="0 0 300 186" role="img" aria-label="${label}">${dialSVG(T(fin), ghost ? T(sat) : null, false, nd / n)}</svg></div>
-    <div><div class="ranks">
+  return `<div class="ph-ranks"><div class="ranks">
       <div><span class="k">Satellite alone</span><b>Rank ${sat}</b>${zone(sat)}</div>
       <span class="to" aria-hidden="true">→</span>
       <div><span class="k">${none ? "No smartphone" : "With phone data"}</span><b>Rank ${fin} <small>of ${n}</small></b>${zone(fin)}</div></div>
-    <p class="ph-say">${say}</p>
-    <div class="rg-key" aria-hidden="true">${ghost ? `<span><i class="k-ghost"></i>Dashed: satellite alone</span><span><i class="k-fin"></i>Solid: ${none ? "rank now" : "with phone data"}</span>` : `<span><i class="k-fin"></i>${none ? "Rank now" : "Rank with phone data"}</span>`}${nd ? `<span><i class="k-zone"></i>Decline zone (current policy)</span>` : ""}</div></div></div>`;
+    <p class="ph-say">${say}</p></div>`;
 }
 
 /* 2. Top reasons: the three answers that moved the score most, in plain words. */
 function phoneReasons(app, parts){
   if (noPhoneData(app)) return `<p class="note">No smartphone: phone data not used.</p>`;   /* the summary's words (5 Dec: was a bare dash) */
   const moving = parts.filter(x => !phoneTypical(x.v)).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)), top = moving.slice(0, 3);
-  if (!top.length) return `<p>Every answer is about typical, so phone data barely moves this case.</p>`;
+  if (!top.length) return `<p>Every answer is about typical. Phone data has little effect here.</p>`;
   return `<div class="rsn">${top.map((x, i) => `<div data-ref="phone:${x.q.f}"><span class="ix">${i + 1}</span><span>${esc(plainReason(x.q, app))}</span>${phoneTag(x.v)}</div>`).join("")}</div>
     <p class="note">The ${top.length === 1 ? "largest effect" : `${top.length} largest effects`} in the full record below; smaller effects count as about typical.</p>`;
 }
@@ -106,7 +102,7 @@ async function drawTopups(c){
   for (let yr = 2021; yr <= 2026; yr++){ const xx = x(`${yr}-01-01`);
     s += `<line class="axis" x1="${xx}" x2="${xx}" y1="${top}" y2="${plotB}" stroke-dasharray="2 4"/><text x="${yearMid(yr)}" y="${plotB + 18}" text-anchor="middle">${yr}</text>`; }
   if (x(first) - l > 60) s += `<rect x="${l}" y="${top}" width="${x(first) - l}" height="${plotB - top}" fill="url(#tu-hatch)"/>
-    <text x="${(l + x(first)) / 2}" y="${(top + plotB) / 2}" text-anchor="middle">No SIM yet · started ${monthYear(first + "-01")}</text>`;
+    <text x="${(l + x(first)) / 2}" y="${(top + plotB) / 2}" text-anchor="middle">No SIM until ${monthYear(first + "-01")}</text>`;
   s += `<defs><pattern id="tu-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--line)" stroke-width="2"/></pattern></defs>`;
   t.months.forEach(m => s += `<rect x="${(x(m.month) + mw * .2).toFixed(1)}" y="${y(m.rm).toFixed(1)}" width="${mw.toFixed(1)}" height="${(plotB - y(m.rm)).toFixed(1)}" rx="1.5" fill="${m.harvest ? "var(--accent)" : "var(--faint)"}"><title>${monthYear(m.month + "-01")}: RM${m.rm.toFixed(0)} in ${m.n} top-up${m.n === 1 ? "" : "s"}${m.harvest ? " (harvest month)" : ""}</title></rect>`);
   s += `<line class="axis" x1="${l}" x2="${W - r}" y1="${plotB}" y2="${plotB}"/>`;
@@ -132,12 +128,13 @@ function fullRecord(c, p, app, parts){
     return exact(q, D.telco.transform[q.f] === "log1p" ? Math.expm1(t) : t); };
   const val = q => { if (q.fmt) return app[q.f] == null ? "No data" : exact(q, app[q.f]);
     const a = answerText(q, app); return a === String(app[q.f]) ? a : `${a} (${app[q.f]})`; };
+  const nums = s => esc(s).replace(/\d[\d.,]*/g, m => `<span class="num">${m}</span>`);   /* only the figures in mono, not the words */
   const bar = v => `<span class="fr-bar">${v ? `<i style="${v > 0 ? "left" : "right"}:50%;width:${Math.abs(v) / maxV * 50}%;background:var(${v > 0 ? "--up" : "--down"})"></i>` : ""}</span>`;
   const rows = parts.map(({q, v}, i) => {
     const head = i === 0 ? "Survey answers" : q.fmt && !parts[i - 1].q.fmt ? "Prepaid history, last 12 months" : "";
     const wt = w[q.f] ?? 0;
     return `${head ? `<tr class="fr-grp"><td colspan="7">${head}</td></tr>` : ""}<tr data-ref="phone:${q.f}"${wt === 0 ? ' class="fr-zero"' : ""}>
-      <td>${esc(q.q)}</td><td class="num">${esc(val(q))}</td><td class="num">${esc(typ(q))}</td>
+      <td>${esc(q.q)}</td><td>${nums(val(q))}</td><td>${nums(typ(q))}</td>
       <td class="num r">${q.fmt ? "" : `${Math.round((S[q.f][app[q.f]] || 0) * 100)}%`}</td><td class="num r">${wt.toFixed(3)}</td>
       <td class="num r">${sg(v)}</td><td>${bar(v)}</td></tr>`; }).join("");
   const moved = p.risk_rank - p.sat_rank;
@@ -145,7 +142,7 @@ function fullRecord(c, p, app, parts){
       ${window.CANOPY_STATIC ? "" : `<a class="btn" href="/api/plots/${encodeURIComponent(c.plot)}/phone.xlsx${namesOn() ? "" : "?names=0"}" download>Download phone record (.xlsx)</a>`}</div>
     ${none ? `<p class="note">No smartphone, so no phone data is used: every push is 0.</p>` : ""}
     <div class="tbl-wrap"><table class="fr-tbl"><thead><tr><th>Factor</th><th>Applicant</th><th>Typical</th><th class="r" title="How many of this season's applicants gave the same answer">Applicants with same answer</th><th class="r">Weight</th><th class="r">Push</th><th></th></tr></thead>
-      <tbody>${rows}<tr class="fr-tot"><td colspan="5">Phone data in total${phoneOn() ? ` · rank ${p.sat_rank} → ${p.risk_rank}${moved ? "" : " (same)"}` : ""}</td><td class="num r">${sg(total)}</td><td>${bar(Math.max(-maxV, Math.min(maxV, total)))}</td></tr></tbody></table></div>
+      <tbody>${rows}<tr class="fr-tot"><td colspan="5">Phone data in total${phoneOn() ? `, rank ${p.sat_rank} → ${p.risk_rank}${moved ? "" : " (same)"}` : ""}</td><td class="num r">${sg(total)}</td><td>${bar(Math.max(-maxV, Math.min(maxV, total)))}</td></tr></tbody></table></div>
     <p class="note">Typical = the nearest answer to the average applicant’s. Push = how far this answer moves the score from typical (+ raises risk, − lowers it); Weight = how strongly that factor counts. Prepaid values are compared on a log scale. Weight 0: no signal found at this strength. <a href="#/how/${encodeURIComponent(c.plot)}/whatif">Try other answers</a></p>
     <h3 class="fr-sub">Top-ups, month by month</h3>
     <div id="topups"><p class="loading">Loading top-ups…</p></div>`;
@@ -163,8 +160,7 @@ function mobileStep(c, p, d, app, parts, scored){
     const ph = phoneOnlyRank(app);
     return `${phoneOffBanner()}
     <section class="card step"><span class="n">1</span><div class="body"><h2>Phone data</h2>
-      ${ph ? `${phoneDistChart(ph)}<p class="lead">The block is held back, so there is no satellite score for phone data to move. This rates the phone data on its own
-        against every applicant's, to help you decide; it does not decide by itself.</p>` : `<p>No smartphone data available.</p>`}</div></section>
+      ${ph ? `${phoneDistChart(ph)}<p class="lead">No satellite score, so the phone data is rated on its own. It does not decide by itself.</p>` : `<p>No smartphone data available.</p>`}</div></section>
     <section class="card step"><span class="n">2</span><div class="body"><h2>Top reasons</h2>${phoneReasons(app, parts)}</div></section>
     <section class="card step"><span class="n">3</span><div class="body"><h2>Quick checks</h2>${phoneChecks(app)}</div></section>
     <section class="card step"><span class="n">4</span><div class="body"><h2>Answers</h2>${phonePart(c, app, parts, scored, true)}</div></section>`;

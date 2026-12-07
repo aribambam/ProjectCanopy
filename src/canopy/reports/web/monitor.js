@@ -63,7 +63,7 @@ const statusPill = st => { const c = (SEASON_STATUS[st] || SEASON_STATUS[NOT_REA
 const seasonDayNote = () => {
   const M = season.data.meta;
   return M.replay ? `Replay: day ${M.days} of the season opened ${wbDate(M.season_start)}, radar to ${wbDate(M.archive_end)}. The 2026 season stays sealed until its test is read.`
-    : `Day ${M.days} of the season opened ${wbDate(M.season_start)}${M.live ? "" : " · archived example"}`;
+    : `Day ${M.days} of the season opened ${wbDate(M.season_start)}${M.live ? "" : " (archived example)"}`;
 };
 const monScored = () => season.data.plots.filter(p => p.rank != null).length;
 const STATUS_ORDER = s => (SEASON_STATUS[s] || {order:9}).order;
@@ -126,8 +126,8 @@ function monQueueBar(name){
   return `<nav class="queue-bar" aria-label="Loans this season">
     <span><b>${R.pr ? `Rank ${R.pr} of ${watchRanks().n}` : "Not ranked"}</b> ${R.pr ? mvHTML(name) : ""}</span>
     <span class="queue-acts">
-      ${prev ? `<a class="btn" href="${caseHref(prev.plot)}">‹ Previous</a>` : ""}
-      ${next ? `<a class="btn" href="${caseHref(next.plot)}">Next ›</a>` : ""}
+      ${prev ? `<a class="btn" href="${caseHref(prev.plot)}">Previous</a>` : ""}
+      ${next ? `<a class="btn" href="${caseHref(next.plot)}">Next</a>` : ""}
     </span></nav>`;
 }
 

@@ -66,7 +66,7 @@ const prevName = p => p && p.prev ? (namesOn() ? p.prev.name : p.prev.id) : "";
 function whoCell(plot){
   const p = person(plot);
   if (!p) return `<span class="mono">${esc(plot)}</span>`;
-  const tip = `${p.isNew ? "New applicant" : `Block ${plot}`}${p.village ? ` · near ${p.village}` : ""}`;
+  const tip = `${p.isNew ? "New applicant" : `Block ${plot}`}${p.village ? `, near ${p.village}` : ""}`;
   return namesOn() ? `<span class="who" title="${esc(tip)}">${avatar(plot, "sm")}<span class="who-n">${esc(p.name)}</span><span class="sr">, ${esc(tip)}</span></span>`
     : `<span class="who mono" title="${esc(tip)}">${avatar(plot, "sm")}<span class="who-n">${esc(p.id)}</span><span class="sr">, ${esc(tip)}</span></span>`;
 }
@@ -91,16 +91,18 @@ const farmText = (n, ha) => `${n} field${n === 1 ? "" : "s"}, ${fmt(ha, 1)} ha`;
 function whoLine(plot){
   const p = person(plot);
   if (!p) return "";
-  const bits = [namesOn() ? `Age ${p.age}` : "", p.village ? `${esc(p.village)}${p.state ? `, ${esc(p.state)}` : ""}` : ""].filter(Boolean);
-  return `<p class="case-who">${bits.join(" · ")}</p><p class="case-land" id="case-land">${landLine(plot)}</p>`;
+  const v = p.village ? `${esc(p.village)}${p.state ? `, ${esc(p.state)}` : ""}` : "";
+  const who = namesOn() ? `Age ${p.age}${v ? `, near ${v}` : ""}` : v ? `Near ${v}` : "";
+  return `<p class="case-who">${who}</p><p class="case-land" id="case-land">${landLine(plot)}</p>`;
 }
 function landLine(plot){
   const p = person(plot) || {}, o = officerFarm(plot);
   /* say whose count it is: the officer's saved fields (whole outlines, outside the block too) or the outlines found in the
    * block (pre-UAT 25 Nov: the two swapped with no label) */
-  return [o ? `<span title="Fields an officer saved to this case, whole outlines, any outside the block included">Officer’s fields: ${farmText(o.n, o.ha)}</span>`
-            : p.fields ? `<span title="Field outlines found in the block, the land inside the block only">${farmText(p.fields, p.ha)} in the block</span>` : "",
-          isNewId(plot) ? "" : `block ${esc(plot)}`].filter(Boolean).join(" · ") || "No fields saved yet";
+  const blk = isNewId(plot) ? "" : esc(plot);
+  if (o) return `<span title="Fields an officer saved to this case, whole outlines, any outside the block included">Officer’s fields: ${farmText(o.n, o.ha)}</span>${blk ? `. Block ${blk}` : ""}`;
+  if (p.fields) return `<span title="Field outlines found in the block, the land inside the block only">${farmText(p.fields, p.ha)} in ${blk ? `block ${blk}` : "the block"}</span>`;
+  return blk ? `Block ${blk}` : "No fields saved yet";
 }
 
 /* Initials in a circle: a face for the case without inventing one. Names hidden: a plain person mark. */

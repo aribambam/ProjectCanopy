@@ -101,7 +101,7 @@ function watchCard(name){
   const p = loansOut().find(x => x.plot === name);
   if (!p) return `<section class="card chain"><h2>This season</h2><p class="note">No loan on this block, so the Monitor doesn't watch it.</p></section>`;
   const s = seasonRow(p), M = season.data.meta, drawn = p.isNew ? drawnRead(name) : null, raw = seasonOf(name) || drawn || {}, z = watchDistrict(name);
-  const head = `<h2>This season <span class="sub">day ${M.days}${watchReplay() ? ` · replay of the ${monthYear(M.season_start)} season` : ""}</span></h2>`;
+  const head = `<h2>This season <span class="sub">day ${M.days}${watchReplay() ? `, replay of the ${monthYear(M.season_start)} season` : ""}</span></h2>`;
   const late = declinedAfter(p);
   const lateNote = late ? `<p class="alert">Declined by ${esc(late.by || "an officer")}${late.at ? ` on ${esc(wbDate(late.at))}` : ""}, after the loan was made. The loan is still out, so the Monitor keeps watching the plot.</p>` : "";
   /* A loan the season can't rank (held back, approved by an officer) still shows its radar line, with no rank or
@@ -158,7 +158,7 @@ function drawWatchChart(name){
   C.p.forEach((a, i) => { s += `<path d="${path(a)}" fill="none" stroke="var(--w-past)" stroke-width="1.5"${i ? "" : ' stroke-dasharray="4 4"'}/>`; });
   s += `<path d="${path(typ)}" fill="none" stroke="var(--w-dist)" stroke-width="2"/><path d="${path(C.c)}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/>`;
   const pt = last(C.c); if (pt) s += `<circle cx="${X(pt[0])}" cy="${Y(pt[1])}" r="4.5" fill="var(--ink)" stroke="var(--surface)" stroke-width="2"/>`;
-  s += `<line x1="${X(day)}" x2="${X(day)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--ink)" stroke-width="1.5"/><text x="${X(day)}" y="${m.t - 10}" text-anchor="middle" class="wtoday">Day ${day} · ${wbDate(season.data.meta.archive_end)}</text>`;
+  s += `<line x1="${X(day)}" x2="${X(day)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--ink)" stroke-width="1.5"/><text x="${X(day)}" y="${m.t - 10}" text-anchor="middle" class="wtoday">Day ${day}, ${wbDate(season.data.meta.archive_end)}</text>`;
   if (W >= 520){
     const ends = C.p.map((a, i) => [last(a), (M.past_seasons[i] || "").slice(0, 4)]).filter(([e]) => e).map(([e, t]) => [Y(e[1]), `${t} season`]).sort((a, b) => a[0] - b[0]);
     for (let i = 1; i < ends.length; i++) if (ends[i][0] - ends[i - 1][0] < 15) ends[i][0] = ends[i - 1][0] + 15;
@@ -170,7 +170,7 @@ function drawWatchChart(name){
   hit.addEventListener("mousemove", e => {
     const b = el.getBoundingClientRect(), i = Math.max(0, Math.round(((e.clientX - b.left - m.l) / (W - m.l - m.r) * (x1 - x0)) / step)), d = x0 + i * step;
     xh.setAttribute("x1", X(d)); xh.setAttribute("x2", X(d)); xh.setAttribute("visibility", "visible");
-    tipEl.textContent = `Day ${d} · this plot ${d <= day ? at(C.c, i) : "not seen yet"} · typical ${d <= day ? at(typ, i) : "–"} · ${(M.past_seasons || []).map((p, j) => `${p.slice(0, 4)}: ${at(C.p[j], i)}`).join(" · ")}`;
+    tipEl.textContent = `Day ${d}. This plot ${d <= day ? at(C.c, i) : "not seen yet"}, typical ${d <= day ? at(typ, i) : "–"}, ${(M.past_seasons || []).map((p, j) => `${p.slice(0, 4)}: ${at(C.p[j], i)}`).join(", ")}`;
     tipEl.hidden = false; tipEl.style.left = `${Math.min(e.pageX + 12, scrollX + innerWidth - tipEl.offsetWidth - 8)}px`; tipEl.style.top = `${e.pageY + 14}px`;
   });
   hit.addEventListener("mouseleave", () => { xh.setAttribute("visibility", "hidden"); tipHide(); });

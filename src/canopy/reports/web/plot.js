@@ -39,7 +39,7 @@ async function renderCheckPlot(focus){
     return;
   }
   $app.innerHTML = `
-  ${focus ? `<p class="draw-back"><a href="${caseHref(focus)}">‹ Back to ${esc(whoName(focus))}</a></p>` : ""}
+  ${focus ? `<p class="draw-back"><a href="${caseHref(focus)}">Back to ${esc(whoName(focus))}</a></p>` : ""}
   <section class="split draw-split no-result">
     <div class="card">
       <h2>${focus && person(focus) ? `${esc(whoName(focus))}’s fields` : "Outline the plot"}</h2>
@@ -64,7 +64,7 @@ async function renderCheckPlot(focus){
         <input id="d-goto-q" list="d-goto-v" autocomplete="off" placeholder="Go to: village, or 6.1234, 100.3456"></label>
         <datalist id="d-goto-v"></datalist><button class="btn" type="submit">Go</button><span class="error" id="d-goto-err" role="alert"></span></form>`}
       <div id="dmap" class="map draw-map"></div>
-      <p class="note d-key">Coloured squares: scored blocks · White dashed square: ${focus ? "this case’s block" : "a case’s block"} · Yellow: field outlines · Blue dashed: found fields · Green: saved fields · White dashed outline: the one being checked</p>
+      <p class="note d-key">Coloured squares: scored blocks. White dashed square: ${focus ? "this case’s block" : "a case’s block"}. Yellow: field outlines. Blue dashed: found fields. Green: saved fields. White dashed outline: the one being checked.</p>
       <details class="d-list" id="d-list"><summary>The fields on this map, as a list</summary><div id="d-list-body"><p class="sub">Zoom in to list the fields.</p></div></details>
     </div>
     <div class="card" id="d-result" aria-live="polite"></div>
@@ -225,7 +225,7 @@ async function loadFields(){
     const mine = own(f);
     const lyr = L.geoJSON(f, {style: mine ? {color: "#f6d28b", weight: 2.5, opacity: 1, fillOpacity: .12}
                                           : {color: "#f6d28b", weight: 1, opacity: draw.focus ? .45 : .8, fillOpacity: .04}});
-    lyr.bindTooltip(`${esc(outlineName(f.properties.field))} · ${f.properties.area_ha.toFixed(2)} ha<br>Click to check it`, {sticky: true});
+    lyr.bindTooltip(`${esc(outlineName(f.properties.field))}, ${f.properties.area_ha.toFixed(2)} ha<br>Click to check it`, {sticky: true});
     lyr.on("mouseover", () => lyr.setStyle({weight: mine ? 3.5 : 2, opacity: 1}));
     lyr.on("mouseout", () => lyr.resetStyle());
     lyr.on("click", ev => {
@@ -239,7 +239,7 @@ async function loadFields(){
   if (draw.poly) draw.poly.bringToFront();   /* the field being checked stays on top of the outlines */
   if (draw.nOwn == null){ draw.nOwn = n; updateNote(); }
   draw.listed = [...res.features].sort((x, y) => own(y) - own(x)).slice(0, 40)
-    .map(f => ({geometry:f.geometry, src:OUTLINE_SRC, base:f.properties.field, t:`${outlineName(f.properties.field)} · ${f.properties.area_ha.toFixed(2)} ha`}));
+    .map(f => ({geometry:f.geometry, src:OUTLINE_SRC, base:f.properties.field, t:`${outlineName(f.properties.field)}, ${f.properties.area_ha.toFixed(2)} ha`}));
   drawFieldList();
 }
 
@@ -273,11 +273,11 @@ async function findHere(){
   document.getElementById("d-unfind").hidden = true;
   if (!r.tile){ $h.textContent = "No satellite images on file for this spot. Draw the field instead."; return; }
   r.features.forEach(f => L.geoJSON(f, {style: FOUND_STYLE})
-    .bindTooltip(`Found automatically · ${f.properties.area_ha.toFixed(2)} ha<br>Click to check it`, {sticky: true})
+    .bindTooltip(`Found automatically, ${f.properties.area_ha.toFixed(2)} ha<br>Click to check it`, {sticky: true})
     .on("click", ev => { if (draw.mode !== "idle") return; L.DomEvent.stopPropagation(ev); useOutline(f.geometry, FOUND_SRC); })
     .addTo(draw.foundLayer));
   draw.savedLayer.eachLayer(l => l.bringToFront());
-  draw.found = r.features.map(f => ({geometry:f.geometry, src:FOUND_SRC, base:null, t:`Found automatically · ${f.properties.area_ha.toFixed(2)} ha`}));
+  draw.found = r.features.map(f => ({geometry:f.geometry, src:FOUND_SRC, base:null, t:`Found automatically, ${f.properties.area_ha.toFixed(2)} ha`}));
   drawFieldList();
   document.getElementById("d-unfind").hidden = !r.features.length;
   const n = r.features.length, rep = r.repeats_stored;
@@ -484,9 +484,9 @@ function blockAnswer(b){
   /* the block's rank as the map and the case show it, with the current policy and phone setting (pre-UAT 25 Nov) */
   const pp = state.portfolio.plots.find(p => p.plot === b.plot);
   if (pp && pp.risk_rank != null){ const n = state.portfolio.n_scored;
-    return {a: `${band(pp.risk_rank, n).t} · rank ${pp.risk_rank} of ${n}`, d: `${esc(b.plot)} · ${Math.round(b.overlap_share * 100)}% overlap`}; }
-  return {a: `${esc(b.risk_level)} · rank ${b.risk_rank} of ${b.n_scored}`,
-          d: `${esc(b.plot)} · ${Math.round(b.overlap_share * 100)}% overlap`};
+    return {a: `${band(pp.risk_rank, n).t}, rank ${pp.risk_rank} of ${n}`, d: `${esc(b.plot)}, ${Math.round(b.overlap_share * 100)}% overlap`}; }
+  return {a: `${esc(b.risk_level)}, rank ${b.risk_rank} of ${b.n_scored}`,
+          d: `${esc(b.plot)}, ${Math.round(b.overlap_share * 100)}% overlap`};
 }
 
 function strip(hist, label){
@@ -503,14 +503,14 @@ function renderResult(res, source){
   const plantAns = res.too_small
     ? {a: "Too small to read", d: `Minimum ${res.min_plot_ha} ha`}
     : {a: `Planted ${s.planted} of ${s.decided} seasons`,
-       d: `Since 2021${s.pending ? ` · ${s.pending} pending` : ""}${s.no_data ? ` · ${s.no_data} no data` : ""}`};
+       d: `Since 2021${s.pending ? `, ${s.pending} pending` : ""}${s.no_data ? `, ${s.no_data} no data` : ""}`};
   const blockHist = b.inside ? strip(b.history, "Its block") : "";
   const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   const wins = res.history || b.history;
   const ticks = wins.map(h => `${MON[+h.window_id.slice(5, 7) - 1]}<br>’${h.window_id.slice(2, 4)}`);
   document.getElementById("d-result").innerHTML = `
     <h2>Result${draw.baseName ? `: <span class="mono">${esc(draw.baseName)}</span>` : ""}</h2>
-    <p class="sub">${esc(source)} · ${res.area_ha.toFixed(2)} ha</p>
+    <p class="sub">${esc(source)}, ${res.area_ha.toFixed(2)} ha</p>
     ${fieldDoubts(res, source)}
     <div class="answers draw-answers">
       <div class="answer"><span class="q">This plot</span><span class="a">${plantAns.a}</span><span class="d">${plantAns.d}</span></div>
@@ -540,9 +540,9 @@ function resultActs(res, b){
   const other = owner && owner !== F && person(owner)
     ? `<p class="note warn-note">On record as ${esc(outlineName(draw.base))} (block ${esc(owner)}${heldBack(owner) ? ", held back" : ""}). Save it only if ${esc(whoShort(F))} farms it now.</p>`
     : !isNewId(F) && b.inside && b.plot !== F ? `<p class="note">This outline sits in another block, ${esc(b.plot)}.</p>` : "";
-  if (!F) return `<p class="draw-act">${b.inside ? `<a href="#/field/${encodeURIComponent(b.plot)}">Open ${esc(whoName(b.plot))}’s case →</a> · ` : ""}Fields are saved from a case or a <a href="#/new">new applicant</a>.</p>`;
+  if (!F) return `<p class="draw-act">${b.inside ? `<a href="#/field/${encodeURIComponent(b.plot)}">Open ${esc(whoName(b.plot))}’s case</a>. ` : ""}Fields are saved from a case or a <a href="#/new">new applicant</a>.</p>`;
   const back = `<a href="${caseHref(F)}">Back to ${esc(whoShort(F))}’s ${isNewId(F) ? "application" : "case"}</a>`;
-  if (!canEditOutline()) return `<p class="draw-act"><a class="btn primary" href="${caseHref(F)}">Back to ${esc(whoName(F))} ›</a></p>${other}`;
+  if (!canEditOutline()) return `<p class="draw-act"><a class="btn primary" href="${caseHref(F)}">Back to ${esc(whoName(F))}</a></p>${other}`;
   const t = draw.target, err = `<span class="error" id="d-err" role="alert"></span>`;
   if (t.kind === "field" && draw.unchanged) return `<div class="draw-act draw-save"><p class="note">${esc(t.name)}, saved by ${esc(t.author)}, ${noteTime(t.saved_at)}.</p>
     <div class="own-acts"><button type="button" class="btn" id="d-adjust2">${PEN_SVG}Adjust corners</button><button type="button" class="btn ghost" id="d-remove">Remove ${esc(t.name)}</button>${back}${err}</div></div>`;
@@ -570,7 +570,7 @@ async function afterSave(msg){
   const what = isNewId(F) ? "application" : "case";
   if (isNewId(F)) await loadNewApplicants();
   setResult(`<h2>${esc(msg)}</h2><p class="note">${esc(whoShort(F))}’s ${what} now has ${draw.savedFields.length ? farmText(draw.savedFields.length, draw.savedFields.reduce((a, f) => a + f.area_ha, 0)) : "no saved fields"}. Click another field to add it.</p>
-    <p class="draw-act"><a class="btn primary" href="${caseHref(F)}">Back to ${esc(whoShort(F))}’s ${what} ›</a></p>`);
+    <p class="draw-act"><a class="btn primary" href="${caseHref(F)}">Back to ${esc(whoShort(F))}’s ${what}</a></p>`);
 }
 
 /* Save the checked outline to the case, as a new field or in place of the field it adjusts. The server scores it
@@ -611,6 +611,6 @@ function drawPlotChart(res){
   s += `<text x="${pad.l + 4}" y="${H - pad.b - 4}" style="fill:var(--bad)">- - flood level (${res.rule.dip_db} dB)</text>`;
   if (box.length) s += `<polyline fill="none" stroke="var(--faint)" stroke-width="1.2" stroke-dasharray="3 3" points="${box.map(r => `${x(r.date).toFixed(1)},${y(r.vh).toFixed(1)}`).join(" ")}"/>`;
   s += `<polyline fill="none" stroke="var(--ink)" stroke-width="1.5" points="${plot.map(r => `${x(r.date).toFixed(1)},${y(r.vh).toFixed(1)}`).join(" ")}"/>`;
-  s += `</svg><p class="note">Solid: plot${box.length ? " · Dashed: its 250 m block" : ""} · Bands: planting seasons</p>`;
+  s += `</svg><p class="note">Solid: plot.${box.length ? " Dashed: its 250 m block." : ""} Bands: planting seasons.</p>`;
   document.getElementById("d-chart").innerHTML = s;
 }

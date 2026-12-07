@@ -11,7 +11,11 @@ const SRC = {real:["real", "Real data"], sim:["sim", "Simulated"], est:["est", "
 const SRC_MEANS = {real:"Real data: Sentinel radar and imagery, and decisions recorded in this dashboard",
   sim:"Simulated: made-up phone data (and names); no farmer's phone record exists", est:"Estimate: illustrative loan terms or assumptions, not real figures",
   exp:"Experimental: from the mid-season score, not yet re-tested"};
-const srcChips = list => list.map(k => `<span class="ins-src ins-${SRC[k][0]}" tabindex="0" data-tip="${esc(SRC_MEANS[k])}">${SRC[k][1]}</span>`).join("");
+/* 7 Dec: real data is the default and goes unlabelled; the rest is one quiet line, never a row of coloured tags */
+const SRC_SAY = {sim:"Includes simulated phone data", est:"Estimate", exp:"Experimental"};
+const srcChips = list => { const k = list.filter(x => x !== "real"); if (!k.length) return "";
+  const say = k.length === 1 && k[0] === "sim" && list.length === 1 ? "Simulated" : k.map(x => SRC_SAY[x]).join(". ");
+  return `<span class="ins-src" tabindex="0" data-tip="${esc(k.map(x => SRC_MEANS[x]).join(" "))}">${say}</span>`; };
 const insCard = (k, big, sub, viz, foot, chips, wide) => `<section class="ins-card${wide ? " wide" : ""}"><span class="k">${k}</span>
   <div class="ins-big">${big}</div>${sub ? `<span class="sub">${sub}</span>` : ""}${viz || ""}
   <div class="ins-foot">${srcChips(chips)}${foot ? `<span>${foot}</span>` : ""}</div></section>`;
@@ -70,7 +74,7 @@ async function drawInsights(){
 
   /* 1. how the season is going */
   if (now){
-    cards.push(insCard("This season", `${pctf(now.on, F.loans.length)}% <small>of loans on track</small>`, `Day ${now.days} · ${F.loans.length} loans`,
+    cards.push(insCard("This season", `${pctf(now.on, F.loans.length)}% <small>of loans on track</small>`, `Day ${now.days}, ${F.loans.length} loans`,
       stackBar([[now.on, "var(--accent)", "On track"], [now.watch, "var(--watch)", "Slow"], [now.behind, "var(--bad)", "At risk"], [now.noflood, "var(--faint)", "Not planted"], [now.notread, "color-mix(in srgb, var(--faint) 50%, transparent)", "Not read"]]),
       now.live ? "" : "archived example", ["exp"]));
   }
@@ -84,17 +88,17 @@ async function drawInsights(){
   /* 3. better or worse than past years */
   const maxR = Math.max(...S.map(s => s.bad / s.n), .01);
   cards.push(insCard("Season by season", `${pctf(last.bad, last.n)}% <small>bad in the ${monthYear(last.start)} season</small>`,
-    `${S.length} seasons, ${monthYear(first.start)} to ${monthYear(last.start)} · every block with a season verdict`,
+    `${S.length} seasons, ${monthYear(first.start)} to ${monthYear(last.start)}, across every block with a verdict`,
     `<div class="ins-bars">${S.map(s => `<i style="height:${Math.max(3, s.bad / s.n / maxR * 100)}%" title="${monthYear(s.start)} season: ${s.bad} of ${s.n} bad (${s.missed} missed, ${s.weak} weak)"></i>`).join("")}</div>
      <div class="ins-axis"><span>${first.start.slice(0, 4)}</span><span>${last.start.slice(0, 4)}</span></div>`,
     "2026 stays sealed", ["real"], true));
 
   /* 4. reach */
-  cards.push(insCard("Reach", `${P.n_plots} <small>blocks</small>`, `${F.fieldsN.toLocaleString()} field plots · ${Math.round(F.ha).toLocaleString()} ha${F.farmers ? ` · ${F.farmers} farmers` : ""}`,
+  cards.push(insCard("Reach", `${P.n_plots} <small>blocks</small>`, `${F.fieldsN.toLocaleString()} field plots, ${Math.round(F.ha).toLocaleString()} ha${F.farmers ? `, ${F.farmers} farmers` : ""}`,
     "", "field area inside the blocks, as on each case", F.farmers ? ["real", "sim"] : ["real"]));
 
   /* 5. money at risk */
-  cards.push(insCard("Money at risk", `${rm(F.out)} <small>lent</small>`, `${F.fun.approve} loans of RM${T.principal_rm.toLocaleString()} · expected loss about ${rm(F.loss)}`,
+  cards.push(insCard("Money at risk", `${rm(F.out)} <small>lent</small>`, `${F.fun.approve} loans of RM${T.principal_rm.toLocaleString()}. Expected loss about ${rm(F.loss)}`,
     stackBar(bands.map(b => [byBand[b], BANDS.find(([t]) => t === b)[1], b])),   /* the landing's band colours (pre-UAT 25 Nov) */
     `${Math.round(T.lgd * 100)}% lost in a bad season`, ["est"], true));
 
@@ -118,19 +122,19 @@ async function drawInsights(){
   if (phone.data && phone.data.applicants){
     const A = Object.values(phone.data.applicants), sh = f => pctf(A.filter(a => +a[f] === 1).length, A.length);
     cards.push(insCard("Connected farmers", `${sh("smartphone")}% <small>have a smartphone</small>`,
-      `${sh("mobile_money_account")}% mobile money · ${sh("digital_payment")}% paid digitally in the past year`,
+      `${sh("mobile_money_account")}% mobile money, ${sh("digital_payment")}% paid digitally in the past year`,
       "", "who an app could reach", ["sim"]));
   }
 
-  el.innerHTML = `<div class="ins-h"><h2>Insights</h2><span class="sub">The whole book under the current policy</span></div>
+  el.innerHTML = `<div class="ins-h"><h2>Insights</h2></div>
     <div class="ov" id="ov"></div><div class="ins-wrap">${cards.join("")}</div>
-    <div class="ins-links"><a class="btn pill-btn" href="#/book">Open the full table ›</a><a class="btn pill-btn" href="#/brief">Season brief ›</a></div>`;
+    <div class="ins-links"><a class="btn pill-btn" href="#/book">Open the full table</a><a class="btn pill-btn" href="#/brief">Season brief</a></div>`;
   drawOverview();
 }
 /* Districts ranked, each with a bar on one scale (s, 0 to 1) and a line under its name. */
 const distList = (rows, link) => `<ol class="ins-dist">${rows.map(([z, s, line]) => `<li><b>${link ? `<button type="button" class="linkish" data-${link}="${esc(z)}" title="List this district's loans">${esc(z)}</button>` : esc(z)}</b><i style="--s:${s.toFixed(3)}" aria-hidden="true"></i><span>${line}</span></li>`).join("")}</ol>`;
 /* Wording shared with the Season brief. */
-const zoneLine = x => `of ${x.n} scored blocks: ${pctf(x.fbShare * 1000, 1000)}% at risk · ${pctf(x.repShare * 1000, 1000)}% with 2+ bad seasons`;
+const zoneLine = x => `of ${x.n} scored blocks: ${pctf(x.fbShare * 1000, 1000)}% at risk, ${pctf(x.repShare * 1000, 1000)}% with 2+ bad seasons`;
 const caughtText = H => Object.keys(H.caught).map(y => Math.round(H.caught[y] * 100) + "%").join(" / ");
 const liftText = H => Object.keys(H.caught).map(y => (H.profit_lift[y] > 0 ? "+" : "") + Math.round(H.profit_lift[y] * 100) + "%").join(" / ");
 const tonnes = t => (Math.round(t / 100) * 100).toLocaleString();
@@ -190,7 +194,7 @@ function drawOverview(){
   if (gk === "zone") cats.sort((x, y) => y[1].length - x[1].length);
   const top = Math.max(1, ...cats.map(x => x[1].length));
   const bars = cats.length ? cats.map(([v, G]) => `<div class="ov-bar"><span class="lab">${esc(v)}</span><span class="trk" style="width:${G.length / top * 100}%">${OV_BANDS.map(b => { const m = cnt(G, "band", b);
-      return m ? `<i style="flex:${m}; background:${OV_COL[b]}" data-tip="${esc(v)} · ${b}: ${m} of ${G.length} (${pctf(m, G.length)}%)"></i>` : ""; }).join("")}</span><span class="n">${G.length}</span></div>`).join("") : `<p class="note">No farmers match these filters.</p>`;
+      return m ? `<i style="flex:${m}; background:${OV_COL[b]}" data-tip="${esc(v)}, ${b}: ${m} of ${G.length} (${pctf(m, G.length)}%)"></i>` : ""; }).join("")}</span><span class="n">${G.length}</span></div>`).join("") : `<p class="note">No farmers match these filters.</p>`;
   /* districts */
   const Z = vals("zone").map(z => [z, R.filter(r => r.zone === z)]).filter(x => x[1].length).sort((x, y) => y[1].length - x[1].length);
   const line = (z, G) => { const L = G.filter(r => r.season !== "No loan"), fb = cnt(L, "season", "At risk"), A = cnt(G, "decision", "Approve");
@@ -199,16 +203,16 @@ function drawOverview(){
     <tbody>${Z.map(([z, G]) => `<tr>${line(z, G)}</tr>`).join("")}</tbody><tfoot><tr>${line("Total", R)}</tr></tfoot></table></div>` : `<p class="note">No farmers match these filters.</p>`;
   const sel = (id, label, opts, cur) => `<label>${label}<select data-ov="${id}"><option value="">All</option>${opts.map(v => `<option${cur === v ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>`;
   el.innerHTML = `<div class="ov-main">
-      <p class="ov-showing">${on.length ? `Showing ${R.length} of ${all.length} farmers · ${on.map(([k, t]) => `${t}: ${esc(ov.f[k])}`).join(" · ")}` : `All ${all.length} farmers · ${esc(policyName())} policy`}</p>
+      <p class="ov-showing">${on.length ? `Showing ${R.length} of ${all.length} farmers (${on.map(([k, t]) => `${t}: ${esc(ov.f[k])}`).join(", ")})` : `All ${all.length} farmers, ${esc(policyName())} policy`}</p>
       <div class="ov-tiles">${tiles}</div>
       <div class="ov-row">
-        <section class="ov-panel"><h3>Farmers by risk band</h3><p class="sub">Every applicant · <a href="#/book">see them in the table</a></p>${donut}</section>
-        <section class="ov-panel"><div class="ov-ph"><div><h3>Farmers by ${gname}</h3><p class="sub">Split by risk band</p></div>
+        <section class="ov-panel"><h3>Farmers by risk band</h3><p class="sub"><a href="#/book">See them in the table</a></p>${donut}</section>
+        <section class="ov-panel"><div class="ov-ph"><div><h3>Farmers by ${gname}</h3></div>
           <select data-ovby aria-label="Group by">${OV_GROUPS.map(([g, t]) => `<option value="${g}"${g === ov.by ? " selected" : ""}>By ${t}</option>`).join("")}</select></div>
           <div class="ins-keys">${OV_BANDS.map(b => `<span><i style="background:${OV_COL[b]}"></i>${b}</span>`).join("")}</div><div class="ov-bars">${bars}</div></section>
       </div>
-      <section class="ov-panel"><h3>Districts</h3><p class="sub">Approvals, declines and how this season is going</p>${table}</section>
-      <div class="ins-foot">${srcChips(["real", "sim", "est", "exp"])}<span>Smartphone and mobile money are simulated · this season is the Monitor's · lent and expected bad seasons are estimates</span></div>
+      <section class="ov-panel"><h3>Districts</h3>${table}</section>
+      <div class="ins-foot">${srcChips(["real", "sim", "est", "exp"])}<span>Smartphone and mobile money are simulated. This season is the Monitor's. Lent and expected bad seasons are estimates.</span></div>
     </div>
     <aside class="ov-filt" aria-label="Filters"><div class="ov-fh"><b>Filters</b><button type="button" class="linkish" data-ovclear${on.length ? "" : " disabled"}>Clear all</button></div>
       ${OV_FILTERS.map(([k, t, order]) => sel(k, t, vals(k, order), ov.f[k])).join("")}</aside>`;

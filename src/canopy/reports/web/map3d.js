@@ -56,7 +56,7 @@ const blockData = D => monitoring() ? styledSeason(D.blocks) : styled(D.blocks, 
 const blockTip = p => {
   if (p.rank == null) return `${whoTip(p.plot)}<br>Held back`;
   const d = {approve:"Approve", decline:"Decline"}[decisionFor(state.portfolio.plots.find(x => x.plot === p.plot))];
-  return `${whoTip(p.plot)}<br>Rank ${p.rank} of ${state.portfolio.n_scored} · ${band(p.rank, state.portfolio.n_scored).t}<br>${d}`;
+  return `${whoTip(p.plot)}<br>Rank ${p.rank} of ${state.portfolio.n_scored}, ${band(p.rank, state.portfolio.n_scored).t}<br>${d}`;
 };
 /* A field by its farmer's name (2026-11-22); the saved online copy from before then has no field id. */
 const plotTip = p => `<b>${esc(p.field ? outlineName(p.field) : `Field in ${p.box}`)}</b><br>${p.rank == null ? "No score"

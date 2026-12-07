@@ -21,7 +21,7 @@ const BK_ORDER = {
 const bk = {tab:"blocks", sort:{k:"rank", dir:1}, f:{q:"", zone:"", band:"", d:"", st:"", by:""}, rows:null};
 const BK_CHECKS = [[30, "Planting floods seen"], [60, "Crop rising"], [100, "Mid-season score"], [130, "Late season"], [160, "Harvest"]];
 
-const bkPolicy = () => `Decline: ${esc(policyName())} · ${phoneOn() ? "Satellite + mobile" : "Satellite only"}`;
+const bkPolicy = () => `Decline: ${esc(policyName())}, ${phoneOn() ? "satellite + mobile" : "satellite only"}`;
 const bkXlsx = () => `/api/book.xlsx?approval=${state.approval}&phone=${phoneOn() ? 1 : 0}&tranche=${encodeURIComponent(trancheName())}${namesOn() ? "" : "&names=0"}`;
 const bkViews = which => `<nav class="bk-views" aria-label="View">
   <a href="#/book"${which === "book" ? ' aria-current="page"' : ""}>Table</a><a href="#/brief"${which === "brief" ? ' aria-current="page"' : ""}>Season brief</a></nav>`;
@@ -149,23 +149,23 @@ async function renderBrief(){
   const parts = now ? [[now.on, "var(--accent)", "On track"], [now.watch, "var(--watch)", "Slow"], [now.behind, "var(--bad)", "At risk"], [now.noflood, "var(--faint)", "Not planted"]] : [];
   const check = r => now && r.d === now.days
     ? `<tr><td>${r.t}</td><td class="num">${r.d}</td><td><div class="br-stack">${parts.map(([v, c, l]) => v ? `<i style="flex:${v}; background:${c}" title="${l}: ${v}"></i>` : "").join("")}</div>
-        <span class="br-dim">${parts.map(([v]) => v).join(" · ")}</span></td><td>${now.behind + now.noflood ? `${now.behind + now.noflood} plot${now.behind + now.noflood === 1 ? "" : "s"} to look at (at risk or no planting seen)` : "Every plot on track or slow"}</td></tr>`
+        <span class="br-dim">${parts.map(([v]) => v).join(", ")}</span></td><td>${now.behind + now.noflood ? `${now.behind + now.noflood} plot${now.behind + now.noflood === 1 ? "" : "s"} to look at (at risk or no planting seen)` : "Every plot on track or slow"}</td></tr>`
     : `<tr class="br-todo"><td>${r.t}</td><td class="num">${r.d}</td><td>${now && r.d < now.days ? "not saved for this season" : "fills in at the next refresh"}</td><td></td></tr>`;
   const mx = Math.max(...S.map(s => s.bad / s.n), .01);
   $app.innerHTML = `<div class="bk">
     <div class="bk-head">${bkViews("brief")}<button type="button" class="btn" id="br-print">Print or save as PDF</button></div>
     <article class="br-doc">
-      <header class="br-h"><div><span class="k">Season brief · Project Canopy</span><h2>${now ? briefSeasonName(now.start) : "This season"}</h2>
-        <span class="br-dim">${now ? `Opened ${monthYear(now.start)} · day ${now.days}${now.live ? "" : " · archived example"} · ` : ""}prepared ${wbDate(today)} by the Policy admin</span></div>
+      <header class="br-h"><div><span class="k">Project Canopy season brief</span><h2>${now ? briefSeasonName(now.start) : "This season"}</h2>
+        <span class="br-dim">${now ? `Opened ${monthYear(now.start)}, day ${now.days}${now.live ? "" : " (archived example)"}. ` : ""}Prepared ${wbDate(today)} by the Policy admin</span></div>
         <span class="br-dim br-pol">${bkPolicy()}</span></header>
       <div class="br-figs">
-        ${fig(L, `loans out · ${rm(F.out)}`, "est")}
+        ${fig(L, `loans out, ${rm(F.out)}`, "est")}
         ${fig(now ? `${pctf(now.on, L)}%` : "–", `on track${now ? ` at day ${now.days}` : ""}`, "exp")}
         ${fig(`~${Math.round(F.expBad)}`, "loans at risk of a bad season", "est")}
         ${fig(`~${tonnes(F.expected)} t`, "padi expected", "est")}
       </div>
       <section class="br-sec"><h3>Month by month ${brTag("exp")}</h3>
-        <div class="br-chk-wrap"><table class="br-chk"><thead><tr><th>Checkpoint</th><th class="num">Day</th><th>On track · watch · falling behind · no flood</th><th>Action</th></tr></thead>
+        <div class="br-chk-wrap"><table class="br-chk"><thead><tr><th>Checkpoint</th><th class="num">Day</th><th>On track, watch, falling behind, no flood</th><th>Action</th></tr></thead>
           <tbody>${rows.map(check).join("")}</tbody></table></div>
         <p class="br-note">The weekly refresh adds each row as the season reaches that day.</p></section>
       <div class="br-two">
