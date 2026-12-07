@@ -125,9 +125,9 @@ async function renderWhatIf(name){
       </section>
       <section class="card phone-form wi-sat">
         <h2>Satellite</h2>
-        <div class="wi-opts" role="radiogroup" aria-label="Part of the satellite record to make typical">
+        <div class="wi-opts" role="radiogroup" aria-label="Part of the satellite record to set to the median or average">
           <label><input type="radio" name="swap" value=""${phone.swap ? "" : " checked"}> <span>As measured</span></label>
-          ${parts.map(s => `<label><input type="radio" name="swap" value="${esc(s.feature)}"${phone.swap === s.feature ? " checked" : ""}> <span>${esc(fname(s.feature))} typical</span> <span class="tag ${s.logodds > 0 ? "up" : "down"}">${s.logodds > 0 ? "Raises risk" : "Lowers risk"}</span></label>`).join("")}
+          ${parts.map(s => `<label><input type="radio" name="swap" value="${esc(s.feature)}"${phone.swap === s.feature ? " checked" : ""}> <span>${esc(fname(s.feature))} at the ${s.feature.startsWith("radar_") ? "median" : "average"}</span> <span class="tag ${s.logodds > 0 ? "up" : "down"}">${s.logodds > 0 ? "Raises risk" : "Lowers risk"}</span></label>`).join("")}
         </div>
       </section>
       <section class="card phone-form">
@@ -159,7 +159,7 @@ async function renderWhatIf(name){
       <details class="more"><summary>Method</summary>
         <ol class="steps-mini">
           <li><b>Satellite score</b> from the block's radar history.</li>
-          <li><b>Mobile adjustment:</b> each input's distance from the typical value × its logistic-regression weight. No smartphone: no adjustment.</li>
+          <li><b>Mobile adjustment:</b> each input's distance from the average applicant's value × its logistic-regression weight. No smartphone: no adjustment.</li>
           <li><b>Final score</b> = satellite score + adjustment; blocks are re-ranked and the decline rule applied.</li>
           <li><b>Phone data (simulated).</b> Six survey answers drawn in Global Findex 2024 shares for rural, low-income Malaysian adults; twelve months of prepaid top-ups following a telco's airtime-loan records (Kaggle, 2016), scaled to Malaysian prepaid spending (CelcomDigi, 2024).</li>
           <li><b>Link to the record.</b> Each simulated farmer's hidden reliability shapes both their seasons and their phone use, set so phone data alone reaches AUC ${(phone.data.applicant_draw || {}).phone_only_auc_target ?? "0.68"}, as in other countries' studies. SIMs in someone else's name (about 17%) have no link.</li>
@@ -184,7 +184,7 @@ function drawPhoneTelco(){
   const set = TELCO_Q.some(q => phone.ans[q.f] != null);
   el.innerHTML = `<h3 class="draw-h3">Prepaid history, last 12 months <span class="tag sim">simulated</span></h3>
     ${set ? `<dl class="ph-telco">${TELCO_Q.map(q => `<dt>${q.q}</dt><dd>${esc(answerText(q, phone.ans))}</dd>`).join("")}</dl>`
-      : `<p class="sub">Typical values. Select "This applicant" for their history.</p>`}`;
+      : `<p class="sub">Average values. Select "This applicant" for their history.</p>`}`;
 }
 
 function drawPhoneQs(){
@@ -242,10 +242,10 @@ function drawPhone(){
     </div>
     <div id="ph-strip"></div>
     <h3 class="draw-h3">Drivers</h3>
-    ${swap ? `<p class="sub">Satellite: ${esc(fname(swap.feature))} set to typical</p>` : ""}
+    ${swap ? `<p class="sub">Satellite: ${esc(fname(swap.feature))} set to the ${swap.feature.startsWith("radar_") ? "median" : "average"}</p>` : ""}
     <div class="ph-parts">${parts.map(({q, v}) => `
       <span class="ph-pn">${q.q}: <b>${answerText(q, phone.ans)}</b></span>
-      ${Math.abs(v) < 0.01 ? `<span class="sub">About typical</span><span class="ph-bar ph-none"></span>`
+      ${Math.abs(v) < 0.01 ? `<span class="sub">Little effect</span><span class="ph-bar ph-none"></span>`
         : `<span>${`<span class="tag ${v > 0 ? "up" : "down"}">${v > 0 ? "Raises risk" : "Lowers risk"}</span>`}</span>
            <span class="ph-bar"><i style="width:${Math.abs(v) / maxV * 100}%;background:var(${v > 0 ? "--up" : "--down"})"></i></span>`}`).join("")}
     </div>

@@ -155,7 +155,7 @@ async function renderRadarGuide(){
 
     <h2>In the Monitor desk</h2>
     <p>The <b>This season</b> card draws the same signal as one smooth line per season, from 30 days before the season
-    opens. Black is this plot this season, blue is a typical plot in its district, grey are this plot's own last two
+    opens. Black is this plot this season, blue is the median plot in its district, grey are this plot's own last two
     seasons. If the black dip comes later than the blue one, the farmer planted late; if the black line climbs less
     than the others, the crop is growing slowly. The grey area to the right hasn't happened yet.</p>
   </article>`;

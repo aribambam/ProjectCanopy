@@ -132,7 +132,7 @@ function watchCard(name){
   const past = (M.past_seasons || []).map(d => d.slice(0, 4));
   return `<section class="card wcard">${head}${lateNote}
     ${unranked ? `<p class="lead">${unrankedLead}</p>` : showTiming ? watchSays(s, raw, D, z, nb) : ""}
-    ${showTiming && watch.data && (watch.data.curves[name] || {}).c ? `<div class="wkey" aria-hidden="true"><span><i style="border-color:var(--ink)"></i>This plot, this season</span><span><i style="border-color:var(--w-dist)"></i>${esc(z || "District")} typical, this season</span>${past.map((y, i) => `<span><i style="border-color:var(--w-past);${i ? "" : "border-top-style:dashed"}"></i>This plot, ${y} season</span>`).join("")}</div>
+    ${showTiming && watch.data && (watch.data.curves[name] || {}).c ? `<div class="wkey" aria-hidden="true"><span><i style="border-color:var(--ink)"></i>This plot, this season</span><span><i style="border-color:var(--w-dist)"></i>${esc(z || "District")} median, this season</span>${past.map((y, i) => `<span><i style="border-color:var(--w-past);${i ? "" : "border-top-style:dashed"}"></i>This plot, ${y} season</span>`).join("")}</div>
     <div class="wfig" id="wfig"></div>` : showTiming ? "" : `<p class="note">This season's radar lines and planting timing stay hidden until the 2026 test is read.</p>`}
     ${reads ? `<div class="wreads">${reads}</div>` : ""}</section>`;
 }
@@ -165,12 +165,12 @@ function drawWatchChart(name){
     s += ends.map(([y, t]) => `<text class="wlab" x="${W - m.r + 8}" y="${y + 4}">${t}</text>`).join("");
   }
   s += `<line class="wxh" y1="${m.t}" y2="${H - m.b}" stroke="var(--faint)" visibility="hidden"/><rect class="whit" x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent"/>`;
-  el.innerHTML = `<svg role="img" aria-label="Radar line this season to day ${day}, the district's typical line and two past seasons">${s}</svg>`;
+  el.innerHTML = `<svg role="img" aria-label="Radar line this season to day ${day}, the district's median line and two past seasons">${s}</svg>`;
   const hit = el.querySelector(".whit"), xh = el.querySelector(".wxh"), at = (a, i) => a[i] == null ? "–" : `${a[i].toFixed(1)} dB`;
   hit.addEventListener("mousemove", e => {
     const b = el.getBoundingClientRect(), i = Math.max(0, Math.round(((e.clientX - b.left - m.l) / (W - m.l - m.r) * (x1 - x0)) / step)), d = x0 + i * step;
     xh.setAttribute("x1", X(d)); xh.setAttribute("x2", X(d)); xh.setAttribute("visibility", "visible");
-    tipEl.textContent = `Day ${d}. This plot ${d <= day ? at(C.c, i) : "not seen yet"}, typical ${d <= day ? at(typ, i) : "–"}, ${(M.past_seasons || []).map((p, j) => `${p.slice(0, 4)}: ${at(C.p[j], i)}`).join(", ")}`;
+    tipEl.textContent = `Day ${d}. This plot ${d <= day ? at(C.c, i) : "not seen yet"}, district median ${d <= day ? at(typ, i) : "–"}, ${(M.past_seasons || []).map((p, j) => `${p.slice(0, 4)}: ${at(C.p[j], i)}`).join(", ")}`;
     tipEl.hidden = false; tipEl.style.left = `${Math.min(e.pageX + 12, scrollX + innerWidth - tipEl.offsetWidth - 8)}px`; tipEl.style.top = `${e.pageY + 14}px`;
   });
   hit.addEventListener("mouseleave", () => { xh.setAttribute("visibility", "hidden"); tipHide(); });

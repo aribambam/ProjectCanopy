@@ -382,7 +382,7 @@ function phoneCard(a, edit){
       <button type="button" class="btn ghost" id="na-sim" title="For testing: the answers and top-ups of one simulated farmer, picked at random">${P && P.source === "simulated" ? "Simulate again" : "Simulate (testing)"}</button>
       <span class="error" id="na-perr" role="alert"></span></div>` : "";
   if (!P) return `<h2>Phone record</h2>
-    <p class="note">Fill in the phone sheet with the applicant (with their written consent) and upload it. A blank row of prepaid history counts as typical.</p>${acts}`;
+    <p class="note">Fill in the phone sheet with the applicant (with their written consent) and upload it. A blank row of prepaid history counts as the average.</p>${acts}`;
   const src = P.source === "upload" ? `Uploaded ${esc(P.file || "sheet")} by ${esc(P.by)}, ${noteTime(P.at)}`
     : `<b>Simulated</b> by ${esc(P.by)}, ${noteTime(P.at)}`;
   const ans = P.answers, parts = phone.data ? phonePartsFor(ans) : [];
@@ -432,7 +432,7 @@ function satCard(a, dec, edit){
 function summaryCard(a, dec){
   const n = state.portfolio.n_scored, push = dec.push, who = whoShort(a.id);
   const phoneA = !a.phone_data ? "No phone record" : noPhoneData(a.phone_data.answers) ? "No smartphone"
-    : !phoneOn() ? "Not used" : phoneTypical(push) ? "About typical" : push > 0 ? "Raises risk" : "Lowers risk";
+    : !phoneOn() ? "Not used" : phoneTypical(push) ? "Little effect" : push > 0 ? "Raises risk" : "Lowers risk";
   const phoneTip = !a.phone_data || noPhoneData(a.phone_data.answers) ? "Satellite score only"
     : !phoneOn() ? "Phone data is off in Options" : dec.rank != null && dec.satRank != null ? `Moves the ranking from ${dec.satRank} to ${dec.rank} of ${n}` : "Moves the score";
   const held = dec.d === "review";

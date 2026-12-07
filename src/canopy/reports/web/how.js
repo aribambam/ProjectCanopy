@@ -114,7 +114,7 @@ async function renderHow(name){
     <section class="card step"><span class="n">8</span><div class="body">
       <h2>Scoring</h2>
       <p class="lede">${M.served_model === "dip" ? `Rule applied to radar up to ${esc(W.last_obs)}.` : `Refit on ${Number(M.served_rows).toLocaleString()} labelled seasons; radar up to ${esc(W.last_obs)}.`}</p>
-      <p><a class="btn primary" href="#/field/${name}">Open case file →</a></p>
+      <p><a class="btn primary" href="#/field/${name}">Open case file</a></p>
     </div></section>
     ${midSeasonCard()}
     ${wbSeasonCard()}
@@ -221,9 +221,9 @@ function drawWorked(){
   const list = (a, dp) => a.length <= 8 ? a.map(v => (+v).toFixed(dp)).join(", ") : a.slice(0, 6).map(v => (+v).toFixed(dp)).join(", ") + `, … (${a.length} values)`;
   const rows = [
     ["Seasons per year", `${W.n_events} seasons ÷ ${W.observed_years.toFixed(2)} years of readings (${W.first_obs} to ${W.last_obs})`, F.cycles_per_year, 2],
-    ["Typical season length", `average of [${list(W.lengths, 0)}] days`, F.season_length_mean_days, 1],
+    ["Average season length", `average of [${list(W.lengths, 0)}] days`, F.season_length_mean_days, 1],
     ["Season length variation", `spread (standard deviation) of those lengths`, F.season_length_std_days, 1],
-    ["Typical peak growth", `average rise from flood to peak: [${list(W.amplitudes, 2)}] dB`, F.peak_amplitude_mean_db, 2],
+    ["Average peak growth", `average rise from flood to peak: [${list(W.amplitudes, 2)}] dB`, F.peak_amplitude_mean_db, 2],
     ["Peak growth variation", `spread of those rises`, F.peak_amplitude_std_db, 2],
     ["Growth speed", `each season's rise ÷ days from flood to peak, averaged: [${list(W.growth_rates, 3)}] dB/day`, F.growth_rate_mean_db_per_day, 3],
     ["Seasons on record", `count of merged seasons <i>(not scored)</i>`, F.n_canonical_events, 0],
@@ -366,7 +366,7 @@ function midSeasonCard(){
         <thead><tr><th>Within-season AUC (0.5 = coin toss)</th>${yrs.map(y => `<th>${y}</th>`).join("")}</tr></thead>
         <tbody>${rows}</tbody></table></div>
 </details>` : ""}
-      <p><a class="btn" href="#/season">Open Monitor →</a></p>
+      <p><a class="btn" href="#/season">Open Monitor</a></p>
     </div></section>`;
 }
 

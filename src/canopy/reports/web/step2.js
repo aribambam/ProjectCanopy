@@ -61,9 +61,9 @@ function phoneScoreCard(p, d, app){
 function phoneReasons(app, parts){
   if (noPhoneData(app)) return `<p class="note">No smartphone: phone data not used.</p>`;   /* the summary's words (5 Dec: was a bare dash) */
   const moving = parts.filter(x => !phoneTypical(x.v)).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)), top = moving.slice(0, 3);
-  if (!top.length) return `<p>Every answer is about typical. Phone data has little effect here.</p>`;
+  if (!top.length) return `<p>Every answer has little effect on the score.</p>`;
   return `<div class="rsn">${top.map((x, i) => `<div data-ref="phone:${x.q.f}"><span class="ix">${i + 1}</span><span>${esc(plainReason(x.q, app))}</span>${phoneTag(x.v)}</div>`).join("")}</div>
-    <p class="note">The ${top.length === 1 ? "largest effect" : `${top.length} largest effects`} in the full record below; smaller effects count as about typical.</p>`;
+    <p class="note">The ${top.length === 1 ? "largest effect" : `${top.length} largest effects`} in the full record below; smaller effects have little weight.</p>`;
 }
 
 /* 3. Quick checks: shown for the officer, not part of the score. */
@@ -141,9 +141,9 @@ function fullRecord(c, p, app, parts){
   return `<div class="fr-h"><h2>Full record <span class="sub">simulated</span></h2>
       ${window.CANOPY_STATIC ? "" : `<a class="btn" href="/api/plots/${encodeURIComponent(c.plot)}/phone.xlsx${namesOn() ? "" : "?names=0"}" download>Download phone record (.xlsx)</a>`}</div>
     ${none ? `<p class="note">No smartphone, so no phone data is used: every push is 0.</p>` : ""}
-    <div class="tbl-wrap"><table class="fr-tbl"><thead><tr><th>Factor</th><th>Applicant</th><th>Typical</th><th class="r" title="How many of this season's applicants gave the same answer">Applicants with same answer</th><th class="r">Weight</th><th class="r">Push</th><th></th></tr></thead>
+    <div class="tbl-wrap"><table class="fr-tbl"><thead><tr><th>Factor</th><th>Applicant</th><th>Average applicant</th><th class="r" title="How many of this season's applicants gave the same answer">Applicants with same answer</th><th class="r">Weight</th><th class="r">Push</th><th></th></tr></thead>
       <tbody>${rows}<tr class="fr-tot"><td colspan="5">Phone data in total${phoneOn() ? `, rank ${p.sat_rank} → ${p.risk_rank}${moved ? "" : " (same)"}` : ""}</td><td class="num r">${sg(total)}</td><td>${bar(Math.max(-maxV, Math.min(maxV, total)))}</td></tr></tbody></table></div>
-    <p class="note">Typical = the nearest answer to the average applicant’s. Push = how far this answer moves the score from typical (+ raises risk, − lowers it); Weight = how strongly that factor counts. Prepaid values are compared on a log scale. Weight 0: no signal found at this strength. <a href="#/how/${encodeURIComponent(c.plot)}/whatif">Try other answers</a></p>
+    <p class="note">Average applicant = the answer nearest the average. Push = how far this answer moves the score from the average applicant (+ raises risk, − lowers it); Weight = how strongly that factor counts. Prepaid values are compared on a log scale. Weight 0: no signal found at this strength. <a href="#/how/${encodeURIComponent(c.plot)}/whatif">Try other answers</a></p>
     <h3 class="fr-sub">Top-ups, month by month</h3>
     <div id="topups"><p class="loading">Loading top-ups…</p></div>`;
 }

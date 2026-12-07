@@ -10,9 +10,9 @@ const SVGNS = "http://www.w3.org/2000/svg";
 /* ---------- plain-language vocabulary ---------- */
 const FEATURES = {
   cycles_per_year:             {name:"Seasons per year",               unit:"",       dp:2, mean:"How many crops the block grows a year. MADA's target is 2."},
-  season_length_mean_days:     {name:"Typical season length",          unit:"days",   dp:0, mean:"The usual number of days from the planting flood to the field drying after harvest."},
+  season_length_mean_days:     {name:"Average season length",          unit:"days",   dp:0, mean:"The usual number of days from the planting flood to the field drying after harvest."},
   season_length_std_days:      {name:"Season length variation",        unit:"days",   dp:1, mean:"How much the season length changes from one season to the next. Higher means less steady."},
-  peak_amplitude_mean_db:      {name:"Typical peak growth",            unit:"dB",     dp:2, mean:"How far the radar line climbs in a usual season. A taller climb means a fuller crop."},
+  peak_amplitude_mean_db:      {name:"Average peak growth",            unit:"dB",     dp:2, mean:"How far the radar line climbs in a usual season. A taller climb means a fuller crop."},
   peak_amplitude_std_db:       {name:"Peak growth variation",          unit:"dB",     dp:2, mean:"How much that climb changes from season to season. Higher means good and poor seasons swing more."},
   growth_rate_mean_db_per_day: {name:"Growth speed",                   unit:"dB/day", dp:3, mean:"How fast the radar line climbs after planting: how quickly the crop gets going."},
   consistency_score:           {name:"Overall regularity",             unit:"of 1",   dp:2, mean:"How regular the whole cropping pattern is, combined into one number."},
@@ -34,9 +34,9 @@ function measVerdict(m){
   if (!(span > 0) || m.constant_in_batch) return null;
   /* season length has no better side (it follows the rice variety), so it reads Longer / Shorter in grey (7 Dec) */
   if (!g){ const d0 = (m.value - m.pool_median) / span;
-    return m.feature === "season_length_mean_days" ? (Math.abs(d0) < 0.1 ? {k:"typ", t:"Typical"} : {k:"typ", t:d0 > 0 ? "Longer" : "Shorter"}) : null; }
+    return m.feature === "season_length_mean_days" ? (Math.abs(d0) < 0.1 ? {k:"typ", t:"Near median"} : {k:"typ", t:d0 > 0 ? "Longer" : "Shorter"}) : null; }
   const d = (m.value - m.pool_median) / span * g;
-  return Math.abs(d) < 0.1 ? {k:"typ", t:"Typical"} : d > 0 ? {k:"good", t:"Better"} : {k:"bad", t:"Worse"};
+  return Math.abs(d) < 0.1 ? {k:"typ", t:"Near median"} : d > 0 ? {k:"good", t:"Better"} : {k:"bad", t:"Worse"};
 }
 const REASONS = {
   amplitude_shortfall: "crop grew far less than usual",
@@ -59,7 +59,7 @@ const gapSpan = r => `${monthYear(r.from)} – ${monthYear(r.to)}`;
 const dipFact = pc => pc == null ? {t:"Radar dips", d:""}
   : pc >= 80 ? {t:"Shallow radar dips", d:`shallower than ${pc}% of blocks`}
   : pc <= 20 ? {t:"Deep radar dips", d:`deeper than ${100 - pc}% of blocks`}
-  : {t:"Typical radar dips", d:""};
+  : {t:"Mid-range radar dips", d:""};
 const heldShort = why => why.startsWith("no planting flood") ? "no planting in the last two seasons"
   : /^only 0 /.test(why) ? "no completed seasons" : /^only 1 /.test(why) ? "only 1 completed season"
   : /^its (square|block) is held back/.test(why) ? "block held back" : why;
@@ -163,7 +163,7 @@ function applyPhone(){
   [...scored].sort((a, b) => (b.L - a.L) || (a.sat_rank - b.sat_rank)).forEach((p, i) => p.risk_rank = i + 1);
   [...scored].sort((a, b) => (b.L_season - a.L_season) || (a.sat_rank - b.sat_rank)).forEach((p, i) => p.season_rank = i + 1);
 }
-const phoneTag = v => v == null ? "–" : phoneTypical(v) ? `<span class="sub">About typical</span>`
+const phoneTag = v => v == null ? "–" : phoneTypical(v) ? `<span class="sub">Little effect</span>`
   : `<span class="tag ${v > 0 ? "up" : "down"}">${v > 0 ? "Raises risk" : "Lowers risk"}</span>`;
 const movedText = m => m === 0 ? "Same rank" : `${Math.abs(m)} place${Math.abs(m) === 1 ? "" : "s"} ${m > 0 ? "higher risk" : "lower risk"}`;
 
@@ -515,7 +515,7 @@ function phonePart(c, app, parts, scored, inFold = false, whatIf = true){
   const rows = parts.map(({q, v}, i) => `${q.fmt && !(parts[i - 1] || {}).q?.fmt ? `<span class="ph-sep">Prepaid history, last 12 months</span>` : ""}
     <span class="ph-pn" data-ref="phone:${q.f}">${esc(q.q)}: <b>${esc(answerText(q, app))}</b></span>
     <span class="sub">${q.fmt ? "" : `${Math.round((S[q.f][app[q.f]] || 0) * 100)}% of applicants`}</span>
-    ${!used ? "<span></span><span></span>" : none ? `<span class="sub" aria-label="No effect">—</span><span></span>` : phoneTypical(v) ? `<span class="sub">About typical</span><span class="ph-bar ph-none"></span>`
+    ${!used ? "<span></span><span></span>" : none ? `<span class="sub" aria-label="No effect">—</span><span></span>` : phoneTypical(v) ? `<span class="sub">Little effect</span><span class="ph-bar ph-none"></span>`
       : `<span>${phoneTag(v)}</span><span class="ph-bar"><i style="width:${Math.abs(v) / maxV * 100}%;background:var(${v > 0 ? "--up" : "--down"})"></i></span>`}`).join("");
   return `<section class="${inFold ? "" : "card "}phone-part">
     <div class="ph-case${used ? "" : " no-effect"}">${rows}</div>
