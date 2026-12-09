@@ -1,0 +1,79 @@
+/* Motion (8 Dec, chosen from the animation sampler: all eight, subtle style). Short and quiet: an officer works through
+ * many cases. Entrances play only just after moving to a page (html.just-routed, set by anim.js), never on a filter
+ * change, so a number never looks as if the data moved. Everything is off under "Reduce motion" (also app.css). */
+:root{--ease:cubic-bezier(.2,.7,.2,1); --rise:6px; --slide:14px}
+
+@keyframes an-rise{from{opacity:0; transform:translateY(var(--rise))}}
+@keyframes an-grow{from{transform:scaleX(0)}}
+@keyframes an-pop{from{opacity:0; transform:scale(.8)}}
+@keyframes an-ndl{from{transform:rotate(var(--from, 0deg))}}
+@keyframes an-step-r{from{opacity:0; transform:translateX(var(--slide))}}
+@keyframes an-step-l{from{opacity:0; transform:translateX(calc(-1 * var(--slide)))}}
+@keyframes an-draw{from{stroke-dashoffset:1}}
+@keyframes an-dot{from{opacity:0}}
+@keyframes an-shimmer{from{background-position:200% 0} to{background-position:-200% 0}}
+@keyframes an-badge{0%{opacity:0; transform:translate(-50%, 10px) scale(.9)} 12%{opacity:1; transform:translate(-50%, 0) scale(1)} 80%{opacity:1; transform:translate(-50%, 0)} 100%{opacity:0; transform:translate(-50%, -6px)}}
+
+@media (prefers-reduced-motion:no-preference){
+  /* the risk dial's needle sweeps up from "Lower risk" (angle set in dialSVG) */
+  .dial svg line.ndl{transform-box:view-box; transform-origin:150px 150px; animation:an-ndl .8s var(--ease) backwards}
+  .dial svg line.ndl.ghost{animation-delay:.12s}
+
+  /* a case's parts rise in one after another */
+  html.just-routed #app:has(> .case-head) > *{animation:an-rise .34s var(--ease) backwards}
+  html.just-routed #app:has(> .case-head) > :nth-child(2){animation-delay:.04s}
+  html.just-routed #app:has(> .case-head) > :nth-child(3){animation-delay:.08s}
+  html.just-routed #app:has(> .case-head) > :nth-child(4){animation-delay:.12s}
+  html.just-routed #app:has(> .case-head) > :nth-child(n+5){animation-delay:.16s}
+
+  /* Step 1 / Step 2 slide sideways */
+  .step-pane[data-pane="2"]:not([hidden]){animation:an-step-r .28s var(--ease) backwards}
+  .step-pane[data-pane="1"]:not([hidden]){animation:an-step-l .28s var(--ease) backwards}
+
+  /* hover: buttons lift a little, list rows nudge */
+  .btn, .stepper [data-step], .chip{transition:background-color .15s, transform .15s var(--ease), box-shadow .15s}
+  .btn:hover:not(:disabled){transform:translateY(-1px); box-shadow:0 3px 10px rgba(0,0,0,.08)}
+  .btn:active:not(:disabled){transform:scale(.97); box-shadow:none}
+  .todo-row, .q-row{transition:background-color .15s, transform .15s var(--ease)}
+  .todo-row:hover, .q-row:hover{transform:translateX(3px)}
+
+  /* charts grow in: Insights bars and donut, Insights and landing tiles */
+  html.just-routed .ov-bar .trk{transform-origin:left center; animation:an-grow .55s var(--ease) backwards}
+  html.just-routed .ov-donut svg > *{transform-box:view-box; transform-origin:100px 100px; animation:an-pop .5s var(--ease) backwards}
+  html.just-routed :is(.ov-tile, .w){animation:an-rise .36s var(--ease) backwards}
+
+  /* the decision pill and the risk band pop in */
+  .csum-band{display:inline-block}
+  #case-call .pill, .csum-band{animation:an-pop .3s cubic-bezier(.34,1.56,.64,1) .25s backwards}
+
+  /* list rows arrive one after another (--i set per row by anim.js) */
+  html.just-routed :is(.todo-row, .q-row){animation:an-rise .3s var(--ease) backwards; animation-delay:var(--i, 0s)}
+
+  /* round 2 (8 Dec, all five kept) */
+  /* the radar line traces itself from 2021 to now; each point appears at its date (--d set in drawRadar) */
+  #radar svg.chart polyline.trace{stroke-dasharray:1; animation:an-draw 1.3s linear backwards}
+  #radar svg.chart circle.pt{animation:an-dot .2s ease-out backwards; animation-delay:var(--d, 0s)}
+
+  /* the season chips under it arrive in turn (--d set with the chips) */
+  .sv-row .sv{animation:an-rise .3s var(--ease) backwards; animation-delay:var(--d, 0s)}
+
+  /* loading: a page that is loading shows shimmering placeholders; a small part loading shimmers its text */
+  .loading{background:linear-gradient(90deg, var(--soft) 0%, var(--ink) 50%, var(--soft) 100%) 0 0 / 200% 100%;
+    -webkit-background-clip:text; background-clip:text; color:transparent; animation:an-shimmer 1.6s linear infinite}
+  :is(#app, .insights) > .loading{background:none; animation:none; position:relative}
+  :is(#app, .insights) > .loading::before{content:""; display:block; height:22px; width:240px; border-radius:6px; margin-bottom:16px}
+  :is(#app, .insights) > .loading::after{content:""; display:block; height:180px; border-radius:12px}
+  :is(#app, .insights) > .loading::before, :is(#app, .insights) > .loading::after{
+    background:linear-gradient(90deg, var(--sunk) 0%, var(--line) 50%, var(--sunk) 100%) 0 0 / 200% 100%; animation:an-shimmer 1.4s linear infinite}
+
+  /* the decision tick (anim.js) */
+  #an-badge{position:fixed; left:50%; bottom:90px; z-index:2500; display:flex; align-items:center; gap:10px; padding:10px 18px 10px 12px;
+    border-radius:999px; background:var(--surface); color:var(--ink); border:1px solid var(--line); box-shadow:0 10px 30px rgba(0,0,0,.18); font-weight:600;
+    animation:an-badge 1.8s var(--ease) forwards; pointer-events:none}
+  #an-badge svg{width:26px; height:26px}
+  #an-badge circle{fill:var(--k, var(--accent))}
+  #an-badge path{fill:none; stroke:#fff; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:1; animation:an-draw .35s .15s ease-out backwards}
+
+  /* light / dark: colours fade over when the Mac switches appearance (html.an-theme set by anim.js) */
+  html.an-theme, html.an-theme *{transition:background-color .35s ease, color .35s ease, border-color .35s ease, fill .35s ease, stroke .35s ease !important}
+}

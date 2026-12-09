@@ -4500,3 +4500,21 @@ One use only; not to be re-run or varied. Inputs: the 7 Dec pull (radar to 2026-
   was seen (deviation note above). Scores predict radar-seen crop distress, not default or repayment.
 - **Side effects:** `e4_auc.csv` now exists, so the `g_greenness.py` / `h_lateness.py` guards unlock; under option B they
   must not be run. `compare` must not be run again. Served model, data/live, 8001, field scoring and the refresh untouched.
+
+## 8 Dec 2026: dashboard animations (display only)
+No score, decision, data or API change. Arielle chose all thirteen from two sandbox samplers (a copy on port 8011),
+subtle style. New `web/anim.css` and `web/anim.js`, loaded after `app.css` / `app.js` in `index.html`.
+- **Round 1 (8):** the risk dial's needle sweeps up (`dialSVG` in `step2.js` sets the start angle); a case's parts rise in
+  one after another; Step 1 / Step 2 slide sideways; buttons lift and list rows nudge on hover; Insights bars, donut and
+  tiles grow in; big figures count up to the figure on the page; the decision pill and risk band pop in; list rows
+  arrive in turn; the case map glides to the block (`fitGlide` in `app.js`).
+- **Round 2 (5):** the radar line traces itself from 2021 to now, each point appearing at its date (`drawRadar`); the
+  season chips arrive in turn; a check-mark badge once a decision is saved (`decisionTick`, called from `setOfficerCall`
+  in `ask.js`, aria-hidden); loading placeholders shimmer; colours fade over when the Mac switches light / dark.
+- **Rules:** entrances play only just after moving to a page (`html.just-routed`, 1.6 s), never on a filter change, so a
+  number never looks as if the data moved. A count-up always ends on the exact text the page rendered. Everything is
+  off under "Reduce motion" (here and in `app.css`).
+- **Fix found in the sampler:** a case opened straight on Step 2 has a hidden map with no size; `fitGlide` then fits
+  without gliding (it threw "Invalid LatLng (NaN, NaN)" before), and stops if the officer has left the case.
+- **Checked:** 175 tests pass; headless Chrome shows no page errors on the landing page, Insights and a case (Steps 1
+  and 2). Safari not checked. Screenshots for the report: wait about 2 s, or the count-up shows a partial number.

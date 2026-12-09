@@ -408,6 +408,20 @@ function newMap(id, opts){
   maps.push(m);
   return m;
 }
+/* The case map glides in to the block from a wider view (8 Dec); under "Reduce motion" it goes straight there. A later
+ * fit (the plot outlines) waits for the glide to end instead of cutting it short. */
+function fitGlide(m, b, o){
+  /* a hidden map (case opened on Step 2) has no size to glide in, so it goes straight there */
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !m.getContainer().offsetWidth) return m.fitBounds(b, o);
+  m.fitBounds(b, {...o, maxZoom:Math.max(6, o.maxZoom - 4), animate:false});
+  m._gliding = true;
+  setTimeout(() => {
+    if (!maps.includes(m)){ m._gliding = false; return; }   /* the lender has left the case */
+    if (!m.getContainer().offsetWidth){ m._gliding = false; m.fitBounds(b, o); if (m._afterGlide) { m._afterGlide(); m._afterGlide = null; } return; }
+    m.once("moveend", () => { m._gliding = false; if (m._afterGlide) { m._afterGlide(); m._afterGlide = null; } });
+    m.flyToBounds(b, {...o, duration:.9});
+  }, 250);
+}
 /* ---------- case file ---------- */
 let radarX = null;
 
@@ -756,7 +770,7 @@ function seasonCard(c){
   const counted = c.history.filter(h => !h.excluded_from_training), ok = counted.filter(h => !h.distress).length;
   const k = !counted.length ? "" : ok === counted.length ? "good" : ok / counted.length < 0.75 ? "bad" : "";
   return `<div class="seasons"><div class="sv-h"><span class="k">Seasons</span><span class="sub">${counted.length ? `${ok} of ${counted.length} normal` : "none detected"}</span>${k ? `<span class="mv mv-${k}">${k === "good" ? "All normal" : "Below normal"}</span>` : ""}</div>
-    <div class="sv-row">${rows.map(r => r.html).join("")}</div></div>`;
+    <div class="sv-row">${rows.map((r, i) => r.html.replace("<button ", `<button style="--d:${(.25 + i * .05).toFixed(2)}s" `)).join("")}</div></div>`;   /* --d: the chips arrive in turn (anim.css) */
 }
 function wireSeasons(){
   const lit = ref => { document.querySelectorAll("#radar .win-band.ask-lit").forEach(e => e.classList.remove("ask-lit"));
@@ -956,7 +970,7 @@ function drawCaseMap(c){
   const dLat = 125 / 111320, dLon = 125 / (111320 * Math.cos(c.lat * Math.PI / 180));
   const box = [[c.lat - dLat, c.lon - dLon], [c.lat + dLat, c.lon + dLon]];
   const square = L.rectangle(box, {color:"#ffffff", weight:2, fill:false}).addTo(m);
-  m.fitBounds(box, {padding:[90, 90], maxZoom:16});
+  fitGlide(m, box, {padding:[90, 90], maxZoom:16});
   return {map:m, square};
 }
 /* The plot outlines arrive after the map is drawn; the page may have moved on by then. */
@@ -973,7 +987,8 @@ function addPlotsToCaseMap({map, square}, r){
       fold.scrollIntoView({behavior:"smooth"});
     })
     .addTo(map));
-  map.fitBounds(L.featureGroup([square, ...outlines]).getBounds(), {padding:[20, 20], maxZoom:17});
+  const fit = () => map.fitBounds(L.featureGroup([square, ...outlines]).getBounds(), {padding:[20, 20], maxZoom:17});
+  if (map._gliding) map._afterGlide = fit; else fit();
   if (savedLayer) savedLayer.bringToFront();   /* the officer's own outline stays on top */
   document.getElementById("cmap-key").hidden = false;
 }
@@ -1006,8 +1021,9 @@ function drawRadar(c){
   const shades = ["var(--ink)", "var(--faint)"];
   orbits.forEach((o, i) => {
     const pts = c.radar.filter(r => r.orbit === o);
-    s += `<polyline fill="none" stroke="${shades[i % 2]}" stroke-width="1" opacity=".35" points="${pts.map(r => `${x(r.date).toFixed(1)},${y(r.vh).toFixed(1)}`).join(" ")}"/>`;
-    pts.forEach(r => s += `<circle cx="${x(r.date).toFixed(1)}" cy="${y(r.vh).toFixed(1)}" r="2.3" fill="${shades[i % 2]}"><title>${r.date}: ${r.vh.toFixed(1)} dB (${o.replace("_", " pass, orbit ")})</title></circle>`);
+    /* the line traces itself and each point appears at its place on the time axis (anim.css, 8 Dec) */
+    s += `<polyline class="trace" pathLength="1" fill="none" stroke="${shades[i % 2]}" stroke-width="1" opacity=".35" points="${pts.map(r => `${x(r.date).toFixed(1)},${y(r.vh).toFixed(1)}`).join(" ")}"/>`;
+    pts.forEach(r => s += `<circle class="pt" style="--d:${(x(r.date) / W * 1.3).toFixed(3)}s" cx="${x(r.date).toFixed(1)}" cy="${y(r.vh).toFixed(1)}" r="2.3" fill="${shades[i % 2]}"><title>${r.date}: ${r.vh.toFixed(1)} dB (${o.replace("_", " pass, orbit ")})</title></circle>`);
   });
   if (c.cut){ const cx = x(c.cut);
     s += `<rect x="${cx}" y="${pad.t}" width="${Math.max(0, W - pad.r - cx)}" height="${plotB - pad.t}" fill="var(--sunk)" opacity=".7"/>

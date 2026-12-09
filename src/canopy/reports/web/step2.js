@@ -215,7 +215,8 @@ function dialSVG(t, tSat, held, zone){
   if (!held){
     if (zone > 0) s += `<path d="${arc(1 - zone, 1)}" stroke="url(#dial-hatch)" stroke-width="${w}" fill="none"/>`;
     const needle = (u, ghost) => { const [x, y] = P(r - 30, ang(u));
-      return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(2)}" y2="${y.toFixed(2)}" stroke="var(--ink)" stroke-width="${ghost ? 2 : 4}" stroke-linecap="round"${ghost ? ' stroke-dasharray="3 5" opacity=".55"' : ""}/>`; };
+      /* the needle sweeps up from "Lower risk" when drawn (anim.css, 8 Dec): --from is the turn back to the start */
+      return `<line class="ndl${ghost ? " ghost" : ""}" style="--from:${(-180 * u).toFixed(1)}deg" x1="${cx}" y1="${cy}" x2="${x.toFixed(2)}" y2="${y.toFixed(2)}" stroke="var(--ink)" stroke-width="${ghost ? 2 : 4}" stroke-linecap="round"${ghost ? ' stroke-dasharray="3 5" opacity=".55"' : ""}/>`; };
     if (tSat != null) s += needle(tSat, true);
     s += needle(t) + `<circle cx="${cx}" cy="${cy}" r="8" fill="var(--ink)"/>`;
   }

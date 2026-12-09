@@ -248,6 +248,7 @@ async function setOfficerCall(name, v, reason){
   if (window.CANOPY_STATIC){
     v ? calls.data[name] = {k:v, at:new Date().toISOString().slice(0, 10)} : delete calls.data[name];
     try { localStorage.setItem(CALL_KEY, JSON.stringify(calls.data)); } catch(e){}
+    if (v && window.decisionTick) decisionTick(v);
     return true;
   }
   const who = await officerName();
@@ -260,6 +261,7 @@ async function setOfficerCall(name, v, reason){
   }
   try { localStorage.setItem(OFFICER_KEY, who); } catch(e){}
   v ? calls.data[name] = {k:v, at:new Date().toISOString(), by:who, ...(reason ? {why:reason} : {})} : delete calls.data[name];
+  if (v && window.decisionTick) decisionTick(v);   /* a check mark once the decision is saved (anim.js, 8 Dec) */
   return true;
 }
 /* A message on the decision sheet, read out by screen readers. */
