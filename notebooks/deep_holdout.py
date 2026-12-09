@@ -129,6 +129,18 @@ def _serving_folds(t, lead: pd.Timedelta) -> tuple:
     return tuple(folds)
 
 
+def e4_windows(windows: list, latest) -> list:
+    """2026-11-02 amendment, rule 4: "The detector holds back the latest wave as unresolved. Runs with --fresh keep
+    it, for E4 only." The held-back wave is added back only while it is the 2026 test wave, i.e. when no resolved
+    window already maps to the E4 slot. Once the series runs past the 2026 off-season (the 7 Dec pull), the detector
+    resolves that window itself and the held-back wave is the next season (2026-10-08), which has no slot and is left
+    out as in every other run. Fix of 2026-12-08, approved by the student before any share or result was seen."""
+    slot = pd.Timestamp(E4_TEST_WINDOW)
+    from canopy.labels.windows import WINDOW_MATCH_DAYS
+    resolved = any(abs((w.start - slot).days) <= WINDOW_MATCH_DAYS for w in windows)
+    return list(windows) if (resolved or latest is None) else list(windows) + [latest]
+
+
 def use_fresh_data():
     """E4 of docs/preregistration-2026-11-01.md: the extended series and the 2026 test
     fold, in this worker process only. Labels, inputs and training are unchanged."""
@@ -137,12 +149,11 @@ def use_fresh_data():
     DN._cache = None
     if E4_SLOTS[0] not in R.EXTENDED_REFERENCE_WINDOW_IDS:
         R.EXTENDED_REFERENCE_WINDOW_IDS = R.EXTENDED_REFERENCE_WINDOW_IDS + list(E4_SLOTS)
-        # The detector holds back the latest wave as unresolved, and the 2026 wave is the latest. E4 names it as
-        # the test window; rows still in progress stay unlabelled, and the 80% check decides if it can be read.
+        # The detector holds back the latest wave as unresolved. E4 keeps the 2026 wave (2 Nov rule 4); rows still
+        # in progress stay unlabelled, and the 80% check decides if it can be read. See e4_windows (fix of 8 Dec).
         detect = R.detect_regional_windows
         def keep_latest(*a, **k):
-            windows, latest = detect(*a, **k)
-            return windows + [latest], None
+            return e4_windows(*detect(*a, **k)), None
         R.detect_regional_windows = keep_latest
     R.FOLDS = (R.Fold("2026", "2025-04-03", (E4_TEST_WINDOW,)),)
 

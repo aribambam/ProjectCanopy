@@ -4425,3 +4425,78 @@ Code only; no data or model change.
     farmers are simulated people); a new applicant's is the number the officer entered.
   - Left as they are: the test note on mada_0576 ("this is a good report…", by Arielle, 17 Nov) is Arielle's data and
     was not removed; g27 still waits for Arielle; the Excel's rank sort and IC "born" field were judged fine.
+
+## 7 Dec 2026: E4 last check: radar pulled, share not yet computed (the window code stops on the longer series)
+Run on Arielle's go (7 Dec, about 22:55 MYT; agreed 3 Dec). Earth Engine approved for this pull only. No 2026 label, flag,
+planting date, NDVI value or score was read, and no model was run. The 24 Nov and 1 Dec pulls never ran, so this is the
+only pull after 2 Nov (a deviation from the 19 Nov amendment's schedule, reported here).
+- **State before the pull:** the E4 rule guards are committed (d9aa5a9, 20 Nov), not uncommitted. `tests/test_e4_rules.py`:
+  14 passed.
+- **Pull:** the 1 Nov pull was moved aside, not deleted, to `data/e4/pull_2026-11-01/` (tails moved; merged series,
+  `e4_checks.csv` and `e4_label_changes.csv` copied). `e4_extract.py tail 0..3 4` ran 23:39-23:46 MYT with TAIL_END
+  2026-12-07 (03e80c5), 5,340 boxes, no errors (`data/e4/logs/tail_*_pull_2026-12-07.log`). `merge`: 24 readings added
+  per box on both pools, last reading 2026-12-01 for every box (`merge_pull_2026-12-07.log`). Every reading of the 1 Nov
+  pull is unchanged (max difference 1e-14 dB, 0 readings missing).
+- **`windows` (dates only):** the 2026 window is now resolved by the detector itself, 2026-03-20 to 2026-08-30 (the same
+  dates as on 2 Nov). The held-back latest wave is now the 2026 main season, 2026-10-08 to 2026-11-19
+  (`windows_pull_2026-12-07.log`).
+- **`checks` stopped before writing anything:** `WindowAlignmentError: window 2026-10-08 is 202 days from any reference
+  slot`. `deep_holdout.use_fresh_data` (`keep_latest`) appends the held-back wave unconditionally, written when the 2026
+  off-season was that wave (rule 4 of the 2 Nov amendment). On the longer series it appends the main-season wave, which
+  has no slot. So **no share was computed**; `data/evaluation/e4_checks.csv` still holds the 2 Nov row (15.7%), and the
+  guard still refuses `compare` and `--fresh`.
+- **Not done (stop-and-report):** no code changed. A fix (append the held-back wave only when the 2026-03-20 slot is not
+  already among the resolved windows) is a code change inside the one-use test and needs Arielle's approval first. Under
+  it, the share would be computed on this pull (data to 2026-12-01), with no new pull. If the share is not computed, rule 2's
+  wording (share "still below 80%") does not literally cover the case, so reporting "could not be read before the report"
+  would need a dated note.
+- **Served model:** unchanged (the CNN). Data/live, port 8001, field scoring and the weekly refresh were not touched.
+
+## 8 Dec 2026, about 00:00 MYT: E4 deviation note (written before `checks` was re-run)
+Arielle chose option A just after midnight on 8 Dec: fix the window code and finish the last check on the 7 Dec pull.
+- **The fix was made before any share or result was seen.** At the time of this note, no share for the 7 Dec pull has
+  been computed or read, and `e4_checks.csv` still holds the 2 Nov row. No 2026 label, flag, planting date, NDVI value
+  or score has been read.
+- **Fix:** `notebooks/deep_holdout.py` new `e4_windows` (used by `keep_latest` in `use_fresh_data`): the held-back wave is
+  added back only when no resolved window already maps to the 2026-03-20 slot (within `WINDOW_MATCH_DAYS`). On the 1 Nov
+  pull this changes nothing (the 2026 wave was the held-back one). On the 7 Dec pull the detector resolves 2026-03-20
+  itself (same dates as 2 Nov) and the held-back 2026-10-08 main-season wave is left out, as in every run without
+  `--fresh`. No rule, label rule, input or F changes. Tests: 2 new synthetic tests in `tests/test_e4_rules.py` (16 pass,
+  audit hook included); full suite 175 passed.
+- **The share is computed on 8 Dec from the 7 Dec pull** (radar to TAIL_END 2026-12-07, last reading 2026-12-01). No new
+  pull is made, and the series are not extended. This counts as the 7 Dec last check; the rules are then applied as
+  written (compare at 80% or more; otherwise "could not be read before the report", with the share).
+
+## 8 Dec 2026: E4 result (the 7 Dec last check; `docs/preregistration-2026-11-01.md` with amendments 2 Nov, 3 Nov, 19 Nov)
+One use only; not to be re-run or varied. Inputs: the 7 Dec pull (radar to 2026-12-01). Log: `data/evaluation/e4_compare.log`.
+- **Share:** `checks` (00:03 MYT, after the deviation note above): 4,409 of 4,756 dense boxes labelled in 2026-03-20,
+  **share 0.927**, passes 80%. Left out, unlabelled at the cut (the later planters): 347 of 4,756. Earlier-window labels that
+  changed on the longer series, hold-out rows: 23 of 4,565, 5 of 4,577, 17 of 4,606, 276 of 4,290 (`e4_label_changes.csv`).
+- **Runs:** `deep_holdout.py --serving --fresh --runs 0 --train-seeds 0 1 2 --variants cnn_seq_feat lr_hist_all --tag e4`
+  and the same with `--variants cnn_seq_feat --extra vv --tag e4vv` (00:05-00:26), then `e4_final_test.py compare`.
+- **Rows:** 4,359 served hold-out rows, 69 tiles; radar-bad 596 (missed season 281, weak harvest 315). Optical: 1,144 rows
+  with a value, 287 optical-bad, so the optical label **clears its floor of 30** (expected 15-20 on 2 Nov; see limits).
+- **Primary question** (19 Nov amendment): *does the CNN beat the dip-depth rule on fresh data?* **Yes, on the radar label:**
+  F - dip rule +0.040 [0.007, 0.071] (99.4% of resamples above 0). On optical-bad: -0.041 [-0.112, +0.024], not above 0.
+- **Reading** (PR-1101 "Reading"): **"does not hold on fresh data".** F's intervals lie above 0.5 on both labels (radar
+  0.647 [0.591, 0.699]; optical 0.632 [0.528, 0.717]), but its radar point AUC 0.647 is under the 0.68 required.
+- **Served model** ("Which model is served"): **keep the CNN** (F beats the rule on the radar label; E1 did not). No switch.
+- **Other contenders:** radar: dip 0.606 [0.540, 0.672], persistence 0.567, lr_hist_all 0.579. Optical: dip 0.673
+  [0.573, 0.732], persistence 0.548, lr_hist_all 0.689 [0.612, 0.742]. F per training (radar): 0.640, 0.648, 0.651; optical
+  0.674, 0.623, 0.598 (`e4_auc.csv`, `e4_paired.csv`, `e4_seeds.csv`).
+- **D1 retest (no automatic adoption):** F+VV - F -0.011 [-0.029, +0.006] radar, -0.010 [-0.042, +0.035] optical. Not adopted.
+- **Beside, no rule:** latest planting quartile removed (692 rows): F radar 0.661, dip 0.626; F optical 0.650, dip 0.681
+  (`e4_auc_no_latest.csv`). Secondary, radar label, F / dip rule (`e4_secondary.csv`): missed seasons 0.858 / 0.874; weak
+  harvests 0.458 / 0.367; at the 5% cut, bad seasons caught 20.2% / 16.9%, false declines 44.8% / 53.7%, base bad rate 13.7%,
+  declining pays above a loss of 4.9% (RM 146) / 7.0% (RM 209) of the loan under the placeholder terms; PR-AUC 0.341 / 0.283
+  (base rate 0.137). Context (item 4, which figures still open): past held-out windows F 0.737 / 0.694, dip rule 0.709 / 0.695
+  (2024 / 2025), shown beside, never pooled. The phone part is not tested. E4 tests the satellite score only. The decision
+  with simulated phone data has no outcome to test against and is reported as a simulation.
+- **Limits:** One off-season is one test, with few bad rows and a wide interval. The 2026 off-season ran late (water
+  shortage, 3 Nov note), so it is a stress test as much as a typical season. Optical-bad is 25% of rows with a value
+  (18% with the latest quartile out) against 1.2-1.6% in earlier windows: **inference**, the fixed green period (weeks 16-26)
+  misses late crops, so the optical label partly measures lateness here; it stays "an independent second opinion, not
+  ground truth". The labelled set leans towards earlier planters (347 left out). The window code was fixed before the share
+  was seen (deviation note above). Scores predict radar-seen crop distress, not default or repayment.
+- **Side effects:** `e4_auc.csv` now exists, so the `g_greenness.py` / `h_lateness.py` guards unlock; under option B they
+  must not be run. `compare` must not be run again. Served model, data/live, 8001, field scoring and the refresh untouched.

@@ -261,3 +261,32 @@ def test_the_data_e4_watch_itself_works(sandbox):
     _E4_TOUCHED.clear()
     assert any(p.endswith("data/e4/timeseries_dense/bait.parquet") for p in seen)
     assert len(seen) >= 2
+
+
+# ---------------------------------------------------------------- 2 Nov rule 4: which held-back wave --fresh keeps (fix 8 Dec)
+def _w(wid, start, end):
+    from canopy.labels.windows import Window
+    return Window(wid, pd.Timestamp(start), pd.Timestamp(end))
+
+
+def test_fresh_keeps_the_held_back_2026_wave_while_it_is_the_latest():
+    """1 Nov pull: the 2026 off-season is the held-back wave, so --fresh adds it back as the test window."""
+    import deep_holdout as H
+    resolved = [_w("2025-03-22", "2025-03-22", "2025-08-10"), _w("2025-10-03", "2025-10-03", "2026-01-28")]
+    out = H.e4_windows(resolved, _w("2026-03-20", "2026-03-20", "2026-08-30"))
+    assert [w.window_id for w in out] == ["2025-03-22", "2025-10-03", "2026-03-20"]
+
+
+def test_fresh_drops_the_next_season_once_the_2026_wave_is_resolved():
+    """7 Dec pull: the detector resolves 2026-03-20 itself and holds back the 2026-10-08 main season, which has no slot
+    (it raised WindowAlignmentError before the fix). It is left out, as in every run without --fresh."""
+    import deep_holdout as H
+    from canopy.evaluation import robustness as R
+    from canopy.labels.windows import reference_mapping
+    resolved = [_w("2025-10-03", "2025-10-03", "2026-01-28"), _w("2026-03-20", "2026-03-20", "2026-08-30")]
+    out = H.e4_windows(resolved, _w("2026-10-08", "2026-10-08", "2026-11-19"))
+    assert [w.window_id for w in out] == ["2025-10-03", "2026-03-20"]
+    mapping, _ = reference_mapping(out, reference=R.EXTENDED_REFERENCE_WINDOW_IDS + R.REFERENCE_WINDOW_IDS
+                                   + [H.E4_TEST_WINDOW])
+    assert mapping["2026-03-20"] == H.E4_TEST_WINDOW
+    assert H.e4_windows(resolved, None) == resolved
