@@ -13,8 +13,9 @@
   --red:#B42318; --red-bg:#FDE7E4; --orange:#B54708; --orange-bg:#FEEBD8; --yellow:#8A6A00; --yellow-bg:#FCF3C7; --green:#1E7A45; --green-bg:#DDF3E5;
   --map:#111114; --map-panel:rgba(25,25,29,.9); --map-panel2:rgba(17,17,20,.85); --map-line:#38383F; --map-hover:#28282E;
   --map-ink:#E8E8EC; --map-soft:#A8A8B2; --map-faint:#71717B; --map-accent:#7FB98F; --map-none:#C9C9D0;
-  --sans:-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", "Helvetica Neue", sans-serif;   /* 7 Dec: Apple's system font; Geist Mono stays for figures */
-  --mono:"Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --sans:-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", "Helvetica Neue", sans-serif;   /* 7 Dec: Apple's system font */
+  --mono:var(--sans);   /* 10 Dec: figures in SF Pro too, with its tabular (equal-width) digits via .num/.mono; Geist Mono dropped */
+  --code:ui-monospace, "SF Mono", Menlo, monospace;   /* only for real code on How it's built */
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){
@@ -189,7 +190,7 @@ tbody tr:hover td{background:var(--sunk)}
 .sat p{color:var(--soft); font-size:14px}
 details.code{border:1px solid var(--line); border-radius:9px; background:var(--sunk)}
 details.code summary{cursor:pointer; padding:9px 14px; font-size:13.5px; font-weight:500; display:flex; gap:10px; flex-wrap:wrap; align-items:baseline}
-details.code pre{margin:0; padding:12px 14px; overflow-x:auto; border-top:1px solid var(--line); font:12.5px/1.55 var(--mono); color:var(--ink)}
+details.code pre{margin:0; padding:12px 14px; overflow-x:auto; border-top:1px solid var(--line); font:12.5px/1.55 var(--code); color:var(--ink)}
 .facts{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px}
 .facts > div{border:1px solid var(--line); border-radius:10px; padding:12px 14px; display:flex; flex-direction:column; gap:4px}
 .facts .q{font-size:13px; font-weight:600;  color:var(--soft)}
@@ -744,22 +745,27 @@ body:not([data-role="admin"]) .hdr-phase, body:not(.wb-on) .hdr-phase{display:no
 }
 
 /* ---------- Ask about this case (2026-11-18) ---------- */
-/* The AI's section looks like nothing else on the page: a cool blue tint, a blue-to-teal edge and a spark, so it is
- * never mistaken for the record. */
-.ask{--ai:#3F6FB0; --ai2:#2E8C86; --ai-soft:#3F6FB012; --ai-line:#3F6FB04D; --ai-bg:#F2F6FC; --hl:#F2C94C66;
-  background:linear-gradient(115deg, var(--ai-soft), color-mix(in srgb, var(--ai2) 8%, transparent)) padding-box, linear-gradient(var(--ai-bg), var(--ai-bg)) padding-box, linear-gradient(115deg, var(--ai), var(--ai2)) border-box;
-  border:1.5px solid transparent; border-radius:16px; box-shadow:0 10px 24px -18px var(--ai);
-  padding:12px 18px 14px; display:flex; flex-direction:column; gap:10px; margin:2px 0 6px}
-@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .ask{--ai:#8DB4EA; --ai2:#7CC7C0; --ai-soft:#8DB4EA14; --ai-line:#8DB4EA4D; --ai-bg:#172029; --hl:#F2C94C4D} }
-:root[data-theme="dark"] .ask{--ai:#8DB4EA; --ai2:#7CC7C0; --ai-soft:#8DB4EA14; --ai-line:#8DB4EA4D; --ai-bg:#172029; --hl:#F2C94C4D}
+/* The AI's section (restyled 10 Dec): a plain panel like the rest of the page, told apart by the spark, its title and
+ * a teal edge on the answer, so it is never mistaken for the record. While Claude works, a thin line runs along the
+ * top and the text shimmers (anim.css). */
+.ask{--ai:#3F6FB0; --ai2:#2E8C86; --ai-soft:#3F6FB00F; --ai-line:#3F6FB040; --hl:#F2C94C66;
+  position:relative; overflow:hidden; background:var(--surface); border:1px solid var(--line); border-radius:14px;
+  padding:12px 16px 14px; display:flex; flex-direction:column; gap:10px; margin:2px 0 6px}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .ask{--ai:#8DB4EA; --ai2:#7CC7C0; --ai-soft:#8DB4EA14; --ai-line:#8DB4EA4D; --hl:#F2C94C4D} }
+:root[data-theme="dark"] .ask{--ai:#8DB4EA; --ai2:#7CC7C0; --ai-soft:#8DB4EA14; --ai-line:#8DB4EA4D; --hl:#F2C94C4D}
+.ask.thinking::before{content:""; position:absolute; left:0; right:0; top:0; height:2px;
+  background:linear-gradient(90deg, transparent 0%, var(--ai) 35%, var(--ai2) 65%, transparent 100%) 0 0 / 200% 100%}
 .ask-spark{color:var(--ai2); flex:none}
 .ask .ask-cite{background:var(--surface)}
 .ask .ask-a{border-left-color:var(--ai2)}
-.ask-h{display:flex; align-items:center; flex-wrap:wrap; gap:8px; font-size:13px; font-weight:600; color:var(--ai)}
+.ask-h{display:flex; align-items:center; flex-wrap:wrap; gap:8px; font-size:13px; font-weight:600; color:var(--ink)}
 .ask-h > span:not(.ask-v){white-space:nowrap}
-.ask-badge{font:600 13px var(--sans);  border:1px solid var(--ai-line); border-radius:5px; padding:0 5px}
+.ask-note, .ask-wait{font-weight:400; color:var(--soft)}
 .ask-a{border-left:2px solid var(--ai); padding-left:12px; display:flex; flex-direction:column; gap:8px}
 .ask-a p{margin:0; font-size:15px; line-height:1.45; max-width:68ch}
+.ask-skel{gap:9px; padding-top:3px; padding-bottom:3px}
+.ask-skel i{display:block; height:11px; border-radius:6px; background:var(--sunk)}
+.ask-skel i:nth-child(1){width:min(92%, 60ch)} .ask-skel i:nth-child(2){width:min(78%, 50ch)} .ask-skel i:nth-child(3){width:min(40%, 26ch)}
 .ask-cites{display:flex; flex-wrap:wrap; gap:6px}
 .ask-cite{font:inherit; font-size:12.5px; border:1px solid var(--ai-line); background:var(--ai-soft); color:var(--ink); border-radius:999px; padding:3px 10px; cursor:pointer}
 .ask-cite:hover, .ask-cite[aria-pressed="true"]{border-color:var(--ai)}
@@ -775,23 +781,6 @@ rect.ask-lit{outline:none; stroke:#E0A800; stroke-width:3}
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .ask-v.look{color:#F2C94C} }
 .ask-check{font-size:13.5px; color:var(--soft)} .ask-check b{color:var(--ink); font-weight:500}
 @media print{ .ask, .ask-back{display:none!important} }
-/* Step 2 · Full record (2026-11-20): the factor table, like the Excel download. */
-.fr-h{display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px}
-.fr-h h2{margin:0}
-.fr-tbl{min-width:640px}
-.fr-tbl th, .fr-tbl td{white-space:nowrap}
-.fr-tbl th.r, .fr-tbl td.r{text-align:right}
-.fr-tbl td{vertical-align:middle}
-.fr-grp td{font:600 13px var(--sans);  color:var(--faint); padding-top:14px; border-bottom:0}
-.fr-zero td{color:var(--faint)}
-.fr-tot td{font-weight:600; border-top:1.5px solid var(--ink)}
-.fr-bar{display:inline-block; width:90px; height:8px; position:relative; background:var(--sunk); border-radius:4px; vertical-align:middle}
-.fr-bar i{position:absolute; top:0; bottom:0; border-radius:4px}
-.fr-bar::after{content:""; position:absolute; left:50%; top:-2px; bottom:-2px; width:1px; background:var(--faint)}
-.fr-sub{font-size:15px; margin:18px 0 8px}
-.fr-months{display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:6px; margin-top:10px}
-.fr-months div{background:var(--sunk); border-radius:8px; padding:6px 8px; font-size:12.5px; display:flex; flex-direction:column}
-.fr-months div b{font-size:13px}
 .fr-months div.hv{box-shadow:inset 0 -2px 0 var(--accent)}
 /* "Back to your decision": floats while the officer looks at evidence on the other step; styled as part of the AI. */
 .ask-back{--ai:#3F6FB0; --ai2:#2E8C86; position:fixed; left:50%; transform:translateX(-50%); bottom:calc(22px + env(safe-area-inset-bottom, 0px)); z-index:900;
@@ -1076,8 +1065,11 @@ details.draw-how{margin-top:10px}
 .sh-sign{border-top:1px solid var(--hair); padding-top:12px}
 .sh-sign:empty{display:none}
 .sh-sign-hint{margin:0}
-.sh-sign-t{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:10px}
-.sh-sign-t .sh-t{color:var(--c)}
+/* the decision about to be signed, stacked (10 Dec): small label, the decision, then who signs */
+.sh-sign-t{display:flex; flex-direction:column; gap:1px; margin-bottom:12px}
+.sh-sign-k{font-size:13px; color:var(--soft)}
+.sh-sign-t .sh-t{color:var(--c); font-size:18px}
+.sh-sign-t .sub{margin-top:3px; font-size:13.5px}
 .sh-sign-acts{display:flex; gap:8px; flex-wrap:wrap}
 /* the confirmation after signing (#/done/<case>) */
 .done-card{max-width:620px; margin:24px auto; padding:28px 28px 22px; --sh-ok:var(--accent); --sh-no:var(--bad); --sh-go:#9A6400}

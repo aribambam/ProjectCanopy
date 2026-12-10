@@ -15,6 +15,12 @@ const ROLE_KEY = "canopy.role";
 /* The second opinion is a personal preference, not policy: any role can switch it off. Kept in this browser. */
 const AI_KEY = "canopy.secondOpinion";
 const aiOn = () => { try { return localStorage.getItem(AI_KEY) !== "off"; } catch(e){ return true; } };
+/* The reading guide on the radar seasons (how to read each season): a personal preference too, for officers who know it
+ * by heart. 10 Dec. Hidden with a class on <html>, so nothing has to redraw. */
+const GUIDE_KEY = "canopy.readingGuide";
+const guideOn = () => { try { return localStorage.getItem(GUIDE_KEY) !== "off"; } catch(e){ return true; } };
+const guideSet = on => { try { localStorage.setItem(GUIDE_KEY, on ? "on" : "off"); } catch(e){} document.documentElement.classList.toggle("guide-off", !on); };
+document.documentElement.classList.toggle("guide-off", !guideOn());
 const savedRole = () => { try { const r = localStorage.getItem(ROLE_KEY); return ROLES[r] ? r : "underwriter"; } catch(e){ return "underwriter"; } };
 const isAdmin = () => state.role === "admin";
 
@@ -51,6 +57,7 @@ function optionsPanel(){
   return `
     ${row("role", "Viewing as", ROLES[state.role].t, Object.entries(ROLES).map(([k, r]) => item("data-role", k, r.t, k === state.role)).join(""), false)}
     ${row("ai", "AI opinion", aiOn() ? "On" : "Off", item("data-ai", "on", "On", aiOn()) + item("data-ai", "off", "Off", !aiOn()), false)}
+    ${row("rg", "Reading guide", guideOn() ? "Shown" : "Hidden", item("data-rg", "on", "Shown", guideOn()) + item("data-rg", "off", "Hidden", !guideOn()), false)}
     ${people.data ? row("nm", "Names", namesOn() ? "Shown" : "Hidden", item("data-nm", "shown", "Shown", namesOn())
         + item("data-nm", "hidden", "Hidden", !namesOn()), false) : ""}
     ${window.CANOPY_STATIC ? "" : row("me", "Your name", officer() ? esc(officer()) : "Not set", `<form class="mname" data-me-form>
@@ -205,6 +212,7 @@ function buildOptions(){
       if (wbBuilt() && wb.kind === "case" && wb.sel){ const y = window.scrollY; await renderCase(wb.sel); window.scrollTo(0, y); }
       optionsOpen(true); return;
     }
+    if (b.dataset.rg){ guideSet(b.dataset.rg === "on"); optionsOpen(true); return; }
     if (b.dataset.nm){
       try { localStorage.setItem(NAMES_KEY, b.dataset.nm); } catch(err){}
       if (wbBuilt()){ wbQueue(); if (wb.kind === "case" && wb.sel){ const y = window.scrollY; await renderCase(wb.sel); window.scrollTo(0, y); } }

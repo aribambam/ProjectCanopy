@@ -66,6 +66,14 @@
   :is(#app, .insights) > .loading::before, :is(#app, .insights) > .loading::after{
     background:linear-gradient(90deg, var(--sunk) 0%, var(--line) 50%, var(--sunk) 100%) 0 0 / 200% 100%; animation:an-shimmer 1.4s linear infinite}
 
+  /* the AI opinion while Claude works (10 Dec): a line runs along the top, the words and placeholder lines shimmer;
+     the answer then rises in once */
+  .ask.thinking::before{animation:an-shimmer 1.8s linear infinite}
+  .ask-wait{background:linear-gradient(90deg, var(--soft) 0%, var(--ink) 50%, var(--soft) 100%) 0 0 / 200% 100%;
+    -webkit-background-clip:text; background-clip:text; color:transparent; animation:an-shimmer 1.6s linear infinite}
+  .ask-skel i{background:linear-gradient(90deg, var(--sunk) 0%, var(--line) 50%, var(--sunk) 100%) 0 0 / 200% 100%; animation:an-shimmer 1.4s linear infinite}
+  .ask-a.ask-in{animation:an-rise .34s var(--ease) backwards}
+
   /* the decision tick (anim.js) */
   #an-badge{position:fixed; left:50%; bottom:90px; z-index:2500; display:flex; align-items:center; gap:10px; padding:10px 18px 10px 12px;
     border-radius:999px; background:var(--surface); color:var(--ink); border:1px solid var(--line); box-shadow:0 10px 30px rgba(0,0,0,.18); font-weight:600;

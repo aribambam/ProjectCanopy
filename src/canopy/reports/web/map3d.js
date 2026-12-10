@@ -8,7 +8,8 @@ const m3 = {data:null, map:null, layer:"blocks"};
 /* Height follows the same five rank groups as the colours, because ranks are bands, not a precise order. */
 const RISK_GROUPS = [[.05, "--r5", 1], [.2, "--r4", .55], [.5, "--r3", .3], [.8, "--r2", .15], [1, "--r1", .07]];
 const MAX_HEIGHT = {blocks:1400, plots:70};
-const PLOTS_FROM_ZOOM = 13;   /* closer than this, plot outlines are big enough to read */
+const PLOTS_FROM_ZOOM = 13;
+const CASE_ZOOM = 15.2;   /* 10 Dec: the case's block and its neighbours fill the map */   /* closer than this, plot outlines are big enough to read */
 const MAX_DROPS = 3;
 
 function loadMapLibre(){
@@ -136,6 +137,7 @@ function buildMap3D(el){
     map.addLayer(column("plots"));
     map.setPaintProperty("blocks", "fill-extrusion-color", colour());
     setLayer(m3.layer);
+    if (typeof naAdd3D === "function") naAdd3D(map, () => selected);   /* 10 Dec: new applicants */
 
     const tip = new maplibregl.Popup({closeButton:false, closeOnClick:false, offset:8, className:"m3-tip"});
     [["blocks", blockTip, p => p.plot], ["plots", plotTip, p => p.box]].forEach(([id, text, target]) => {
@@ -157,7 +159,8 @@ function buildMap3D(el){
   });
   const centre = name => {
     const f = D.blocks.features.find(b => b.properties.plot === name);
-    if (!f) return null;
+    if (!f){ const a = typeof newApps !== "undefined" && newApps.data[name], p = a && (a.block || a.pin);
+      return p && p.lat != null ? [p.lon, p.lat] : null; }
     const c = m2Centre(f.geometry);
     return [c[1], c[0]];
   };
@@ -167,12 +170,14 @@ function buildMap3D(el){
     restyle(){
       syncBlockRanks(D);
       if (ready()) map.getSource("blocks").setData(blockData(D));
+      if (typeof naRefresh3D === "function") naRefresh3D(map);   /* 10 Dec: applicants' would-be ranks follow the rule */
     },
     select(name){
       selected = name && centre(name) ? name : null;
-      const apply = () => map.setPaintProperty("blocks", "fill-extrusion-color", colour());
+      const apply = () => { map.setPaintProperty("blocks", "fill-extrusion-color", colour()); if (typeof naSel3D === "function") naSel3D(map, selected); };
+      if (name && isNewId(name) && typeof naMap !== "undefined" && !(name in naMap.fields)) naRefresh3D(map);   /* added since the map was built */
       ready() ? apply() : map.once("load", apply);
-      if (selected) map.flyTo({center:centre(selected), zoom:Math.max(map.getZoom(), 13.2), pitch:55, duration:900});
+      if (selected) map.flyTo({center:centre(selected), zoom:CASE_ZOOM, pitch:58, duration:1100, essential:true});   /* 10 Dec: close in on the case's block */
       else map.easeTo({...VIEW, duration:900});
     },
     focus(){},

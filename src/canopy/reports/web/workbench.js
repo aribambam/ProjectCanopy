@@ -6,7 +6,7 @@
  * (#/field/<block>, #/plot), so a case can be linked, printed and reached with the browser's back button. The map,
  * the queue and the rule stay put between cases; only the middle is redrawn. */
 
-const wb = {hero:null, view:"2d", phase:"decide", tranche:1, pin:{list:false, map:false}, lastPin:{list:true, map:false}, qtab:"todo", mtab:"watch", mfilter:"all", mq:"", mpage:0, morder:"worst", sel:null, kind:null};
+const wb = {hero:null, view:/^((?!chrome|chromium|crios|fxios|edg|android).)*safari/i.test(navigator.userAgent) ? "2d" : "3d", phase:"decide", tranche:1, pin:{list:false, map:false}, lastPin:{list:true, map:false}, qtab:"todo", mtab:"watch", mfilter:"all", mq:"", mpage:0, morder:"worst", sel:null, kind:null};
 function wbLoadPref(){ try {
   const s = JSON.parse(sessionStorage.getItem("canopy.wb")) || {};
   if (s.view === "2d" || s.view === "3d") wb.view = s.view;
@@ -17,7 +17,7 @@ function wbLoadPref(){ try {
   if (s.morder === "best" || s.morder === "worst") wb.morder = s.morder;
 } catch(e){}
   try {   /* pins are kept between visits */
-    const p = JSON.parse(localStorage.getItem("canopy.pins")) || {};
+    const p = JSON.parse(localStorage.getItem("canopy.pins.v2")) || {list:true, map:true};   /* 10 Dec: list and map pinned by default */
     wb.pin = {list:p.list === true, map:p.map === true};
     if (p.last && (p.last.list === true || p.last.map === true)) wb.lastPin = {list:p.last.list === true, map:p.last.map === true};
     else if (wb.pin.list || wb.pin.map) wb.lastPin = {...wb.pin};
@@ -128,7 +128,7 @@ function wbSetPins(next, remember = true){
   const mapWas = wb.pin.map;
   wb.pin = {list:!!next.list, map:!!next.map};
   if (remember && (wb.pin.list || wb.pin.map)) wb.lastPin = {...wb.pin};
-  try { localStorage.setItem("canopy.pins", JSON.stringify({...wb.pin, last:wb.lastPin})); } catch(e){}
+  try { localStorage.setItem("canopy.pins.v2", JSON.stringify({...wb.pin, last:wb.lastPin})); } catch(e){}
   const el = document.querySelector(".wb");
   if (el){ el.dataset.list = wb.pin.list ? "pin" : "peek"; el.dataset.map = wb.pin.map ? "pin" : "peek"; }
   wbPinMarks();
@@ -208,10 +208,10 @@ function wbLegend(){
     return;
   }
   if (wb.view === "3d"){
-    el.innerHTML = `<span>${ramp("r")}risk</span><span>taller = riskier</span><span><i style="background:${M2_HELD}"></i>held back</span>`;
+    el.innerHTML = `<span>${ramp("r")}risk</span><span>taller = riskier</span><span><i style="background:${M2_HELD}"></i>held back</span>${Object.keys((typeof newApps !== "undefined" && newApps.data) || {}).length ? `<span><i class="na-key"></i>new applicant</span>` : ""}`;
     return;
   }
-  el.innerHTML = `<span>${ramp("d")}risk</span><span><i class="ringed"></i>declined</span><span><i style="background:${M2_HELD}"></i>held back</span>`;
+  el.innerHTML = `<span>${ramp("d")}risk</span><span><i class="ringed"></i>declined</span><span><i style="background:${M2_HELD}"></i>held back</span>${Object.keys((typeof newApps !== "undefined" && newApps.data) || {}).length ? `<span><i class="na-key"></i>new applicant</span>` : ""}`;
 }
 
 /* The decline rule or the phone switch changed: everything that ranks, colours or decides follows. */
@@ -244,7 +244,7 @@ function wbQueue(){
     ${wb.qtab === "todo" ? `
       <div class="q-head">
         <span class="sub">${all.length ? "" : "Nothing to review."}</span>
-        ${all.length ? `<a class="btn primary" href="${caseHref(all[0].plot)}">Start</a>` : ""}
+        <span class="q-acts">${canAddApplicant() ? `<a class="btn q-new" href="#/new">New applicant</a>` : ""}${all.length ? `<a class="btn primary" href="${caseHref(all[0].plot)}">Start</a>` : ""}</span>
       </div>
       <div class="q-list" id="q-list">${newQueueHTML()}${TODO_GROUPS.map(([g, title]) => {
         const rows = q.filter(p => todoGroup(p) === g), nv = g === "visit" ? newVisits() : [];

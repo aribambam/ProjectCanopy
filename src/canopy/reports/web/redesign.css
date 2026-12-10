@@ -1,0 +1,211 @@
+/* 10 Dec: second un-AI pass, on top of app.css and anim.css. Not on the real dashboard. */
+
+/* C. Big numbers in semibold SF Pro */
+.lgrid .big, .lgrid .w > b, .ins-big, .ranks b, .fig .v, .pipeline .pl-st b, .ov-tile .ov-v, .br-fig b{font-weight:600}
+.lgrid .big small, .ranks b small, .ins-big small{font-weight:400}
+
+/* 2. Risk in brick red instead of violet (one hue, darker = riskier) */
+:root{--r1:#EBC3B4; --r2:#DB9680; --r3:#C46A50; --r4:#A3432D; --r5:#74261B; --bad:#A3432D; --up:#A3432D;
+  --d1:#6B2A20; --d2:#8E3A2B; --d3:#B9523C; --d4:#DC7A60; --d5:#F4A58E}
+:root[data-theme="dark"]{--bad:#E58C72; --up:#E58C72}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){--bad:#E58C72; --up:#E58C72} }
+.pd, .dial-card, .ov, .csum, .ph-dial{--p1:#EBC3B4; --p2:#C46A50; --p3:#74261B}
+:root[data-theme="dark"] :is(.pd, .dial-card, .ov, .csum, .ph-dial){--p1:#8E3A2B; --p2:#DC7A60; --p3:#F8C9B8}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) :is(.pd, .dial-card, .ov, .csum, .ph-dial){--p1:#8E3A2B; --p2:#DC7A60; --p3:#F8C9B8} }
+
+/* 1. One page, not a stack of cards: the case sits on a single white sheet, sections divided by hairlines */
+#wb-main:has(> .case-head){background:var(--surface); border-radius:14px; padding:18px 28px 24px}
+#wb-main:has(> .case-head) .card:not(.ask):not(.opt-panel):not(.wb-queue){background:transparent; border:0; border-radius:0; box-shadow:none;
+  padding:22px 0; border-top:1px solid var(--hair)}
+#wb-main:has(> .case-head) .queue-bar{background:transparent; border:0; border-radius:0; padding:10px 0; border-top:1px solid var(--hair)}
+#wb-main:has(> .case-head) .step-pane{gap:0}
+#wb-main:has(> .case-head) .fig, #wb-main:has(> .case-head) .answer, #wb-main:has(> .case-head) .facts > div,
+#wb-main:has(> .case-head) .mon-row, #wb-main:has(> .case-head) .loan-time > div{border:0; border-radius:0; background:transparent; padding-left:0; padding-right:0}
+.case-head{padding-bottom:12px}
+
+/* 3. No pills or tags: status and direction as plain coloured text */
+.pill, .pill.review, .pill.none, .pill.approve, .pill.decline, .pill.visit{background:none; border:0; padding:0; border-radius:0; font-weight:500}
+.case-head h1 .pill{font-size:14px; margin-left:4px}
+.tag, .tag.up, .tag.down{background:none; border:0; padding:0; border-radius:0; font-weight:500}
+.tag.up{color:var(--bad)} .tag.down{color:var(--accent)}
+
+/* 4. Reasons numbered with plain figures, not filled circles */
+.csum-n, .csum-n-up, .csum-n-down{background:none; color:var(--soft); width:auto; height:auto; border-radius:0; margin-right:10px; font:500 14px/1.5 var(--sans); transform:none}
+
+/* 5. No initials circle */
+.av{display:none!important}
+
+/* 7. "This season's book" as a plain two-column summary instead of six tiles */
+.ins-wrap{grid-template-columns:repeat(2, minmax(0,1fr)); background:var(--surface); border-radius:14px; padding:4px 22px}
+.ins-card{box-shadow:none; border:0; border-bottom:1px solid var(--hair); border-radius:0; padding:14px 0; display:grid;
+  grid-template-columns:1fr auto; column-gap:16px; row-gap:2px; align-items:baseline}
+.ins-card:nth-child(odd){margin-right:22px} .ins-card:nth-child(even){margin-left:22px}
+.ins-card .k{grid-column:1} .ins-card .ins-big{grid-column:2; grid-row:1; font-size:22px; text-align:right}
+.ins-card .sub, .ins-card .ins-foot, .ins-card .ins-stack, .ins-card .ins-keys{grid-column:1 / -1}
+.ins-card .ins-foot{padding-top:0}
+@media (max-width:900px){ .ins-wrap{grid-template-columns:1fr} .ins-card:nth-child(n){margin:0} }
+
+/* 8. Step 1 / Step 2 as simple underlined tabs */
+.stepper{display:flex; gap:28px; border-bottom:1px solid var(--line); margin:18px 0 0; grid-template-columns:none}
+.stepper button, .stepper button[aria-current="step"]{background:none; border:0; border-radius:0; box-shadow:none; padding:10px 0 9px;
+  border-bottom:2px solid transparent; margin-bottom:-1px; flex-direction:row; align-items:baseline; gap:8px}
+.stepper button[aria-current="step"]{border-bottom-color:var(--accent)}
+.stepper button:not([aria-current="step"]):hover{background:none; border-bottom-color:var(--line)}
+.stepper .sn{font-size:13px; font-weight:500}
+.stepper .st{font-size:16px; font-weight:600}
+.stepper button:not([aria-current="step"]) .st{color:var(--soft); font-weight:500}
+.stepper .arr, .stepper .tag{display:none}
+
+/* 9. Text-only buttons: no icons */
+.btn svg, .hdr-role svg, .pill-btn svg{display:none}
+
+/* Tidy-ups after the first look */
+#wb-main:has(> .case-head) .step-pane > .card:first-child{border-top:0!important}        /* no double line under the step tabs */
+.ins-card:nth-last-child(-n+2){border-bottom:0}                                 /* no line under the last row */
+/* season list: plain text, not pills */
+.sv-row{gap:4px 18px}
+.sv, .sv-bad, .sv-out, .sv-gap{border:0; background:none; border-radius:0; padding:2px 0}
+button.sv:hover, button.sv:focus-visible{border:0; text-decoration:underline; text-underline-offset:3px}
+
+/* Map key as a small "i" on the map's top-right corner (the zoom buttons are top-left) */
+.map-wrap{position:relative}
+.map-info{position:absolute; top:10px; right:10px; z-index:1000; width:22px; height:22px; font-size:12px; line-height:20px;
+  background:var(--surface); color:var(--soft); border-color:var(--line); box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.map-info[hidden]{display:none}
+
+/* ---- Spacing and lines clean-up (10 Dec, second look) ---- */
+/* Case head: Close sits level with the name; one line only, under the to-do row */
+.case-head{align-items:flex-start; padding-bottom:6px}
+#wb-main:has(> .case-head) .queue-bar{border-top:0; padding:0 0 14px}
+/* Summary: even padding, less empty space above the step tabs */
+#wb-main:has(> .case-head) .csum{padding:20px 0 24px; margin-bottom:0}
+.stepper{margin:4px 0 0}
+#wb-main:has(> .case-head) .step-pane > .card:first-child{padding-top:24px}
+/* Sections: the same rhythm everywhere, 24px above and below each line */
+#wb-main:has(> .case-head) .card.step{padding:24px 0}
+.step + .step{margin-top:0}
+#wb-main:has(> .case-head) .step-pane{gap:0}
+/* Folded rows (Imagery, Measurements, History...): flush left with the headings, and shorter */
+#wb-main:has(> .case-head) details.fold{padding:0!important; margin-top:0}
+#wb-main:has(> .case-head) details.fold > summary{padding:16px 0}
+#wb-main:has(> .case-head) details.fold > .body, #wb-main:has(> .case-head) details.fold.nonum > .body{padding:0 0 22px}
+details.fold > summary:focus-visible{outline-offset:2px; border-radius:6px}
+/* "Satellite alone ... / Next" row gets its own line, like the sections above it */
+#wb-main:has(> .case-head) .stepnav{border-top:1px solid var(--hair); padding:16px 0}
+#wb-main:has(> .case-head) .step-pane > .stepnav + details.fold, #wb-main:has(> .case-head) .stepnav + .card{border-top:1px solid var(--hair)}
+/* Decision sheet: no double line above Case notes, no gaps from empty slots */
+.sh-rows .sh-row:last-child{border-bottom:0}
+.sh-why-box:empty, .sh-by:empty, .sh-msg:empty{display:none}
+#wb-main:has(> .case-head) .card.sheet{padding:24px 0}
+/* Monthly top-ups under the chart: date, amount and count on separate lines, in a row of small columns */
+.fr-months{display:flex; flex-wrap:wrap; gap:6px 22px; margin-top:6px}
+.fr-months > div{display:flex; flex-direction:column; gap:1px; padding-bottom:4px; min-width:64px}
+.fr-months b{font-size:15px; font-weight:600}
+
+/* ---- Open cases as folder tabs (10 Dec) ---- */
+.case-act a[href="#/"]{display:none}                     /* × on the tab replaces Close */
+.ctabs{--tabh:38px; display:flex; align-items:flex-end; justify-content:space-between; gap:16px; height:var(--tabh); margin:0}
+.ctabs-l{display:flex; align-items:flex-end; gap:3px; min-width:0; overflow:hidden}
+.ctab{display:flex; align-items:center; gap:2px; height:32px; padding:0 6px 0 14px; border-radius:10px 10px 0 0; background:var(--sunk);
+  font-size:13.5px; min-width:0; max-width:220px}
+.ctab a{color:var(--soft); text-decoration:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}
+.ctab:hover a{color:var(--ink)}
+.ctab.on{height:var(--tabh); background:var(--surface)}
+.ctab.on a{color:var(--ink); font-weight:600}
+.ctab-x{font:inherit; font-size:15px; line-height:1; width:22px; height:22px; flex:none; border:0; border-radius:6px; background:none; color:var(--faint); cursor:pointer}
+.ctab-x:hover, .ctab-x:focus-visible{background:var(--sunk); color:var(--ink)}
+.ctab:not(.on) .ctab-x:hover{background:var(--line)}
+.ctabs-r{display:flex; align-items:center; padding-bottom:6px; flex:none}
+.ctabs-r .queue-bar{border:0!important; padding:0!important; background:none!important; gap:14px; font-size:13.5px}
+.ctabs-r .queue-bar b{font-weight:500; color:var(--soft)}
+.ctabs-r .queue-bar .btn{padding:3px 10px; font-size:13px}
+/* the sheet starts under the tabs; its top-left corner is square where the first tab joins it */
+#wb-main:has(> .case-head){background:none; padding:0; position:relative; isolation:isolate; gap:0}
+#wb-main:has(> .case-head)::before{content:""; position:absolute; inset:38px 0 0 0; background:var(--surface); border-radius:0 14px 14px 14px; z-index:-1}
+#wb-main:has(> .case-head) > .case-head{padding-top:20px}
+#wb-main:has(> .case-head) > *:not(.ctabs){margin-left:28px; margin-right:28px}
+#wb-main:has(> .case-head) > :last-child{margin-bottom:24px}
+#wb-main > .ctabs + .landing{margin-top:0}
+#wb-main:has(> .landing) > .ctabs{margin-bottom:-12px}
+/* pulled out, put back */
+@media (prefers-reduced-motion:no-preference){
+  @keyframes ct-in{from{opacity:.4; transform:translateY(14px)}}
+  html.just-routed #wb-main:has(> .case-head){animation:ct-in .3s cubic-bezier(.2,.8,.2,1)}
+  #wb-main.ct-out{transition:transform .17s ease-in, opacity .17s ease-in; transform:translateY(18px); opacity:0}
+}
+.ctab-x::before{content:"×"}
+/* close all: a lone × after the tabs, set apart by a little space */
+.ctab-all{align-self:center; margin:0 0 0 8px; width:24px; height:24px; flex:none; border:0; border-radius:6px; background:none; color:var(--faint);
+  font:inherit; font-size:16px; line-height:1; cursor:pointer}
+.ctab-all::before{content:"×"}
+.ctab-all:hover, .ctab-all:focus-visible{background:var(--sunk); color:var(--ink)}
+
+/* Better / Worse in the same colours as the rest: brick red for worse, the action green for better (Measurements, and
+ * the Monitor's worse/better counts) */
+.meas{--red:var(--bad); --green:var(--accent)}
+.wmv.up{color:var(--accent)} .wmv.down{color:var(--bad)}
+.meas .vd{white-space:nowrap}
+.meas{grid-template-columns:minmax(170px,1.2fr) max-content max-content minmax(180px,2fr) max-content}
+/* "Below normal" / "All normal" beside the season count: plain coloured text, not a pill */
+.sv-h .mv{background:none; padding:0; border-radius:0; font-size:13px}
+.sv-h .mv-bad{color:var(--bad)} .sv-h .mv-good{color:var(--accent)}
+
+/* ---- Radar as seasons (10 Dec) ---- */
+.sv-sum{margin:2px 0 0; font-size:15.5px} .sv-sum b{font-weight:600} .sv-bad{color:var(--bad)}
+.sv-key{display:flex; gap:22px; align-items:center; flex-wrap:wrap; padding:14px 16px; margin:8px 0 6px; background:var(--sunk); border-radius:10px}
+.sv-key svg{flex:none; background:var(--surface); border-radius:8px}
+.sv-key-h{margin:0 0 4px; font-weight:600; font-size:14px}
+.sv-key ol{margin:0 0 6px; padding-left:20px; font-size:14px; line-height:1.55}
+.sv-key .sub{margin:0; font-size:13px; max-width:60ch}
+.sv-grid{display:grid; grid-template-columns:56px minmax(0,1fr) minmax(0,1fr); column-gap:20px}
+.sv-hd{font-size:13px; color:var(--soft); font-weight:500; padding:8px 0 6px; border-bottom:1px solid var(--line)}
+.sv-yr{font-size:15px; font-weight:600; padding-top:10px; border-bottom:1px solid var(--hair)}
+.sv-cell{all:unset; box-sizing:border-box; display:flex; flex-direction:column; gap:1px; padding:8px 0; border-bottom:1px solid var(--hair); cursor:default; min-width:0}
+.sv-cell:focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:4px}
+.sv-v{font-size:14px; font-weight:500} .sv-v.ok{color:var(--accent)} .sv-v.bad{color:var(--bad)} .sv-v.out, .sv-v.none{color:var(--faint)}
+.sv-d{font-size:12.5px; color:var(--soft)}
+.sv-full{margin-top:14px} .sv-full > summary{font-size:14px}
+.sv-tl{width:100%; height:auto; display:block; margin-top:10px}
+.sv-tl text{font-size:11px; fill:var(--soft)}
+.sv-tl .win-band.ask-lit{stroke:var(--ink); stroke-width:1.5}
+.sv-tl-k{margin:4px 0 6px; font-size:12.5px}
+.sv-key{background:none; padding:12px 0 14px; margin:6px 0 0; border-radius:0; border-bottom:1px solid var(--line)}
+.sv-key svg{background:var(--sunk); border-radius:8px}
+.sv-grid .sv-hd{border-bottom-color:var(--hair)}
+.sv-key svg{background:var(--surface); border:1px solid var(--line)}
+.sv-key .sv-call{margin-top:6px; color:var(--ink)}
+/* the reading guide can be hidden (Options, or Hide on the guide itself) */
+html.guide-off .sv-key{display:none}
+.sv-key-x{font:inherit; font-size:12.5px; font-weight:400; color:var(--soft); background:none; border:0; padding:0 0 0 10px; cursor:pointer; text-decoration:underline; text-underline-offset:3px}
+.sv-key-x:hover{color:var(--ink)}
+.sv-tl-k{display:flex; flex-wrap:wrap; gap:6px 22px; align-items:center; font-size:12.5px; color:var(--soft)}
+.sv-tl-k span{display:inline-flex; align-items:center; gap:7px}
+.chart-wrap .sv-tl-k svg{width:auto; height:auto; max-width:none; flex:none; display:block}
+.land-line{margin:0; font-size:14px} .land-line.warn{color:var(--bad)}
+/* 10 Dec: no status next to the name; the recommendation right below says it (kept in the DOM, the AI code updates it) */
+.case-head #case-call{display:none}
+/* 10 Dec: a pinned list or map sits on the screen edge, not inside the 1240 px page; the case keeps its width, centred
+   in what is left */
+@media (min-width:981px){
+  .wb-wrap:has(> .wb[data-list="pin"]), .wb-wrap:has(> .wb[data-map="pin"]){max-width:none; padding-left:16px; padding-right:16px}
+  .wb[data-list="pin"] > .wb-main, .wb[data-map="pin"] > .wb-main{width:100%; max-width:1180px; justify-self:center}
+}
+/* the list: New applicant beside Start; straight row dividers (rounded corners curled the line ends) */
+.q-acts{display:flex; gap:8px; margin-left:auto}
+.wb-queue .todo-row:not([aria-current="true"]){border-radius:0}
+/* pinning: the page widens in step with the columns, so nothing jumps or clips while they slide */
+.wb-wrap{transition:max-width .3s ease, padding .3s ease}
+@media (min-width:981px){ .wb-wrap:has(> .wb[data-list="pin"]), .wb-wrap:has(> .wb[data-map="pin"]){max-width:100vw} }
+/* pin animation: the column widths animate as real lengths, and each panel rides its column's inner edge, so a panel
+   never lies over the case while it opens or closes */
+@property --qt{syntax:"<length>"; inherits:true; initial-value:0px}
+@property --mt{syntax:"<length>"; inherits:true; initial-value:0px}
+@media (min-width:981px){
+  .wb{transition:--qt .3s ease, --mt .3s ease}
+  .wb[data-list="pin"] > .wb-queue{transform:translateX(calc(var(--qt) - var(--qw) - 16px))}
+  .wb[data-map="pin"] > .hero{transform:translateX(calc(var(--mw) + 16px - var(--mt)))}
+}
+.q-acts a.btn{text-decoration:none}
+/* case to case: no entrances (see redesign.js) */
+html.case-swap #wb-main, html.case-swap #wb-main *, html.case-swap .wb-queue *{animation:none!important}
+.hero-legend i.na-key{background:transparent; border:1.5px dashed #FFFFFF; border-radius:2px}

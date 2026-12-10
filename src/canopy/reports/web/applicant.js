@@ -322,15 +322,14 @@ async function renderApplicant(id){
     <div class="step-pane" data-pane="1"${caseStep.n === 1 ? "" : " hidden"}>
     <section class="card step"><span class="n">1</span><div class="body">
       <h2>Land${a.lot ? ` <span class="sub">${esc(a.lot)}</span>` : ""}</h2>
-      <div class="minimap" id="amap"></div>
-      <p class="note" id="cmap-key" hidden></p>
+      <div class="map-wrap"><div class="minimap" id="amap"></div>
+      <button type="button" class="info map-info" id="cmap-key" hidden>i</button></div>
       <div id="own-outline">${open ? outlineBtn(id) : ""}</div>
     </div></section>
     ${a.block && (a.radar || []).length ? `<section class="card step"><span class="n">2</span><div class="body">
-      <h2>Radar time series <span class="sub">their block, to ${wbDate(a.radar.reduce((m, r) => r.date > m ? r.date : m, ""))}</span> <button type="button" class="info" title="${RADAR_TIP}" aria-label="${RADAR_TIP}">i</button></h2>
-      <p class="lead"><a href="#/read-radar">How to read this chart</a></p>
-      <div class="chart-wrap" id="radar"></div>
-      ${seasonCard({history: a.block.score.history || []})}
+      <h2>Sentinel-1 radar time series <span class="sub">their block, to ${wbDate(a.radar.reduce((m, r) => r.date > m ? r.date : m, ""))}</span> <button type="button" class="info" data-tip="${RADAR_TIP}" aria-label="${RADAR_TIP}">i</button></h2>
+      ${window.svSection ? svSection({plot: id, radar: a.radar, history: a.block.score.history || []}) : seasonCard({history: a.block.score.history || []})}
+      <details class="more sv-full"><summary>Full radar record</summary><div class="chart-wrap" id="radar"></div></details>
     </div></section>` : ""}
     <section class="card step"><span class="n">${a.block && (a.radar || []).length ? 3 : 2}</span><div class="body" id="na-score">${satCard(a, dec, edit)}</div></section>
     <div class="stepnav"><span></span>
@@ -363,8 +362,8 @@ async function renderApplicant(id){
   /* the applicant's own key, set after the case code (which writes the 584's key) (pre-UAT 25 Nov) */
   const key = document.getElementById("cmap-key");
   if (key && m){
-    key.textContent = [a.block ? "White dashed: the block scored" : a.pin ? "White dot: GPS pin" : `Around ${a.village.village}`, a.fields.length ? "Green: their fields" : ""].filter(Boolean).join(". ") + ".";
-    key.hidden = false;
+    key.dataset.tip = [a.block ? "White dashed: the block scored" : a.pin ? "White dot: GPS pin" : `Around ${a.village.village}`, a.fields.length ? "Green: their fields" : ""].filter(Boolean).join(". ") + ".";
+    key.setAttribute("aria-label", key.dataset.tip); key.hidden = false;
   }
   if (!edit) document.querySelectorAll("#own-outline .own-row-acts, #own-outline .own-acts").forEach(e => e.remove());
   wireApplicant(a, edit);
@@ -513,7 +512,7 @@ function wireApplicant(a, edit){
 /* ---------- the list: new applicants first on the To do tab ---------- */
 function newQueueHTML(){
   const L = newWaiting();   /* decided ones leave the To do list (All farmers still finds them); a field visit sits with the visits */
-  const add = canAddApplicant() ? `<a class="btn q-new" href="#/new">+ New applicant</a>` : "";
+  const add = "";   /* 10 Dec: New applicant sits beside Start in the list's header */
   if (!L.length) return add ? `<div class="q-newbar">${add}</div>` : "";
   return `<div class="q-newbar">${add}</div><h3 class="todo-h">${kindDot("new")}New applicants <span class="todo-n">${L.length}</span></h3>` +
     L.map(s => `<a class="todo-row k-new" href="#/new/${encodeURIComponent(s.id)}"${s.id === wb.sel ? ' aria-current="true"' : ""}>

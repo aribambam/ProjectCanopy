@@ -1314,8 +1314,13 @@ If the officer's decision holds up, set agrees to true and say why in one senten
 second look (for example a decision that differs from the score's, rests on phone data, sits close to the decline line,
 approves after a recent bad season, or declines with no bad season on record), set agrees to false and name that one
 thing in one sentence. A field visit agrees when something deserves a look on site. If the block is held back (not
-scored), a field visit agrees; for any other decision set agrees to false. Either way give one concrete next step from
-the plot's record and the applicant facts (for example a field visit, and how to arrange it).
+scored), a field visit agrees; for any other decision set agrees to false.
+Speak to the officer as "you" ("you approved", "your decision"). Never quote field names or raw values such as
+"approve", "score_decision" or "held back"; write them as plain words ("you approved", "this block has no score").
+"say" is what deserves a look and why, in one sentence. "check" is one concrete next step from the plot's record and the
+applicant facts (something to look at on the page, or a field visit and how to arrange it), not a repeat of "say".
+For example, say: "This block has no score because no planting has shown on radar since late 2021, but you approved
+it." and check: "Visit the field to see if it is still farmed."
 Never tell the officer to change their decision. Use only the facts given: never invent farm events, causes or numbers.
 When "new_applicant" is true the farmer is not among the lender's scored blocks: their block was scored the same way on
 radar pulled for it, and the ranks say where they would fall among the scored blocks; treat them like any other case.
@@ -1323,8 +1328,8 @@ An officer's field with "outside_block": true lies outside the 250 m block the s
 when much of the farm is outside, say so.
 "officer_fields" are fields a loan officer outlined for this farmer, each with its own planting record from its own radar
 and a field rank (1 = riskiest) from a field model tested on automatic outlines, not hand-drawn ones; the decision stays
-the block's. Keep "say" under 30 words and "check" (one concrete thing the officer can look at on the page; empty when agrees is
-true) under 15 words. If phone data was used, it is simulated.
+the block's. Keep "say" under 30 words and "check" under 15 words; leave "check" empty when agrees is true and nothing is left to
+do. If phone data was used, it is simulated.
 Cite one to three pieces of evidence using only "ref" values that appear in the facts (or "rank" for the ranks),
 each with a label under six words. Write plain English for a lender."""
 ASK_SCHEMA = {

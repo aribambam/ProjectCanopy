@@ -6,7 +6,9 @@
  * highlight it, one thing to check, and what it couldn't see. It never recommends a different decision.
  *
  * Built from the case facts the page already shows (askFacts). With an Anthropic API key on the server, POST /api/ask
- * has Claude write it from those same facts (labelled AI); without one, fixed rules over the data write it (Sample). */
+ * has Claude write it from those same facts; while it works the section shows "Reading the case…" over shimmering
+ * lines (10 Dec: no sample text flashing first). Without a key, or if the call fails, fixed rules over the data write
+ * it, marked "Sample answer". */
 
 const askState = {plot:null, facts:null, op:null, mode:"sample", lit:null};
 
@@ -45,7 +47,7 @@ function scoreOpinion(F){
   const drv = F.drivers[0], drvCite = drv ? [askCite(drv.ref, drv.label)] : [], win = drv ? drv.label.replace(/^Radar, /, "") : "";
   if (!F.scored) return heldOpinion(F, counted);
   const out = (F.officer_fields || []).filter(f => f.outside_block);
-  if (out.length && F.outside_share >= 0.25) return {agrees:false, head:"Land outside the block",
+  if (out.length && F.outside_share >= 0.25) return {agrees:false, 
     say:`${Math.round(F.outside_share * 100)}% of the farm lies outside the block the score reads, so the ${F.score_decision} rests on part of the land.`,
     cites: out.slice(0, 2).map(f => askCite(f.ref, `Field ${f.field}: planted ${f.planted} of ${f.seasons_read}`)),
     check:"Weigh those fields’ own planting records, or visit them."};
@@ -80,11 +82,11 @@ function opinionSample(F){
   if (!F.scored) return {...O, agrees: call === "field visit"};
   if (call === model) return O;
   if (call === "field visit") return O.agrees
-    ? {agrees:false, head:"Visit may not be needed", say:`The record supports the score's ${model === "approve" ? "approval" : "decline"}, so a visit may not add much.`,
+    ? {agrees:false, say:`The record supports the score's ${model === "approve" ? "approval" : "decline"}, so a visit may not add much.`,
        cites:O.cites, check:"If you still visit, note why in the case notes."}
     : {...O, agrees:true};
   const fin = F.final_rank, nd = F.declined;
-  return {agrees:false, head:"Differs from the score",
+  return {agrees:false, 
     say:`The score would ${model} this ${F.new_applicant ? "applicant" : "block"}: rank ${fin} is ${fin <= nd ? "inside" : "outside"} the decline line (riskiest ${nd}).${O.agrees ? "" : ` ${O.say}`}`,
     cites:O.cites, check:"Write your reason in the case notes."};
 }
@@ -101,14 +103,14 @@ function heldOpinion(F, counted){
   const of = F.officer_fields || [], ofP = of.reduce((a, f) => a + f.planted, 0), ofN = of.reduce((a, f) => a + f.seasons_read, 0);
   const offLine = of.length ? ` The officer’s ${of.length} field${of.length === 1 ? "" : "s"} planted ${ofP} of ${ofN} seasons.` : "";
   if (of.length) cites.unshift(askCite(of[0].ref, `Field ${of[0].field}: planted ${of[0].planted} of ${of[0].seasons_read}`));
-  if (F.held_reason && /^no planting flood/.test(F.held_reason)) return {agrees:null, head:"Field visit recommended",
+  if (F.held_reason && /^no planting flood/.test(F.held_reason)) return {agrees:null, 
     say:`Send someone to the field: no planting seen since ${F.last_planting ? monthYear(F.last_planting) : "the record began"}${ok ? `, after ${ok} normal season${ok === 1 ? "" : "s"} before that` : ""}, so it may no longer be farmed as paddy.${crop}${offLine}${contact}`,
     cites, check:"On site: planted, fallow, or no longer paddy?"};
   const m = F.held_reason && F.held_reason.match(/^only (\d+) completed/), k = m ? +m[1] : null;
-  if (k != null) return {agrees:null, head:"Too new to score",
+  if (k != null) return {agrees:null, 
     say:`${k === 0 ? "No completed season on record yet" : `Only ${k} completed season${k === 1 ? "" : "s"} on record`}, too few to score. Decide on a field visit and the farmer's own records, or wait one more season.${contact}`,
     cites, check:"Ask for last season's harvest or sales records."};
-  return {agrees:null, head:"Needs a person", say:`${F.held_reason ? F.held_reason.split(";")[0].replace(/^./, c => c.toUpperCase()) : "Not scored"}.${contact}`,
+  return {agrees:null, say:`${F.held_reason ? F.held_reason.split(";")[0].replace(/^./, c => c.toUpperCase()) : "Not scored"}.${contact}`,
     cites, check:"Visit the field before deciding."};
 }
 
@@ -116,43 +118,57 @@ function heldOpinion(F, counted){
 function askSection(c, p, d, app, parts, scored, call){
   if (!aiOn() || !call) return "";   /* switched off in Options, or no call yet */
   const F = askFacts(c, p, d, app, parts, scored, call), key = JSON.stringify(F);
-  if (askState.key !== key){ askState.key = key; askState.plot = c.plot; askState.lit = null; askState.mode = "sample"; askState.op = opinionSample(F); }
+  if (askState.key !== key){ askState.key = key; askState.plot = c.plot; askState.lit = null; askState.mode = askWaits() ? "thinking" : "sample"; askState.op = opinionSample(F); askState.fresh = false; }
   askState.facts = F;
-  return `<section class="ask" id="ask" aria-label="AI opinion">${askInner()}</section>`;
+  return `<section class="ask${askState.mode === "thinking" ? " thinking" : ""}" id="ask" aria-label="AI opinion" aria-busy="${askState.mode === "thinking"}">${askInner()}</section>`;
 }
+/* Wait for Claude unless the server is known to have no key (or this is the static copy, which has no server). */
+const askWaits = () => !window.CANOPY_STATIC && askState.live !== false;
 /* A small spark marks the AI's section, so it never reads as part of the record. */
 const ASK_SPARK = `<svg class="ask-spark" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.2c.4 2.9 1.6 4.4 4.4 5.1-2.8.7-4 2.2-4.4 5.1-.4-2.9-1.6-4.4-4.4-5.1C6.4 5.6 7.6 4.1 8 1.2z" fill="currentColor"/><path d="M13 10.4c.2 1.2.7 1.8 1.8 2.1-1.1.3-1.6.9-1.8 2.1-.2-1.2-.7-1.8-1.8-2.1 1.1-.3 1.6-.9 1.8-2.1z" fill="currentColor" opacity=".6"/></svg>`;
-const askBadge = () => `${ASK_SPARK}<span class="ask-badge">${askState.mode === "ai" ? "AI" : "Sample"}</span>`;
 const askCites = list => list.length ? `<div class="ask-cites">${list.map((x, i) =>
   `<button type="button" class="ask-cite" data-cite="${esc(x.ref)}" aria-pressed="${askState.lit === x.ref}"><i>${i + 1}</i>${esc(x.label)}</button>`).join("")}</div>` : "";
 /* One layout for every case (2026-11-20): the verdict sits on the right of the heading, the reasoning always shows.
  * Officers who don't want it switch it off in Options. */
+/* Two verdicts only (10 Dec): "Agrees with you" or "One thing to check"; the sentence below says what and why. */
 function askInner(){
+  if (askState.mode === "thinking") return `<div class="ask-h">${ASK_SPARK}<span>AI opinion</span><span class="ask-wait" role="status">Reading the case…</span></div>
+    <div class="ask-a ask-skel" aria-hidden="true"><i></i><i></i><i></i></div>`;
   const O = askState.op, ok = O.agrees === true;
   const verdict = ok ? `<span class="ask-v ok"><b aria-hidden="true">✓</b> Agrees with you</span>`
-    : `<span class="ask-v look">${esc(O.head || "One thing to check")}</span>`;
-  return `<div class="ask-h">${askBadge()}<span>AI opinion</span>${verdict}</div>
-    <div class="ask-a"><p>${esc(O.say)}</p>${askCites(O.cites)}
+    : `<span class="ask-v look">One thing to check</span>`;
+  const note = askState.mode === "sample" ? `<span class="ask-note">Sample answer</span>` : "";
+  return `<div class="ask-h">${ASK_SPARK}<span>AI opinion</span>${note}${verdict}</div>
+    <div class="ask-a${askState.fresh ? " ask-in" : ""}"><p>${esc(O.say)}</p>${askCites(O.cites)}
       ${O.check ? `<span class="ask-check"><b>Check:</b> ${esc(O.check)}</span>` : ""}</div>`;
 }
-function askRedraw(){ const el = document.getElementById("ask"); if (el) el.innerHTML = askInner(); }
+function askRedraw(){
+  const el = document.getElementById("ask");
+  if (!el) return;
+  el.classList.toggle("thinking", askState.mode === "thinking");
+  el.setAttribute("aria-busy", askState.mode === "thinking");
+  el.innerHTML = askInner();
+  askState.fresh = false;   /* the answer rises in once, not on every later redraw */
+}
 
 /* Live second opinion when the server has a key; otherwise the sample stays. Fetched once per case as it opens. */
 async function askLive(){
   if (window.CANOPY_STATIC || askState.tried === askState.key) return;
   const key = askState.tried = askState.key;
+  const toSample = () => { if (askState.key === key && askState.mode === "thinking"){ askState.mode = "sample"; askState.fresh = true; askRedraw(); } };
   try {
     if (askState.live == null) askState.live = !!(await getJSON("/api/ask/status")).live;
-    if (!askState.live) return;
+    if (!askState.live) return toSample();
     const r = await fetch("/api/ask", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(askState.facts)});
-    if (!r.ok) return;
+    if (!r.ok) return toSample();
     const j = await r.json();
-    if (askState.key !== key || j.plot !== askState.facts.plot || typeof j.say !== "string") return;
+    if (askState.key !== key) return;
+    if (j.plot !== askState.facts.plot || typeof j.say !== "string") return toSample();
     const F = askState.facts, refs = new Set(["rank", ...F.seasons.map(s => s.ref), ...F.drivers.map(x => x.ref), ...F.phone_reasons.map(x => x.ref)]);
-    askState.op = {agrees:!!j.agrees, head: F.scored ? "" : "Needs a person", say:j.say, check:j.check || "",
+    askState.op = {agrees:!!j.agrees, say:j.say, check:j.check || "",
       cites:(j.cites || []).filter(c => refs.has(c.ref)).slice(0, 3)};
-    askState.mode = "ai"; askRedraw();
-  } catch(e){ /* no key or offline: keep the sample */ }
+    askState.mode = "ai"; askState.fresh = true; askRedraw();
+  } catch(e){ toSample(); }   /* offline or an error: the sample answers instead */
 }
 
 /* Evidence chips: go to the evidence (switching step, opening its fold) and highlight it. */
@@ -289,11 +305,12 @@ const clearLine = name => officerCall(name) && !pickedCall(name) ? `<button type
 const pickedCall = name => pick.name === name && pick.v && pick.v !== officerCall(name) ? pick.v : null;
 function signBar(name){
   const v = pickedCall(name);
-  if (!v) return officerCall(name) ? "" : `<p class="sub sh-sign-hint">Choose a decision above, add a note if needed, then sign.</p>`;
+  if (!v) return officerCall(name) ? "" : `<p class="sub sh-sign-hint">Choose a decision above.</p>`;
   const me = officer(), was = officerCall(name);
   const label = CALLS.find(([k]) => k === v)[1];
-  return `<div class="sh-sign-t"><span>${was ? "Change to" : "Your decision:"} <span class="sh-t sh-${v}">${label}</span></span>
-      <span class="sub">${me ? `Signed as ${esc(me)}.` : "You'll be asked for your name."} A note you've written is saved with it.</span></div>
+  return `<div class="sh-sign-t"><span class="sh-sign-k">${was ? "Change to" : "Your decision"}</span>
+      <span class="sh-t sh-${v}">${label}</span>
+      <span class="sub">${me ? `You're signing as ${esc(me)}.` : "You'll be asked for your name."} Any note you wrote is saved with it.</span></div>
     <div class="sh-sign-acts"><button type="button" class="btn primary" id="sh-go">Sign and finish</button>
       <button type="button" class="btn ghost" id="sh-undo">Cancel</button></div>`;
 }

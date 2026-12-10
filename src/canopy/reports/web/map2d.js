@@ -108,6 +108,8 @@ function buildMap2D(el){
   fit();
   showPlots();
   map.setMaxBounds(all.pad(2));
+  let naDraw = null;   /* 10 Dec: new applicants */
+  if (typeof naAdd2D === "function") naAdd2D(map, () => selected).then(f => { naDraw = f; });
 
   let selected = null;
   return {
@@ -116,16 +118,19 @@ function buildMap2D(el){
     restyle(){
       syncBlockRanks(D);
       items.forEach(it => { it.base = nodeStyle(it.bp); it.node.setStyle(it.base); });
+      if (naDraw) naDraw();   /* 10 Dec */
     },
     select(name){
-      selected = name && at[name] ? name : null;
+      const a = !at[name] && typeof newApps !== "undefined" && newApps.data[name], p = a && (a.block || a.pin);
+      selected = name && (at[name] || (p && p.lat != null)) ? name : null;
       ring.clearLayers();
+      if (naDraw) naDraw();
       if (!selected){ fit(); return; }
-      const c = at[selected].c;
+      const c = at[selected] ? at[selected].c : [p.lat, p.lon];
       L.circleMarker(c, {radius:20, color:"#E8E8EC", weight:1, opacity:.45, fill:false, interactive:false}).addTo(ring);
       L.circleMarker(c, {radius:13, color:"#FFFFFF", weight:2.5, fill:false, interactive:false}).addTo(ring);
-      at[selected].node.bringToFront();
-      map.flyTo(c, Math.max(map.getZoom(), 12.5), {duration:.6});
+      if (at[selected]) at[selected].node.bringToFront();
+      map.flyTo(c, 15, {duration:.8});   /* 10 Dec: close in on the case's block */
     },
     focus(name){ m2Focus(items, name ? at[name] : null); },
     resize(){ map.invalidateSize({pan:false}); },

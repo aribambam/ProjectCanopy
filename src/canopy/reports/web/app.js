@@ -437,7 +437,14 @@ function asOfReplay(c){
       return e.length_days > left ? {...e, length_days:left, status:"still growing on " + cut} : e; })};
 }
 
+/* 10 Dec: one plain line under the map. The radar half is gone: the seasons view answers "is it farmed?". */
+const LAND_TIP = "Checks the block is farmland, so the radar is reading crops and not houses, roads or trees. From the European Space Agency’s 2021 land-cover map.";
 function landCheck(c){
+  if (c.cropland_pct == null) return "";
+  const ok = c.cropland_pct >= 95;
+  return `<p class="land-line${ok ? "" : " warn"}">Farmland: ${fmt(c.cropland_pct, 1)}% of the block <button type="button" class="info" data-tip="${LAND_TIP}" aria-label="${LAND_TIP}">i</button></p>`;
+}
+function landCheckOld(c){
   const seasons = c.events.length;
   const rice = seasons >= 3;
   const crop = c.cropland_pct != null ? `${fmt(c.cropland_pct, 1)}%` : "–";
@@ -514,7 +521,8 @@ async function loadTimelapse(c){
 }
 
 /* the radar chart's key, in the heading's i button (7 Dec: the lead paragraph under the heading went) */
-const RADAR_TIP = "One dot per radar reading, about every 12 days, through cloud. Low means water, high means crop: a healthy season dips at planting, then climbs as the rice grows.";
+const RADAR_TIP = "Sentinel-1 radar sees through cloud, unlike the Sentinel-2 photos below. Each dot is one pass over the 250 m block. Two orbits each pass every 12 days, so there is a dot about every 6 days.";
+const S2_TIP = "Meant as a secondary check only – plots can be obscured by clouds and give inaccurate results. Does not contribute to the score.";
 function seasonNote(c, date){
   const h = c.history.find(w => date >= w.window_start && date <= w.window_end);
   if (!h) return "";
@@ -610,36 +618,35 @@ async function renderCase(name){
     <div class="step-pane" data-pane="1"${mon || caseStep.n === 1 ? "" : " hidden"}>
     <section class="card step"><span class="n">1</span><div class="body">
       <h2>Location</h2>
-            <div class="minimap" id="cmap"></div>
-      <p class="note" id="cmap-key" hidden>Dashed: block. Outlined: fields.</p>
+            <div class="map-wrap"><div class="minimap" id="cmap"></div>
+      <button type="button" class="info map-info" id="cmap-key" data-tip="The dashed line is the 250 m block. This farmer’s fields are outlined." aria-label="The dashed line is the 250 m block. This farmer’s fields are outlined." hidden>i</button></div>
       <p class="coords mono">${fmt(c.lat,5)}° N, ${fmt(c.lon,5)}° E</p>
       <div id="own-outline">${outlineBtn(name)}</div>
-      <details class="more"><summary>Land cover</summary>${landCheck(c)}</details>
+      ${landCheck(c)}
     </div></section>
     <section class="card step"><span class="n">2</span><div class="body">
-      <h2>Radar time series <span class="sub">to ${lastObs || "–"}</span> <button type="button" class="info" title="${RADAR_TIP}" aria-label="${RADAR_TIP}">i</button></h2>
-      <p class="lead"><a href="#/read-radar">How to read this chart</a></p>
-      <div class="chart-wrap" id="radar"></div>
-      ${seasonCard(c)}
+      <h2>Sentinel-1 radar time series <span class="sub">to ${lastObs || "–"}</span> <button type="button" class="info" data-tip="${RADAR_TIP}" aria-label="${RADAR_TIP}">i</button></h2>
+      ${window.svSection ? svSection(c) : seasonCard(c)}
+      <details class="more sv-full"><summary>Full radar record</summary>
+        <div class="chart-wrap" id="radar"></div></details>
     </div></section>
-    <details class="card fold" id="step3"><summary><span class="n">3</span><span class="fold-t"><h2>Imagery</h2><span class="sub">Sentinel-2, monthly</span></span></summary><div class="body">
-      <p class="lead">Green: crop. Brown: bare or flooded land. For checking by eye only; the score uses radar.</p>
+    <details class="card fold" id="step3" open><summary><span class="n">3</span><span class="fold-t"><h2>Sentinel-2 monthly imagery <button type="button" class="info" data-tip="${S2_TIP}" aria-label="${S2_TIP}">i</button></h2></span></summary><div class="body">
       <div id="tl"><button class="btn" id="tl-load" type="button">Load monthly photos</button>
         </div>
     </div></details>
     ${mon ? `</div>
 ` : `
-    <details class="card fold" id="step4"><summary><span class="n">4</span><span class="fold-t"><h2>Measurements</h2><span class="sub">${c.measurements.length} indicators</span></span></summary><div class="body">
+    <details class="card fold" id="step4" open><summary><span class="n">4</span><span class="fold-t"><h2>Measurements</h2><span class="sub">${c.measurements.length} indicators</span></span></summary><div class="body">
       <div class="meas" id="meas"></div>
     </div></details>
-    ${scored ? `<details class="card fold" id="step5"><summary><span class="n">5</span><span class="fold-t"><h2>Score drivers</h2>${topShap.length ? `<span class="sub">${topShap.map(s => esc(fname(s.feature))).join("; ")}</span>` : ""}</span></summary><div class="body">
+    ${scored ? `<details class="card fold" id="step5" open><summary><span class="n">5</span><span class="fold-t"><h2>Score drivers</h2>${topShap.length ? `<span class="sub">${topShap.map(s => esc(fname(s.feature))).join("; ")}</span>` : ""}</span></summary><div class="body">
       <div class="chart-wrap" id="wf"></div>
     </div></details>
     ` : ""}
-    <details class="card fold" id="step7"><summary><span class="n">${scored ? 6 : 5}</span><span class="fold-t"><h2>Field scores</h2></span></summary><div class="body" id="plots">
+    <details class="card fold" id="step7" open><summary><span class="n">${scored ? 6 : 5}</span><span class="fold-t"><h2>Field scores</h2></span></summary><div class="body" id="plots">
       <p class="loading">Loading plots…</p>
     </div>${scored ? "" : `<div class="body">${heldFieldsNote(name)}</div>`}</details>
-    <div class="stepnav"><span class="sub">${scored ? `Satellite alone: rank ${pp.sat_rank} of ${P.n_scored}${pp.sat_rank <= nDeclined() ? `, inside the decline zone (riskiest ${nDeclined()})` : ""}.` : "Held back: not scored."}</span>
+    <div class="stepnav"><span></span>
       <button type="button" class="btn primary" data-step="2">Next: Mobile analytics</button></div>
     </div>
     <div class="step-pane" data-pane="2"${caseStep.n === 2 ? "" : " hidden"}>
@@ -676,7 +683,7 @@ async function renderCase(name){
 /* The verdict on each season, kept apart from the chart: the chart shows what the radar saw, these chips say what
  * was concluded. Twice a year the whole plain plants in one wave; each chip answers "did this block plant in that wave,
  * and did the crop come up properly?" Pointing at a chip lights up its wave on the chart. */
-const SEASON_VERDICT = {missed_season:["missed", "✗"], amplitude_shortfall:["weak crop", "!"], flood_damage:["flood damage", "!"]};
+const SEASON_VERDICT = {missed_season:["not planted", "✗"], amplitude_shortfall:["weak crop", "!"], flood_damage:["flood damage", "!"]};
 /* A link to a part of the same page: scrolls to it (the page's own links are routes, so no #anchors). */
 document.addEventListener("click", e => {
   const j = e.target.closest && e.target.closest("[data-jump]");
@@ -717,7 +724,8 @@ function caseSummary(c, pp, d, app, scored, name){
   if (!scored && pp.route_reasons) why("check", `Held back: ${esc(heldShort(pp.route_reasons))}`);
   else if (c.record) why("check", `No seasons found ${esc(gapSpan(c.record))}`);
   const named = bad.slice(0, 3).map(h => `${esc((SEASON_VERDICT[h.reasons[0]] || [REASONS[h.reasons[0]] || "bad"])[0])} ${monthYear(h.window_start)}`);
-  if (bad.length) why("up", `${bad.length} of ${counted.length} seasons went badly: ${named.join(", ")}${bad.length > 3 ? ` and ${bad.length - 3} more` : ""}`);
+  if (bad.length) why("up", window.svBadText ? `${counted.length - bad.length} of ${counted.length} seasons normal: ${svBadText(c.history)}`
+    : `${bad.length} of ${counted.length} seasons went badly: ${named.join(", ")}${bad.length > 3 ? ` and ${bad.length - 3} more` : ""}`);
   else if (counted.length) why("down", `All ${counted.length} seasons on record were planted and grew normally`);
   /* the input that moved the score most */
   if (scored && c.contributions.length){
@@ -759,17 +767,18 @@ function caseSummary(c, pp, d, app, scored, name){
     </div>
   </section>`;
 }
+const SEASONS_TIP = "Rice on the MADA plain is planted twice a year, in two waves that follow the irrigation schedule. Each date is when a wave began, found from the radar of every block. Normal: this block was planted and grew well. Not planted: no planting showed on the radar. Weak crop: planted, but grew far less than usual. Flood damage: flooded while growing. Not counted: the late-2022 season, when radar readings were too sparse to judge.";
 function seasonCard(c){
   const rows = c.history.map(h => {
-    const v = h.excluded_from_training ? {k:"out", m:"–", t:"left out"}
+    const v = h.excluded_from_training ? {k:"out", m:"–", t:"not counted"}
       : h.distress ? {k:"bad", m:(SEASON_VERDICT[h.reasons[0]] || ["bad", "✗"])[1], t:h.reasons.map(r => (SEASON_VERDICT[r] || [REASONS[r] || r])[0]).join(", ")}
       : {k:"ok", m:"✓", t:"normal"};
-    return {at:h.window_start, html:`<button type="button" class="sv sv-${v.k}" data-season="season:${h.window_start}" data-tip="${esc(h.window_start)} to ${esc(h.window_end)}${h.excluded_from_training ? ": left out of training and of the count" + (h.distress ? ` (radar: ${esc(h.reasons.map(r => REASONS[r] || r).join(", "))})` : "") : h.distress ? ": " + esc(h.reasons.map(r => REASONS[r] || r).join(", ")) : ""}"><b>${v.m}</b>${monthYear(h.window_start)}<span>${v.t}</span></button>`};
+    return {at:h.window_start, html:`<button type="button" class="sv sv-${v.k}" data-season="season:${h.window_start}" data-tip="${esc(h.window_start)} to ${esc(h.window_end)}${h.excluded_from_training ? ": not counted, radar readings too sparse to judge" + (h.distress ? ` (radar: ${esc(h.reasons.map(r => REASONS[r] || r).join(", "))})` : "") : h.distress ? ": " + esc(h.reasons.map(r => REASONS[r] || r).join(", ")) : ""}"><b>${v.m}</b>${monthYear(h.window_start)}<span>${v.t}</span></button>`};
   });
   rows.sort((a, b) => a.at.localeCompare(b.at));
   const counted = c.history.filter(h => !h.excluded_from_training), ok = counted.filter(h => !h.distress).length;
   const k = !counted.length ? "" : ok === counted.length ? "good" : ok / counted.length < 0.75 ? "bad" : "";
-  return `<div class="seasons"><div class="sv-h"><span class="k">Seasons</span><span class="sub">${counted.length ? `${ok} of ${counted.length} normal` : "none detected"}</span>${k ? `<span class="mv mv-${k}">${k === "good" ? "All normal" : "Below normal"}</span>` : ""}</div>
+  return `<div class="seasons"><div class="sv-h"><span class="k">Planting seasons <button type="button" class="info" data-tip="${SEASONS_TIP}" aria-label="${SEASONS_TIP}">i</button></span><span class="sub">${counted.length ? `${ok} of ${counted.length} normal` : "none detected"}</span>${k ? `<span class="mv mv-${k}">${k === "good" ? "All normal" : "Below normal"}</span>` : ""}</div>
     <div class="sv-row">${rows.map((r, i) => r.html.replace("<button ", `<button style="--d:${(.25 + i * .05).toFixed(2)}s" `)).join("")}</div></div>`;   /* --d: the chips arrive in turn (anim.css) */
 }
 function wireSeasons(){
@@ -914,7 +923,7 @@ async function renderPlots(c, caseMap){
     if (el) el.innerHTML = `${lede}<p class="note">${none}</p>`;
     if (caseMap){
       const key = document.getElementById("cmap-key");
-      key.textContent = none;
+      key.dataset.tip = none; key.setAttribute("aria-label", none);
       key.hidden = false;
     }
     return;
@@ -994,6 +1003,7 @@ function addPlotsToCaseMap({map, square}, r){
 }
 
 function drawRadar(c){
+  if (window.svDraw && document.getElementById("sv-body")){ svDraw(c); return; }   /* 10 Dec: the seasons view (seasonview.js) */
   const W = CASE_TL.W, H = 290, pad = {l:CASE_TL.l, r:CASE_TL.r, t:14, b:56};
   const x = caseX;   /* shared with the top-up chart in Step 2 */
   const vals = c.radar.map(r => r.vh);

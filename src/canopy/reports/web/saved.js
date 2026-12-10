@@ -54,7 +54,7 @@ async function renderOwnOutline(plot, caseMap){
   if (land) land.innerHTML = landLine(plot);
   if (!r.fields.length){ el.innerHTML = outlineBtn(plot) + ownPast(r.past); return; }
   const key = document.getElementById("cmap-key");
-  if (key && r.fields.length){ key.textContent = "Dashed: block. Yellow: fields found. Green: officer’s fields."; key.hidden = false; }
+  if (key && r.fields.length){ key.dataset.tip = "The dashed line is the 250 m block. Yellow: fields found. Green: the officer’s fields."; key.setAttribute("aria-label", key.dataset.tip); key.hidden = false; }
   if (caseMap && maps.includes(caseMap.map)){
     const n = r.fields.length;
     savedLayer = L.featureGroup(r.fields.map(f => L.geoJSON(f.geometry, {style:SAVED_STYLE})
