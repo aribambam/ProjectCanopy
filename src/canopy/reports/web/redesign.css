@@ -273,3 +273,9 @@ button.wnb:hover{background:var(--line)}
 .case-who{gap:2px 22px}
 /* 12 Dec: the field page hid its name box once a name is set, but display:flex won over the hidden attribute */
 .note-name[hidden]{display:none}
+/* 12 Dec: Insights and season cards. The odd/even margins put the gutter in the wrong place after a full-width card (uneven
+ * indents, headings touching); a column gap does the same job for any mix, and half-width cards fill the gaps. */
+.ins-wrap{column-gap:44px; grid-auto-flow:row dense}
+.ins-card:nth-child(n){margin-left:0; margin-right:0}
+.ins-card .ins-bars, .ins-card .ins-axis, .ins-card .ins-line, .ins-card .ins-dist{grid-column:1 / -1}
+@media (max-width:900px){ .ins-card.wide{grid-column:auto} }   /* one column: a span of 2 would make a second, uneven one */
