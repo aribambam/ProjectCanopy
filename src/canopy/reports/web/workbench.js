@@ -204,7 +204,7 @@ function wbLegend(){
   const ramp = v => `<span class="ramp">${[1, 2, 3, 4, 5].map(k => `<b style="background:var(--${v}${k})"></b>`).join("")}</span>`;
   if (monitoring()){
     el.innerHTML = Object.entries(M2_SEASON).map(([s, [c]]) => `<span><i style="background:${c}"></i>${esc(statusName(s))}</span>`).join("")
-      + `<span><i class="hollow"></i>no loan</span>${wb.view === "3d" ? "<span>taller = riskier</span>" : ""}`;
+      + `<span><i ${wb.view === "3d" ? `style="background:${M2_NONE}"` : `class="hollow"`}></i>no loan</span>${wb.view === "3d" ? `<span>${m3.layer === "plots" ? "plots show their block's status, " : ""}taller = riskier</span>` : ""}`;
     return;
   }
   if (wb.view === "3d"){

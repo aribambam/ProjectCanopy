@@ -387,7 +387,7 @@ function wireDecide(name){
     const keep = document.getElementById("sh-reason"), text = keep ? keep.value : "";
     why.hidden = false;
     const held = askState.ctx && askState.ctx[2] === "review";   /* held back: there is no score to go against */
-    why.innerHTML = `<label for="sh-reason">${held ? "Approving a held-back block, with no score behind it" : `${v === "approve" ? "Approving" : "Declining"} goes against the score`}. Say why (required):</label>
+    why.innerHTML = `<label for="sh-reason">${held ? "Approving a held-back block, with no score behind it" : `${v === "approve" ? "Approving" : "Declining"} goes against the score`}. Say why, in at least 3 words (required):</label>
       <textarea id="sh-reason" rows="2" maxlength="300" placeholder="e.g. Visited: field replanted after the flood, crop looks normal"></textarea>
       <p class="note">The reason is signed and saved with the decision. Case notes, below, stay open for anything else.</p>`;
     document.getElementById("sh-reason").value = text;
@@ -430,7 +430,9 @@ function wireDecide(name){
     const v = pickedCall(name);
     if (!v) return;
     const ta = document.getElementById("sh-reason"), reason = ta ? ta.value.trim() : "";
-    if (ta && reason.length < 5){ sheetMsg("Write a short reason first (at least a few words)."); ta.focus(); return; }
+    /* 11 Dec: the rule is 3 words, said on the label, instead of an unstated 5 characters */
+    const words = reason.split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length;
+    if (ta && words < 3){ sheetMsg(`Write at least 3 words for the reason (${words} so far).`); ta.focus(); return; }
     /* the name in the notes box signs both, when the officer typed one there */
     const nb = document.getElementById("note-author"), typed = nb ? nb.value.trim() : "";
     if (typed && typed !== officer()) setOfficer(typed);
@@ -487,11 +489,13 @@ function wireDecide(name){
  * What was decided, by whom and when, what happens next, and the way on: the next case still to do. Read from the
  * saved decision, so a reload or a shared link shows what is on record; the note shows only right after signing. */
 let doneInfo = null;
-const DONE_NEXT = {
-  approve: "The loan goes ahead this season. Once the season starts, the Monitor desk follows it.",
-  decline: "The case leaves the To do list and the farmer can be told. The decision and its reason stay in the case history.",
-  visit: "The case stays on the To do list until the visit is done. Come back to it then to approve or decline.",
-};
+/* 11 Dec: telling the farmer. A new applicant gave a phone number, so the demo shows an SMS as sent (nothing is sent, and
+ * the number is never shown); the book's farmers have no contact details on file, so the officer is asked to tell them. */
+function doneTell(name, k){
+  const a = isNewId(name) && (newApps.data[name] || newApps.gone[name]), what = k === "visit" ? "the field visit" : "this decision";
+  return a && a.phone ? `An SMS about ${what} was sent to the farmer's phone number on file. <span class="tag sim">Demo: no message is really sent</span>`
+    : `There is no phone number on file for this farmer. Please inform them of ${what} in person.`;
+}
 function renderDone(name){
   const E = officerEntry(name), note = doneInfo && doneInfo.name === name ? doneInfo.note : "";
   const q = todoAll().filter(p => p.plot !== name), next = q[0], who = whoName(name), P = person(name);
@@ -506,20 +510,19 @@ function renderDone(name){
     <div class="done-top"><span class="done-mark" aria-hidden="true">${mark}</span>
       <div><p class="done-kicker">Decision recorded</p>
       <h1 id="done-h"><span>${CALL_DONE[E.k]}: ${esc(who)}</span></h1>
-      <p class="sub">${P && P.isNew ? "New applicant" : `Block ${esc(name)}`}${P && P.village ? `, near ${esc(P.village)}` : ""}</p></div></div>
+      <p class="sub">${P && P.isNew ? "New applicant" : `Block ${esc(name)}`}</p></div></div>
     <dl class="done-dl">
       <dt>Signed by</dt><dd>${E.by ? esc(E.by) : "–"}</dd>
       <dt>When</dt><dd>${E.at ? noteTime(E.at) : "–"}</dd>
       ${E.why ? `<dt>Reason</dt><dd>${esc(E.why)}</dd>` : ""}
       ${note ? `<dt>Note</dt><dd class="done-note">${esc(note.length > 280 ? note.slice(0, 280) + "…" : note)}</dd>` : ""}
     </dl>
-    <p class="done-next"><b>What happens next.</b> ${DONE_NEXT[E.k]}</p>
+    <p class="done-next">${doneTell(name, E.k)}</p>
     <div class="done-acts">
       ${next ? `<a class="btn primary" href="${caseHref(next.plot)}" id="done-next">Next to do</a><span class="sub">${todoAll().length} still to do</span>`
         : `<span class="sub">Nothing left on the To do list.</span><a class="btn primary" href="#/">Back to the Portfolio</a>`}
-      <a class="linkish done-back" href="${caseHref(name)}/2">View the case</a>
     </div>
-    <p class="sub done-fine">To change or withdraw it, open the case. Every change is kept in its history.</p>
+    <p class="sub done-fine">To change or withdraw this decision, re-view the case <a href="${caseHref(name)}/2">here</a>.</p>
   </article>`;
   afterRoute();
 }

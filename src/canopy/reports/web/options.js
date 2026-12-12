@@ -21,6 +21,16 @@ const GUIDE_KEY = "canopy.readingGuide";
 const guideOn = () => { try { return localStorage.getItem(GUIDE_KEY) !== "off"; } catch(e){ return true; } };
 const guideSet = on => { try { localStorage.setItem(GUIDE_KEY, on ? "on" : "off"); } catch(e){} document.documentElement.classList.toggle("guide-off", !on); };
 document.documentElement.classList.toggle("guide-off", !guideOn());
+/* Appearance (11 Dec): Auto follows the computer's light or dark setting; Light and Dark override it. A personal preference,
+ * kept in this browser. The colours live in CSS (:root[data-theme]); index.html applies the saved choice before the page paints. */
+const THEME_KEY = "canopy.theme", THEMES = {auto:"Auto", light:"Light", dark:"Dark"};
+const themeGet = () => { try { const t = localStorage.getItem(THEME_KEY); return THEMES[t] ? t : "auto"; } catch(e){ return "auto"; } };
+function themeSet(t){
+  try { localStorage.setItem(THEME_KEY, t); } catch(e){}
+  const html = document.documentElement;
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches){ html.classList.add("an-theme"); setTimeout(() => html.classList.remove("an-theme"), 450); }
+  if (t === "auto") delete html.dataset.theme; else html.dataset.theme = t;
+}
 const savedRole = () => { try { const r = localStorage.getItem(ROLE_KEY); return ROLES[r] ? r : "underwriter"; } catch(e){ return "underwriter"; } };
 const isAdmin = () => state.role === "admin";
 
@@ -58,10 +68,11 @@ function optionsPanel(){
     ${row("role", "Viewing as", ROLES[state.role].t, Object.entries(ROLES).map(([k, r]) => item("data-role", k, r.t, k === state.role)).join(""), false)}
     ${row("ai", "AI opinion", aiOn() ? "On" : "Off", item("data-ai", "on", "On", aiOn()) + item("data-ai", "off", "Off", !aiOn()), false)}
     ${row("rg", "Reading guide", guideOn() ? "Shown" : "Hidden", item("data-rg", "on", "Shown", guideOn()) + item("data-rg", "off", "Hidden", !guideOn()), false)}
+    ${row("th", "Appearance", THEMES[themeGet()], Object.entries(THEMES).map(([k, t]) => item("data-th", k, t, k === themeGet())).join(""), false)}
     ${people.data ? row("nm", "Names", namesOn() ? "Shown" : "Hidden", item("data-nm", "shown", "Shown", namesOn())
         + item("data-nm", "hidden", "Hidden", !namesOn()), false) : ""}
     ${window.CANOPY_STATIC ? "" : row("me", "Your name", officer() ? esc(officer()) : "Not set", `<form class="mname" data-me-form>
-        <label><span class="sub">Signs your decisions, notes and fields. Kept in this browser.</span>
+        <label><span class="sub">Sign your decisions and notes with this name:</span>
         <input name="me" maxlength="60" autocomplete="name" value="${esc(officer())}" placeholder="Your name"></label>
         <button type="submit" class="btn primary">Save</button></form>`, false)}
     <div class="msep" role="separator"></div>
@@ -70,7 +81,7 @@ function optionsPanel(){
         item("data-ph", 1, `Satellite + mobile <span class="tag sim">Simulated</span>`, phoneOn()) + item("data-ph", 0, "Satellite only", !phoneOn()), lock) : ""}
     ${state.policyMeta && state.policyMeta.by ? `<div class="mtext"><span>Policy last changed by ${esc(state.policyMeta.by)}, ${noteTime(state.policyMeta.at)}</span></div>` : ""}
     ${R || I ? `<div class="msep" role="separator"></div>${row("data", "Data", dataStatus().t,
-        `<div class="mtext">${R ? `<span>Radar to ${wbDate(R.radar_to)}</span>${R.ran_at && !window.CANOPY_STATIC ? `<span>Last refresh ${wbDate(R.ran_at)}${R.state === "failed" ? " (failed)" : ""}</span>` : ""}` : ""}${I ? `<span>${I.verdict === "watch" ? "Some inputs differ a little from training. No action needed; the Policy admin keeps an eye on it." : `Incoming data: ${MON_WORD[I.verdict].toLowerCase()}`}</span>` : ""}</div>`, false)}` : ""}
+        `<div class="mtext">${R ? `<span>Radar to ${wbDate(R.radar_to)}</span>${R.ran_at && !window.CANOPY_STATIC ? `<span>Last refresh ${wbDate(R.ran_at)}${R.state === "failed" ? " (failed)" : ""}</span>` : ""}` : ""}${I && I.verdict !== "watch" ? `<span>Incoming data: ${MON_WORD[I.verdict].toLowerCase()}</span>` : ""}</div>`, false)}` : ""}
     ${window.CANOPY_STATIC || state.role === "monitoring" ? "" : `<div class="msep" role="separator"></div><a class="mr mlink" href="#/plot" data-close>Check a new plot</a>`}`;
 }
 
@@ -130,6 +141,25 @@ function optionsOpen(on){
   /* on a phone the menu spans the screen just under the button (the header wraps to two rows there, so a fixed top hid the button) */
   if (on) p.style.setProperty("--opt-top", `${Math.round(b.getBoundingClientRect().bottom + 8)}px`);
   p.hidden = !on; b.setAttribute("aria-expanded", String(on));
+}
+
+/* 11 Dec: switching role plays a short change of desk. The page and the last role's tabs fade down; the new desk's page
+ * and list rise in (the entrances in anim.css) and the role name pops in. Display only; nothing under "Reduce motion". */
+const roleStill = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+async function roleOut(){
+  const m = document.getElementById("wb-main");
+  if (!m || roleStill()) return;
+  m.classList.add("role-out");
+  await new Promise(r => setTimeout(r, 180));
+}
+function roleIn(){
+  const m = document.getElementById("wb-main"), r = document.getElementById("hdr-role");
+  if (r && !roleStill()){ r.classList.remove("an-swap"); void r.offsetWidth; r.classList.add("an-swap"); setTimeout(() => r.classList.remove("an-swap"), 450); }
+  if (!m || !m.classList.contains("role-out")) return;
+  const show = () => m.classList.remove("role-out");
+  if (m.querySelector(":scope > .landing")){ show(); return; }   /* on the Portfolio: the new desk is already drawn */
+  const ob = new MutationObserver(() => { if (m.querySelector(":scope > .landing")){ ob.disconnect(); show(); } });   /* from a case: wait for it */
+  ob.observe(m, {childList:true}); setTimeout(() => { ob.disconnect(); show(); }, 2000);
 }
 
 /* The role decides the desk: Underwriter → Decide, Monitoring officer → Monitor; only the Policy admin sees the switch. */
@@ -201,10 +231,15 @@ function buildOptions(){
     if (b.dataset.role){
       const was = state.role;
       state.role = b.dataset.role; try { localStorage.setItem(ROLE_KEY, state.role); } catch(err){}
+      if (was !== state.role){ optionsOpen(false); await roleOut(); if (window.animArm) animArm(); }
       await applyRole();
-      if (was !== state.role && wbBuilt() && wb.kind !== "overview"){ optionsOpen(false); location.hash = "#/"; return; }
-      if (!isAdmin() && (wb.kind === "book" || wb.kind === "brief")){ optionsOpen(false); location.hash = "#/"; return; }
+      /* 11 Dec: the last role's open cases close too; cleared after leaving the case, or the case on screen would reopen its tab */
+      const tabsClear = () => { if (was !== state.role && window.caseTabsClear) caseTabsClear(); };
+      if (was !== state.role && wbBuilt() && wb.kind !== "overview"){ optionsOpen(false); location.hash = "#/"; tabsClear(); roleIn(); return; }
+      if (!isAdmin() && (wb.kind === "book" || wb.kind === "brief")){ optionsOpen(false); location.hash = "#/"; tabsClear(); roleIn(); return; }
+      tabsClear();
       if (wbBuilt() && wb.kind === "overview") landingPage();
+      roleIn();
       optionsOpen(false); btn.focus(); return;   /* picking a role closes the menu (pre-UAT 25 Nov) */
     }
     if (b.dataset.ai){
@@ -212,6 +247,7 @@ function buildOptions(){
       if (wbBuilt() && wb.kind === "case" && wb.sel){ const y = window.scrollY; await renderCase(wb.sel); window.scrollTo(0, y); }
       optionsOpen(true); return;
     }
+    if (b.dataset.th){ themeSet(b.dataset.th); optionsOpen(true); return; }
     if (b.dataset.rg){ guideSet(b.dataset.rg === "on"); optionsOpen(true); return; }
     if (b.dataset.nm){
       try { localStorage.setItem(NAMES_KEY, b.dataset.nm); } catch(err){}

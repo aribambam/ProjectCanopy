@@ -29,7 +29,13 @@ function m2Centre(geom){
 }
 
 /* Season status colours for the dark map ("This season" layer). */
-const M2_SEASON = {"Falling behind":["#CBA4F0", 6.5], "Watch":["#E7B95F", 5], "No planting flood yet":["#C9C9D0", 3.5], "On track":["#7FB98F", 3.5]};
+/* 12 Dec: worst first, and at risk is red as in the list (it was the old palette's purple). */
+const M2_SEASON = {"Falling behind":["#F0563A", 6.5], "No planting flood yet":["#D6D6DC", 5], "Watch":["#E7B95F", 5], "On track":["#7FB98F", 3.5]};
+/* a plot in the Monitor takes its block's status: the season is read per block */
+function plotStatus(box){
+  const row = state.portfolio.plots.find(x => x.plot === box), s = row && hasLoan(row) && seasonOf(box);
+  return s ? esc(statusName(s.status)) : "no loan";
+}
 
 /* The Portfolio's map (2026-11-06): built into any element and kept alive while the lender moves between cases.
  * Returns a small controller: restyle after the decline rule changes, select a block, light one up from the list. */
@@ -63,16 +69,21 @@ function buildMap2D(el){
          color: declined ? "#FFFFFF" : "#111114", weight: declined ? 2 : 1, opacity:1};
   };
 
+  const dotColour = f => {
+    if (!monitoring()) return m2Colour(f.properties.rank, D.n_scored_plots);
+    const box = f.properties.box, st = byName[box] && hasLoan(byName[box]) && seasonOf(box), s = st && M2_SEASON[st.status];
+    return s ? s[0] : M2_NONE;
+  };
   D.blocks.features.forEach(b => {
     const bp = b.properties, c = m2Centre(b.geometry);
     const it = {block:bp.plot, bp, c, edges:[], dots:[], spokes:[]};
     (byBlock[bp.plot] || []).forEach(f => {
       const pc = m2Centre(f.geometry);
       it.spokes.push(L.polyline([c, pc], {...edgeStyle, opacity:.5}).addTo(spokes));
-      const dot = L.circleMarker(pc, {radius:3, stroke:false, fillColor:m2Colour(f.properties.rank, D.n_scored_plots), fillOpacity:.95}).addTo(plotDots);
+      const dot = L.circleMarker(pc, {radius:3, stroke:false, fillColor:dotColour(f), fillOpacity:.95}).addTo(plotDots);
       dot.bindTooltip(() => plotTip(f.properties), {sticky:true});
       dot.on("click", () => pick(bp.plot));
-      it.dots.push(dot);
+      dot._f = f; it.dots.push(dot);
     });
     it.base = nodeStyle(bp);
     it.node = L.circleMarker(c, it.base).addTo(blockDots);
@@ -117,7 +128,7 @@ function buildMap2D(el){
     fit: () => selected && at[selected] ? map.flyTo(at[selected].c, Math.max(map.getZoom(), 12.5), {duration:.6}) : fit(),
     restyle(){
       syncBlockRanks(D);
-      items.forEach(it => { it.base = nodeStyle(it.bp); it.node.setStyle(it.base); });
+      items.forEach(it => { it.base = nodeStyle(it.bp); it.node.setStyle(it.base); it.dots.forEach(d => d.setStyle({fillColor:dotColour(d._f)})); });
       if (naDraw) naDraw();   /* 10 Dec */
     },
     select(name){

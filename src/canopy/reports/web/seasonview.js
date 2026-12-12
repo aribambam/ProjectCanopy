@@ -11,6 +11,10 @@ const VERD = {missed_season:"Not planted", amplitude_shortfall:"Weak crop", floo
 const verdict = h => h.excluded_from_training ? {k:"out", m:"–", t:"Not counted"}
   : h.distress ? {k:"bad", m:h.reasons[0] === "missed_season" ? "✗" : "!", t:h.reasons.map(r => VERD[r] || r).join(", ")}
   : {k:"ok", m:"✓", t:"Normal"};
+/* 12 Dec: why the Sep 2022 season is "Not counted", on the label itself (Arielle): one satellite pass on one orbit
+ * in its first three months, so harvests couldn't be dated and planted fields read as missed (execution notes, window
+ * 2022-10-04). The line is still drawn from the readings there are. */
+const OUT_TIP = "Too few satellite passes this season to judge any field, so it isn't counted for any farmer. The line is drawn from the few readings there are.";
 const COL = {ok:"var(--ink)", bad:"var(--bad)", out:"var(--faint)"};
 const ys = (v, top, h) => top + (Y1 - Math.max(Y0, Math.min(Y1, v))) / (Y1 - Y0) * h;
 const path = pts => pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("");
@@ -79,11 +83,11 @@ function cell(h, sm, ref, plot){
   const v = verdict(h), t0 = d2t(h.window_start), r = ref ? ref[half(h.window_start)] : null;
   const W = 420, H = 78, x = d => 4 + (d + 30) / 210 * (W - 8), y = v => ys(v, 4, H - 8);
   const mine = sm.map(p => ({d:(p.t - t0) / DAY, v:p.v})).filter(p => p.d >= -30 && p.d <= 180);
-  return `<button type="button" class="sv-cell" data-season="season:${h.window_start}" data-tip="${esc(my(h.window_start))} season: ${esc(v.t.toLowerCase())}${h.excluded_from_training ? ", radar readings too sparse to judge" : ""}">
+  return `<button type="button" class="sv-cell" data-season="season:${h.window_start}" data-tip="${esc(my(h.window_start))} season: ${esc(v.t.toLowerCase())}">
     <svg viewBox="0 0 ${W} ${H}" width="100%" aria-hidden="true">${bandSVG(r, x, y)}
       <line x1="${x(0)}" x2="${x(0)}" y1="2" y2="${H - 2}" stroke="var(--line)"/>
       <path d="${path(mine.map(p => [x(p.d), y(p.v)]))}" fill="none" stroke="${COL[v.k]}" stroke-width="2" stroke-linejoin="round"/></svg>
-    <span class="sv-v ${v.k}">${v.m} ${v.t}</span><span class="sv-d">From ${my(h.window_start)}${(() => { const a = (h.reasons || []).includes("amplitude_shortfall") && climb(plot, h);
+    <span class="sv-v ${v.k}">${v.m} ${h.excluded_from_training ? `<span class="sv-why" data-tip="${OUT_TIP}">${v.t}</span>` : v.t}</span><span class="sv-d">From ${my(h.window_start)}${(() => { const a = (h.reasons || []).includes("amplitude_shortfall") && climb(plot, h);
       return a && a.ref != null ? `. Climbed ${a.amp} dB; ${a.own ? "this farmer usually climbs" : "the plain usually climbs"} ${a.ref} dB` : ""; })()}</span></button>`;
 }
 

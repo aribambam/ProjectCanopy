@@ -68,6 +68,8 @@
   addEventListener("hashchange", () => build(false));
   /* Esc already closes the case (workbench.js); here it also puts the file back */
   document.addEventListener("keydown", e => { if (e.key === "Escape" && open && location.hash === "#/"){ const k = open; open = null; const t = load().filter(x => x.k !== k); save(t); build(true); } });
+  /* 11 Dec: a change of role closes every tab (options.js); each desk starts with its own files, not the last role's */
+  window.caseTabsClear = () => { save([]); open = null; build(true); };
   build(false);
 })();
 

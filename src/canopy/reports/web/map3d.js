@@ -45,13 +45,17 @@ function styled(fc, kind, n){
 
 /* Monitor: blocks with a loan coloured by this season's status, raised by its risk; the rest flat and grey. */
 const SEASON_HEIGHT = {"Falling behind":1, "No planting flood yet":.55, "Watch":.3, "On track":.07};
-function styledSeason(fc){
+function styledSeason(fc, kind = "blocks"){
+  const rows = Object.fromEntries(state.portfolio.plots.map(p => [p.plot, p]));
   return {...fc, features: fc.features.map(f => {
-    const row = state.portfolio.plots.find(x => x.plot === f.properties.plot), s = row && hasLoan(row) && seasonOf(f.properties.plot);
-    return {...f, properties:{...f.properties, c: s ? M2_SEASON[s.status][0] : "#5C5C66",
-      h: (s ? SEASON_HEIGHT[s.status] : .02) * MAX_HEIGHT.blocks}};
+    const name = f.properties[kind === "plots" ? "box" : "plot"], row = rows[name], s = row && hasLoan(row) && seasonOf(name), k = s && M2_SEASON[s.status];
+    return {...f, properties:{...f.properties, c: k ? k[0] : "#5C5C66",
+      h: (k ? SEASON_HEIGHT[s.status] : .02) * MAX_HEIGHT[kind]}};
   })};
 }
+/* 12 Dec: the season is read per block, so in the Monitor a plot takes its block's status. Before, the plots kept
+ * their approval-rank reds there, which the Monitor's key doesn't describe. */
+const plotData = D => monitoring() ? styledSeason(D.plots, "plots") : styled(D.plots, "plots", D.n_scored_plots);
 const blockData = D => monitoring() ? styledSeason(D.blocks) : styled(D.blocks, "blocks", state.portfolio.n_scored);
 
 const blockTip = p => {
@@ -60,11 +64,13 @@ const blockTip = p => {
   return `${whoTip(p.plot)}<br>Rank ${p.rank} of ${state.portfolio.n_scored}, ${band(p.rank, state.portfolio.n_scored).t}<br>${d}`;
 };
 /* A field by its farmer's name (2026-11-22); the saved online copy from before then has no field id. */
-const plotTip = p => `<b>${esc(p.field ? outlineName(p.field) : `Field in ${p.box}`)}</b><br>${p.rank == null ? "No score"
+const plotTip = p => monitoring() ? `<b>${esc(p.field ? outlineName(p.field) : `Field in ${p.box}`)}</b><br>${fmt(p.ha, 2)} ha<br>Block: ${plotStatus(p.box)}`
+  : `<b>${esc(p.field ? outlineName(p.field) : `Field in ${p.box}`)}</b><br>${p.rank == null ? "No score"
   : `Rank ${p.rank} of ${m3.data.n_scored_plots} fields`}<br>${fmt(p.ha, 2)} ha`;
 
 function setLayer(which){
   m3.layer = which;
+  wbLegend();   /* 12 Dec: the key says what the plots' colours are */
   document.querySelectorAll("[data-layer]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.layer === which)));
   if (!m3.map || !m3.map.style || !m3.map.getLayer("blocks")) return;
   m3.map.setLayoutProperty("blocks", "visibility", which === "blocks" ? "visible" : "none");
@@ -130,7 +136,7 @@ function buildMap3D(el){
     map.addSource("outside", {type:"geojson", data:D.outside});
     map.addLayer({id:"outside", type:"fill", source:"outside", paint:{"fill-color":"#111114", "fill-opacity":.68}});
     map.addSource("blocks", {type:"geojson", data:blockData(D)});
-    map.addSource("plots", {type:"geojson", data:styled(D.plots, "plots", D.n_scored_plots)});
+    map.addSource("plots", {type:"geojson", data:plotData(D)});
     const column = id => ({id, type:"fill-extrusion", source:id, paint:{
       "fill-extrusion-color":["get", "c"], "fill-extrusion-height":["get", "h"], "fill-extrusion-opacity":.92}});
     map.addLayer(column("blocks"));
@@ -169,7 +175,7 @@ function buildMap3D(el){
     fit: () => selected && centre(selected) ? map.flyTo({center:centre(selected), zoom:13.2, pitch:55, duration:900}) : map.easeTo({...VIEW, duration:900}),
     restyle(){
       syncBlockRanks(D);
-      if (ready()) map.getSource("blocks").setData(blockData(D));
+      if (ready()){ map.getSource("blocks").setData(blockData(D)); map.getSource("plots").setData(plotData(D)); }
       if (typeof naRefresh3D === "function") naRefresh3D(map);   /* 10 Dec: applicants' would-be ranks follow the rule */
     },
     select(name){

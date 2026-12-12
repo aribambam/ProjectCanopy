@@ -122,6 +122,9 @@ function fullRecord(c, p, app, parts){
   const D = phone.data, w = D.levels[PHONE_DECISION_LEVEL].weight_sd, S = applicantShares(), none = noPhoneData(app);
   const maxV = Math.max(...parts.map(x => Math.abs(x.v)), 1e-9), total = parts.reduce((s, x) => s + x.v, 0);
   const sg = v => `${v > 0.0005 ? "+" : v < -0.0005 ? "−" : ""}${Math.abs(v).toFixed(3)}`;
+  /* 11 Dec: red raises risk, green lowers it. A push: which way it moves this applicant. A weight: which way more of the
+   * factor points (a negative weight means more of it lowers risk). Zero stays grey. */
+  const dir = v => v > 0.0005 ? " fr-up" : v < -0.0005 ? " fr-down" : " fr-nil";
   /* Ringgit to the sen here (the summary rounds), so the table matches the download. */
   const exact = (q, v) => /_rm/.test(q.f) ? `RM${v.toFixed(2)}` : q.fmt(v);
   const typ = q => { const t = D.typical[q.f]; if (!q.fmt) return `${q.opts[Math.max(0, Math.min(q.opts.length - 1, Math.round(t)))]}`;   /* the nearest answer, not "avg 3.87" (pre-UAT 25 Nov) */
@@ -135,15 +138,15 @@ function fullRecord(c, p, app, parts){
     const wt = w[q.f] ?? 0;
     return `${head ? `<tr class="fr-grp"><td colspan="7">${head}</td></tr>` : ""}<tr data-ref="phone:${q.f}"${wt === 0 ? ' class="fr-zero"' : ""}>
       <td>${esc(q.q)}</td><td>${nums(val(q))}</td><td>${nums(typ(q))}</td>
-      <td class="num r">${q.fmt ? "" : `${Math.round((S[q.f][app[q.f]] || 0) * 100)}%`}</td><td class="num r">${wt.toFixed(3)}</td>
-      <td class="num r">${sg(v)}</td><td>${bar(v)}</td></tr>`; }).join("");
+      <td class="num r">${q.fmt ? "" : `${Math.round((S[q.f][app[q.f]] || 0) * 100)}%`}</td><td class="num r${dir(wt)}">${wt.toFixed(3).replace("-", "−")}</td>
+      <td class="num r${dir(v)}">${sg(v)}</td><td>${bar(v)}</td></tr>`; }).join("");
   const moved = p.risk_rank - p.sat_rank;
-  return `<div class="fr-h"><h2>Full record <span class="sub">simulated</span></h2>
+  return `<div class="fr-h"><h2>Full record</h2>
       ${window.CANOPY_STATIC ? "" : `<a class="btn" href="/api/plots/${encodeURIComponent(c.plot)}/phone.xlsx${namesOn() ? "" : "?names=0"}" download>Download phone record (.xlsx)</a>`}</div>
     ${none ? `<p class="note">No smartphone, so no phone data is used: every push is 0.</p>` : ""}
     <div class="tbl-wrap"><table class="fr-tbl"><thead><tr><th>Factor</th><th>Applicant</th><th>Average applicant</th><th class="r" title="How many of this season's applicants gave the same answer">Applicants with same answer</th><th class="r">Weight</th><th class="r">Push</th><th></th></tr></thead>
-      <tbody>${rows}<tr class="fr-tot"><td colspan="5">Phone data in total${phoneOn() ? `, rank ${p.sat_rank} → ${p.risk_rank}${moved ? "" : " (same)"}` : ""}</td><td class="num r">${sg(total)}</td><td>${bar(Math.max(-maxV, Math.min(maxV, total)))}</td></tr></tbody></table></div>
-    <p class="note">Average applicant = the answer nearest the average. Push = how far this answer moves the score from the average applicant (+ raises risk, − lowers it); Weight = how strongly that factor counts. Prepaid values are compared on a log scale. Weight 0: no signal found at this strength. <a href="#/how/${encodeURIComponent(c.plot)}/whatif">Try other answers</a></p>
+      <tbody>${rows}<tr class="fr-tot"><td colspan="5">Phone data in total${phoneOn() ? `, rank ${p.sat_rank} → ${p.risk_rank}${moved ? "" : " (same)"}` : ""}</td><td class="num r${dir(total)}">${sg(total)}</td><td>${bar(Math.max(-maxV, Math.min(maxV, total)))}</td></tr></tbody></table></div>
+    <p class="note">Average applicant = the answer nearest the average. Push = how far this answer moves the score from the average applicant (+ raises risk, − lowers it); Weight = how strongly that factor counts, and which way more of it points. Red raises risk, green lowers it. Prepaid values are compared on a log scale. Weight 0: no signal found at this strength. <a href="#/how/${encodeURIComponent(c.plot)}/whatif">Try other answers</a></p>
     <h3 class="fr-sub">Top-ups, month by month</h3>
     <div id="topups"><p class="loading">Loading top-ups…</p></div>`;
 }

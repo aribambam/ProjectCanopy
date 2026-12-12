@@ -107,6 +107,8 @@ async function renderWhatIf(name){
   if (phone.block !== was){ phone.swap = null; if (applicant(phone.block)) phone.ans = {...applicant(phone.block)}; }
   phone.case = await getCase(phone.block);
   const parts = satParts(phone.case);
+  /* 11 Dec: each Satellite option's tag says what choosing it does to the scenario. The scenario takes that part's push
+   * away (drawPhone: L1 = L − logodds), so a part that raises risk as measured lowers it when set to typical. */
 
   $app.innerHTML = `
     ${howTabs(phone.block, "whatif")}
@@ -127,7 +129,7 @@ async function renderWhatIf(name){
         <h2>Satellite</h2>
         <div class="wi-opts" role="radiogroup" aria-label="Part of the satellite record to set to the median or average">
           <label><input type="radio" name="swap" value=""${phone.swap ? "" : " checked"}> <span>As measured</span></label>
-          ${parts.map(s => `<label><input type="radio" name="swap" value="${esc(s.feature)}"${phone.swap === s.feature ? " checked" : ""}> <span>${esc(fname(s.feature))} at the ${s.feature.startsWith("radar_") ? "median" : "average"}</span> <span class="tag ${s.logodds > 0 ? "up" : "down"}">${s.logodds > 0 ? "Raises risk" : "Lowers risk"}</span></label>`).join("")}
+          ${parts.map(s => `<label><input type="radio" name="swap" value="${esc(s.feature)}"${phone.swap === s.feature ? " checked" : ""}> <span>${esc(fname(s.feature))} at the ${s.feature.startsWith("radar_") ? "median" : "average"}</span> ${Math.abs(s.logodds) < 0.0005 ? "" : `<span class="tag ${s.logodds < 0 ? "up" : "down"}">${s.logodds < 0 ? "Raises risk" : "Lowers risk"}</span>`}</label>`).join("")}
         </div>
       </section>
       <section class="card phone-form">

@@ -132,6 +132,9 @@ details.fold > summary:focus-visible{outline-offset:2px; border-radius:6px}
   @keyframes ct-in{from{opacity:.4; transform:translateY(14px)}}
   html.just-routed #wb-main:has(> .case-head){animation:ct-in .3s cubic-bezier(.2,.8,.2,1)}
   #wb-main.ct-out{transition:transform .17s ease-in, opacity .17s ease-in; transform:translateY(18px); opacity:0}
+  /* 11 Dec: change of role (options.js): the desk fades down, the new one rises in; the role name pops */
+  #wb-main.role-out{transition:transform .17s ease-in, opacity .17s ease-in; transform:translateY(10px); opacity:0}
+  .hdr-role.an-swap > span:not(.sr){display:inline-block; animation:an-pop .3s cubic-bezier(.34,1.56,.64,1) backwards}
 }
 .ctab-x::before{content:"×"}
 /* close all: a lone × after the tabs, set apart by a little space */
@@ -209,3 +212,48 @@ html.guide-off .sv-key{display:none}
 /* case to case: no entrances (see redesign.js) */
 html.case-swap #wb-main, html.case-swap #wb-main *, html.case-swap .wb-queue *{animation:none!important}
 .hero-legend i.na-key{background:transparent; border:1.5px dashed #FFFFFF; border-radius:2px}
+
+/* 11 Dec: the phone record download sits on the Full record heading's line, at the right, not on a row of its own */
+.fr-h{display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap}
+.fr-h h2{margin-right:auto}
+.fr-h .btn{text-decoration:none; padding:5px 12px; font-size:13.5px; white-space:nowrap}
+/* 11 Dec: Full record weight and push coloured by direction (step2.js): red raises risk, green lowers it */
+.fr-tbl td.fr-up{color:var(--up)}
+.fr-tbl td.fr-down{color:var(--down)}
+.fr-tbl td.fr-nil{color:var(--faint)}
+/* 11 Dec: notes are append-only; the hint sits at the left, an error (if any) beside Save */
+.note-acts .note-hint{margin-right:auto}
+/* 11 Dec: a list opened from the landing page (See the ranking, a status, a district), chosen from the sampler (G + H):
+   the rest of the page dims for a moment while the list stays lit (a shadow spread past the screen, so nothing is
+   covered or blocked), and the first loan lifts out of the list. The dimming is a fade and stays under Reduce motion;
+   the lift does not. Set by monitor.js. */
+@keyframes an-spot{0%{box-shadow:0 0 0 100vmax rgba(24,24,31,0)} 20%, 55%{box-shadow:0 0 0 100vmax rgba(24,24,31,.28)} 100%{box-shadow:0 0 0 100vmax rgba(24,24,31,0)}}
+@keyframes an-spot-d{0%{box-shadow:0 0 0 100vmax rgba(0,0,0,0)} 20%, 55%{box-shadow:0 0 0 100vmax rgba(0,0,0,.45)} 100%{box-shadow:0 0 0 100vmax rgba(0,0,0,0)}}
+.wb-queue.an-spot{z-index:990; animation:an-spot 1.3s ease-out}
+:root[data-theme="dark"] .wb-queue.an-spot{animation-name:an-spot-d}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .wb-queue.an-spot{animation-name:an-spot-d} }
+@keyframes an-lift{0%{transform:none; box-shadow:none} 25%, 60%{transform:translateY(-2px) scale(1.02); box-shadow:0 6px 18px rgba(0,0,0,.14); background:var(--surface)} 100%{transform:none; box-shadow:none}}
+@media (prefers-reduced-motion:no-preference){
+  .wb-queue.an-spot #q-list > .q-row:first-child{position:relative; z-index:2; animation:an-rise .3s var(--ease) backwards, an-lift 1.3s var(--ease) .3s}
+}
+/* 11 Dec: the map keeps its own layers (Leaflet sets z-index up to 1000 on its controls), so the dimming above covers them too */
+.wb > .hero{isolation:isolate}
+/* 11 Dec: the Neighbours tile opens a panel of the flagged neighbours under the tiles (watch.js) */
+.wreads{align-items:start}
+button.wnb{font:inherit; color:inherit; text-align:left; border:0; cursor:pointer; width:100%}
+button.wnb:hover{background:var(--line)}
+.wnb h3{display:flex; justify-content:space-between; gap:8px}
+.wnb-v{font-size:12.5px; color:var(--accent); font-weight:500}
+.wnb-v::after{content:" ›"; display:inline-block; transition:transform .15s}
+.wnb[aria-expanded="true"] .wnb-v::after{transform:rotate(90deg)}
+.wnb-panel{margin-top:10px; background:var(--sunk); border-radius:12px; padding:11px 13px}
+.wnb-panel h3{margin:0 0 6px; font-size:12.5px; font-weight:600; color:var(--soft)}
+.wnb-list{list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:4px 24px}
+.wnb-list li{display:flex; justify-content:space-between; align-items:baseline; gap:10px; font-size:13.5px; padding:3px 0}
+.wnb-list a{color:var(--ink); text-decoration:none; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.wnb-list a:hover .wnb-n{text-decoration:underline}
+.wnb-list .kdot{margin-right:6px}
+.wnb-list .sub{white-space:nowrap; font-size:12.5px}
+
+/* 12 Dec: "Not counted" carries its reason as a hover tip, marked by a dotted underline */
+.sv-why{text-decoration:underline dotted; text-underline-offset:3px; cursor:help}

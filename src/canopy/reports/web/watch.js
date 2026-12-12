@@ -66,7 +66,8 @@ function neighbours(name){
   if (!me || me.lat == null) return null;
   const km = (a, b) => Math.hypot((a.lat - b.lat) * 111, (a.lon - b.lon) * 111 * Math.cos(a.lat * Math.PI / 180));
   const nb = loansOut().map(p => seasonOf(p.plot)).filter(s => s && s.plot !== name && s.lat != null).map(s => [s, km(me, s)]).sort((a, b) => a[1] - b[1]).slice(0, 10);
-  return {flagged:nb.filter(([s]) => WATCH_SEV[s.status] >= 2).length, n:nb.length, far:nb.length ? nb[nb.length - 1][1] : 0};
+  const fl = nb.filter(([s]) => WATCH_SEV[s.status] >= 2);
+  return {flagged:fl.length, n:nb.length, far:nb.length ? nb[nb.length - 1][1] : 0, list:fl};
 }
 
 /* What the season's reading means for the loan, in one plain sentence above the chart (UAT T3, 4 Dec: she found the
@@ -116,7 +117,8 @@ function watchCard(name){
     ? `A new applicant, so the plot has no rank or status. The line is ${nf > 1 ? `the ${nf} fields saved on the case (${ha}), and the timing is the largest field's` : `the field saved on the case (${ha})`}. Judge it by eye against the district.`
     : "Held back since approval, so the plot has no rank or status. Its radar line this season is below to judge by eye.";
   const showTiming = watchReplay() || !timingHeld(), D = districtFigures(z), nb = neighbours(name);
-  const box = (h, b, t) => `<div class="wread"><h3>${h}</h3><b>${b}</b><p>${t}</p></div>`;
+  /* 11 Dec: the tiles show the heading and the reading only; the comparison that was the grey line is the tooltip */
+  const box = (h, b, t) => `<div class="wread" title="${esc(t.replace(/<[^>]+>/g, ""))}"><h3>${h}</h3><b>${b}</b></div>`;
   let reads = "";
   if (showTiming){
     const dz = esc(z || "the district");
@@ -127,14 +129,27 @@ function watchCard(name){
       : box("Growth since the flood", `Up ${raw.rise_since_min_db.toFixed(1)} dB`, Math.abs(raw.rise_since_min_db - D.rise) < 1 ? `in line with ${dz} (${D.rise.toFixed(1)} dB)`
         : `${raw.rise_since_min_db > D.rise ? "ahead of" : "behind"} ${dz} (${D.rise.toFixed(1)} dB)`);
   }
-  if (nb) reads += box("Neighbours", nb.flagged >= 5 ? "Area-wide" : nb.flagged <= 1 ? "This plot only" : "A few nearby",
-    `${nb.flagged} of the ${nb.n} nearest loans (within ${nb.far.toFixed(1)} km) flagged${nb.flagged >= 5 ? ": likely weather or water" : nb.flagged <= 1 ? ": the problem looks local to this plot" : ""}`);
+  /* 11 Dec: the count itself, not "A few nearby", now that the line under it is gone */
+  /* 11 Dec: the tile opens a panel under the tiles listing the flagged neighbours, nearest first, each linking to its
+   * own case (the tile is too narrow for names) */
+  let nbPanel = "";
+  if (nb){
+    const tip = `${nb.flagged} of the ${nb.n} nearest loans (within ${nb.far.toFixed(1)} km) flagged${nb.flagged >= 5 ? ": likely weather or water" : nb.flagged <= 1 ? ": the problem looks local to this plot" : ""}`;
+    if (!nb.flagged) reads += box("Neighbours", `0 of ${nb.n} nearest flagged`, tip);
+    else {
+      reads += `<button type="button" class="wread wnb" aria-expanded="false" aria-controls="wnb-panel" title="${esc(tip)}">
+        <h3>Neighbours<span class="wnb-v">View</span></h3><b>${nb.flagged} of ${nb.n} nearest flagged</b></button>`;
+      nbPanel = `<div class="wnb-panel" id="wnb-panel" hidden><h3>Flagged neighbours, nearest first</h3>
+        <ul class="wnb-list">${nb.list.map(([n, km]) => `<li><a href="${caseHref(n.plot)}">${kindDot(n.status)}<span class="wnb-n">${esc(whoName(n.plot))}</span></a>
+          <span class="sub">${esc(statusName(n.status))}, ${km.toFixed(1)} km</span></li>`).join("")}</ul></div>`;
+    }
+  }
   const past = (M.past_seasons || []).map(d => d.slice(0, 4));
   return `<section class="card wcard">${head}${lateNote}
     ${unranked ? `<p class="lead">${unrankedLead}</p>` : showTiming ? watchSays(s, raw, D, z, nb) : ""}
     ${showTiming && watch.data && (watch.data.curves[name] || {}).c ? `<div class="wkey" aria-hidden="true"><span><i style="border-color:var(--ink)"></i>This plot, this season</span><span><i style="border-color:var(--w-dist)"></i>${esc(z || "District")} median, this season</span>${past.map((y, i) => `<span><i style="border-color:var(--w-past);${i ? "" : "border-top-style:dashed"}"></i>This plot, ${y} season</span>`).join("")}</div>
     <div class="wfig" id="wfig"></div>` : showTiming ? "" : `<p class="note">This season's radar lines and planting timing stay hidden until the 2026 test is read.</p>`}
-    ${reads ? `<div class="wreads">${reads}</div>` : ""}</section>`;
+    ${reads ? `<div class="wreads">${reads}</div>${nbPanel}` : ""}</section>`;
 }
 
 /* The plot's radar line this season (to today) against its district's typical line and its own two past main seasons. */
@@ -183,3 +198,10 @@ function wireWatch(name){
   const el = document.getElementById("wfig");
   if (el){ watchRO = new ResizeObserver(() => drawWatchChart(name)); watchRO.observe(el); }
 }
+
+/* 11 Dec: the Neighbours tile shows or hides its panel */
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest(".wnb"); if (!b) return;
+  const p = document.getElementById("wnb-panel"); if (!p) return;
+  const open = p.hidden; p.hidden = !open; b.setAttribute("aria-expanded", String(open));
+});

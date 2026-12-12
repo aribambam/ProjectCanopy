@@ -6,6 +6,7 @@
   let t = null;
   const arm = () => { html.classList.add("just-routed"); clearTimeout(t); t = setTimeout(() => html.classList.remove("just-routed"), 1600); };
   window.addEventListener("hashchange", arm, true);
+  window.animArm = arm;   /* 11 Dec: a change of role redraws the desk without moving page, so options.js arms the entrances */
   arm();
 
   const stagger = () => document.querySelectorAll(".todo-row:not([style*='--i']), .q-row:not([style*='--i'])")

@@ -625,7 +625,7 @@ async function renderCase(name){
       ${landCheck(c)}
     </div></section>
     <section class="card step"><span class="n">2</span><div class="body">
-      <h2>Sentinel-1 radar time series <span class="sub">to ${lastObs || "–"}</span> <button type="button" class="info" data-tip="${RADAR_TIP}" aria-label="${RADAR_TIP}">i</button></h2>
+      <h2>${mon ? "Past seasons from Sentinel-1 radar" : "Sentinel-1 radar time series"} <span class="sub">${mon && lastObs ? `until ${wbDate(lastObs)}` : `to ${lastObs || "–"}`}</span> <button type="button" class="info" data-tip="${RADAR_TIP}" aria-label="${RADAR_TIP}">i</button></h2>
       ${window.svSection ? svSection(c) : seasonCard(c)}
       <details class="more sv-full"><summary>Full radar record</summary>
         <div class="chart-wrap" id="radar"></div></details>
@@ -639,7 +639,7 @@ async function renderCase(name){
     <details class="card fold" id="step4" open><summary><span class="n">4</span><span class="fold-t"><h2>Measurements</h2><span class="sub">${c.measurements.length} indicators</span></span></summary><div class="body">
       <div class="meas" id="meas"></div>
     </div></details>
-    ${scored ? `<details class="card fold" id="step5" open><summary><span class="n">5</span><span class="fold-t"><h2>Score drivers</h2>${topShap.length ? `<span class="sub">${topShap.map(s => esc(fname(s.feature))).join("; ")}</span>` : ""}</span></summary><div class="body">
+    ${scored ? `<details class="card fold" id="step5" open><summary><span class="n">5</span><span class="fold-t"><h2>Score drivers (against typical)</h2>${topShap.length ? `<span class="sub">${topShap.map(s => esc(fname(s.feature))).join("; ")}</span>` : ""}</span></summary><div class="body">
       <div class="chart-wrap" id="wf"></div>
     </div></details>
     ` : ""}
@@ -892,7 +892,7 @@ async function renderNotes(plot){
       <label class="note-name"><span>Officer</span><input type="text" id="note-author" maxlength="60" autocomplete="name" value="${esc(me)}" placeholder="Your name"></label>
       <label for="note-text" class="sr">New note</label>
       <textarea id="note-text" rows="4" maxlength="5000" aria-label="Case note" placeholder="Summary, findings and recommendation for ${esc(person(plot) ? whoShort(plot) : plot)}"></textarea>
-      <div class="note-acts"><span class="error" id="note-err" role="alert"></span><button type="button" class="btn primary" id="note-save">Save note</button></div>
+      <div class="note-acts"><span class="sub note-hint">Notes can't be deleted. To correct one, save a new note.</span><span class="error" id="note-err" role="alert"></span><button type="button" class="btn primary" id="note-save">Save note</button></div>
     </div>
     ${notes.length ? `<ol class="note-list">${notes.map(n => `<li class="note-item">
       <div class="note-meta"><b>${esc(n.author)}</b> <span class="sub">${noteTime(n.saved_at)}</span></div>
@@ -1094,8 +1094,7 @@ function drawContributions(c){
   const step = [0.5, 1, 2, 5, 10, 20, 50].find(t => m / t <= 3) || 50;
   /* plain words for officers (pre-UAT 25 Nov): what raises or lowers the risk and by how much on the score's own
    * 0-100 scale, no raw score; a key says which colour is which */
-  let s = `<p class="note wf-key"><span><i style="background:var(--up)"></i>raises risk</span><span><i style="background:var(--down)"></i>lowers risk</span>
-    <span>How much the input moves the score (0–100): radar rows against the median reading on those dates, the others against their average.</span></p>
+  let s = `<p class="note wf-key"><span><i style="background:var(--up)"></i>raises risk</span><span><i style="background:var(--down)"></i>lowers risk</span></p>
     <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="What moves this block's score most: ${rows.slice(0, 3).map(r => `${fname(r.feature)} ${r.pts > 0 ? "raises" : "lowers"} it by ${Math.abs(r.pts).toFixed(1)} points`).join("; ")}">`;
   for (let v = -Math.floor(m / step) * step; v <= m; v += step) {
     s += `<line class="grid" x1="${x(v)}" x2="${x(v)}" y1="${top-6}" y2="${H-8}"/><text x="${x(v)}" y="${top-12}" text-anchor="middle">${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)}${v ? " pts" : ""}</text>`;

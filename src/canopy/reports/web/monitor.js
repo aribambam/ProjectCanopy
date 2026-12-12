@@ -138,8 +138,19 @@ function monOverview(){ landingPage(); }
 function monShowList(filter, q, order){
   wb.mfilter = filter || "all"; wb.mq = q || ""; wb.mpage = 0; if (order) wb.morder = order; wbSavePref();
   if (!wb.pin.list) wbPin("list", true);
+  if (window.animArm) animArm();   /* 11 Dec: the rows rise in again, so the list visibly changes */
   wbQueue();
-  const first = document.querySelector("#q-list a"); if (first) first.focus();
+  const first = document.querySelector("#q-list a"); if (first) first.focus({preventScroll:true});
+  /* 11 Dec: with the list already pinned, nothing seemed to happen. Now the rest of the page dims for a moment while the
+   * list stays lit, and the first loan lifts out of it ("start here"; sampler G + H). The list also comes into view if
+   * it is off screen (phone layout). */
+  const ql = document.getElementById("wb-queue");
+  if (ql){
+    ql.classList.remove("an-spot"); void ql.offsetWidth; ql.classList.add("an-spot");
+    clearTimeout(ql._spot); ql._spot = setTimeout(() => ql.classList.remove("an-spot"), 1700);
+    const r = ql.getBoundingClientRect();
+    if (r.bottom < 60 || r.top > innerHeight - 60) ql.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start"});
+  }
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-mshow], [data-mshowq]");
