@@ -800,9 +800,27 @@ const officer = () => { try { return localStorage.getItem(OFFICER_KEY) || ""; } 
 /* The officer's name signs decisions, notes and fields. Asked once in the page, kept in this browser, changed under
  * Options › Your name (pre-UAT 25 Nov: a native prompt() that the in-page Officer boxes never learnt). */
 function setOfficer(v){
+  const was = officer();
   try { localStorage.setItem(OFFICER_KEY, v); } catch(e){}
-  document.querySelectorAll("input[name=author], #note-author, #d-who").forEach(i => { if (!i.value.trim()) i.value = v; });
+  /* a box still holding the old name follows the change; one where another name was typed is left alone */
+  document.querySelectorAll("input[name=author], #d-who").forEach(i => { if (!i.value.trim() || i.value.trim() === was) i.value = v; });
+  signLines();
 }
+/* 12 Dec: one caption for who signs, on the New applicant page and above "Sign and finish". Any
+ * [data-sign] element shows it. */
+function signLine(){
+  const who = officer();
+  if (window.CANOPY_STATIC) return who ? `Signing as <b>${esc(who)}</b>.` : "You'll be asked for your name.";
+  const link = `<button type="button" class="linkish" data-sign-opt>Options menu</button>`;
+  return who ? `Signing as <b>${esc(who)}</b>. If this is not your name, please change it in the ${link}.`
+    : `No name is set to sign this with. Please add yours in the ${link}.`;
+}
+function signLines(){ document.querySelectorAll("[data-sign]").forEach(el => { el.innerHTML = signLine(); }); }
+document.addEventListener("click", e => {
+  if (!e.target.closest || !e.target.closest("[data-sign-opt]")) return;
+  e.stopPropagation(); optOpenSub = "me"; optionsOpen(true);
+  const i = document.querySelector("#opt-panel [data-me-form] input"); if (i){ i.focus(); i.select(); }
+}, true);
 function askName(){
   return new Promise(done => {
     const d = document.createElement("dialog");
@@ -880,7 +898,6 @@ async function renderNotes(plot){
   try { notes = await notesApi.list(plot); }
   catch(e){ el.innerHTML = `<p class="error">Couldn't load notes: ${esc(e.message)}</p>`; return; }
   if (!document.getElementById("notes")) return;
-  const me = officer();
   if (isAdmin()){   /* read only: the notes, no form */
     el.innerHTML = notes.length ? `<ol class="note-list">${notes.map(n => `<li class="note-item">
       <div class="note-meta"><b>${esc(n.author)}</b> <span class="sub">${noteTime(n.saved_at)}</span></div>
@@ -889,7 +906,6 @@ async function renderNotes(plot){
   }
   el.innerHTML = `
     <div class="note-form">
-      <label class="note-name"><span>Officer</span><input type="text" id="note-author" maxlength="60" autocomplete="name" value="${esc(me)}" placeholder="Your name"></label>
       <label for="note-text" class="sr">New note</label>
       <textarea id="note-text" rows="4" maxlength="5000" aria-label="Case note" placeholder="Summary, findings and recommendation for ${esc(person(plot) ? whoShort(plot) : plot)}"></textarea>
       <div class="note-acts"><span class="sub note-hint">Notes can't be deleted. To correct one, save a new note.</span><span class="error" id="note-err" role="alert"></span><button type="button" class="btn primary" id="note-save">Save note</button></div>
@@ -897,15 +913,18 @@ async function renderNotes(plot){
     ${notes.length ? `<ol class="note-list">${notes.map(n => `<li class="note-item">
       <div class="note-meta"><b>${esc(n.author)}</b> <span class="sub">${noteTime(n.saved_at)}</span></div>
       <p class="note-body">${esc(n.text)}</p></li>`).join("")}</ol>` : `<p class="sub">No notes yet.</p>`}`;
-  const name = document.getElementById("note-author"), err = document.getElementById("note-err");
-  const who = () => { const v = name.value.trim(); try { localStorage.setItem(OFFICER_KEY, v); } catch(e){} return v; };
+  /* 12 Dec: no name box here; a note is signed with Options › Your name, asked for once if it isn't set */
+  const err = document.getElementById("note-err");
   const btn = document.getElementById("note-save");
   btn.addEventListener("click", async () => {
     if (btn.disabled) return;   /* one save at a time: a double-click saved the note twice (pre-UAT 25 Nov) */
-    const text = document.getElementById("note-text").value.trim(), author = who();
-    if (!author){ err.textContent = "Enter your name (it signs the note)."; name.focus(); return; }
+    const text = document.getElementById("note-text").value.trim();
+    err.textContent = "";
     if (!text){ err.textContent = "Write a note first."; document.getElementById("note-text").focus(); return; }
-    btn.disabled = true; btn.textContent = "Saving…";
+    btn.disabled = true;
+    const author = await officerName();
+    if (!author){ btn.disabled = false; return; }   /* the name was cancelled: the note stays in its box */
+    btn.textContent = "Saving…";
     try { await notesApi.add(plot, author, text); await renderNotes(plot); const t = document.getElementById("note-text"); if (t) t.focus(); }
     catch(e){ btn.disabled = false; btn.textContent = "Save note"; err.textContent = e.message === "Failed to fetch" ? "Couldn't reach the server. Check the connection and save again; your note is still here." : e.message; }
   });

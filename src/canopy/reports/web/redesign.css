@@ -257,3 +257,19 @@ button.wnb:hover{background:var(--line)}
 
 /* 12 Dec: "Not counted" carries its reason as a hover tip, marked by a dotted underline */
 .sv-why{text-decoration:underline dotted; text-underline-offset:3px; cursor:help}
+
+/* 12 Dec: a page with no case tabs (New applicant, Edit details) has no tab strip to leave room for, so its white sheet
+ * starts at the top; before, the heading sat half above it */
+#wb-main:has(> .case-head):not(:has(> .ctabs))::before{inset:0; border-radius:14px}
+/* the Village list's arrow is always shown (Chrome shows its own only on hover); the browser's own button sits over it, unseen */
+.na-form .na-drop{padding-right:36px; background-repeat:no-repeat; background-position:right 12px center; background-size:14px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2385858E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 6l4.5 4.5L12.5 6'/%3E%3C/svg%3E")}
+.na-drop::-webkit-calendar-picker-indicator{opacity:0!important; display:block!important; width:24px; height:24px; margin-right:-30px; cursor:pointer}
+.na-drop::-webkit-list-button{opacity:0}
+.na-map{height:380px}
+.sign-line{margin:0} .sign-line .linkish{padding:0; font:inherit; color:var(--accent)}
+
+/* 12 Dec: the facts under an applicant's name sit on one line, spaced rather than stacked */
+.case-who{gap:2px 22px}
+/* 12 Dec: the field page hid its name box once a name is set, but display:flex won over the hidden attribute */
+.note-name[hidden]{display:none}

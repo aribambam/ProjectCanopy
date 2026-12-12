@@ -305,12 +305,12 @@ const clearLine = name => officerCall(name) && !pickedCall(name) ? `<button type
 const pickedCall = name => pick.name === name && pick.v && pick.v !== officerCall(name) ? pick.v : null;
 function signBar(name){
   const v = pickedCall(name);
-  if (!v) return officerCall(name) ? "" : `<p class="sub sh-sign-hint">Choose a decision above.</p>`;
-  const me = officer(), was = officerCall(name);
+  if (!v) return "";   /* nothing to sign yet: the foot stays out of the way until a row is chosen (12 Dec) */
+  const was = officerCall(name);
   const label = CALLS.find(([k]) => k === v)[1];
   return `<div class="sh-sign-t"><span class="sh-sign-k">${was ? "Change to" : "Your decision"}</span>
       <span class="sh-t sh-${v}">${label}</span>
-      <span class="sub">${me ? `You're signing as ${esc(me)}.` : "You'll be asked for your name."} Any note you wrote is saved with it.</span></div>
+      <span class="sub sign-line" data-sign>${signLine()}</span></div>
     <div class="sh-sign-acts"><button type="button" class="btn primary" id="sh-go">Sign and finish</button>
       <button type="button" class="btn ghost" id="sh-undo">Cancel</button></div>`;
 }
@@ -433,9 +433,6 @@ function wireDecide(name){
     /* 11 Dec: the rule is 3 words, said on the label, instead of an unstated 5 characters */
     const words = reason.split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length;
     if (ta && words < 3){ sheetMsg(`Write at least 3 words for the reason (${words} so far).`); ta.focus(); return; }
-    /* the name in the notes box signs both, when the officer typed one there */
-    const nb = document.getElementById("note-author"), typed = nb ? nb.value.trim() : "";
-    if (typed && typed !== officer()) setOfficer(typed);
     if (!(await officerName())) return;
     busy = true; go.disabled = true; go.textContent = "Signing…"; rows.setAttribute("aria-busy", "true"); sheetMsg("Saving…");
     const note = noteText();
@@ -491,9 +488,9 @@ function wireDecide(name){
 let doneInfo = null;
 /* 11 Dec: telling the farmer. A new applicant gave a phone number, so the demo shows an SMS as sent (nothing is sent, and
  * the number is never shown); the book's farmers have no contact details on file, so the officer is asked to tell them. */
-function doneTell(name, k){
-  const a = isNewId(name) && (newApps.data[name] || newApps.gone[name]), what = k === "visit" ? "the field visit" : "this decision";
-  return a && a.phone ? `An SMS about ${what} was sent to the farmer's phone number on file. <span class="tag sim">Demo: no message is really sent</span>`
+function doneTell(hasPhone, k){
+  const what = k === "visit" ? "the field visit" : "this decision";
+  return hasPhone ? `An SMS about ${what} was sent to the farmer's phone number on file. <span class="tag sim">Demo: no message is really sent</span>`
     : `There is no phone number on file for this farmer. Please inform them of ${what} in person.`;
 }
 function renderDone(name){
@@ -517,12 +514,17 @@ function renderDone(name){
       ${E.why ? `<dt>Reason</dt><dd>${esc(E.why)}</dd>` : ""}
       ${note ? `<dt>Note</dt><dd class="done-note">${esc(note.length > 280 ? note.slice(0, 280) + "…" : note)}</dd>` : ""}
     </dl>
-    <p class="done-next">${doneTell(name, E.k)}</p>
+    <p class="done-next" id="done-tell">${isNewId(name) ? "" : doneTell(false, E.k)}</p>
     <div class="done-acts">
       ${next ? `<a class="btn primary" href="${caseHref(next.plot)}" id="done-next">Next to do</a><span class="sub">${todoAll().length} still to do</span>`
         : `<span class="sub">Nothing left on the To do list.</span><a class="btn primary" href="#/">Back to the Portfolio</a>`}
     </div>
     <p class="sub done-fine">To change or withdraw this decision, re-view the case <a href="${caseHref(name)}/2">here</a>.</p>
   </article>`;
+  /* 12 Dec: whether a new applicant has a number is only on their full record, not in the list kept in the page */
+  if (isNewId(name)) naApi.get(name).then(a => !!a.phone).catch(() => false).then(has => {
+    const el = document.getElementById("done-tell");
+    if (el && location.hash.startsWith("#/done/" + name)) el.innerHTML = doneTell(has, E.k);
+  });
   afterRoute();
 }

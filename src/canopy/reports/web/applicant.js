@@ -105,7 +105,6 @@ function checkApplicant(f, byLabel){
   else { const v = findVillage(byLabel, f.village);
     if (v.many) bad.push(["village", `Several places are called that: pick one from the list (${v.many.slice(0, 3).join("; ")}).`]);
     else if (v.id == null) bad.push(["village", "That village isn’t on the list. Pick it as you type."]); }
-  if (!f.author.trim()) bad.push(["author", "Enter your own name (it signs the record)."]);
   return bad;
 }
 /* km from a pin to the nearest saved field (a rough centre of each outline), or null if none or under 2 km */
@@ -139,25 +138,25 @@ async function renderNewForm(editId){
       <div class="na-scan">
         <button type="button" class="btn" id="na-ic-btn">${CAM_SVG}Scan IC</button>
         <input type="file" id="na-ic" accept="image/*" capture="environment" class="sr" tabindex="-1" aria-hidden="true">
-        <div class="sub" id="na-ic-msg" aria-live="polite">Fills in the name, age and address from a photo of their MyKad. Read by the dashboard's own server, not sent anywhere else; the photo and IC number are not kept.</div>
+        <div class="sub" id="na-ic-msg" aria-live="polite">Fills in the name, age and address from a photo of their MyKad.</div>
       </div>
       <label><span>Full name</span><input name="name" maxlength="80" autocomplete="off" required value="${esc(a ? a.name : "")}" placeholder="e.g. Rosli bin Hamid">${ferr("name")}</label>
       <div class="na-row">
         <label><span>Age</span><input name="age" type="number" min="18" max="100" inputmode="numeric" required value="${a ? a.age : ""}">${ferr("age")}</label>
-        <label><span>Phone number</span><input name="phone" type="tel" autocomplete="off" required value="${esc(a ? a.phone : "")}" placeholder="012-345 6789">${ferr("phone")}</label>
+        <label><span>Phone number</span><input name="phone" type="tel" autocomplete="off" required value="${esc(a ? a.phone : "")}" placeholder="e.g. 012-345 6789">${ferr("phone")}</label>
       </div>
       <label><span>Address</span><input name="address" maxlength="200" autocomplete="off" value="${esc(a && a.address ? a.address : "")}" placeholder="As on the IC"></label>
       <fieldset><legend>Plot details</legend>
         <label><span>Land title lot number <span class="sub">(optional)</span></span><input name="lot" maxlength="80" autocomplete="off" value="${esc(a && a.lot ? a.lot : "")}" placeholder="e.g. Lot 1234, Mukim Jitra"></label>
         <div class="na-row">
-          <label><span>Village</span><input name="village" list="na-villages" autocomplete="off" value="${esc(vNow)}" placeholder="Start typing">${ferr("village")}</label>
+          <label><span>Village</span><input name="village" class="na-drop" list="na-villages" autocomplete="off" value="${esc(vNow)}" placeholder="Start typing">${ferr("village")}</label>
           <label><span>GPS pin</span><input name="pin" autocomplete="off" value="${esc(pinNow)}" placeholder="Click the map, or 6.1234, 100.3456">${ferr("pin")}</label>
         </div>
         <datalist id="na-villages">${Object.keys(byLabel).map(k => `<option value="${esc(k)}">`).join("")}</datalist>
         <div class="minimap na-map" id="na-map" role="application" aria-label="Map: click where their fields are to drop the pin"></div>
         <p class="note">Click the map where their fields are to drop the pin, or type it; a village moves the map there. The pin is used if both are given. Outlines: fields on record. Villages: GeoNames, CC BY 4.0.</p>
       </fieldset>
-      <label class="note-name"${officer() ? " hidden" : ""}><span>Your name (officer)</span><input name="author" maxlength="60" autocomplete="name" value="${esc(officer())}" placeholder="Your name">${ferr("author")}</label>
+      <p class="note sign-line" data-sign></p>
       <div class="own-acts"><button class="btn primary" type="submit">${editId ? "Save details" : "Add applicant"}</button><span class="error" id="na-err" role="alert"></span></div>
     </form></section>`;
   const form = document.getElementById("na-form"), $err = document.getElementById("na-err");
@@ -198,12 +197,11 @@ async function renderNewForm(editId){
     $err.textContent = "";
     if (bad.length){
       bad.forEach(([n, t]) => { const i = form.querySelector(`[name=${n}]`); i.setAttribute("aria-invalid", "true"); document.getElementById(`ferr-${n}`).textContent = t; });
-      if (bad.some(([n]) => n === "author")) form.querySelector(".note-name").hidden = false;
       form.querySelector(`[name=${bad[0][0]}]`).focus();
       $err.textContent = bad.length > 1 ? `${bad.length} things to fix above.` : "";
       return;
     }
-    const body = {name: f.name, age: f.age, phone: f.phone, address: f.address, lot: f.lot, author: f.author.trim(), from_ic: fromIC};
+    const body = {name: f.name, age: f.age, phone: f.phone, address: f.address, lot: f.lot, from_ic: fromIC};
     if (f.pin.trim()) body.pin = parsePin(f.pin);
     else body.village_id = findVillage(byLabel, f.village).id;
     /* a pin far from the fields already saved to them: say so once (pre-UAT 25 Nov) */
@@ -213,7 +211,8 @@ async function renderNewForm(editId){
       document.getElementById("na-far-ok").addEventListener("click", () => { form.dataset.farOk = "1"; form.requestSubmit(); });
       return;
     }
-    setOfficer(body.author);
+    body.author = await officerName();   /* 12 Dec: the name set in Options; asked for here only if there is none yet */
+    if (!body.author) return;
     const btn = form.querySelector("button[type=submit]");
     btn.disabled = true;
     try {
@@ -230,18 +229,42 @@ async function renderNewForm(editId){
       } else $err.textContent = e.message;
     }
   });
-  form.addEventListener("input", () => { dirty = true; });
+  /* 12 Dec: a message goes as soon as its own box is right (it stayed until the next press of Add applicant); a village or
+   * a pin answers the same question, so either clears the other's */
+  const recheck = () => {
+    const shown = [...form.querySelectorAll("[aria-invalid]")];
+    if (!shown.length) return;
+    const bad = Object.fromEntries(checkApplicant(Object.fromEntries(new FormData(form)), byLabel));
+    shown.forEach(i => { if (!bad[i.name]) i.removeAttribute("aria-invalid"); document.getElementById(`ferr-${i.name}`).textContent = bad[i.name] || ""; });
+    const left = form.querySelectorAll("[aria-invalid]").length;
+    if (/things? to fix above/.test($err.textContent)) $err.textContent = left > 1 ? `${left} things to fix above.` : "";
+  };
+  form.addEventListener("input", () => { dirty = true; recheck(); });
+  form.addEventListener("change", recheck);
   leaveGuard = {hash: location.hash, dirty: () => dirty};
   wirePinMap(form, V, byLabel, a);
+  signLines();
   form.querySelector("[name=name]").focus();
+}
+
+/* The area a pin can be saved in: the book's blocks and 0.05 degrees around them, as the server checks (_mada_extent). */
+const NA_PAD = .05;
+function naArea(){
+  const P = state.portfolio.plots.filter(p => p.lat != null), la = P.map(p => p.lat), lo = P.map(p => p.lon);
+  return L.latLngBounds([Math.min(...la) - NA_PAD, Math.min(...lo) - NA_PAD], [Math.max(...la) + NA_PAD, Math.max(...lo) + NA_PAD]);
 }
 
 /* The plot's location, confirmed on a map (2026-11-23): click to drop the pin (or type it, and the map shows it);
  * picking a village moves the map there. Close in, the field outlines on record are drawn faintly, so the pin can go
  * on the field itself. Satellite imagery as on the case pages (Esri Wayback, Dec 2025). */
 function wirePinMap(form, V, byLabel, a){
-  const m = newMap("na-map", {zoomControl: true, scrollWheelZoom: true, doubleClickZoom: false});
+  const m = newMap("na-map", {zoomControl: true, scrollWheelZoom: true, doubleClickZoom: false, zoomSnap: .25, maxBoundsViscosity: 1});
   if (!m) return;
+  /* 12 Dec: the map stays on the area covered: it can't be dragged or zoomed out past it, and the rest is dimmed */
+  const area = naArea(), far = [[-89, -179], [-89, 179], [89, 179], [89, -179]];
+  const lock = () => { m.setMinZoom(m.getBoundsZoom(area)); m.setMaxBounds(area.pad(.2)); };   /* room to centre the villages at the edges */
+  L.polygon([far, [area.getSouthWest(), area.getNorthWest(), area.getNorthEast(), area.getSouthEast()]],
+    {stroke: false, fillColor: "#111114", fillOpacity: .62, interactive: false}).addTo(m);
   const $pin = form.querySelector("[name=pin]"), $vil = form.querySelector("[name=village]");
   const fields = L.layerGroup().addTo(m);
   let mark = null;
@@ -253,8 +276,15 @@ function wirePinMap(form, V, byLabel, a){
   const v0 = a && !a.pin && a.village, pin0 = a && a.pin;
   if (pin0){ m.setView([pin0.lat, pin0.lon], 17); show(pin0.lat, pin0.lon); }
   else if (v0) m.setView([v0.lat, v0.lon], 15);
-  else m.fitBounds(L.latLngBounds(state.portfolio.plots.filter(p => p.lat != null).map(p => [p.lat, p.lon])), {padding: [10, 10]});
-  m.on("click", e => { $pin.value = `${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`; show(e.latlng.lat, e.latlng.lng); });
+  else m.fitBounds(area);
+  lock();
+  m.on("click", e => {
+    const $e = document.getElementById("ferr-pin"), out = !area.contains(e.latlng);
+    $e.textContent = out ? "That’s outside the area this covers." : "";
+    out ? $pin.setAttribute("aria-invalid", "true") : $pin.removeAttribute("aria-invalid");
+    if (out) return;
+    $pin.value = `${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`; show(e.latlng.lat, e.latlng.lng);
+    $pin.dispatchEvent(new Event("input", {bubbles: true})); });
   $pin.addEventListener("change", () => { const q = parsePin($pin.value); if (q) show(q.lat, q.lon, true); });
   $vil.addEventListener("change", () => {
     const id = byLabel[$vil.value.trim()], v = V.find(x => x.id === id);
@@ -304,6 +334,7 @@ async function renderApplicant(id){
   if (monitoring()) await loadWatch();   /* the radar line from the fields saved on the case (5 Dec) */
   if (tok !== routeTok) return;
   ownFields[id] = {fields: a.fields, past: a.past, farm: a.farm};
+  homeOf[id] = a.address || "";
   const open = a.status === "open", edit = open && canAddApplicant();
   const dec = naDecision(a);
   if (caseStep.name !== id){ caseStep.name = id; caseStep.n = 1; }
@@ -311,8 +342,7 @@ async function renderApplicant(id){
     <div class="case-head">
       <div class="intro case-id">${avatar(id)}<div>
         <h1><span class="${namesOn() ? "" : "mono"}">${esc(newApps.data[id] ? whoName(id) : namesOn() ? a.name : a.farmer_id || id)}</span> ${NEW_TAG} ${dec && !a.stale ? `<span id="case-call">${callPill(officerCall(id), dec.d, id)}</span>` : ""}</h1>
-        ${whoLine(id)}
-        ${namesOn() ? `<p class="case-land">${a.address ? `${esc(a.address)}<br>` : ""}${esc(a.phone)}. Added by ${esc(a.created_by)}, ${noteTime(a.created_at)}</p>` : ""}
+        ${whoLine(id, [a.phone, (a.address || "").replace(/\s*,?\s*\n\s*/g, ", ")].filter(Boolean).map(esc))}
       </div></div>
       <div class="case-act">${edit ? `<a class="btn" href="#/new/${encodeURIComponent(id)}/edit">Edit details</a>` : ""}<a class="btn" href="#/" title="Close (Esc)">✕ Close</a></div>
     </div>

@@ -1064,7 +1064,6 @@ details.draw-how{margin-top:10px}
 .sh-cur{font-weight:400; font-size:13px; white-space:nowrap}
 .sh-sign{border-top:1px solid var(--hair); padding-top:12px}
 .sh-sign:empty{display:none}
-.sh-sign-hint{margin:0}
 /* the decision about to be signed, stacked (10 Dec): small label, the decision, then who signs */
 .sh-sign-t{display:flex; flex-direction:column; gap:1px; margin-bottom:12px}
 .sh-sign-k{font-size:13px; color:var(--soft)}

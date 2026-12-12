@@ -32,7 +32,7 @@ function ownScore(s){
   return `${s.field_rank.toLocaleString()} of ${s.n_fields.toLocaleString()}`;
 }
 const ownDriver = s => s.p_distress == null || !s.drivers.length ? "–"
-  : s.drivers.slice(0, 1).map(([f, v]) => `${esc(fname(f))} <span class="${v > 0 ? "dir-up" : "dir-down"}">${v > 0 ? "raises" : "lowers"}</span>`).join("");
+  : s.drivers.slice(0, 1).map(([f, v]) => `${esc(fname(f))} <span class="${v > 0 ? "dir-up" : "dir-down"}">${v > 0 ? "raises risk" : "lowers risk"}</span>`).join("");
 
 function ownPast(past){
   if (!past.length) return "";
@@ -64,14 +64,14 @@ async function renderOwnOutline(plot, caseMap){
   el.innerHTML = `<div class="own">
     <div class="own-h"><b>Officer’s fields</b><span class="sub">${farmText(F.n, F.ha)}, planted ${F.planted} of ${F.decided} seasons</span></div>
     <div class="tbl-wrap"><table class="own-tbl">
-      <thead><tr><th>Field</th><th class="num">Area</th><th>Planted</th><th>Field rank</th><th>Top driver</th><th>Saved</th>${edit ? "<th></th>" : ""}</tr></thead>
+      <thead><tr><th>Field</th><th class="num">Area</th><th>Planted</th><th>Field rank</th><th title="The one thing that moved this field’s score the most, and which way">Biggest influence</th><th>Saved</th>${edit ? "<th></th>" : ""}</tr></thead>
       <tbody>${r.fields.map(f => `<tr data-ref="officer:${f.no}">
         <td>${esc(fieldName(plot, f.no, r.fields.length))}${f.in_block === false ? ` <span class="off-tag out-tag" tabindex="0" title="${OUTSIDE_TIP}">outside block</span>` : ""}</td><td class="num">${fmt(f.area_ha, 2)} ha</td>
         <td>${f.planting.planted} of ${f.planting.decided}</td><td>${ownScore(f.score)}</td><td>${ownDriver(f.score)}</td>
         <td class="sub" title="${esc(f.source)}${f.in_block ? "" : ", outside the block"}">${esc(f.author)}, ${noteTime(f.saved_at)}</td>
         ${edit ? `<td class="own-row-acts"><a href="#/plot/${enc}/${encodeURIComponent(f.id)}">Adjust</a><button type="button" class="linkish" data-rm="${f.id}" data-no="${esc(fieldName(plot, f.no, r.fields.length))}">Remove</button></td>` : ""}
       </tr>`).join("")}</tbody></table></div>
-    <p class="note">Field rank: same field model as Field scores (1 = riskiest). The block’s score still decides.</p>
+    <p class="note">Field rank: 1 is the riskiest. It is only a guide. The final ranking uses the whole 250 m block, because the decision model was trained and tested on blocks.</p>
     ${edit ? `<div class="own-acts"><a class="btn outline-btn" href="#/plot/${enc}">${PEN_SVG}Add a field</a><span class="error" id="own-err" role="alert"></span></div>` : ""}
     ${ownPast(r.past)}
   </div>`;

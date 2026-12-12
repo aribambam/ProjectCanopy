@@ -90,21 +90,24 @@ const farmText = (n, ha) => `${n} field${n === 1 ? "" : "s"}, ${fmt(ha, 1)} ha`;
 /* The case page's line under the name: age and village, then their land. */
 /* The case page's lines under the name: age, then their land with the village it is near (10 Dec: the village
  * moved onto the land line, as it is where the fields are, not where the farmer lives). */
-function whoLine(plot){
+/* 12 Dec: a new applicant's phone and home address sit on the age line (extra); who added them is in History. */
+const homeOf = {};   /* new applicant id -> home address, so the land line need not repeat its village */
+function whoLine(plot, extra = []){
   const p = person(plot);
   if (!p) return "";
-  return `${namesOn() ? `<p class="case-who">Age ${p.age}</p>` : ""}<p class="case-land" id="case-land">${landLine(plot)}</p>`;
+  return `${namesOn() ? `<p class="case-who">${[`Age ${p.age}`, ...extra].map(x => `<span>${x}</span>`).join("")}</p>` : ""}<p class="case-land" id="case-land">${landLine(plot)}</p>`;
 }
 function landLine(plot){
   const p = person(plot) || {}, o = officerFarm(plot);
   /* say whose count it is: the officer's saved fields (whole outlines, outside the block too) or the outlines found in the
    * block (pre-UAT 25 Nov: the two swapped with no label) */
   const blk = isNewId(plot) ? "" : esc(plot);
-  const near = p.village ? `, near ${esc(p.village)}${p.state ? `, ${esc(p.state)}` : ""}` : "";
+  const known = p.village && namesOn() && (homeOf[plot] || "").toLowerCase().includes(p.village.toLowerCase());
+  const near = p.village && !known ? `, near ${esc(p.village)}${p.state ? `, ${esc(p.state)}` : ""}` : "";
   return landBits(plot, p, o, blk) + (o || p.fields || blk ? near : "");
 }
 function landBits(plot, p, o, blk){
-  if (o) return `<span title="Fields an officer saved to this case, whole outlines, any outside the block included">Officer’s fields: ${farmText(o.n, o.ha)}</span>${blk ? `. Block ${blk}` : ""}`;
+  if (o) return `<span title="Fields an officer saved to this case, whole outlines, any outside the block included">${isNewId(plot) ? "" : "Officer’s fields: "}${farmText(o.n, o.ha)}</span>${blk ? `. Block ${blk}` : ""}`;
   if (p.fields) return `<span title="Field outlines found in the block, the land inside the block only">${farmText(p.fields, p.ha)} in ${blk ? `block ${blk}` : "the block"}</span>`;
   return blk ? `Block ${blk}` : "No fields saved yet";
 }
