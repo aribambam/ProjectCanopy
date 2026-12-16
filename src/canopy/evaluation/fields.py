@@ -1,29 +1,3 @@
-"""Per-field series, answer key and training table (Fields of The World
-outlines inside the 250 m squares).
-
-Moved here from notebooks/field_level_test.py (2026-10-16) unchanged, so the
-served field layer (canopy.reports.field_scoring) builds its inputs exactly as
-the pre-registered field-level test did. See that script's header for the
-design and docs/execution-notes.md (2026-10-14) for the result.
-
-Answer key per field: the production label rule on the field's own radar,
-except that a missed season counts as bad only if the plot-level planting
-rule (v2, 2026-10-11) also finds no planting; otherwise the field-season is
-unlabelled.
-
-Outline set: CANOPY_FIELD_SET (see FIELD_SET). Default "s2" (served since 2026-10-20, the
-set that passed the field-level test); the S2 set lives in data/fieldlevel_s2 and its
-evaluation files carry the suffix _s2outlines. CANOPY_FIELD_SET=ftw reproduces the
-2026-10-14 FTW run.
-
-Memory: tables over all ~25,000 fields are built in chunks of TABLE_CHUNK
-fields (the one-pass build peaked at 10.7 GB). Every CNN input is per field
-except calendar_synchrony_days, which pools all fields' planting dates at
-each cutoff; the chunks record those dates and synchrony is recomputed over
-all fields afterwards, so the result equals the one-pass build. The
-neighbour peer_* columns (not CNN inputs) are left NaN.
-"""
-
 import gc
 import json
 import os

@@ -1,5 +1,3 @@
-"""Guards for the weekly refresh (canopy.data.refresh): the E4 hold, the schedule and the radar merge."""
-
 import json
 from datetime import date, datetime
 

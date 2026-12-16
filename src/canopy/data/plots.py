@@ -1,8 +1,3 @@
-"""Plot registry loaders — config/plots.csv (7 hand-picked/verified plots)
-and config/plots_mada.csv (auto-sampled candidates, Task 5). Kept as
-separate files/loaders deliberately: never merge verified and unverified
-plots into one registry."""
-
 from pathlib import Path
 
 import pandas as pd

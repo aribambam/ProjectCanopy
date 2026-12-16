@@ -1,15 +1,3 @@
-"""Season detection from a single (plot, track) Sentinel-1 VH series.
-
-Physics: flooded paddy is radar-dark (VH dip = transplanting); growing canopy
-raises VH to a peak at max biomass; harvest drops VH back down. One
-dip-rise-peak-drop is one cropping cycle. See docs/sentinel1-feature-set.md.
-
-Detection runs per track (one orbit_pass + relative_orbit series) — never
-across tracks, since mixing viewing geometries reintroduces the level shifts
-this whole pipeline exists to avoid. Cross-track agreement is only used
-afterwards, to upgrade confidence.
-"""
-
 from dataclasses import dataclass, field
 
 import numpy as np

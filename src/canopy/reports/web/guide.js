@@ -1,6 +1,3 @@
-/* How decisions work (2026-11-23): a short read-me for the people who use the dashboard, in plain paragraphs.
- * Linked from the footer (#/guide). Every figure in it is read from the data when the page opens. */
-
 function renderGuide(){
   const P = state.portfolio, n = P.n_scored, nd = nDeclined();
   $app.innerHTML = `<article class="guide">

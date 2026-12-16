@@ -1,8 +1,3 @@
-/* 10 Dec: new applicants on the portfolio map. They live in the officer records (canopy.db), not in the
- * research book the map is built from, so they are drawn here as their own layer: a white dashed square for the 250 m
- * block that was scored (or around their GPS pin, if not scored yet) and their saved fields in green, the same marks
- * as on their own page. They are never ranked into the 584; the square is filled with the colour of the rank they
- * WOULD take (their score against the book, as their page decides), flat and dashed, so it never reads as a book block. */
 const naMap = {fields:{}, at:0};
 
 const naLabel = a => namesOn() ? a.short || a.name : a.farmer_id || a.id;

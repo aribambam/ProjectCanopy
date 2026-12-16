@@ -1,10 +1,3 @@
-"""Regenerate config/plots_mada.csv — ~300 auto-sampled MADA candidate
-plots (Task 5, 5a). Rarely needs re-running: the seed is fixed, so this
-is only for reproducing or extending the pool, not routine use.
-
-Run:  .venv/bin/python notebooks/sample_mada_plots.py
-"""
-
 import io
 import sys
 

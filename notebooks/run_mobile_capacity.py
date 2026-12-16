@@ -1,36 +1,3 @@
-"""Mobile layer on the CNN: feature capacity and lift curve (2026-10-29).
-
-A SIMULATION. It makes no claim that phone data predicts missed seasons for
-Malaysian farmers; nobody has measured that. It asks: if each phone
-behaviour were linked to the outcome at the same assumed strength r, how
-much could it add to the served CNN, given how that behaviour is really
-distributed among rural low-income Malaysians (Findex 2024)? A feature that
-adds nothing even under that assumption can be dropped with a clear reason.
-
-Base score: the CNN's honest hold-out predictions (deep_holdout --serving,
-cnn_seq_feat, un-jittered run): the ~4,700 fresh boxes, scored by a model
-that never trained on them, restricted to served rows (blocks production
-would score; since 30 Oct). Fusion: logistic regression on the CNN log-odds
-plus the phone features (a champion score plus new variables, as in a
-scorecard overlay), cross-fitted across the hold-out's tile halves
-(fit on A, score B, and back). Metric: within-season AUC, both the
-equal-window and the bad-weighted version; delta = fused minus CNN alone.
-
-Studies:
-  A  each feature alone with the CNN, r in R_SINGLE
-  B  all Findex features together, r in R_GRID, with and without SIM sharing
-     (17% of rows carry someone else's phone data); also phone-only AUC,
-     to place the literature's 0.60-0.76 band on the r axis
-  C  drop-one from the full set at R_DROP
-  D  as B, but each row takes all six answers of one REAL Findex respondent
-     (generate_joint), so the features overlap as they really do; B's
-     independent features overstate the combined gain. Compared with B at
-     equal phone-only AUC, the axis the literature band is stated on.
-     Needs the local data/mobile/findex_profiles.csv (notebooks/findex_joint.py).
-
-Run:  PYTHONPATH=src .venv/bin/python notebooks/run_mobile_capacity.py
-"""
-
 import sys
 import warnings
 from pathlib import Path

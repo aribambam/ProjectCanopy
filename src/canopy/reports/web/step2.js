@@ -1,8 +1,3 @@
-/* Step 2 of a case, Mobile analytics (2026-11-17, option 4 of the mobile sampler).
- * Laid out the way telco-score vendors hand a score to a lender: the effect on this case first (places moved and the
- * decision), then the top three reasons in plain words, a few quick checks, and the detail one click down
- * (top-up history, every phone answer, how sure the decision is). SIMULATED: no farmer's phone data exists. */
-
 /* One timeline for the radar (Step 1) and the top-ups (Step 2), so a season and the top-ups after it line up. */
 const CASE_TL = {t0:"2021-01-01", t1:"2026-11-01", W:1000, l:76, r:16};
 const caseX = d => CASE_TL.l + (new Date(d.length === 7 ? d + "-01" : d).getTime() - new Date(CASE_TL.t0).getTime())

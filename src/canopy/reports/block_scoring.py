@@ -1,20 +1,3 @@
-"""The served block model's score for a new applicant's block (2026-11-22).
-
-A new applicant has no block among the 584. Their block is the 250 m square centred on their main field (the largest
-the officer saved), the same size as every served block. Its radar is pulled from Earth Engine (canopy.data.drawn_plot,
-ending where the served archive ends) and scored the way run_layer9 scored the 584: trailing measurements at the
-served cutoff, the block's own season labels (run_layer6's windows and rule) for prior_missed and routing, the same
-routing rules, the served CNN, and the drivers against the same typical curve.
-
-Two parts are shared across blocks rather than read from the new block: the regional planting calendar that
-calendar_synchrony_days is measured against (pooled over every registry block at the cutoff) and the typical curve
-the drivers compare with (the 584 scored at the cutoff). Both are built once (build_block_calendar, run by
-notebooks/outline_calendar.py) and the new block is measured against them; one more block would not move them.
-
-tests/test_new_applicant.py checks that scoring a served block's own series this way gives its served score.
-The new applicant is NOT added to the 584: their rank is where their score would fall among them.
-"""
-
 import json
 import pickle
 

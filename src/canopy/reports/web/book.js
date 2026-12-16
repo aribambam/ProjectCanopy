@@ -1,10 +1,3 @@
-/* The full table (#/book) and the Season brief (#/brief), 2026-11-19, from the sampler Arielle signed off. Policy admin
- * only, like Insights, and reached from under it. The table is every block in one row under the current policy: rank,
- * band and decision come from the Portfolio's own risk_rank (phone switch applied), band() and decisionFor(). Season
- * verdicts per block come from /api/insights (windows before the E4 seal only). Download Excel asks the server for the
- * same table under the same policy (/api/book.xlsx, canopy.reports.decide); the static copy has no server, so no button.
- * The brief is one printable page whose figures are the Insights figures (insFigures in insights.js). */
-
 const BK_DEC = {approve:"Approve", decline:"Decline", review:"Held back"};
 const BK_CELL = {o:["", "normal"], x:["✗", "missed"], w:["!", "weak crop"], "-":["", "no season"]};
 const BK_BANDS = ["Elevated", "Moderate", "Low", "Held back"];

@@ -1,9 +1,3 @@
-"""Layer 2 model fitting: LogReg, XGBoost, MLP, each hyperparameter-tuned
-via grouped-by-plot CV within training data ONLY. Nothing in this module
-ever looks at the temporal test set — that happens exactly once, in
-notebooks/run_layer7.py, after everything here is finalized.
-"""
-
 import numpy as np
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold, LeaveOneGroupOut

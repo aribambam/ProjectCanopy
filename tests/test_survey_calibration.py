@@ -1,21 +1,3 @@
-"""Unit tests for Task 10a: survey ingestion, marginal fitting, rho band.
-
-Three things these tests exist to protect, in order of how much damage their
-failure would do:
-
-  (a) The loader must REJECT bad data rather than coerce it. A survey value
-      silently turned into NaN becomes a silently wrong band, which becomes a
-      wrong sentence in the thesis that nothing downstream can catch.
-  (b) The calibration mapping must match docs/mobile-survey-instrument.md
-      exactly. The midpoints and anchors there are declared, not derived, so
-      the only way they can be wrong in code is transcription — which is
-      exactly what a test can catch.
-  (c) The band must be reproducible and must widen honestly on thin data.
-
-Everything here runs on tests/fixtures/survey_fixture.csv, whose values are
-INVENTED. No number asserted below is a finding about Malaysian farmers.
-"""
-
 import sys
 from pathlib import Path
 

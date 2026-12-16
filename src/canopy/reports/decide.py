@@ -1,18 +1,3 @@
-"""The Portfolio's credit decision in Python (2026-11-08).
-
-Until now the decision existed only in the browser (web/app.js applyPhone + nDeclined, web/phone.js
-phonePartsFor). This module is the same rule, so it can be tested and written to a file; the dashboard
-stays the display. Keep the two in step: tests/test_decide.py checks this module, and the JS mirrors it.
-
-  satellite part  the served model's probability of a bad season, as log-odds
-  phone part      the block's simulated applicant (applicants.json): each of the 14 inputs, transformed
-                  (telco.transform), minus the typical smartphone user's value, times its weight, times the
-                  spread of satellite log-odds (score_sd). No smartphone = no push (8 Nov): the decision
-                  rests on the satellite score alone. A missing prepaid feature counts as typical.
-  decision        rank scored blocks by satellite + phone (ties: satellite rank), decline the riskiest
-                  n - round(n x approval). Held-back blocks get no score and no decision.
-"""
-
 import json
 from pathlib import Path
 

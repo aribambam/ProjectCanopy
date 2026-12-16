@@ -1,18 +1,3 @@
-"""Server-side bulk Sentinel-1 extraction for large plot pools (Task 5).
-
-The per-plot `getInfo` loop in extraction.py is fine for 7 plots and
-hopeless for ~300 (2 tracks x ~230 images x 300 plots of sequential
-blocking calls). Here, one `reduceRegions` call reduces a whole batch of
-plot geometries against ONE image at once — the loop is over images (and
-date-chunks of images), not over plots. A single Sentinel-1 swath covers
-this entire ~55x38km bounding box, so image count doesn't scale with plot
-count, only reduceRegions payload size does — hence the plot-batching.
-
-Resumable at the plot level: a plot already cached in `out_dir` is skipped
-before any Earth Engine calls are made for it (checked once per batch, not
-per date-chunk), so an interrupted run only re-does incomplete batches.
-"""
-
 from pathlib import Path
 
 import ee

@@ -1,7 +1,3 @@
-"""Metrics for Layer 2 models: AUC-ROC, PR-AUC, precision/recall/F1 at the
-max-F1 operating point, Brier score, and a reliability (calibration) table.
-"""
-
 import numpy as np
 from sklearn.metrics import (
     average_precision_score,

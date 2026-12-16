@@ -1,37 +1,9 @@
-"""Decision-economics layer over the Task 7 headline model.
-
-Converts the 11-feature XGBoost's temporal-holdout predictions into lender
-economics: portfolio profit as a function of the approval cutoff, under
-documented loan assumptions. This is what turns "a predictor that flags
-risk" into credit-scoring language — cutoffs chosen in ringgit, not F1.
-
-METHODOLOGICAL DISCLOSURES (state these in the thesis):
-
-1. Test-set reuse. The temporal test set (2025-04-03 + 2025-10-15) was
-   evaluated exactly once by Task 7. This script re-expresses THOSE SAME
-   predictions in economic terms. It refits the identical pipeline
-   (same seed, same grouped CV, same feature set) and ASSERTS the
-   reproduced AUC/PR-AUC match data/models/metrics.json ablation_2 before
-   proceeding — if they do not match, it aborts rather than silently
-   analyzing different predictions. No model or hyperparameter decision is
-   conditioned on test outcomes here; only the cutoff sweep is, and the
-   cutoff is presented as a post-hoc policy analysis, not a tuned claim.
-
-2. Distress is not default. The loss parameter `lgd_distress` bundles
-   P(default | distress) x loss-given-default into one demo constant. All
-   monetary parameters are DEMO DEFAULTS pending the loan-officer
-   interview (interview guide, Set A Q4/Q9) — the point of the analysis is
-   the SHAPE of the profit curve and the sensitivity grid, not any single
-   ringgit figure.
-
-Run from repo root: .venv/bin/python notebooks/run_economics.py
-Outputs: data/economics/profit_curves.csv, data/economics/summary.json,
-         data/figures/economics_profit_curve.png
-"""
-
 import json
 import sys
 from pathlib import Path
+
+DISCLOSURE = ("Re-expresses the Task 7 temporal-holdout predictions in lender economics. The test set was "
+              "evaluated once by Task 7; distress is not default; the monetary parameters are demo defaults.")
 
 import numpy as np
 import pandas as pd
@@ -230,7 +202,7 @@ def main():
     print(f"  declined plots: {', '.join(declined['plot'].tolist())}")
 
     summary = {
-        "disclosure": __doc__.split("Run from repo root")[0].strip(),
+        "disclosure": DISCLOSURE,
         "assumptions": {"principal_rm": PRINCIPAL_RM, "margin_central": MARGIN,
                         "lgd_distress_central": LGD_DISTRESS,
                         "margin_grid": MARGIN_GRID, "lgd_grid": LGD_GRID},

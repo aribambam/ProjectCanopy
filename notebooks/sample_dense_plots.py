@@ -1,18 +1,3 @@
-"""Training-only expansion pool for the deep-learning test (2026-10-11).
-
-Same recipe as the 584 production boxes (250 m box, ESA WorldCover cropland
->= 95%, same MADA bounding box), on a denser ~333 m grid so neighbouring new
-boxes never overlap. Any candidate whose box would touch one of the 584
-production boxes is dropped, so test boxes never share pixels with training
-boxes. If more than N_TARGET qualify, a fixed-seed random subsample is kept.
-
-These boxes are used ONLY for training (and label-free pre-training); every
-test row stays on the 584 production boxes' 2024 / 2025 seasons.
-
-Run:  .venv/bin/python notebooks/sample_dense_plots.py
-Writes config/plots_mada_dense.csv (names mada_d00001...).
-"""
-
 import sys
 from pathlib import Path
 

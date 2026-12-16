@@ -1,11 +1,3 @@
-"""The officer's fields for a case (/api/plots/{name}/outlines, canopy.reports.outline_scoring), 2026-11-22.
-
-Asserts: (a) scoring one outline on its own gives exactly the served field layer's score and drivers for that
-field; (b) a case holds several fields; adjusting or removing one keeps the earlier version in the case's history,
-and the fields are in the full table's download; (c) a held-back block
-gives its saved outline no figure; (d) the plot check offers the project's Sentinel-2 outlines, not FTW.
-Earth Engine is replaced by the field's stored series, so no network is needed."""
-
 from pathlib import Path
 
 import pandas as pd

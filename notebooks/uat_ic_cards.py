@@ -1,20 +1,3 @@
-"""Faux identity cards for testing "Scan IC" on the New applicant form (UAT), 2026-11-22.
-
-Writes docs/uat/ic-cards/: photos of made-up cards (clean, photographed on a table, sideways, upside down, a long
-name, an under-18, an address outside the plain, and a photo with no card) and a printable A4 sheet of the cards
-at real card size (85.6 x 54 mm), to print and photograph with a phone.
-
-These are NOT identity documents and are made so they can't pass for one: no crest, no official title, no chip,
-hologram or the real card's colours, "SPECIMEN · NOT AN IDENTITY DOCUMENT" printed on each, and every IC number
-uses place-of-birth code 00, which is not issued, so it can't be anyone's. Only the layout of the text follows a
-MyKad (number top left, name and address bottom left), as that is what the scanner reads. Names are made up; the
-villages are real places (GeoNames).
-
-The script also scans each photo (canopy.reports.ic_scan, macOS) and prints what it read, for the README.
-
-    PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/uat_ic_cards.py
-"""
-
 import io
 import math
 from datetime import date

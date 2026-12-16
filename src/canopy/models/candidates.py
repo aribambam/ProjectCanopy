@@ -1,12 +1,3 @@
-"""Extra model families for the 2026-10-11 model bake-off
-(notebooks/model_bakeoff.py). Same signature as the fitters in
-canopy.models.train: fit(X, y, groups) -> (fitted model, settings dict, []).
-
-Every setting here was fixed before the bake-off was run: library defaults
-or the project's existing choices (class balancing, the logistic C), never
-tuned on the test seasons.
-"""
-
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer

@@ -1,13 +1,3 @@
-"""What Sentinel-1 actually delivers, for one plot: two real radar images
-(the plot's darkest and brightest ascending passes in 2024), every 10 m pixel
-inside its 250 m box on those dates, and the box average -- which must equal
-the value stored in data/timeseries/ (asserted, so the view can't drift from
-what the pipeline used).
-
-Teaching aid for the dashboard's "How it's built" page. Fetched from Earth
-Engine on first request and cached under data/imagery/<plot>/s1_view.json.
-"""
-
 import base64
 import json
 from pathlib import Path

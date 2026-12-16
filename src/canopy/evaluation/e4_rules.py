@@ -1,9 +1,3 @@
-"""E4's decision rules as code (docs/preregistration-2026-11-01.md and its dated amendments).
-
-Code only, no rule change (approved 2026-11-19). Used by notebooks/e4_final_test.py and notebooks/deep_holdout.py
---fresh, and tested on synthetic tables in tests/test_e4_rules.py. Each rule is quoted beside the code that applies it.
-"""
-
 from pathlib import Path
 
 import numpy as np

@@ -1,21 +1,3 @@
-"""Stage P of docs/preregistration-2026-11-02.md (rules committed in 4c5ec5e).
-
-Does the plot model still beat the block score once it has the block model's
-fixes (inputs at the decision date, merged-season guard labels), and does it
-beat it on a key that uses no radar?
-
-Reads no 2026 test data: not data/e4, and Sentinel-2 only inside the four green
-periods, the latest ending before 2026-03-06 (amendment of 2026-11-02).
-
-Stages (each cached; re-run to resume):
-  PYTHONPATH=src .venv/bin/python notebooks/p_plot_retest.py tables
-  PYTHONPATH=src .venv/bin/python notebooks/p_plot_retest.py run [--workers 4]
-  PYTHONPATH=src .venv/bin/python notebooks/p_plot_retest.py optical
-  PYTHONPATH=src .venv/bin/python notebooks/p_plot_retest.py dip [--workers 6]
-  PYTHONPATH=src .venv/bin/python notebooks/p_plot_retest.py analyse
-Out: data/evaluation/p_*.csv
-"""
-
 import argparse
 import json
 import sys

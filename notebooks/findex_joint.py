@@ -1,26 +1,3 @@
-"""Real Findex answer profiles for the joint phone-feature generator.
-
-Reads the Findex microdata from a LOCAL path (World Bank terms forbid
-redistributing it, so it is never in the repo), keeps rural respondents in
-income quintiles 1-2, codes the six features exactly as
-canopy.mobile.phone_features documents them, and writes each respondent's
-six answers, survey weight and connectedness index to
-data/mobile/findex_profiles.csv (data/ is gitignored; the file stays local).
-
-Connectedness index: the mean, over the six features, of the respondent's
-weighted mid-rank percentile on that feature (0 = least connected).
-
-Also prints the pairwise polychoric correlations. They are why the Gaussian
-copula route was dropped (2026-10-29): the answers are nested (no smartphone
-means no activities and no data purchases; a mobile money account counts as
-a digital payment), several pairs hit the 0.99 bound, and the matrix is not
-positive definite (min eigenvalue -0.28). Resampling whole real profiles
-keeps the overlap exactly instead.
-
-Run:  FINDEX_DTA=/path/to/Findex_Microdata_2025_updateMalaysia.dta \
-      PYTHONPATH=src .venv/bin/python notebooks/findex_joint.py
-"""
-
 import itertools
 import os
 import sys

@@ -1,8 +1,3 @@
-/* Insights for the Policy admin (2026-11-19): the whole book in nine cards, under the admin's landing tiles, so the
- * value of the system is visible to someone who never opens a case. Everything is worked out from the data on load:
- * /api/insights (season results 2021-2025, areas, field area, loan terms, a published yield) plus the Portfolio's own
- * decisions under the current policy, the Monitor season and the applicants. Each card says how solid its figure is. */
-
 const ins = {data:null};
 const rm = v => v >= 1e6 ? `RM${(v / 1e6).toFixed(2)}m` : v >= 1e3 ? `RM${Math.round(v / 1e3)}k` : `RM${Math.round(v)}`;
 const pctf = (a, b) => b ? Math.round(a / b * 100) : 0;

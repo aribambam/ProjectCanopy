@@ -1,20 +1,3 @@
-"""Village names for the case pages (2026-11-21): the populated places of the Muda plain from GeoNames.
-
-Each simulated farmer is shown "near" the real village closest to their block (canopy.mobile.people). The place
-names and positions are real; who lives there is not. This writes the small extract the dashboard reads,
-config/villages_mada.csv, from the GeoNames Malaysia dump:
-
-    curl -O https://download.geonames.org/export/dump/MY.zip && unzip MY.zip     # MY.txt, CC BY 4.0
-    PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/villages.py path/to/MY.txt
-
-Each place also carries its district (GeoNames admin2, added 2026-11-24), so the Monitoring page can say where help is
-needed by a name an officer knows: a village holds at most seven loans, too few to compare, a district dozens.
-Perlis has no districts, so its places carry the state's name.
-
-Kept: feature class P (populated places) inside the plain's box plus a margin. GeoNames is credited on the page
-and in the report (CC BY 4.0, https://www.geonames.org).
-"""
-
 import sys
 from datetime import date
 from pathlib import Path

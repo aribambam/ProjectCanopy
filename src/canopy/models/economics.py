@@ -1,8 +1,3 @@
-"""Lender economics shared by notebooks/run_economics.py and the robustness
-harness. All monetary parameters are DEMO PLACEHOLDERS pending a loan
-officer's input: the claim is the shape of the result, not any ringgit figure.
-"""
-
 import numpy as np
 
 PRINCIPAL_RM = 3000.0          # seasonal input loan per plot (placeholder)

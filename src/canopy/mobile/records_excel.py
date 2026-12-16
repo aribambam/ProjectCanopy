@@ -1,6 +1,3 @@
-"""The simulated farmer records as a plain workbook, laid out like a lender's customer file (2026-11-07).
-Written by notebooks/mobile_farmers.py --excel. Everything in it is SIMULATED."""
-
 import numpy as np
 import pandas as pd
 from openpyxl import Workbook

@@ -1,14 +1,3 @@
-"""Faithfulness test for the Task 9c narrative renderer.
-
-This is the whole point of Layer 3's report generator: since the template
-is deterministic (no LLM), faithfulness should hold by construction — this
-test is the check that the construction is actually correct, not a hope.
-Asserts, for every rendered narrative: (a) every number in the text
-matches its source value exactly, (b) every driver's directional phrase
-matches the sign of its SHAP value, (c) a manual_review plot's text never
-leaks a distress percentage.
-"""
-
 import re
 import sys
 from pathlib import Path

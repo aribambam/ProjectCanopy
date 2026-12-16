@@ -1,11 +1,3 @@
-"""Extend cached radar series backward into a SEPARATE directory, so the
-production series stay untouched until the extension is judged by the
-robustness harness.
-
-Run:  .venv/bin/python notebooks/extend_archive.py --start 2017-01-01 --dir data/timeseries_2017
-(copy data/timeseries/mada_*.parquet into --dir first).
-"""
-
 import argparse
 import sys
 import time

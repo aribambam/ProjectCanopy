@@ -1,8 +1,3 @@
-/* "How it's built": the real pipeline, re-run live on one block.
- * Every number on this page comes from /api/plots/{name}/pipeline, which calls
- * the production functions directly. Code excerpts are read from those same
- * functions on the server, so they always match what runs. */
-
 /* Example blocks, labelled from the live scores so the labels follow the
  * served model (fixed labels went stale when routing and the model changed). */
 const HOW_EXAMPLES = ["mada_0117", "mada_0086", "mada_0072"];

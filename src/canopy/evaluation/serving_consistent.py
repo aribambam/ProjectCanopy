@@ -1,15 +1,3 @@
-"""Inputs cut at the decision date, as at serving (2026-10-30).
-
-At serving, the CNN curve, the 9 measurements and prior_missed are all taken
-at the day after the last radar reading, about 90 days before the next
-planting window. Training and the hold-out used to cut only the curve there:
-the measurements and prior_missed were taken at the window start, so
-prior_missed included the previous window's label before it could be known
-(audit 30 Oct, M-2). These helpers recompute both at the decision date
-window_start - lead. Used by notebooks/deep_holdout.py --serving (A1 of
-docs/preregistration-2026-10-30.md) and by the served-model fit.
-"""
-
 import pandas as pd
 
 from canopy.evaluation import dense as DN

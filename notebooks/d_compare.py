@@ -1,29 +1,3 @@
-"""D of docs/preregistration-2026-10-30.md: do VV (D1) or CHIRPS rainfall (D2) help the CNN?
-
-Rules committed in 4531d6c; amendment 9692518 (2026-10-31, before any D run):
-every contender is trained with 3 training seeds and compared on seed means.
-
-Inputs (deep_holdout.py --serving --runs 0 --train-seeds 0 1 2 --variants cnn_seq_feat):
-  _serving90_d0  C-stage model (no extra channels)
-  _serving90_d1  --extra vv
-  _serving90_d2  --extra rain
-
-Per test year, model: within-season AUC (bad-weighted, served rows) and
-weak-harvest AUC (amplitude_shortfall vs none), each the mean over the 3
-seeds; seed SD reported. Paired tile bootstrap (1,000 resamples of whole
-tiles, rng seed 0): in each resample every seed's AUC, mean over seeds per
-model, variant minus C-stage. 97.5% interval (Bonferroni over 2 variants).
-
-Adopted only if all hold:
-  - interval of (variant - C) lies above 0 in at least one year;
-  - the point estimate of (variant - C) is >= 0 in the other year;
-  - its weak-harvest AUC (seed mean) is not lower than C's in either year.
-If both qualify, the one with the larger mean gain (over the two years).
-
-Run:  PYTHONPATH=src .venv/bin/python notebooks/d_compare.py
-Out:  data/evaluation/d_compare_seeds.csv, d_compare_paired.csv
-"""
-
 import sys
 from pathlib import Path
 

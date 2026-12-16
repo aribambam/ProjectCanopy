@@ -1,10 +1,3 @@
-"""Stage R of docs/preregistration-2026-11-03-dip.md (rules committed in d2f9ecd): is the dip rule reading the detector or the crop?
-
-  PYTHONPATH=src python notebooks/r_dip_rule.py
-
-Seen seasons only (2024 and 2025 test years). Reads no 2026 value. Changes no model, label or decision.
-Out: data/evaluation/r_auc.csv, r_paired.csv, r_top5.csv
-"""
 import sys
 from pathlib import Path
 

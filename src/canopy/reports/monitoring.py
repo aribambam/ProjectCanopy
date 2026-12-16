@@ -1,27 +1,3 @@
-"""Mid-season monitoring score for the season currently under way.
-
-Credit-scoring analogy: the pre-season score is an application score (it
-knows only history); this is a behavioural score -- it also sees how THIS
-season is going. A 4 Oct run in canopy.evaluation.nowcast gave ~0.77 / 0.87
-at 90 days, but for another model, checkpoint and population (all fields,
-equal-weighted); the served configuration here has not been re-tested (audit
-30 Oct, R-4). A monitoring product, deliberately kept separate from the
-credit score.
-
-How it is produced:
-1. The current regional season is the trailing window the label pipeline
-   drops (its outcome is unknown). DAYS = archive end - its start.
-2. The model is trained on every past labelled season, scored at the same
-   DAYS checkpoint (history at the checkpoint + this season's radar so far),
-   with the production model family and settings (fixed XGBoost).
-3. Each plot in the current season is scored from readings up to the end of
-   the archive. Plots the credit score holds back (routing v2: no recent planting or too little history)
-   are held back here too.
-
-Display bands are a presentation choice (documented, not tuned): no planting
-flood seen yet; riskiest 10% "falling behind"; next 20% "watch"; rest "on track".
-"""
-
 import json
 from pathlib import Path
 

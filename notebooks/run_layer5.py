@@ -1,15 +1,3 @@
-"""Task 5: season detection + credit features at scale, over the ~300
-auto-sampled MADA candidate plots (config/plots_mada.csv).
-
-Assumes extraction has already run (resumable, see
-canopy.data.bulk_extraction / notebooks/run_bulk_extraction.py) so
-data/timeseries/mada_*.parquet already exist. Separate from run_layer1.py
-deliberately — the 7 verified plots and the 300 unverified candidates are
-never mixed into one registry or one output file.
-
-Run:  .venv/bin/python notebooks/run_layer5.py
-"""
-
 import json
 import random
 import sys

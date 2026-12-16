@@ -1,7 +1,3 @@
-"""The deep model's input (canopy.models.sequence.sequence) must respect the
-temporal firewall exactly as the hand-made features do: only readings
-strictly before the cutoff, two years back, both orbits kept apart."""
-
 import sys
 from pathlib import Path
 

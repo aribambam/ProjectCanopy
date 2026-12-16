@@ -1,23 +1,3 @@
-"""E4 of docs/preregistration-2026-11-01.md: extend the radar series to 2026-10-31 in new folders.
-
-The current series are read, never written. For every box in the 584 pool and the
-dense pool, the tail (from TAIL_START) is extracted with the same geometry and
-averaging as the original (bulk_extraction: 250 m box, mean of dB, both orbits);
-readings later than the box's last existing date are appended, so earlier
-readings stay byte-identical in value.
-
-  data/e4/tails/<name>.parquet            the raw tail (resumable cache)
-  data/e4/timeseries/<name>.parquet       584 pool, extended
-  data/e4/timeseries_dense/<name>.parquet dense pool, extended
-
-Run:  PYTHONPATH=src .venv/bin/python notebooks/e4_extract.py tail PART NPARTS   (Earth Engine)
-      PYTHONPATH=src .venv/bin/python notebooks/e4_extract.py merge
-      PYTHONPATH=src .venv/bin/python notebooks/e4_extract.py s2                 (Sentinel-2 tiles, 2026-06-25 to END)
-
-A later pull needs an empty tails folder, because the cache skips boxes it already holds. Sentinel-2 needs no later pull:
-the 2026 green period ended on 2026-09-18.
-"""
-
 import sys
 import time
 from pathlib import Path

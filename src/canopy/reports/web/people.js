@@ -1,10 +1,3 @@
-/* Who each case is (2026-11-21). A case is a person, not a block: each block's current holder has a made-up name
- * and age (canopy.mobile.people, /api/people), shown near the real village closest to the block (GeoNames, CC BY 4.0).
- * SIMULATED: one farmer per block. Names and ages never feed the score or the second opinion (askFacts sends the
- * farmer ID only).
- * Options → Names: Hidden shows the farmer ID instead of the name and leaves out the age, for a blind review. It is a
- * personal preference, kept in this browser. */
-
 const people = {data:null};
 const NAMES_KEY = "canopy.names";
 const namesOn = () => { try { return localStorage.getItem(NAMES_KEY) !== "hidden"; } catch(e){ return true; } };

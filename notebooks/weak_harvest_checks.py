@@ -1,23 +1,3 @@
-"""Can the model see weak harvests better? Two exploratory checks (2026-11-06; seen seasons only, test years 2024 and
-2025; changes no served model, label rule or decision).
-
-a) "two" -- model the two kinds of bad season separately. On the served model's training table (584 + 4,756 boxes,
-   inputs at the decision date, as A1), for each hold-out fold: a binary model of any bad season (as now) against a
-   three-class model (normal / missed season / weak harvest) whose P(missed) + P(weak) is the risk. Same learner and
-   settings for both: fixed logistic (C = 0.1, standardised) and fixed XGBoost (FIXED_XGB), no class weights so the
-   three-class probabilities add up. Inputs: the 9 measurements + prior_missed (the CNN's scalar inputs; no curve).
-   Graded on the served hold-out rows (e0_rows.csv) against the radar labels (all bad, missed only, weak only) and
-   against the greenness label (E1's optical-bad: peak NDVI at least 0.15 below the box's usual peak), which no radar
-   label touches. Paired plot bootstrap (500) for the differences.
-c) "nowcast" -- the mid-season score, re-tested: the 584 blocks, production label rule, at 90 and 120 days into the
-   season, history at the checkpoint plus this season's radar so far (evaluation/nowcast.py). Within-season AUC on
-   all bad, missed only and weak only.
-
-Run:  PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/weak_harvest_checks.py two
-      PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/weak_harvest_checks.py nowcast
-Out:  data/evaluation/weak_two_{auc,paired}.csv, weak_nowcast.csv, weak_harvest_checks.log
-"""
-
 import sys
 from pathlib import Path
 

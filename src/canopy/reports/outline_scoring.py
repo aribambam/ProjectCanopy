@@ -1,22 +1,3 @@
-"""The field model's score for one outline an officer saved to a case (2026-11-22).
-
-The field layer (canopy.reports.field_scoring) scores the Sentinel-2 outlines inside each production block. When an
-officer saves their own outline to a case (dashboard plot check, "Use for this case"), the same model scores it, the
-same way: the outline's own radar (canopy.data.drawn_plot.radar_series, ending where the block's radar ends),
-measurements at the field layer's cutoff, its own label history, the same routing rules, the same networks.
-
-One part is shared across fields rather than read from the outline: the regional planting calendar that
-calendar_synchrony_days is measured against. The field layer pools it over all 24,098 field outlines; it is built
-once here (build_calendar) and the new outline is measured against it. One more field would not move it. Likewise
-the drivers: each curve stretch is compared with the typical curve of the production fields scored at the cutoff
-(the batch the field layer explains against), saved by build_calendar.
-
-Caveats, shown on the case:
-  - the field model was tested on the Sentinel-2 outlines, not on hand-drawn ones;
-  - the lending decision stays the block's, as for every field score;
-  - an outline whose own record fails the routing rules, or whose block is held back, gets no figure.
-"""
-
 import json
 import pickle
 

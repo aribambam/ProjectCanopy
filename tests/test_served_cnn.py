@@ -1,7 +1,3 @@
-"""The served CNN's plumbing (2026-10-11): persistence, the serving inputs and
-the occlusion explanation. Uses a tiny untrained ensemble -- what is tested
-is the wiring, not the model's accuracy (that is notebooks/deep_holdout.py)."""
-
 import sys
 from pathlib import Path
 

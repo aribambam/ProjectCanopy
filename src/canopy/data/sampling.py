@@ -1,13 +1,3 @@
-"""Automated candidate-plot sampling for the Kedah rice bowl (Task 5).
-
-Grid-samples candidate plot centers across the MADA bounding box, filters
-to likely cropland via a batched (server-side) WorldCover check, then
-takes a fixed-seed random subsample. Unlike the 7 hand-picked/verified
-plots in config/plots.csv, these are unverified candidates — role
-"paddy_candidate" — and belong in a separate file, never merged with the
-verified registry.
-"""
-
 import random
 
 import ee

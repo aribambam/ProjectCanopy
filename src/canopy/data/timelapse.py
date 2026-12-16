@@ -1,20 +1,3 @@
-"""Monthly Sentinel-2 true-colour frames per plot, for manual visual checks.
-
-Not a model input. The frames exist so a reviewer can look at the ground the
-radar features were computed from: is the box actually paddy, does the field
-look flooded / green / harvested when the radar says so, is there a road or a
-house inside the box. Malaysia's cloud cover means many months have no clear
-view -- that gap is itself the reason the model runs on radar.
-
-One frame per month: the single least-cloudy real acquisition over the plot box
-(a real image with a real date, never a composite, so it can be checked
-against the radar series date for date). Cloudiness is measured from the
-Sentinel-2 scene classification (SCL) inside the 250 m plot box only.
-
-Fetched on demand and cached under data/imagery/<plot>/ -- this is the one
-dashboard feature that needs Earth Engine and a network connection.
-"""
-
 import json
 from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path

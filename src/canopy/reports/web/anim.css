@@ -1,6 +1,3 @@
-/* Motion (8 Dec, chosen from the animation sampler: all eight, subtle style). Short and quiet: an officer works through
- * many cases. Entrances play only just after moving to a page (html.just-routed, set by anim.js), never on a filter
- * change, so a number never looks as if the data moved. Everything is off under "Reduce motion" (also app.css). */
 :root{--ease:cubic-bezier(.2,.7,.2,1); --rise:6px; --slide:14px}
 
 @keyframes an-rise{from{opacity:0; transform:translateY(var(--rise))}}

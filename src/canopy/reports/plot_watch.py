@@ -1,19 +1,3 @@
-"""Plot watch: the Monitor desk as an early warning on each loan's plot, from the satellite alone (1 Dec 2026).
-
-Arielle's scope (UAT round 1): mid-season, Canopy has the plot's radar record, not the farmer's phone or repayment
-records, so the Monitor shows how each plot is doing: its status, its rank among the loans and the places it gained or
-lost in two weeks, its radar line this season against its own past seasons and its district, and whether its
-neighbours are flagged too. Calling the farmer and holding the second tranche are the lender's own business and left out.
-
-Until the 2026 test (E4) is read, the season under way stays sealed, so the desk shows a REPLAY of the last unsealed
-main season: the radar archive is cut at the replay date before anything else runs, so the run sees exactly what the
-Monitor would have seen that day. The steps are canopy.reports.monitoring's own: the in-progress season is found from
-the cut archive, the mid-season model is trained on the earlier seasons at the same checkpoint (fixed XGBoost, bagged),
-and each plot is scored from readings up to the replay date. The same is run two weeks earlier for the moves. No
-reading on or after the E4 seal date is ever loaded, and no outcome of the replayed season is read or computed.
-
-Output: data/scores/plot_watch.json, served by /api/monitoring (statuses) and /api/plot-watch (radar lines).
-"""
 import json
 from pathlib import Path
 

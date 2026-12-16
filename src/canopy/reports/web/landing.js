@@ -1,8 +1,3 @@
-/* Each role's landing page (2026-11-18, layout 4 of the landing sampler): a wide NASA picture that says whose page it
- * is, a lead tile with the one number that matters and Start, and three model tiles. Same layout for every role;
- * only the picture and the figures change. Every figure is read from the data on load, never typed in.
- * Pictures: img/role-*.jpg, NASA public-domain images (img/CREDITS.md). */
-
 const LANDING = {
   underwriter: {img:"img/role-underwriter.jpg", credit:"NASA, ISS iss073e1068530",
     alt:"An orbital sunrise over Earth's horizon, photographed from the International Space Station"},

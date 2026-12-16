@@ -1,12 +1,3 @@
-/* Plot watch (1 Dec 2026): the Monitor desk as an early warning on each loan's plot, from the satellite alone.
- * Arielle chose it from the plot-watch sampler after UAT round 1: Canopy has the plot's radar mid-season, not the
- * farmer's phone or repayment records, so the desk shows how each plot is doing and leaves calls and tranches to the
- * lender. Loans are ranked from riskiest (1) to best on the season's reading, with the places better (+) or
- * worse (-) since the reading two weeks earlier. A case shows the plot's radar line this season against its own past
- * seasons and its district's typical line, when it flooded for planting and how far it has grown against the
- * district, and whether its neighbours are flagged too. Until the 2026 test (E4) is read, the season is a replay of
- * the Oct 2025 season (reports/plot_watch.py), so nothing of the sealed season is shown. */
-
 /* The statuses in plain words (UAT 30 Nov, T1: "Falling behind" read as missed payments). The server's keys stay. */
 const WATCH_NAME = {"Falling behind":"At risk", "No planting flood yet":"Not planted", "Watch":"Slow", "On track":"On track", "Held back":"Not read"};
 WATCH_NAME[NOT_READ] = "Not read";

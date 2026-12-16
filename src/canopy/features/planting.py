@@ -1,25 +1,3 @@
-"""Plot-level planting history: "was this field planted this season?"
-
-The production season detector needs a whole season (flood, growth and a
-clean harvest). On one small field the radar is noisier, and a stray dip
-after the season reads as "the next flood", so planted seasons get thrown
-out. Planting alone needs much less: the pre-planting flood (VH drops 5-10 dB)
-and the crop growing back after it.
-
-Rule chosen on 2026-10-11 (notebooks/plot_level_planting_v2.py): 120
-candidates chosen on half the boxes, scored once on the other half. Per orbit
-track, after a centred 3-reading rolling median, a field counts as planted in
-a regional window if some reading from window start - 30 d to window end is
-<= -22 dB and a later reading within 120 d is >= that reading + 3 dB. Either
-track is enough.
-
-What it is good for: on fields >= 0.2 ha it agrees with Sentinel-2 standing
-water about as well as the 250 m box's own call, and it is that field's own
-record. Below 0.2 ha it raises too many false "not planted" calls, so
-MIN_PLOT_HA gates it. It is a planting signal only (no crop strength) and it
-has never been checked against repayment.
-"""
-
 import numpy as np
 import pandas as pd
 

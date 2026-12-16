@@ -1,7 +1,3 @@
-"""Served features must be defined like training rows: complete seasons only,
-as of the day after the archive's last reading (bug fixed 2026-10-09: the
-served features counted the season still under way)."""
-
 import pandas as pd
 
 import canopy.labels.training as training

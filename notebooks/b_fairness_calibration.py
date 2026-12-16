@@ -1,30 +1,3 @@
-"""B1 fairness and B2 calibration of docs/preregistration-2026-10-30.md.
-
-Rules committed in 4531d6c before this script was written. Input: the
-A-stage served model's hold-out predictions (deep_holdout.py --serving,
-un-jittered run, served rows). Pass --variant if A1's rule switched the
-served model.
-
-B1 groups: region quadrant (median lat / lon of the hold-out boxes), ~5 km
-tile (listed if >= 10 bad rows), farm size (median Sentinel-2 field area per
-box: 0.2-0.5 / 0.5-1 / 1-3 / >3 ha, or no outlines). Per group: rows, bad
-rate, within-season AUC (bad-weighted), share declined at the top 5% per
-window (decided over all served rows), declined share / bad rate, false-
-positive rate (declined goods / goods); 1,000 whole-tile resamples, seed 0.
-Flagged if FPR > 2x overall with its interval above the overall FPR, or if
-(declined / bad rate) is outside 0.5-2x the overall ratio.
-
-B2: isotonic calibration cross-fitted over tile halves within each fold;
-Brier raw vs calibrated; 10-bin reliability table; observed bad rate per risk
-band (Elevated top 10% / Moderate next 20% / Low 70%, per window) with tile
-bootstrap intervals. Dashboard shows band bad rates only if calibrated Brier
-< raw Brier AND Elevated > Moderate > Low, in both years.
-
-Run:  PYTHONPATH=src .venv/bin/python notebooks/b_fairness_calibration.py [--variant cnn_seq_feat]
-Out:  data/evaluation/b1_fairness_serving90.csv, b2_calibration_serving90.csv,
-      b2_reliability_serving90.csv
-"""
-
 import argparse
 import json
 import sys

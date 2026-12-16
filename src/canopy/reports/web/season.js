@@ -1,8 +1,3 @@
-/* "This season": the mid-season monitoring score for the season under way. Since 2026-11-06 it drives the Monitor
- * phase of the Portfolio (monitor.js) and Part 3 of each case, not a page of its own.
- * Credit analogy: the pre-season score is an application score; this one is
- * a behavioural score -- it also sees how the current season is going. */
-
 const SEASON_STATUS = {
   "Falling behind":        {color:"--r5", order:0, help:"At risk: among the riskiest 10% of read loans this season."},
   "No planting flood yet": {color:"--ink", order:1, help:"Not planted: the radar hasn't seen this plot flood for planting this season."},

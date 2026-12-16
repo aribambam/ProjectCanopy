@@ -1,18 +1,3 @@
-"""Task 8: mobile-analytics sensitivity study.
-
-Makes NO empirical claim that mobile behavioral signal exists for these
-farmers. Quantifies what fusing a synthetic mobile-feature block, held at
-a controlled assumed correlation-with-distress rho, would do to the Task 7
-headline (11-feature XGBoost) model — a conditional simulation statement,
-not an empirical generalization claim. The temporal test set is reused
-across all (rho, seed) cells below; that is acceptable ONLY because these
-are simulation-conditional comparisons, not new empirical claims about
-real-world generalization (see docs/proxy-label-methodology.md's
-validation plan for what an empirical claim would require).
-
-Run:  .venv/bin/python notebooks/run_layer8.py
-"""
-
 import json
 import sys
 import warnings

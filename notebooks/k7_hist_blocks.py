@@ -1,4 +1,3 @@
-"""Stage K follow-up, exploratory, written after K1-K6 were read: last-year lateness on each block's own radar, fitted forward and backward in time. Run from the repo root."""
 import sys,numpy as np,pandas as pd
 from pathlib import Path
 sys.path.insert(0,'notebooks');sys.path.insert(0,'src')

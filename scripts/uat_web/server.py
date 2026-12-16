@@ -1,19 +1,3 @@
-"""The online UAT copy for one tester: the dashboard plus a task page at /uat, behind a private key (30 Nov 2026).
-
-Started by `scripts/uat.sh online T1`, with the tester's own folder (data/uat/testers/T1) as the working directory, so
-their decisions, notes and answers stay in that folder's data/notes and never reach the real dashboard. Nothing in
-src/ changes: the dashboard app is imported as it is, three /uat routes are put in front of it, and the whole thing
-sits behind a key gate.
-
-  /uat                   the tester's page: the tasks one at a time beside the dashboard, then the questionnaire
-  /uat/content.json      the tasks and statements (notebooks/uat_content.py) and the tester's code
-  /uat/api/answers       GET / PUT the tester's answers, kept in data/notes/uat_answers.json
-  /uat/props/<file>      the IC photo and phone sheet the tasks ask for
-
-The key gate: the link sent to a tester carries ?k=<key>. The first visit stores the key in a cookie and drops it from
-the address; any request without the key gets a short "needs the link you were sent" page, so a stranger who finds
-the tunnel's address cannot see or change anything.
-"""
 import hmac
 import importlib.util
 import json

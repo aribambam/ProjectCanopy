@@ -1,14 +1,3 @@
-"""Data for the dashboard's "How it's built" view.
-
-Re-runs the real pipeline code on one plot and returns every intermediate
-step, so the view shows what the implementation actually does rather than a
-description of it. Nothing here re-implements a pipeline rule: smoothing,
-extrema, dip test, season building, confidence, canonical clustering and
-feature computation are all the production functions, called directly.
-Code excerpts are read from those same functions with inspect, so they can't
-drift from what runs.
-"""
-
 import inspect
 import json
 from pathlib import Path

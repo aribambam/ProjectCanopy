@@ -1,16 +1,3 @@
-"""Figures of the three plot units over the same squares (2026-10-20):
-the 250 m square, the Fields of The World (FTW) fields the 2026-10-14 test
-kept, and the Sentinel-2 outlines (notebooks/s2_outlines.py).
-
-Background: one Sentinel-2 true-colour date from the downloaded tiles (open
-Copernicus data, 10 m), the clear date with the most contrast between plots
-in the window, so the figures can go in the report. Not the Esri photo layer
-(viewing only).
-
-Run:  .venv/bin/python notebooks/outline_figures.py [box ...]
-Out:  docs/figures/outlines/<box>.png
-"""
-
 import json
 import sys
 from pathlib import Path

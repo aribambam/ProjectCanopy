@@ -1,16 +1,3 @@
-"""E1 and E2 of docs/preregistration-2026-11-01.md (rules committed in 5f7d2f1).
-
-E1: does the model rank seasons that look failed from Sentinel-2, a label that
-uses no radar and no -21 dB line?
-E2: is the radar/optical disagreement concentrated in mixed boxes?
-
-Needs notebooks/e0_label_oddities.py (optical anomaly per row), the 3 C-stage
-trainings (_serving90_d0), and the A2 baselines (_serving90_c2).
-
-Run:  PYTHONPATH=src .venv/bin/python notebooks/e1_e2_optical.py
-Out:  data/evaluation/e1_auc.csv, e1_paired.csv, e1_agreement.csv, e2_purity.csv, e2_terciles.csv
-"""
-
 import json
 import sys
 from pathlib import Path

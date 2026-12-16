@@ -1,10 +1,3 @@
-"""Archive-extension check (2026-10-09): does radar history back to 2017 help?
-
-Needs data/timeseries_2017 (see notebooks/extend_archive.py). Four variants, 20 jittered runs each:
-production; longer history with today's labels; full extension on its own labels; full extension
-graded on today's answer key. Writes data/evaluation/robustness_extension_{runs,summary}.csv.
-Run from repo root:  .venv/bin/python notebooks/run_extension_check.py
-"""
 import sys; sys.path.insert(0, "src")
 from concurrent.futures import ProcessPoolExecutor
 import pandas as pd

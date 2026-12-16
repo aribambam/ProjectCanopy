@@ -1,28 +1,3 @@
-"""Does the field-level result survive doubt about the "missed season" labels? (2026-10-27)
-
-Why: the visual audit (visual_label_audit.py, execution notes 2026-10-26) could not settle
-whether radar "missed season" labels are right, and missed season is 3.5x more common on the
-smallest quarter of plots than the largest. If those labels are partly radar errors on small
-plots, the field model could be scoring "small plot" rather than distress.
-
-Uses the existing test predictions (no refit): data/evaluation/field_level_predictions_s2outlines.csv
-joined to the area scores exactly as field_level_test.py analyse does.
-
-Checks, reading fixed before running:
-  1. Weak-harvest only: drop "missed season" rows; bad = weak harvest, against normal seasons.
-     Holds if the paired tile-bootstrap 95% interval of field minus area AUC is above 0 in
-     both test years (same rule as the main test).
-  2. Within plot size: split test field-seasons into size quarters (all labels). Holds if the
-     field model's AUC beats the area score's in every quarter in both years (point estimates;
-     intervals reported).
-  Also reported: plot size alone as a score (smaller = riskier), on all labels and weak-only,
-  as the yardstick for "is it just size".
-The un-jittered run is the main one; jittered runs give the AUC ranges.
-
-Run:  python notebooks/label_noise_checks.py
-Out:  data/evaluation/label_noise_checks_s2outlines.csv
-"""
-
 import json
 import sys
 from pathlib import Path

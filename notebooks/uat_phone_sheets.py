@@ -1,14 +1,3 @@
-"""Dummy phone sheets for testing the new-applicant upload (UAT), 2026-11-22.
-
-Writes docs/uat/phone-sheets/: the blank sheet the dashboard hands out, and filled-in copies that cover the cases a
-tester should see: a well-connected smartphone user, no smartphone, a light user, survey answers only, answers typed
-as words, a sheet with mistakes (refused, every problem named) and one with contradicting answers (kept, with a
-warning). Since 30 Nov the sheets carry the Applicant page (consent Yes; one sheet says No and is refused). Every value is MADE UP for testing; none describes a real person. docs/uat/phone-sheets/README.md lists
-what the dashboard should do with each.
-
-    PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/uat_phone_sheets.py
-"""
-
 import io
 from pathlib import Path
 

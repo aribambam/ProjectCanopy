@@ -1,5 +1,3 @@
-"""The Portfolio's decision in Python (canopy.reports.decide, 2026-11-08): the same rule as the dashboard."""
-
 import json
 from pathlib import Path
 

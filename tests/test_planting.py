@@ -1,12 +1,3 @@
-"""The plot-level planting rule (canopy.features.planting) on synthetic radar.
-
-The rule was chosen and tested on real fields (notebooks/plot_level_planting_v2.py);
-these tests pin its behaviour so a later edit can't quietly change it: a deep
-flood followed by regrowth is "planted", a flood with no regrowth or a shallow
-dip is not, either orbit is enough, a lone noisy dark reading is smoothed away,
-and seasons the record can't judge yet are "pending", not "not planted".
-"""
-
 import sys
 from pathlib import Path
 

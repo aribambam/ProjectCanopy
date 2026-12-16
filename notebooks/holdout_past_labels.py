@@ -1,14 +1,3 @@
-"""Past season labels of the served hold-out boxes, for the phone weight fit (2026-11-07).
-
-mobile_weights.py simulates each hold-out row's prepaid history, whose harvest
-months rise less after a bad season. It needs the earlier seasons' labels of the
-4,756 training boxes, which no saved file holds. Built here with the production
-label rule (serving_consistent.dense_with_labels). Only seasons that started
-before 2026 are kept: no 2026 outcome is written or shown.
-
-Run:  PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/holdout_past_labels.py
-Out:  data/mobile/holdout_past_labels.csv (plot, window_id, window_start, window_end, label)
-"""
 import sys
 sys.path.insert(0, "src")
 import pandas as pd

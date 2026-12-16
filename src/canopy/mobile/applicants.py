@@ -1,32 +1,3 @@
-"""Simulated phone answers for each applicant on the dashboard (2026-11-05).
-
-No farmer's phone data exists. Each block stands in for one applicant, and the
-applicant's six answers are drawn so that every part of the draw has a stated
-basis:
-
-1. How common each answer is: the Findex 2024 shares for rural, low-income
-   Malaysian adults (FINDEX_MARGINALS). Draws are cut by rank, so across all
-   applicants the shares match Findex almost exactly.
-2. Which answers go together: one "connectedness" score per applicant drives
-   all six answers. How strongly each answer follows it (LOADINGS) is fitted
-   so the answers correlate as they do among Findex respondents.
-3. Answers that cannot happen: Findex only asks internet questions of
-   smartphone owners. In Findex, everyone with no smartphone has no phone
-   activities, buys no data and has no mobile money account, and everyone
-   who never uses a phone has no smartphone. The same holds here.
-4. The link to the applicant's real record: connectedness is tied to the
-   share of the block's past seasons that were bad, at a strength r chosen
-   so that phone answers alone sort past bad seasons as well as phone data
-   predicts default in other countries' studies (the assumed level), no
-   better.
-5. SIM in someone else's name: 17% of rural, low-income phone owners
-   (Findex con11). Their answers are drawn with no link to the record,
-   because they may describe another person.
-
-The direction in step 4 (less connected = more bad seasons) is an
-assumption, as in generator.py and phone_features.py.
-"""
-
 import numpy as np
 import pandas as pd
 

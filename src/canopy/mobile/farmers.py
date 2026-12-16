@@ -1,24 +1,3 @@
-"""Farmer register and land holdings for the simulated applicants (2026-11-07).
-
-SIMULATED. No farmer list exists; the dashboard scores 250 m blocks. Until now
-each block simply "was" one applicant. This module gives each applicant a
-farmer ID and records which farmer held which block, and when, the way a
-lender's customer file would:
-
-  farmers   one row per person (FMR-0001 ...). The person carries the phone
-            profile, because a phone history belongs to a person, not to land.
-  holdings  one row per (farmer, block, period). held_to is empty while the
-            farmer still holds the block. The satellite record stays with the
-            block; a farmer's own record is the seasons they held it.
-
-Assumptions, stated rather than sourced:
-  - One farmer per block at a time (the 250 m block stands in for one
-    applicant, as before).
-  - TRANSFER_SHARE of blocks changed holder once between 2022 and 2025, at the
-    start of a regional season. No source gives MADA tenancy turnover; set it
-    to 0 for one holder per block throughout.
-"""
-
 import numpy as np
 import pandas as pd
 

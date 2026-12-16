@@ -1,14 +1,3 @@
-"""Task 9d: minimal FastAPI backend for the Layer 3 demo dashboard.
-
-No GEE calls at serve time for anything that scores, explains or routes —
-those endpoints read only local artifacts already produced by
-notebooks/run_layer9.py (data/scores/*, cached VH figures under
-data/figures/mada/). If those artifacts don't exist yet, run that script
-first. The one exception is the optional Sentinel-2 time-lapse
-(/api/plots/{name}/imagery), a manual-check aid that fetches from Earth
-Engine on first request and caches under data/imagery/.
-"""
-
 import json
 import logging
 from pathlib import Path

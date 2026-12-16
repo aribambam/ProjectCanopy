@@ -1,12 +1,3 @@
-"""Fetch OpenStreetMap roads near the MADA plots, for canopy.data.masks.
-
-Writes data/osm/roads_near_plots.geojson: every OSM `highway` way that comes
-within ~300 m of a plot centre, as LineStrings with their highway tag. Data
-(c) OpenStreetMap contributors, ODbL -- attribute it wherever it is shown.
-
-Run:  .venv/bin/python notebooks/fetch_osm_roads.py
-"""
-
 import json
 import sys
 from pathlib import Path

@@ -1,23 +1,3 @@
-"""Files that let the dashboard serve the dip-depth rule (CANOPY_SERVED_MODEL=dip).
-
-E4 (docs/preregistration-2026-11-01.md) may end with the rule being served, so the dashboard has to be able to show it.
-This writes the rule's version of everything the CNN's pipeline writes, under its own names, and changes no CNN file:
-
-  data/scores_dip/       scores, contributions, narratives (same routing as the CNN, same templates)
-  data/models/dip_served.meta.json
-  data/evaluation/*_serving90_c2_dip*   hold-out predictions and metrics (A2's un-jittered dip scores)
-
-Rank comes from the dip depth alone. The rule has no probability, so the scores go through a one-variable logistic fit on
-the hold-out rows: it is increasing, so it cannot change a rank, and it only gives the Phone tab a log-odds scale. No
-training and no 2026 test data are involved. Radar comes from data/timeseries, as the served CNN's does.
-
-Run:  PYTHONPATH=src .venv/bin/python notebooks/run_dip_serving.py
-Then: CANOPY_SERVED_MODEL=dip PYTHONPATH=src .venv/bin/python notebooks/b_fairness_calibration.py --variant dip_rule --suffix _serving90_c2_dip
-      CANOPY_SERVED_MODEL=dip PYTHONPATH=src .venv/bin/python notebooks/run_mobile_capacity.py
-      CANOPY_SERVED_MODEL=dip PYTHONPATH=src .venv/bin/python notebooks/mobile_weights.py
-      CANOPY_SERVED_MODEL=dip PYTHONPATH=src .venv/bin/python -m uvicorn canopy.reports.api:app --port 8001
-"""
-
 import json
 import sys
 from pathlib import Path

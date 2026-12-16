@@ -1,22 +1,3 @@
-"""Task 9a: production-style scoring pass.
-
-Since 2026-10-11 the served model is the CNN (see the second half of this
-file, from SERVED_CNN_PATH). The XGBoost path below is the superseded
-headline, kept for rank_stability.py and for the record.
-
-Original note (XGBoost):
-
-The Task 7 mastermind ruling made the 11-feature (no observation-quality
-family) XGBoost the headline model. `data/models/xgboost.joblib` is the
-14-feature primary run from Task 7 itself — this module refits the
-11-feature configuration on ALL labeled data (train+test combined, not
-just Task 7's train split) as the model actually served here: once a
-model is being deployed rather than evaluated, there is no reason to
-withhold the temporal-holdout rows from the final fit, since Task 7 already
-reported that holdout's performance honestly. Persisted to
-`data/models/xgboost_11feat.joblib`.
-"""
-
 import json
 from pathlib import Path
 

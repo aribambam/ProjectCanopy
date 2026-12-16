@@ -1,12 +1,3 @@
-"""Sentinel-1 for the training-only dense pool (config/plots_mada_dense.csv),
-same span and averaging as data/timeseries (250 m box, mean of dB, both
-orbits, 2021-01-01 .. 2026-06-29). Cached per box in data/timeseries_dense/;
-re-run to resume. Earth Engine refuses work past a per-project concurrency
-limit, so each call waits and retries on that error.
-
-Run:  .venv/bin/python notebooks/extract_dense.py PART NPARTS
-"""
-
 import sys
 import time
 from pathlib import Path

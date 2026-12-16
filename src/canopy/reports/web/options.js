@@ -1,11 +1,3 @@
-/* Options menu and roles (2026-11-18). The decline rule, the phone switch and the second-tranche rule are policy, set
- * by the credit-policy team, so they live in an Options menu instead of on the officer's screen; the officer sees one
- * read-only policy line. Roles keep the desks apart (segregation of duties):
- *   Underwriter         Decide only (new applications, Check a new plot)
- *   Monitoring officer  Monitor only (loans already out)
- *   Policy admin        both desks, and the only role that can change policy
- * DEMO: the role is picked here and kept in this browser. A real deployment takes it from the lender's login. */
-
 const ROLES = {
   underwriter: {t:"Underwriter", phase:"decide"},
   monitoring:  {t:"Monitoring officer", phase:"monitor"},

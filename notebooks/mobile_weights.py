@@ -1,38 +1,3 @@
-"""Weights for the dashboard's phone overlay: how far each phone input moves the satellite score (2026-10-30;
-14 inputs since 2026-11-07; one simulated world since 2026-11-08).
-
-A SIMULATION. No farmer's phone data exists, so these weights are what a fusion model WOULD learn if phone
-behaviour were linked to a farmer's record at an assumed strength.
-
-ONE WORLD (8 Nov, Phoenix review): the weights are fitted on simulated people built exactly like the
-dashboard's applicants (canopy.mobile.applicants.draw + canopy.mobile.telco). Until 8 Nov the fit tied phone
-data to the row's current outcome only, while the applicants were tied to their past record, so the weights
-came from a different world than the one they were applied in.
-Farmer-type world: each farmer has a hidden reliability that shapes ALL their seasons and their phone
-behaviour. Connectedness follows the best estimate of it from the seasons KNOWN about that farmer: for a
-training row, the box's seasons ended before the decision date (window start - 90 days) plus the season
-being predicted (a lender's training data knows how it ended); for an applicant, the seasons known by
-1 Nov 2026. Shrunk to the overall share (k = 2). A first try anchored training rows on past seasons only:
-phone data then sorted the current season at AUC 0.50-0.51 and lowered the fused AUC, because it only
-repeated the record the satellite model already reads (8 Nov, reported in docs/execution-notes.md).
-
-Strength: r is set so that phone data ALONE sorts the anchoring known seasons at the band from other
-countries' studies (AUC 0.60 / 0.68 / 0.76; a logistic regression on the inputs, fitted on one test year's
-rows and scored on the other's, within-season, bad-weighted). How well phone data then sorts the CURRENT
-season is an outcome of the simulation, reported as phone_only_auc_current, not set.
-
-No smartphone = no information: those rows' inputs are set to the typical smartphone user's values, so they
-get no push (Arielle, 8 Nov: thin-file practice). The typical values are means over smartphone users.
-
-Weights: at each strength, the fusion logistic regression (CNN log-odds + the inputs, standardised, C = 1) on
-each test year's hold-out, 10 seeds, averaged; each input's worth in CNN log-odds (c_k / b), in SDs of the CNN
-score. A weight fitted against the assumed direction is set to 0. Gains: the same fusion fitted on one year and
-scored on the other, headline metric, minus the CNN alone.
-
-Out:  MOBILE_DIR/fusion_weights.json
-Run:  PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/mobile_weights.py
-"""
-
 import json
 import sys
 import warnings

@@ -1,10 +1,3 @@
-// Reads the text in a photo with Apple's Vision framework, on this Mac (2026-11-22). Used by the dashboard's
-// "Scan IC" (canopy.reports.ic_scan): nothing leaves the machine. Prints a JSON list of lines:
-// {text, conf, x, y, w, h, ratio}, with x, y the top-left corner as a share of the image (y from the top).
-//
-//   read_text <image> [up|right|down|left]
-//
-// Compiled on first use by ic_scan.py into data/bin/read_text.
 import Foundation
 import ImageIO
 import Vision

@@ -1,14 +1,3 @@
-"""Rank and explanation stability test (IR section 3.6). See
-canopy.evaluation.rank_stability for what is measured and why.
-
-Run (from repo root):  .venv/bin/python notebooks/run_rank_stability.py [--runs 20] [--workers 6]
-       --cnn  measures the served CNN (since 2026-10-12; outputs get a _cnn suffix)
-
-Writes data/evaluation/rank_stability_{summary.json, fields_<source>.csv, tests.csv}.
-Self-check first: the un-disturbed run must reproduce the served scores in
-data/scores/scores.csv.
-"""
-
 import argparse
 import json
 import sys

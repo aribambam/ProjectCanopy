@@ -1,34 +1,3 @@
-"""Simulated phone answers for every applicant on the dashboard (2026-11-05).
-
-SUPERSEDED on 2026-11-07 by notebooks/mobile_farmers.py, which builds the applicants with the prepaid
-history and calibrates on all 14 inputs. Kept for its helpers (fit_loadings, rank_corr) and the record.
-
-A SIMULATION. No farmer's phone data exists. Each block stands in for one
-applicant; canopy.mobile.applicants documents the five parts of the draw.
-This script fits the two numbers that draw needs, checks the result, and
-writes data/mobile/applicants.json for the dashboard.
-
-  LOADINGS  how strongly each answer follows connectedness, fitted so the
-            simulated answers correlate as Findex respondents' do (weighted
-            rank correlations; only these aggregate numbers are written).
-  r         how strongly connectedness follows the block's real season
-            record, chosen so that phone answers alone sort past bad seasons
-            (within-season AUC, weighted by bad rows, as in A2) at the
-            assumed level's phone-only AUC (mid = 0.68, from other
-            countries' studies), averaged over 20 draws.
-  draw      with 584 applicants one draw's AUC wanders around the target
-            (about ±0.04), so of draws 0-99 the one closest to the target is
-            kept. The rule picks the draw that matches the assumed level, not
-            the one that flatters phone data.
-
-Reads data/labels/season_labels.csv (2021-2025 seasons; no 2026 season is
-labelled there), MOBILE_DIR/fusion_weights.json (the served model's), and the local-only
-data/mobile/findex_profiles.csv for the correlations.
-
-Run:  PYTHONPATH=src .venv/bin/python notebooks/mobile_applicants.py
-Out:  MOBILE_DIR/applicants.json (data/mobile/applicants.json for the CNN)
-"""
-
 import json
 import sys
 from pathlib import Path

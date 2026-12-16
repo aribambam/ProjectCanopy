@@ -1,34 +1,3 @@
-"""C2 of docs/preregistration-2026-10-30.md: a guard against merged seasons.
-
-Rules committed in 4531d6c (C1's outcome, committed 178de14 before C1 ran,
-adds: evaluate the guard at all three thresholds).
-
-Guard. On each radar track, a COMPLETE season (as detect_track_seasons
-accepts it) is flagged when either
-  (a) its harvest index is the next dip itself (no reading between the crop's
-      decline and the next flood fell below the midpoint), or
-  (b) between its dip and its harvest there is a local minimum of the
-      smoothed VH below threshold + 2 dB with a drop of at least 3 dB from the
-      preceding maximum (the robustness.GreyZone near-miss bands: a second
-      flood the dip test narrowly failed to count).
-The "following window" of a flagged season is the first regional window that
-starts after its transplant date. A missed_season label there is unlabelled,
-as flooded_but_overlong does. "Affected" = such labels.
-
-Stages:
-  count    affected labels at -21.0 / -20.5 / -21.5 dB, 584 + hold-out boxes,
-           all windows (un-jittered)
-  sample   10 affected cases at -21.0, rng seed 30, for Arielle to judge by eye
-           (radar curve + monthly Sentinel-2 photos) BEFORE any AUC is seen
-  analyse  reads her answers (data/evaluation/c2_guard/answers.txt): guard
-           adopted if >= 6 of the decided cases are judged planted (then labels
-           are rebuilt and A1 re-run on them); then checks that the guard as
-           implemented in labels.proxy_labels removes exactly the counted
-           labels at each threshold
-
-Run:  PYTHONPATH=src .venv/bin/python notebooks/c2_merged_season_guard.py count|sample|analyse
-"""
-
 import json
 import sys
 from pathlib import Path

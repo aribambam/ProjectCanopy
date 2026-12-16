@@ -1,29 +1,3 @@
-"""Phone-usage feature generator calibrated on public Malaysian statistics.
-
-Replaces the five placeholder marginals in generator.py (2026-10-29). The
-survey never returned, so each feature's distribution comes from the World
-Bank Global Findex 2024 Malaysia microdata (catalog 7940, DOI
-10.48529/ssqq-sj98), restricted to RURAL respondents in the bottom two
-within-economy income quintiles (n = 199), weighted by `wgt`, shares taken
-over ALL adults in that group (people without a phone or internet sit in the
-lowest category). Only these aggregate shares live in the repo; the World
-Bank terms forbid redistributing the microdata.
-
-Two features use national figures and are flagged NATIONAL_SCOPE: they are
-an assumption that the national split also holds for rural low-income
-adults, which no source confirms.
-
-Cut on purpose: months with the current number (no Malaysian source), night
-usage share and call/SMS volume (no per-person source).
-
-Like generator.py, this makes NO empirical claim. Each feature is drawn from
-a latent that correlates with the label at an assumed strength r, then cut
-into the feature's real categories. r is the same "underlying" link for
-every feature; how much of it survives depends on the feature's real
-distribution. A feature where 82% give one answer cannot carry as much as a
-well-spread one. That is what the capacity study measures.
-"""
-
 import numpy as np
 import pandas as pd
 from scipy.stats import norm

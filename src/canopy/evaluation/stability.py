@@ -1,19 +1,3 @@
-"""Model monitoring (2026-11-06): is the model still working?
-
-Two checks, as a lender monitors a scorecard:
-
-- Before outcomes are known: population stability. Each characteristic (a measurement the model reads, the radar level,
-  the score itself) is binned on a frozen baseline, and this period's spread over the same bins is compared with it:
-  PSI = sum over bins of (actual share - expected share) x ln(actual / expected). The usual credit-scoring reading is
-  below 0.10 stable, 0.10 to 0.25 watch, above 0.25 shifted. PSI sees inputs that look unlike the training seasons; it
-  cannot see a change in how inputs relate to outcomes when the inputs themselves look the same.
-- After outcomes are known: a back-test. The scores live at a season's decision date are banded as on the dashboard
-  (Elevated riskiest 10%, Moderate next 20%, Low the rest) and each band's realised bad-season rate is compared with
-  the rate seen in testing.
-
-The thresholds below are written here before any period was monitored; they are a design choice, not tuned.
-"""
-
 import json
 from pathlib import Path
 

@@ -1,23 +1,3 @@
-"""Synthetic mobile-analytics feature generator — Task 8 sensitivity study.
-
-This makes NO empirical claim that mobile behavioral signal exists for
-these farmers. It generates features via a controlled latent-variable
-construction so Task 8 can measure what ADDING such a signal, AT A GIVEN
-ASSUMED STRENGTH rho, would do to the Task 7 satellite-only model. Every
-consumer of this module's output must carry that caveat forward — this is
-a conditional simulation statement, not an empirical one.
-
-Construction: one shared Gaussian latent is built per feature so that,
-after a monotonic Gaussian-copula transform to that feature's target
-marginal, its Pearson correlation with the true label is calibrated (by
-1-D bisection search on the latent's label-loading) to land near the
-target rho. Each feature gets its own independent noise draw, so the 5
-features are correlated with each other only through their shared
-dependence on the label, not with one another directly — a deliberately
-simple, auditable construction, not a claim about how real mobile features
-actually correlate.
-"""
-
 import numpy as np
 import pandas as pd
 from scipy.stats import beta as beta_dist

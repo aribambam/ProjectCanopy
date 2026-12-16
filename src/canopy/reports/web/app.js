@@ -1,7 +1,3 @@
-/* Project Canopy — lender view (dashboard v2).
- * Read-only. Two pages: the Portfolio, one page with the map, the queue and each block's case file
- * (workbench.js), and How it's built, the experimental page. Plain JS + inline SVG; Leaflet and MapLibre for maps. */
-
 const $root = document.getElementById("app");
 /* Where a view draws: the Portfolio's right-hand column while it is open, otherwise the whole page. */
 let $app = $root;

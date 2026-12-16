@@ -1,6 +1,3 @@
-"""The notes database (canopy.reports.store), 5 Dec 2026: what officers write moved from six JSON files to SQLite.
-The import of the old files must give back every record exactly, run once, and the schema must refuse what the
-dashboard never writes (a decision that isn't approve, decline or visit; a note on no case; a field with no area)."""
 import json
 import sqlite3
 

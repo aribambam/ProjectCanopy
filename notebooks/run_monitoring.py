@@ -1,8 +1,3 @@
-"""Mid-season monitoring score for the season under way (see
-canopy.reports.monitoring). Run after run_layer9.py (it reuses its routing).
-
-Run:  .venv/bin/python notebooks/run_monitoring.py
-"""
 import sys
 from pathlib import Path
 

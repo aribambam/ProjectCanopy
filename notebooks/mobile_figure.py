@@ -1,16 +1,3 @@
-"""Ch5 figure: what simulated phone data would add to the CNN (2026-10-29).
-
-x = how well the phone features alone rank bad seasons (phone-only
-within-season AUC), the axis the literature reports on; y = gain in the
-CNN's within-season AUC when they are added. Real Findex answer profiles
-(study D of run_mobile_capacity.py, no SIM sharing), mean over 10 seeds with
-the min-max range shaded. The literature band (phone-only AUC 0.60-0.76,
-thin-file studies outside Malaysia) is shaded on x. A SIMULATION: the
-figure says what phone data WOULD add at that strength, not that it does.
-
-Run:  PYTHONPATH=src .venv/bin/python notebooks/mobile_figure.py
-"""
-
 from pathlib import Path
 
 import matplotlib

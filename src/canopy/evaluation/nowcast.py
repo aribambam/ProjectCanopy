@@ -1,30 +1,3 @@
-"""In-season early-warning score (experimental, 2026-10-04).
-
-The pre-season score predicts a season's outcome from the plot's history
-only, and history-based features have plateaued (within-season AUC ~0.65 /
-0.72). Most bad seasons are probably driven by what happens IN the season.
-This scores the same (plot, window) labels at a checkpoint DAYS after the
-regional window opens, using the plot's history plus what the radar has
-already seen this season:
-
-  flood_seen            the series has gone below the planting-flood threshold
-  min_vh_db             darkest smoothed reading so far this season
-  days_to_flood         window start -> darkest reading (planting delay)
-  rise_since_min_db     latest reading minus the darkest (crop establishment)
-  rise_rate_db_per_day  that rise per day since the darkest reading
-  last_vh_db            latest smoothed reading before the checkpoint
-
-Firewall: every early feature is computed from readings strictly before the
-checkpoint (the series is truncated BEFORE smoothing, so the centred median
-can't peek ahead), and history features use compute_trailing_features at the
-checkpoint, which keeps only seasons finished before it. assert_no_leakage
-runs on both. Labels are the production labels (the season's eventual
-outcome), so this is the same prediction target, earlier information.
-
-Use case: portfolio monitoring / early warning (the "C score" use raised in
-the expert interviews), alongside -- not instead of -- the pre-season score.
-"""
-
 import numpy as np
 import pandas as pd
 

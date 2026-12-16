@@ -1,7 +1,3 @@
-"""Serves the dashboard on http://127.0.0.1:8001 from the latest weekly refresh (data/live/current) when there is one,
-otherwise from the repository's own data/. Run by launchd (scripts/install_schedule.sh) or by hand:
-  ~/.venvs/canopy/bin/python scripts/serve_dashboard.py
-"""
 import os
 import sys
 from pathlib import Path

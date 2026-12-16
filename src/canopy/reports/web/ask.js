@@ -1,15 +1,3 @@
-/* Second opinion (2026-11-19; replaced "Ask about this case", which read as too vague). Since 2026-11-20 the officer
- * decides first (Approve, Decline or Field visit, at the end of Step 2) and the second opinion then answers that call,
- * so the AI never speaks before the officer has looked at the evidence. It compares the call with the score's own. When the decision holds up it says so, with the reason; when something on the page deserves a second look
- * (a decision that rests on simulated phone data, a close call, a recent bad season under an approval, a decline with a
- * clean record) it says so in one sentence, with up to three evidence chips that take the officer to the evidence and
- * highlight it, one thing to check, and what it couldn't see. It never recommends a different decision.
- *
- * Built from the case facts the page already shows (askFacts). With an Anthropic API key on the server, POST /api/ask
- * has Claude write it from those same facts; while it works the section shows "Reading the case…" over shimmering
- * lines (10 Dec: no sample text flashing first). Without a key, or if the call fails, fixed rules over the data write
- * it, marked "Sample answer". */
-
 const askState = {plot:null, facts:null, op:null, mode:"sample", lit:null};
 
 /* Everything the answers may use: only what the officer can see on this case. */

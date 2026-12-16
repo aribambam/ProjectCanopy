@@ -1,4 +1,3 @@
-"""Every test writes to its own notes database, never the real data/notes (5 Dec 2026: the notes moved to SQLite)."""
 import pytest
 
 

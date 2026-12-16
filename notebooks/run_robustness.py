@@ -1,25 +1,3 @@
-"""Robustness suite: every variant, one un-jittered run plus N jittered runs,
-evaluated on both rolling folds. See canopy.evaluation.robustness.
-
-Run (from repo root):
-  .venv/bin/python notebooks/run_robustness.py --tag baseline \
-      --variant baseline=data/timeseries [--variant masked=/path/to/timeseries ...] \
-      [--runs 20] [--sigma 0.15] [--workers 6]
-
-Writes data/evaluation/robustness_<tag>_runs.csv (one row per run x fold)
-and data/evaluation/robustness_<tag>_summary.csv.
-
-Sigma: 0.15 dB is a perturbation of the size a modest preprocessing change
-produces (the road mask moved readings by 0.13 dB on average). It is a
-stress test of the pipeline's stability, not an estimate of Sentinel-1's
-measurement error.
-
-Before any jittered run, the un-jittered baseline must reproduce the Task 7
-headline (fold 2025, AUC 0.7075 / PR-AUC 0.3695 in data/models/metrics.json)
-when the variant's series are the project's own data/timeseries -- the
-harness checks itself before it is trusted.
-"""
-
 import argparse
 import json
 import sys

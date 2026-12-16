@@ -1,17 +1,3 @@
-"""List the qualifying MADA candidates NOT in the 300-plot pool (Task 5 sampled
-300 of the 584 grid points that pass the WorldCover cropland filter).
-
-Recomputes the same grid and cropland fractions as sample_mada_plots.py,
-checks every existing plot is among the qualifying points (so the filter
-reproduces), and writes the remainder to config/plots_mada_extra.csv with
-names continuing from mada_0301. Existing names are never changed.
-
-History: run on 2026-10-03, its 284 plots were then merged into
-config/plots_mada.csv (now 584 plots), so a re-run finds nothing to add.
-
-Run:  .venv/bin/python notebooks/sample_extra_plots.py
-"""
-
 import sys
 from pathlib import Path
 

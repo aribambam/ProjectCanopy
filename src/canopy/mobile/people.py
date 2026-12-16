@@ -1,19 +1,3 @@
-"""Names, ages and villages for the simulated farmers (2026-11-21).
-
-SIMULATED. The dashboard's cases are people, not land: each block's current holder (canopy.mobile.farmers) gets a
-made-up name and age, and is shown near the real village closest to their block. Any match to a real person is
-chance. The village names and positions are real (GeoNames, CC BY 4.0, config/villages_mada.csv).
-
-None of this feeds the score or the decision. Names and ages are drawn from the farmer ID alone, so they are
-independent of the farmer's record, phone answers and rank; nothing in canopy.models, canopy.reports.decide or the
-phone layer reads this module (tests/test_people.py checks this). The dashboard can hide names and ages.
-
-Assumptions, stated rather than sourced:
-  - Names follow common Malaysian naming, mostly Malay as on the Muda plain (NAME_MIX), a fifth of farmers women.
-  - Ages: a farmer who held the block from the start of the record is about 55 (sd 10); one who took it over is
-    younger (about 41), and the one they took over from older (about 66). Ages are as of AS_OF_YEAR.
-"""
-
 import hashlib
 
 import numpy as np

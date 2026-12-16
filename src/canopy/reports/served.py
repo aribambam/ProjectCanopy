@@ -1,9 +1,3 @@
-"""Which model the dashboard serves, and where its files are. Kept apart from scoring.py so the dashboard loads no model code.
-
-CANOPY_SERVED_MODEL=dip reads the dip-depth rule's files, built by notebooks/run_dip_serving.py, in place of the CNN's.
-E4 (docs/preregistration-2026-11-01.md) decides which is final.
-"""
-
 import os
 from pathlib import Path
 

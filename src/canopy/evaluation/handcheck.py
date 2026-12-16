@@ -1,15 +1,3 @@
-"""Stage V: a hand-check by eye on dated Esri Wayback imagery.
-
-Rules: docs/preregistration-2026-11-13-handcheck.md (committed alone, before any answer exists).
-
-    python -m canopy.evaluation.handcheck fetch    # Wayback capture footprints over the blocks (slow, cached)
-    python -m canopy.evaluation.handcheck sample   # data/handcheck/upload.geojson (to ArcGIS) + key.csv (never uploaded)
-    python -m canopy.evaluation.handcheck score data/handcheck/answers.csv
-
-Only capture dates and footprints are read from Esri here, never pixels. Releases after
-2025-12-18 are never used, so no 2026 picture can enter the sample.
-"""
-
 import argparse
 import json
 import math

@@ -1,14 +1,3 @@
-"""Weekly refresh of the served scores (2026-11-06): the pieces notebooks/refresh.py puts together.
-
-The research files are never rewritten. Each refresh builds a dated copy of the serving folders under data/live/,
-runs the usual pipeline inside it, checks the result, and only then points data/live/current at it. The dashboard
-serves data/live/current when it exists, and the repository's own data/ otherwise.
-
-New radar is held back until the E4 rule allows it (docs/preregistration-2026-11-01.md): 2026 planting dates are read
-only after E4's labelled share has passed its check, or after its last check (7 Dec 2026) has gone by. Until then a
-scheduled run only checks that Earth Engine answers and records that it is on hold.
-"""
-
 import json
 import os
 from datetime import date, datetime, timedelta

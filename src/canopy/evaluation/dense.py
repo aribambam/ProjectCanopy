@@ -1,12 +1,3 @@
-"""The 4,756 training-only boxes (config/plots_mada_dense.csv, 2026-10-11).
-
-Same recipe as the 584 production boxes, on a denser grid, never touching a
-production box. Their labels use the production rule and the SAME regional
-windows (detected on the 584 pool); their calendar-synchrony feature is
-computed against their own pool. Used by the deep-learning test, the fresh
-hold-out and the served CNN's training set; never scored on the dashboard.
-"""
-
 from pathlib import Path
 
 import pandas as pd

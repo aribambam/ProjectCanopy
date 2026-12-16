@@ -1,28 +1,3 @@
-"""C3 of docs/preregistration-2026-10-30.md: the model on rows where radar and optical agree.
-
-Rules committed in 4531d6c. Descriptive only: it changes no model.
-
-1. Box NDVI p90 for every served hold-out row (C-stage model: deep_holdout
-   --serving --tag c2, cnn_seq_feat, un-jittered) from the local Sentinel-2
-   tiles (notebooks/s2_outlines.py fetch: B4, B3, B2, B8, SCL on 2.8 km tiles,
-   days whose tile is >= 90% clear, 2024-01 .. 2026-06). label_audit's
-   definition, with SCL in place of s2cloudless:
-     period = window start .. window end + 90 days
-     pixels = SCL 4/5/6/7 (vegetation, bare soil, water, unclassified)
-     value  = per pixel the 90th percentile of NDVI over the period; then the
-              median over the 250 m box (25 x 25 pixels at the box centre)
-     clear  = median clear views per pixel; < 2 -> no value (label_audit's MIN_CLEAR_VIEWS)
-2. agree-bad  = radar missed_season AND NDVI p90 < 0.60
-   agree-good = radar none          AND NDVI p90 >= 0.60
-3. Within-season AUC (bad-weighted, as the headline) on agree-bad + agree-good.
-
-Rule: reported only if each test year has >= 30 agree-bad rows; otherwise the
-counts are reported with "too few to test".
-
-Run:  PYTHONPATH=src .venv/bin/python notebooks/c3_radar_optical.py
-Out:  data/evaluation/c3_ndvi_serving90_c2.csv (per row), c3_summary_serving90_c2.csv
-"""
-
 import json
 import sys
 import warnings

@@ -1,33 +1,3 @@
-"""Robustness harness: judge a pipeline variant by a distribution, not one run.
-
-Why this exists (2026-10-02): re-running the unchanged pipeline with ~0.16 dB
-of random jitter on the radar readings moved the 2025 test AUC between about
-0.60 and 0.73. The pipeline is a chain of hard thresholds (dip < -21 dB,
->= 4 dB drop, peak > 3 dB below the plot's usual), the test seasons hold ~35
-bad outcomes, and hyperparameters are re-selected every run -- so a single
-AUC cannot tell two variants apart. Every variant is therefore run many
-times under small jitter and compared on the spread.
-
-What one run does, entirely with the project's own functions, in memory:
-  radar series (+ optional Gaussian jitter on VH)
-  -> season detection -> regional windows -> proxy labels
-  -> temporally-firewalled training table
-  -> for each rolling fold: grouped-CV XGBoost selection on the fold's
-     training windows only, then one evaluation on its test windows.
-
-Rolling folds (development evaluation; the 2025 seasons have been looked at
-many times since Task 7 and are no longer an untouched holdout):
-  fold 2024: train windows through 2023-10, test the two 2024 windows
-  fold 2025: train windows through 2024-10, test the two 2025 windows
-The contaminated 2022-10-04 window stays out of training (Task 7 ruling).
-
-Window alignment: regional windows are detected from the data, so jitter can
-move a window's start by days and silently change its id. Each detected
-window is mapped to the nearest REFERENCE_WINDOWS slot (within
-WINDOW_MATCH_DAYS); shifts are recorded, and a window with no slot fails
-the run instead of quietly shrinking a test set.
-"""
-
 from dataclasses import dataclass
 
 import numpy as np

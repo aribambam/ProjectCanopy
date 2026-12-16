@@ -1,16 +1,3 @@
-"""Task 9b: confidence routing layer.
-
-Confirms the Task 7 mastermind ruling in code: the #8 observation-quality
-feature family (obs_per_year, frac_low_confidence_seasons, longest_gap_days)
-ROUTES, it does not SCORE. It never enters the served model's feature set
-(see scoring.py, AGRONOMIC_FEATURES) — instead, a plot with poor
-observation coverage is routed to manual review with no displayed score,
-rather than letting the model quietly extrapolate on thin evidence.
-
-Thresholds below are DEMO DEFAULTS for this thin Layer 3 demo, not tuned
-constants — documented here, in one place, per the plan.
-"""
-
 import pandas as pd
 
 # Routing v2 (2026-10-09, after the model audit). The original rule held back

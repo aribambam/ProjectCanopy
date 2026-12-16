@@ -1,9 +1,3 @@
-"""E4's rules in code (canopy.evaluation.e4_rules, notebooks/e4_final_test.py, notebooks/deep_holdout.py --fresh).
-
-Synthetic tables only. Every test runs in a temporary folder, and an audit hook fails the test if any path under
-data/e4 is opened or listed, so no 2026 label, flag, planting date, NDVI value or score can be read here.
-"""
-
 import os
 import sys
 from pathlib import Path

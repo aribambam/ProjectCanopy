@@ -1,9 +1,3 @@
-"""Layer 2 dataset: loads data/training/training_table.csv and provides
-the primary (2022-10-04-excluded) dataset, the temporal train/test split,
-feature-column definitions, and the spatial block assignment used by the
-secondary (leave-blocks-out) validation.
-"""
-
 from pathlib import Path
 
 import numpy as np

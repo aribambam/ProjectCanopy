@@ -1,13 +1,3 @@
-"""Guards for the "Check a plot" endpoint (/api/drawn-plot).
-
-Runs against the real scoring artifacts (skipped if run_layer9.py hasn't been
-run); Earth Engine is replaced by a stub, so no network is needed. Asserts:
-(a) bad outlines are refused with a reason; (b) plots under 0.2 ha get no
-plot-level history and trigger no radar pull; (c) the block score is only
-given for the block the plot actually sits in, and a held-back block never
-shows a score; (d) the plot's history is computed from the plot's own radar.
-"""
-
 import sys
 from pathlib import Path
 

@@ -1,7 +1,3 @@
-/* The Portfolio map, 2D view: a graph of the rice blocks on a dark map of Kedah and Perlis. Each block is a node at its real centre,
- * joined to its nearest blocks; closer in, its plots appear as small nodes linked to it. Leaflet with no imagery, so it
- * works offline. The same data as the 3D view (/api/map3d). */
-
 const M2_GROUPS = [[.05, "--d5"], [.2, "--d4"], [.5, "--d3"], [.8, "--d2"], [1, "--d1"]];   /* same rank groups as the 3D view */
 const M2_NONE = "#5C5C66";
 const M2_HELD = "#E3A93B";   /* held back (2026-11-20): amber, apart from the purple risk ramp; it needs a person, like a field visit */

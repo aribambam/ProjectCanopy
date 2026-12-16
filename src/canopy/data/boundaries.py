@@ -1,22 +1,3 @@
-"""Field outlines drawn from the radar itself (no parcel data exists).
-
-Pixels that flood, grow and are harvested on the same schedule are grouped
-into one outline: SNIC superpixel segmentation over 24 monthly-median
-Sentinel-1 VH bands (ascending track, 2024-2025), inside an 800 m window
-around each sample point. The outline is the segment containing the point,
-with mapped OSM roads cut out. This is a "management unit" -- land farmed as
-one block -- not a legal parcel or a specific farmer's holding.
-
-Chosen after a 7-field pilot (see the before/after note in the FYP folder)
-over Fields of The World polygons (missing for 2 of 7 points) and
-Sentinel-2 appearance segments (smallest, sometimes clipped).
-
-Safeguards, each recorded per plot so nothing is silent:
-- outline smaller than MIN_AREA_HA  -> too few pixels, radar too speckly
-- outline less than MIN_CROPLAND_SHARE WorldCover cropland -> probably not paddy
-Either failure falls back to the road-masked 250 m square.
-"""
-
 import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path

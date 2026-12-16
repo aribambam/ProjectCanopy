@@ -1,5 +1,3 @@
-"""POST /api/ask (second opinion): 503 without a key; with one, Claude's answer comes back with evidence refs limited
-to those in the case facts. The Claude client is replaced by a fake, so no request leaves the machine."""
 import json
 import sys
 import types

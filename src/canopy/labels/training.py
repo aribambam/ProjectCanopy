@@ -1,14 +1,3 @@
-"""Temporal firewall + training table (Task 6).
-
-The non-negotiable: a training row pairs label(plot, window w) with
-features computed ONLY from observations strictly before w's start. This
-re-scopes the Task 4 feature logic (build_feature_table) to a cutoff date
-by truncating both the raw timeseries and the season list before calling
-it — no changes to compute_plot_features/compute_calendar_synchrony
-themselves, so there's no way for this to silently diverge from the
-already-approved Task 4 feature definitions.
-"""
-
 import pandas as pd
 
 from canopy.features.credit_features import build_feature_table

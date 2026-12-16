@@ -1,10 +1,3 @@
-/* "Check a plot" view (boundary pathway D, 2026-10-11).
- * The officer draws the farmer's plot, or picks one of the project's Sentinel-2 field outlines (the same
- * outlines as the case's Field scores; Fields of The World outlines until 2026-11-22).
- * Shown: the plot's own planting history (its own radar, plots >= 0.2 ha) and,
- * separately, the score of the scored 250 m block it sits in. The block score
- * is never presented as the plot's score. Uses helpers from app.js. */
-
 const OUTLINE_SRC = "Field outline (Sentinel-2)";
 const FOUND_SRC = "Found automatically (Sentinel-2)";
 const FOUND_STYLE = {color: "#8EC5FF", weight: 2, dashArray: "5 4", opacity: 1, fillOpacity: .06};

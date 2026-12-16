@@ -1,12 +1,3 @@
-"""Task 6: proxy distress labels over the 300-plot MADA pool.
-
-Builds regional season windows, labels every (plot, window), builds the
-temporal-firewalled training table, and reports the required distributions.
-Assumes Task 5 extraction has already run (data/timeseries/mada_*.parquet).
-
-Run:  .venv/bin/python notebooks/run_layer6.py
-"""
-
 import json
 import sys
 from pathlib import Path

@@ -1,10 +1,3 @@
-"""Stage H of docs/preregistration-2026-11-03-lateness.md.
-
-  PYTHONPATH=src python notebooks/h_lateness.py freeze [--workers 6]   L for every plot and block, cut at 2025-12-20; C's frozen coefficients
-  PYTHONPATH=src python notebooks/h_lateness.py test   [--workers 6]   refuses until E4 is settled; one use
-
-Reads no 2026 value before the test. Changes no model, label or decision.
-"""
 import argparse
 import json
 import sys

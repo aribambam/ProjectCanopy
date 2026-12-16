@@ -1,6 +1,3 @@
-"""Exploratory, 2026-11-03, seen seasons only: are high block scores less reliable when the block's season record has a two-year gap?
-For each block-season, the gap is measured on radar cut at the decision date (window start - 90 days), as the dashboard measures it today.
-Run from the repo root with PYTHONPATH=src. Changes nothing."""
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path

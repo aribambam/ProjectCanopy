@@ -1,10 +1,3 @@
-"""First look: Sentinel-1 VH time series over candidate MADA rice plots.
-
-Candidates are hand-placed in the Kedah rice bowl; the WorldCover check
-filters out any that aren't actually cropland before we trust the curves.
-Run:  .venv/bin/python notebooks/demo_plot_extraction.py
-"""
-
 import sys
 
 sys.path.insert(0, "src")

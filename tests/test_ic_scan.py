@@ -1,10 +1,3 @@
-"""Scanning an IC to fill in a new applicant's details (canopy.reports.ic_scan), 2026-11-22.
-
-Asserts: (a) the card's text is read into name, age (from the IC number's date of birth) and address, and the IC
-number is not returned; (b) a tilted, soft or sideways photo still reads; (c) a photo with no IC
-number is refused; (d) the endpoint keeps nothing. The cards are made-up specimens drawn here (marked SPECIMEN); no
-real card is used. Reading needs macOS (Apple's Vision framework); the parsing tests run anywhere."""
-
 import base64
 import io
 import json

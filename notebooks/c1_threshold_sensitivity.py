@@ -1,36 +1,3 @@
-"""C1 of docs/preregistration-2026-10-30.md: is the bad-season label robust to the -21 dB dip threshold?
-
-Rules committed in 4531d6c; the definition of "flip" was fixed in the
-pre-registration's "Changes" section before this script was run.
-
-Re-label the 584 production boxes and the 4,756 hold-out boxes (un-jittered)
-at -21.0 (baseline), -20.5 and -21.5 dB. Labels only: no features are rebuilt
-and no model is refit. The threshold is the module constant
-canopy.features.seasons.DIP_VH_THRESHOLD_DB, read at call time by the dip
-test (seasons.py:113), the only place it enters season detection, regional
-windows, labels and flooded_but_overlong; patching it changes all of them.
-
-Reported per threshold:
-  - whether the regional windows move (start / end per reference slot);
-  - flips, on rows labelled at the baseline (n_prior_seasons rule as built):
-      out  = baseline missed_season rows whose label at the new threshold is
-             anything else or is gone (unlabelled), / baseline missed count
-      in   = rows missed_season at the new threshold that were not missed at
-             the baseline (any flag or unlabelled), / baseline missed count
-    likewise for amplitude_shortfall. The rule uses max(out, in), pooled over
-    both box sets and every window.
-  - AUC: the A-stage model's hold-out predictions (deep_holdout --serving,
-    cnn_seq_feat, un-jittered, served mask as in A1) scored against the
-    relabelled test rows; rows unlabelled at the new threshold are dropped,
-    rows newly labelled have no prediction and are counted, not scored.
-
-Rule: "robust to the threshold" if at BOTH thresholds max(out, in) <= 15% for
-missed_season AND |AUC change| <= 0.03 in both test years.
-
-Run:  PYTHONPATH=src .venv/bin/python notebooks/c1_threshold_sensitivity.py
-Out:  data/evaluation/c1_threshold_labels.csv, c1_threshold_summary.csv
-"""
-
 import sys
 from pathlib import Path
 

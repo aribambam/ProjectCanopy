@@ -1,8 +1,3 @@
-/* How to read the radar (UAT round 1, 3 Dec 2026): T1 found the case's radar chart hard to read and to judge by, so
- * this page teaches it on real blocks. One season step by step, then a normal season, a missed one and a weak crop,
- * each beside the normal seasons around it, then how to make your own call. Linked from Step 1 of a case (#/read-radar).
- * The examples are seasons from before mid-2025, so nothing here shows the replayed Oct 2025 season or the sealed 2026 one.
- * Every date and figure in the text is read from the block's own readings when the page opens. */
 const RG_EX = {
   step:   {plot:"mada_0448", season:"2024-09-23"},
   normal: {plot:"mada_0442", season:"2024-09-23"},

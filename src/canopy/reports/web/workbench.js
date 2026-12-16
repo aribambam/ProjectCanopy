@@ -1,11 +1,3 @@
-/* The Portfolio as one page, in two phases: Decide, before planting, and Monitor, during the season (monitor.js).
- * Layout (chosen 2026-11-12): the rule strip on top, the overview or open case in the middle. The queue (left) and
- * the map (right) wait just off the screen edges and slide in when the pointer rests there; each has a pin that keeps
- * it in view as a column (keys: L the list, M the map). F is focus: it clears both sides, and pressed again brings back
- * the last layout the lender chose with L or M (list only, map only, or both). The address still changes
- * (#/field/<block>, #/plot), so a case can be linked, printed and reached with the browser's back button. The map,
- * the queue and the rule stay put between cases; only the middle is redrawn. */
-
 const wb = {hero:null, view:/^((?!chrome|chromium|crios|fxios|edg|android).)*safari/i.test(navigator.userAgent) ? "2d" : "3d", phase:"decide", tranche:1, pin:{list:false, map:false}, lastPin:{list:true, map:false}, qtab:"todo", mtab:"watch", mfilter:"all", mq:"", mpage:0, morder:"worst", sel:null, kind:null};
 function wbLoadPref(){ try {
   const s = JSON.parse(sessionStorage.getItem("canopy.wb")) || {};

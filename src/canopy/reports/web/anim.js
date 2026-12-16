@@ -1,5 +1,3 @@
-/* Motion helpers (8 Dec, see anim.css). Marks the moments just after moving to a page, staggers list rows and counts
- * big figures up from 0. Display only: no data, score or decision is touched. Nothing runs under "Reduce motion". */
 (function(){
   const html = document.documentElement, still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   /* entrances play only in the first moments after moving to a page, never on a later filter change */

@@ -1,13 +1,3 @@
-"""Bulk Sentinel-1 extraction for the ~300 MADA candidate plots (Task 5, 5b).
-Resumable: re-running skips plots already cached in data/timeseries/ at all
-(existence-only check) — for a plot whose cache exists but starts later
-than START (e.g. pre-Task-6b-extension), use
-canopy.data.bulk_extraction.extend_plots_backward instead, which is
-date-aware. This script is for genuinely new plots only.
-
-Run:  .venv/bin/python notebooks/run_bulk_extraction.py
-"""
-
 import sys
 import time
 from datetime import date

@@ -1,29 +1,3 @@
-"""Proxy distress labels — one row per (plot, regional season window).
-
-See docs/proxy-label-methodology.md for the why (anti-circularity firewall,
-validation plan) and docs/execution-plan.md Task 6 for the exact label
-definition this implements. Distress = 1 if ANY of:
-
-1. amplitude_shortfall — season's peak amplitude < reference - margin_db.
-2. missed_season — no transplant in a window where the plot is
-   historically active (planted in >=2 prior recognized windows).
-   Since 2026-10-03, a window where the radar shows a planting flood but
-   the season ran past the length cap is NOT a missed season (the field was
-   flooded); it is left unlabelled. See flooded_but_overlong.
-   Since 2026-10-30 (pre-registered test C2), a window that follows a
-   season the radar may have merged with the next one is also left
-   unlabelled. See merged_season_transplants.
-3. flood_damage — a flood anomaly inside the season's growth phase, AND
-   the season already fails criterion 1 (this is a refinement flag, never
-   independent of amplitude_shortfall).
-
-in_progress seasons are never label targets (their outcome isn't known
-yet) — a (plot, window) with an in_progress match is skipped entirely, not
-labeled 0. A plot with no season in a window it was never historically
-active in is also skipped — "missed" is only meaningful for a plot that
-actually had a pattern to miss.
-"""
-
 from dataclasses import dataclass
 
 import numpy as np

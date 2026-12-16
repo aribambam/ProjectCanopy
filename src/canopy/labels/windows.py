@@ -1,17 +1,3 @@
-"""Regional season windows — the (plot, window) label unit's "window" half.
-
-MADA double-crops: pooling canonical transplant dates across the whole
-plot pool reveals two dense annual waves (main season ~Apr-Jul, off season
-~Oct-Jan) separated by low-density gaps (~Aug-Sep, ~Feb-Mar). This module
-finds those waves directly from the data via 1D gap-based segmentation —
-NOT the cluster-anchored dedup in canonical.py, which would chain-drift at
-this density (300 plots' jittered planting dates make consecutive pooled
-dates only days apart for months at a time, so anchoring to a cluster's
-first member risks merging the entire year into one blob). Gap-based
-segmentation instead cuts wherever the pooled timeline actually goes quiet,
-which is exactly what a "window" boundary should mean here.
-"""
-
 from dataclasses import dataclass, field, replace
 
 import numpy as np

@@ -1,14 +1,3 @@
-"""CHIRPS daily rainfall per box (pre-registered D2, docs/preregistration-2026-10-30.md).
-
-CHIRPS v2.0 daily (UCSB-CHG/CHIRPS/DAILY on Earth Engine) is a 0.05 degree
-(~5.5 km) grid, so it is regional information: the 5,340 boxes fall in about
-60 CHIRPS pixels. Each box takes the pixel holding its centre. One
-Earth Engine getRegion call per calendar year, at the pixel centres.
-
-Out: data/rain/chirps_daily.parquet (pixel, date, mm) and
-     data/rain/box_pixel.csv (plot, pixel)
-"""
-
 from pathlib import Path
 
 import numpy as np

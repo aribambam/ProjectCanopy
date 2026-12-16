@@ -1,23 +1,3 @@
-"""Regime-change replay (2026-11-06, exploratory; changes no served model, rule or decision).
-
-Question: if the ground changed the way it did between 2018-2020 and 2021 onwards, how much would a model trained
-before the change lose, and would the monitoring in canopy.evaluation.stability have noticed?
-
-Data: the 2017 extension of the 584 blocks (data/timeseries_2017, notebooks/extend_archive.py), labelled on its own
-record (the 9 Oct "full extension, own labels" variant). Seen seasons only: windows up to 2025-10-15. No 2026 value.
-Model family: the bagged fixed XGBoost on the 9 measurements (production before the CNN), and the fixed logistic, so
-the result does not hang on one learner. The CNN is not refit here.
-
-  old regime   trained on the windows before 2021, scored on every window from 2021
-  in regime    trained as the hold-out folds are (through 2023-10-11 for 2024, through 2024-10-17 for 2025)
-Compared on the four test windows of 2024 and 2025, same rows, with a paired block bootstrap (1,000 resamples).
-Monitoring: PSI of each measurement, the radar level and the score, against each model's own training rows; and the
-season back-test (bands and AUC) on each scored window. Thresholds are the ones in stability.py, set before this ran.
-
-Run:  PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/drift_replay.py
-Out:  data/evaluation/drift_replay_{auc,psi,backtest}.csv, drift_replay_summary.json, drift_replay.log
-"""
-
 import json
 import sys
 from pathlib import Path

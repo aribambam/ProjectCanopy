@@ -1,10 +1,3 @@
-"""Layer 1 end-to-end: plot registry -> dual-orbit extraction -> season
-detection -> (optional) credit feature computation.
-
-Run:  .venv/bin/python notebooks/run_layer1.py
-      .venv/bin/python notebooks/run_layer1.py --features
-"""
-
 import argparse
 import json
 import sys

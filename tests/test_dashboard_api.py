@@ -1,15 +1,3 @@
-"""Guards for the dashboard v2 endpoints (portfolio + case file).
-
-Runs against the real scoring artifacts under data/ (gitignored), so it is
-skipped when run_layer9.py has not been run. Asserts: (a) a manual_review
-plot never receives a score, rank, band or contributions from any endpoint --
-contributions.csv does hold rows for those plots, so this is a live risk, not
-a formality; (b) the case file's contributions and drivers are faithful to the
-scoring artifacts (since 2026-10-11 the CNN's contributions, which -- unlike
-tree SHAP -- do not sum to the score, so the old base + sum check is replaced); (c) risk ranks are a complete 1..n ordering by
-score; (d) the land check carries the sampling-time cropland share.
-"""
-
 import math
 import sys
 from pathlib import Path

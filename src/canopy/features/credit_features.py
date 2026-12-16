@@ -1,18 +1,3 @@
-"""Credit-relevant features per plot, computed from detected seasons.
-
-See docs/sentinel1-feature-set.md #1-8 for definitions and the physics/
-credit rationale behind each. Features operate on *canonical events* —
-cross-track-deduped season detections (canonical.py) — so a single physical
-flooding seen by both orbit tracks contributes one event, not two.
-
-Honesty convention: when a plot has too few (or zero) canonical events to
-support a statistic (e.g. a forest control with zero seasons, or a single-
-season plot with no variance to measure), the feature is reported as 0.0
-rather than NaN — 0.0 here means "no signal to measure", not "measured and
-found to be exactly zero". `n_canonical_events` is always emitted alongside
-so a downstream consumer can tell the difference.
-"""
-
 import numpy as np
 import pandas as pd
 

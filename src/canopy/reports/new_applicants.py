@@ -1,27 +1,3 @@
-"""New applicants (2026-11-22): a loan officer brings in a farmer who is not among the 584.
-
-The officer enters who they are (name, age, phone number and their village, picked from the GeoNames list or found
-from a GPS pin), saves their fields on the plot check (the same tools as a case: pick one of the project's outlines,
-adjust it or draw one; canopy.reports.api, /api/plots/new_XXXX/outlines), adds their phone record (a filled-in phone
-sheet, or a simulated one for testing) and scores them:
-
-  - each field with the field model, as for a case's officer's fields (canopy.reports.outline_scoring);
-  - the applicant's block, the 250 m square centred on their largest field, with the served block model
-    (canopy.reports.block_scoring), on radar pulled from Earth Engine up to the served archive's end (no 2026 labels,
-    E4 stays sealed);
-  - the phone push and the decision are worked out on the page, the same arithmetic as a case (web/phone.js), so they
-    follow the lender's decline policy and the phone setting.
-
-A new applicant is kept apart from the 584: not in the Portfolio's counts, ranks, back-tests, Insights or the full
-table. The page says where their score would fall among the 584 ("would rank 37 of 584"); the 584 do not move.
-
-Stored beside the case notes in the notes database (canopy.reports.store: the applicants, applicant_log, phone_records
-and block_scores tables of data/notes/canopy.db, git-ignored; a JSON file until 5 Dec 2026): names, ages and phone
-numbers an officer typed. Nothing here is sent to the second opinion. A withdrawn applicant is kept with who and when.
-Phone data: the uploaded sheet is the officer's; "Simulate" copies the answers and top-ups of one simulated farmer,
-picked at random, and is labelled as simulated.
-"""
-
 import base64
 import hashlib
 import io

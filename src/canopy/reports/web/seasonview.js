@@ -1,6 +1,3 @@
-/* 10 Dec: the radar section as seasons. A summary line, a "how to read" key drawn from a normal season,
- * one row per year with each season against the plain's normal season, and the full timeline folded underneath.
- * The normal band is worked out here from 100 blocks and kept for this browser tab; for real it would come from the server. */
 (function(){
 const DAY = 864e5, Y0 = -28, Y1 = -12, MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const d2t = s => new Date(s + "T00:00:00Z").getTime();

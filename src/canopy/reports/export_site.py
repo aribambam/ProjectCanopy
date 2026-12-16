@@ -1,16 +1,3 @@
-"""Writes the dashboard as a static website (data/site), for Vercel or any web server.
-
-Every read-only answer of the API is saved as a file, so no server, model or
-Earth Engine login is needed. Left out, because they need live radar: Check a
-plot, and the radar pictures or monthly photos of blocks not fetched yet. The
-site shows the scores on disk when this runs: re-run it after any re-scoring.
-data/site stays out of git like the rest of data/. No Findex respondent rows are
-in it: /api/mobile holds shares and simulated weights only (checked below).
-
-Run:  PYTHONPATH=src .venv/bin/python -m canopy.reports.export_site
-Then: cd data/site && python -m http.server 8002     (or: npx vercel deploy --prod)
-"""
-
 import json
 import shutil
 from pathlib import Path

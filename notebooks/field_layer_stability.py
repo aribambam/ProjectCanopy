@@ -1,18 +1,3 @@
-"""Quick stability check for the plot layer (2026-10-16).
-
-Refits the field CNN under radar noise (0.15 dB, seeds 1-3: the jittered
-tables the field-level test built) and re-scores today's plots, then compares
-with the served plot scores (data/scores/field_scores.csv). Network seeds are
-fixed, as in the square-level stability test. Measures, over plots scored in
-both runs:
-  - top-5% overlap: share of the served riskiest-5% plots still in a refit's top 5%;
-  - order within a box: share of same-box plot pairs a refit puts in the same order;
-  - same riskiest plot: share of boxes (>= 2 scored plots) whose #1 plot is unchanged;
-  - Spearman over all plots.
-
-Run:  .venv/bin/python notebooks/field_layer_stability.py [--workers 2]
-"""
-
 import argparse
 import itertools
 import json

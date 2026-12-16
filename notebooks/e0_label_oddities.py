@@ -1,27 +1,3 @@
-"""E0: two oddities left over from C3, checked before stage E is pre-registered.
-
-Uses labels and imagery only. No model score is read, so nothing here can bias
-a later test of the model.
-
-Oddity 1: 1,771 radar-normal rows looked "not green" in 2024, against 102 in 2025.
-Oddity 2: 2025 weak-harvest rows look as green as normal rows.
-
-Steps:
-- Box NDVI per date from the local Sentinel-2 tiles: median over the 25 x 25
-  pixel box, on dates when at least half the box is clear (SCL 4-7).
-- Regional green period per window: read off the 2-week median NDVI curve over
-  all rows (printed by this script). Weeks after window start: 16-26 for the
-  off-seasons, 12-22 for the main seasons.
-- Peak NDVI = the box's highest value in that period, with a count of views.
-- Anomaly = peak NDVI minus the median of the box's peaks in its other seasons.
-- Weak-harvest labels recounted on one radar track (LabelRule.same_track_amplitude),
-  to test whether the second track's rise from mid-2025 caused the 2025 jump.
-
-Run:  PYTHONPATH=src .venv/bin/python notebooks/e0_label_oddities.py
-Out:  data/evaluation/e0_box_ndvi_daily.parquet, e0_rows.csv, e0_coverage.csv,
-      e0_flags_peak.csv, e0_weak_harvest_tracks.csv
-"""
-
 import json
 import sys
 from pathlib import Path

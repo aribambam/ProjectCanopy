@@ -1,23 +1,3 @@
-"""Deep sequence model for the block score (2026-10-11 deep-learning test).
-
-Instead of ten hand-made season measurements, a small 1D convolutional
-network reads the raw radar curve itself: the block's last two years of VH
-before the decision date, both orbit passes, on a 12-day grid. It is
-pre-trained without labels (fill in hidden stretches of the curve, on every
-block and season available before the test period), then fine-tuned on the
-bad-season labels. An ensemble of N_ENSEMBLE fine-tuned copies is averaged on
-the log-odds scale, like the bagged XGBoost.
-
-Every setting below was fixed before the test was run (notebooks/deep_bakeoff.py);
-none was tuned on the test seasons. Early stopping uses a held-out tenth of
-the TRAINING fields only.
-
-Credit analogy: a scorecard reads ten summary ratios from a bank statement;
-this model reads the statement itself, line by line, and learns its own
-ratios -- first from thousands of unlabelled statements, then from the
-defaults.
-"""
-
 import numpy as np
 import pandas as pd
 

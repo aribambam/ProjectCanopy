@@ -1,24 +1,3 @@
-"""Field layer (2026-10-16, Arielle's option 2 after the field-level test).
-
-The square's area score stays the headline and the only input to the lending
-decision. Underneath it, each plot outline inside a production square (the
-Sentinel-2 outlines since 2026-10-20, canopy.evaluation.fields.FIELD_SET) gets its own score from a CNN with the served settings, trained on
-field series and the per-field answer key (canopy.evaluation.fields). The
-dashboard shows how the fields inside one square compare.
-
-Evidence (docs/preregistration-2026-11-02.md, stage P, written up in
-docs/execution-notes.md): on the plot's own radar answer key the plot model beat
-the block score in both years, and within a block it orders neighbours where the
-block score cannot. On the independent optical key it did neither: no better than
-chance, and no better than the block score. So the block keeps the decision and
-this layer only shows where the radar differs inside a block. Credit analogy: an
-individual score shown under the postcode score, not replacing it.
-
-A field gets a score only if its square is scored (route auto) AND the field
-itself passes the same routing rules on its own record; otherwise no field
-figure is produced, as for held-back squares.
-"""
-
 import json
 from pathlib import Path
 

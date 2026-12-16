@@ -1,8 +1,4 @@
 #!/bin/zsh
-# Installs two launchd jobs for this Mac user (no admin rights needed):
-#   com.projectcanopy.refresh    notebooks/refresh.py every Sunday at 03:00 Malaysia time (the Mac's clock is +08:00)
-#   com.projectcanopy.dashboard  the dashboard on http://127.0.0.1:8001, kept running, restarted after each refresh
-# A Mac that is asleep at 03:00 runs the refresh when it wakes. Remove both with: scripts/install_schedule.sh --remove
 set -e
 REPO="${0:A:h:h}"
 PY="${CANOPY_PYTHON:-$HOME/.venvs/canopy/bin/python}"

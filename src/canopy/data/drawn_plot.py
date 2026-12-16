@@ -1,16 +1,3 @@
-"""Radar for a plot outline drawn by a loan officer (dashboard "Check a plot").
-
-One outline in, one Sentinel-1 series out: VH and VV averaged over the
-outline per pass, exactly as the 250 m boxes are averaged (mean of dB, 10 m,
-both orbits). The only Earth Engine call the dashboard makes for drawn plots;
-results are cached under data/drawn/ by a hash of the outline, so a plot is
-pulled once.
-
-The outlines the officer can pick instead of drawing are the project's own
-Sentinel-2 field outlines (canopy.evaluation.fields, served by /api/outlines).
-Fields of The World outlines were offered here until 2026-11-22.
-"""
-
 import hashlib
 import json
 import time

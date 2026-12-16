@@ -1,26 +1,3 @@
-"""A2 of docs/preregistration-2026-10-30.md: does the CNN beat rules that need no training?
-
-Rules committed in 4531d6c before this script was written. Rows: the
-serving-consistent hold-out (deep_holdout.py --serving, un-jittered run),
-served rows, decision date d = window_start - 90 days.
-
-Baselines (no fitting):
-  dip_depth    per track, smoothed VH (seasons.smooth) on readings in
-               [d - 730, d); four 182-day blocks; each block's minimum; the
-               track score is the median of those minima; the box score is the
-               mean across tracks. Shallower (higher) = riskier.
-  persistence  prior_missed at d (earlier missed windows that ENDED before d).
-               Ties count half in AUC.
-
-Rule: per year, "the CNN adds value over X" only if the paired 95% interval of
-(CNN - X), 1,000 whole-tile resamples, rng seed 0, lies above zero. Also
-reported (descriptive): CNN AUC within dip-depth tertiles.
-
-Run:  PYTHONPATH=src .venv/bin/python notebooks/a2_baselines.py [suffix]   (default _serving90; _serving90_c2 after C2)
-Out:  data/evaluation/a2_baselines_serving90.csv (scores per row),
-      data/evaluation/a2_baselines_paired_serving90.csv
-"""
-
 import sys
 from pathlib import Path
 

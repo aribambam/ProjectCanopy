@@ -1,13 +1,3 @@
-/* The Monitor phase (layout A, 2026-11-06): watching loans while the crop grows.
- * Credit analogy: Decide is the application score, decided before planting. Monitor is the behavioural score, read
- * during the season from the season's own radar; it cannot enter the credit decision (it does not exist yet when the
- * loan is decided). Since 1 Dec 2026 (UAT round 1) it is a plot watch: an early warning on each loan's plot from the
- * satellite alone (watch.js). Calls to the farmer and the second-tranche hold were dropped: Canopy has no phone or
- * repayment records mid-season, and what the lender does with a flagged plot is the lender's own business.
- * Only approved blocks have a loan. The season shown is the archived day-100 example until E4 settles; until then the
- * per-block planting timing (flood day, crop rise) is held back, as the E4 amendment reads 2026 planting dates only
- * after E4 has settled (docs/preregistration-2026-11-01.md). Statuses, shown since 9 Oct, stay. */
-
 /* The second-tranche rule is no longer offered (1 Dec 2026); the server's policy still carries the field. */
 const TRANCHE_RULES = [[1, "Falling behind"], [2, "+ No flood yet"], [3, "+ Watch"]];
 const HOLD_FOR = {1:["Falling behind"], 2:["Falling behind", "No planting flood yet"], 3:["Falling behind", "No planting flood yet", "Watch"]};

@@ -1,21 +1,3 @@
-"""Label audit (2026-10-09): do the radar-based "bad season" labels agree
-with an independent sensor? Sentinel-2 greenness (NDVI) per labelled
-field-season, defined before looking at results:
-
-  period  = window start .. window end + 90 days (planting wave + time to peak)
-  pixels  = clear views only (SCL vegetation/soil/water/unclassified AND
-            s2cloudless < 40, as canopy.data.timelapse)
-  value   = per pixel, the 90th percentile of NDVI over the period (a robust
-            peak greenness); then the median over the 250 m box
-  clear   = median number of clear views per pixel (too few -> no verdict)
-
-Agreement = probability a random bad label is LESS green than a random normal
-label in the same window (0.5 = no agreement), per labelling criterion.
-
-Run from repo root:  .venv/bin/python notebooks/label_audit.py
-Writes data/evaluation/label_audit_ndvi.csv and prints the agreement table.
-"""
-
 import sys
 from concurrent.futures import ThreadPoolExecutor
 

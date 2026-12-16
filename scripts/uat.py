@@ -1,39 +1,3 @@
-"""A separate copy of the dashboard for user acceptance testing (UAT, 30 Nov 2026).
-
-Every tester starts from the same state, and nothing a tester does reaches the real dashboard (port 8001) or its notes.
-
-  scripts/uat.sh start        reset to a clean state and open a fresh browser window for the next tester
-  scripts/uat.sh save T1      keep what tester T1 did (decisions, notes, new applicants) before the next reset
-  scripts/uat.sh stop         stop the UAT copy and close its browser window
-  scripts/uat.sh status       what is pinned, and whether the copy is running
-  scripts/uat.sh pin          take a fresh copy of the code and data (only after a deliberate fix, between testers)
-  scripts/uat.sh pin-tester T3   give one tester their own pinned copy of today's code (round 2, 4 Dec): the
-                               others keep theirs and their links keep working. Then: scripts/uat.sh online T3
-
-Online, so testers can take part from their own computer (each tester gets a private link):
-  scripts/uat.sh online T1 T2         start a copy for each tester and print their links (keeps what they have done so far)
-  scripts/uat.sh online T1 --fresh    wipe T1's copy first (for a dry run, or to start them again)
-  scripts/uat.sh links                print the links again
-  scripts/uat.sh save T1              keep what T1 did, as for an in-person session
-  scripts/uat.sh results              fill docs/uat/results/UAT results (online).xlsx from the testers' answers
-  scripts/uat.sh stop                 stop everything (the links stop working)
-
-How it is kept the same for every tester:
-  - Pinned build. On the first start, the code (src/) is copied and the weekly refresh's data snapshot is noted, in
-    data/uat/run. Later code changes or a weekly refresh do not reach the UAT copy until `pin` is run again.
-  - Clean notes. `start` empties the copy's own data/notes (its notes database: decisions, notes, monitoring calls,
-    outlines, new applicants, policy) and its second-opinion cache. The real data/notes is never read or written.
-  - Clean browser. Chrome opens with its own new profile each time, so the officer name, role and options a tester
-    set are not remembered for the next one. Use this window only; it is closed by the next `start` or `stop`.
-
-Served on http://127.0.0.1:8003 (the real dashboard stays on 8001). data/uat is under data/, so git ignores it.
-
-Online copies: each tester has their own folder (data/uat/testers/T1) with their own notes, served on 8011, 8012, ...
-by scripts/uat_web/server.py (the dashboard plus a task page at /uat, behind a private key), and reached through a
-Cloudflare quick tunnel (cloudflared; no account needed). The link is https://<random>.trycloudflare.com/uat?k=<key>;
-without the key the tunnel shows nothing. The links last while this Mac is on, awake and online: online keeps the Mac
-awake (caffeinate) until stop. If the Mac restarts, run online again: the testers' work is kept, but the links change.
-"""
 import json
 import os
 import shutil
@@ -45,6 +9,10 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 from pathlib import Path
+
+USAGE = """Usage: scripts/uat.sh <command>
+  start | save T1 | stop | status | pin | pin-tester T3
+  online T1 T2 [--fresh] | links | results"""
 
 REPO = Path(__file__).resolve().parents[1]
 UAT = REPO / "data" / "uat"
@@ -515,4 +483,4 @@ if __name__ == "__main__":
     elif cmd == "results":
         results()
     else:
-        sys.exit(__doc__)
+        sys.exit(USAGE)

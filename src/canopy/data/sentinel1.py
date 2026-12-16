@@ -1,10 +1,3 @@
-"""Sentinel-1 SAR time-series extraction per plot, via Google Earth Engine.
-
-Backscatter physics for rice (see docs/sentinel1-feature-set.md):
-flooded paddy -> VH minimum (transplanting); canopy growth -> VH rise;
-harvest -> VH drop. One dip-rise-peak-drop = one cropping cycle.
-"""
-
 import ee
 import pandas as pd
 

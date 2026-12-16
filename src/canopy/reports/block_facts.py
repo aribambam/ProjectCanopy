@@ -1,12 +1,3 @@
-"""Plain measurements per block for the lender's to-do list and case file. None of this enters a model.
-
-dip_depth: the A2 dip-depth rule (docs/preregistration-2026-10-30.md): per radar track, the median of the lowest
-smoothed VH in each of the last four half-years, averaged over tracks. Higher (shallower) means riskier on that rule.
-
-Season record gap: the longest stretch with no detected planting, from the start of the radar record to its end. A long
-gap can be an unplanted field or a detector miss; dips_in_gap says whether the radar itself still dips in that stretch.
-"""
-
 import json
 from pathlib import Path
 

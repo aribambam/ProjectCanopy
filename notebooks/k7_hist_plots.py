@@ -1,4 +1,3 @@
-"""Stage K follow-up, exploratory, written after K1-K6 were read: last-year lateness per plot, by season, within tile and block. Run from the repo root."""
 import sys,numpy as np,pandas as pd
 sys.path.insert(0,'notebooks');sys.path.insert(0,'src')
 import k_keys as K

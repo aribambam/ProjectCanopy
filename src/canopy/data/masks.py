@@ -1,23 +1,3 @@
-"""Keep non-crop surfaces out of a plot's radar average.
-
-Plots are 250 m squares around grid points, not parcels, so a square can take
-in roads, verges and buildings. Those surfaces barely change through a season,
-so averaging them in flattens the crop curve (smaller rise, slower growth) --
-plausibly reading as a weaker crop. Two tools:
-
-- cropland_mask(): per-pixel ESA WorldCover (2021) cropland (class 40) mask,
-  cheap enough to apply to every image;
-- road_free_geometries() / road_strips(): plot shapes with buffered
-  OpenStreetMap road centrelines (notebooks/fetch_osm_roads.py) cut out,
-  computed once up front -- painting the roads per image was far too slow.
-
-ROAD_BUFFER_M is an assumption, not a measurement: OSM stores centrelines
-only, so 10 m each side is meant to cover a typical rural road plus the
-radar pixels that straddle its edge. OSM coverage is incomplete, so unmapped
-roads and farm tracks still get through. This is a mitigation for the
-missing parcel boundaries, not a substitute for them.
-"""
-
 import json
 from pathlib import Path
 

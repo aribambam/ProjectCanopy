@@ -1,24 +1,3 @@
-"""Task 9c: deterministic per-plot narrative renderer.
-
-DETERMINISTIC TEMPLATE CORE — this is a regulated-industry design choice.
-Every number in the rendered narrative is copied directly from the scored
-row (scores.csv / confidence routing output); every directional phrase
-("contributing risk factor" vs. "supports a lower risk assessment") is
-derived directly from the sign of that specific driver's contribution
-(SHAP value under the old tree model; since 2026-10-11, the CNN's change in
-log-odds when that part is replaced by a typical field's -- same sign rule).
-There is no LLM anywhere in this path, and none is needed for it to work —
-an LLM hallucinating a credit-decision justification is a regulatory
-nightmare, so this design makes that structurally impossible rather than
-policy-impossible.
-
-An OPTIONAL LLM "polish" pass exists strictly behind an ANTHROPIC_API_KEY
-environment check (see `polish_with_llm` below) — it may only reword the
-deterministic text for tone; it is never given license to alter a number,
-a direction, or the route. Absent the key, the deterministic `render_narrative`
-output ships as-is: it is the deliverable, not a fallback.
-"""
-
 import math
 import os
 

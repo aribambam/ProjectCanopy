@@ -1,7 +1,3 @@
-"""Simulated farmers' names, ages and villages (canopy.mobile.people, /api/people), 2026-11-21.
-
-Names and ages are made up and must never feed the score, the decision or the second opinion."""
-
 import io
 import re
 from pathlib import Path

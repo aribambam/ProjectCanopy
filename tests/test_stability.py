@@ -1,5 +1,3 @@
-"""Guards for model monitoring (canopy.evaluation.stability): PSI, its bins, the alarm set and the back-test."""
-
 import numpy as np
 
 from canopy.evaluation import stability as ST

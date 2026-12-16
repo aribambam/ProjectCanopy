@@ -1,4 +1,3 @@
-/* 10 Dec: drop leading "+", "✕" and "×" from button labels (second un-AI pass, item 9). */
 (function(){
   const strip = root => root.querySelectorAll(".btn, button, a").forEach(b => {
     for (const n of b.childNodes) if (n.nodeType === 3 && /^\s*[+✕×]\s*/.test(n.nodeValue)) { n.nodeValue = n.nodeValue.replace(/^\s*[+✕×]\s*/, ""); break; }

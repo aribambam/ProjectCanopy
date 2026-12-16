@@ -1,5 +1,3 @@
-"""One VH-series-with-detected-events figure per plot, all tracks overlaid."""
-
 from pathlib import Path
 
 import matplotlib

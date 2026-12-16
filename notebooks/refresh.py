@@ -1,38 +1,3 @@
-"""Weekly refresh of the served scores (2026-11-06). Scheduled for Sundays at 03:00 Malaysia time by
-scripts/install_schedule.sh; see canopy.data.refresh for the rules.
-
-One run:
-  1. E4 hold. Until E4 settles (7 Dec 2026 at the latest), only checks that Earth Engine answers and records "on hold".
-  2. Builds data/live/snapshots/<date>/: code linked, serving folders copied, other data linked (data/e4 never).
-  3. Adds the new Sentinel-1 readings for the 584 served blocks (same box and averaging as the archive; existing
-     readings are never changed).
-  4. Runs the usual pipeline inside the snapshot: seasons and measurements (run_layer5), season labels (run_layer6),
-     scores, routing, written reports and the faithfulness test (run_layer9), the dip rule's files (run_dip_serving's
-     serving step, with its saved scale), and the this-season score (run_monitoring).
-  5. Checks the result (all blocks scored, radar not older than before, nothing outside the snapshot changed), then
-     points data/live/current at it, restarts the dashboard if it runs under launchd, and rebuilds data/site.
-
-Monitoring (2026-11-06, canopy.evaluation.stability): each run compares today's measurements, radar level and scores
-with a frozen baseline (PSI), saves today's scores, and back-tests any season whose outcomes have come in against the
-scores that were live at its decision date. An input that has shifted, or a failed back-test, raises an alarm with
-the pre-set response: send declines to a person until the model is retrained.
-
-Not refreshed: the plot layer (plot outlines' own radar, step 7 of a case file, keeps its date), the models (no
-retraining; a notice is written when a new season becomes labelable), the phone applicants and every evaluation file.
-
-Run:  PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/refresh.py              the scheduled run
-                                                         notebooks/refresh.py --dry-run    the whole pipeline on the
-                                                           radar already held, compared with today's files; nothing goes live
-                                                         notebooks/refresh.py --check-fetch  re-fetch readings already
-                                                           held for a few blocks and compare (reads no newer date)
-                                                         notebooks/refresh.py --rebuild-only   re-run the pipeline
-                                                           on the radar already held and go live (no fetch; allowed on hold)
-                                                         notebooks/refresh.py --baseline   freeze the monitoring
-                                                           baseline, save today's scores, back-test the held-out seasons
-                                                         notebooks/refresh.py --e4-settled "share passed on 24 Nov"
-                                                         notebooks/refresh.py --status
-"""
-
 import argparse
 import json
 import os

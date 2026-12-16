@@ -1,36 +1,3 @@
-"""Simulated prepaid phone history, one row per farmer per month (P1, 2026-11-07).
-
-SIMULATED. No farmer's phone data exists. This adds the telco side a Malaysian
-lender could plausibly see with consent (a telco feed through a credit
-reporting agency, as CTOS is piloting): SIM tenure, prepaid top-ups and
-low-balance days. See reports/Simulated phone data for credit scoring.md.
-
-Where each part comes from:
-  shapes      Kaggle "Delinquency Telecom" (209,593 airtime micro-loans,
-              Indonesia, 2016; dictionary read 2026-11-07). Only derived
-              statistics are kept (calibrate() -> telco_calibration.json):
-              SIM tenure quantiles, spread of monthly top-up counts and sizes
-              and how they move together, month-to-month persistence.
-  level       mean monthly top-up value RM28, CelcomDigi prepaid ARPU per SIM,
-              Q4 2024 (national, per SIM; no rural figure exists).
-  link        the applicant's connectedness score (canopy.mobile.applicants)
-              moves every trait a little (LOADING, assumed). The Delinquency
-              Telecom strengths are NOT used: there the outcome is repaying an
-              airtime advance, which is done by topping up, so top-ups predict
-              it almost mechanically (AUC ~0.80).
-  harvest     two lump-sum harvest incomes a year (KRI 2019, MADA). Top-ups
-              rise in the harvest month and the month after, by HARVEST_LIFT
-              after a normal season and HARVEST_LIFT_BAD after a bad one
-              (ASSUMED sizes). Only labelled seasons before 2026 use their
-              label; others use the expected lift, so no 2026 outcome is read.
-  low balance days with almost no airtime: share LOW_BALANCE_SHARE (ASSUMED;
-              M-Shwari's poor Kenyan sample had ~58% of days, an upper
-              reference), more in months with no top-up.
-
-Assumed throughout: everyone who uses a phone is on prepaid; people who never
-use a phone (Findex: 7.5%) have no SIM and no history.
-"""
-
 import json
 import warnings
 

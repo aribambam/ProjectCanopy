@@ -1,14 +1,3 @@
-"""Stage G of docs/preregistration-2026-11-02-greenness.md (rules committed in f57f51a).
-
-Can a simple model trained on the greenness label rank next season's greenness failures?
-
-  PYTHONPATH=src .venv/bin/python notebooks/g_greenness.py inputs [--workers 6]   before the test's decision date only
-  PYTHONPATH=src .venv/bin/python notebooks/g_greenness.py checks                 seen seasons, no rule
-  PYTHONPATH=src .venv/bin/python notebooks/g_greenness.py freeze [--workers 2]   fits and saves every score
-  PYTHONPATH=src .venv/bin/python notebooks/g_greenness.py test [--workers 6]     one use, refuses until E4 is settled
-Out: data/evaluation/g_*.csv, data/models/g_greenness_*.joblib
-"""
-
 import argparse
 import json
 import sys

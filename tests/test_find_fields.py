@@ -1,9 +1,3 @@
-"""Find fields here (canopy.reports.find_fields, /api/find-fields), 2026-11-23.
-
-Asserts: (a) around a field in a production block, paddy fields are found from the images on disk; (b) no image from
-the E4 seal date on is opened; (c) found fields that repeat a stored outline are left out of the answer; (d) a point
-with no images on file finds nothing, and a point off the plain is refused."""
-
 from pathlib import Path
 
 import numpy as np

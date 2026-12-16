@@ -1,6 +1,3 @@
-/* The Portfolio map, 3D view: the scored blocks and plots as columns on satellite imagery and open terrain,
- * confined to the rice area. MapLibre GL (BSD-3) is loaded only when the 3D view is first chosen. */
-
 const ML_BASE = "vendor/maplibre-gl";   /* 5.24.0, bundled so it works without the internet */
 const VIEW = {center:[100.36, 6.15], zoom:10.3, pitch:50, bearing:-15};
 const m3 = {data:null, map:null, layer:"blocks"};

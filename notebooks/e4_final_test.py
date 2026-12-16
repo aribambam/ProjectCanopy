@@ -1,29 +1,3 @@
-"""E4 of docs/preregistration-2026-11-01.md (rules 5f7d2f1, frozen F 8b1971a): final test on untouched data.
-
-Stages:
-  windows   regional windows on the extended 584 pool: dates only, no label or score read.
-  checks    labels on the extended series: how many earlier-window labels change, and
-            the share of the test window's rows with a label.
-  compare   F, the dip rule, persistence and lr_hist_all on the 2026 window, on the radar
-            label and on optical-bad, plus the D1 (VV) retest. Needs the two runs:
-              deep_holdout.py --serving --fresh --runs 0 --train-seeds 0 1 2 --variants cnn_seq_feat lr_hist_all --tag e4
-              deep_holdout.py --serving --fresh --runs 0 --train-seeds 0 1 2 --variants cnn_seq_feat --extra vv --tag e4vv
-
-Reading (fixed in the pre-registration):
-  Holds up: F's 95% interval lies above 0.5 on both labels and its radar-label AUC is >= 0.68.
-  Serve the CNN if E1's "adds to the rule" holds (it did not) or a paired 95% interval of
-  (F - dip rule) lies above 0 in E4 on the radar label or on optical-bad. Otherwise serve the dip rule.
-
-Enforced in code since 2026-11-20 (canopy.evaluation.e4_rules; code only, no rule change):
-  compare refuses below the 80% labelled share and reads only the share before refusing (2 Nov rule 1);
-  optical-bad counts only with >= 30 bad rows, else "too few to test" and the radar label decides alone
-  (2 Nov rule 3); the latest planting quartile is removed beside the result (3 Nov); and the 19 Nov
-  amendment's beside-reports (missed / weak split, lender figures at 5%, PR-AUC, phone not tested).
-
-Run:  PYTHONPATH=src .venv/bin/python notebooks/e4_final_test.py windows|checks|compare
-Out:  data/evaluation/e4_*.csv
-"""
-
 import sys
 from pathlib import Path
 

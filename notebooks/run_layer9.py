@@ -1,14 +1,3 @@
-"""Task 9: Layer 3 — reports + lender dashboard, thin demo.
-
-Deliberately the thinnest layer: a demo that makes the pipeline legible to
-a loan officer, not a product. One command runs the full pipeline
-(scoring -> confidence routing -> narratives -> faithfulness test); the
-dashboard is started separately (see README) since it's a long-running
-server, not a batch step.
-
-Run:  .venv/bin/python notebooks/run_layer9.py
-"""
-
 import argparse
 import json
 import subprocess

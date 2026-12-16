@@ -1,15 +1,3 @@
-"""Task 7: Layer 2 credit-risk models, satellite-only.
-
-Discipline this script enforces: every hyperparameter and every modeling
-decision (feature sets, ablations, spatial grid) is finalized using ONLY
-training data (grouped-by-plot CV, spatial leave-block-out CV) before the
-temporal test set is touched at all. The test set is evaluated exactly
-once, in one pass, for every pre-specified model/ablation — never
-re-touched afterward regardless of the numbers.
-
-Run:  .venv/bin/python notebooks/run_layer7.py
-"""
-
 import json
 import sys
 import warnings

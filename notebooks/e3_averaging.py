@@ -1,20 +1,3 @@
-"""E3 of docs/preregistration-2026-11-01.md (rules committed in 5f7d2f1): does averaging trainings stabilise the score?
-
-Six trainings of the C-stage configuration: t = 0, 1, 2 (_serving90_d0) and
-t = 3, 4, 5 (_serving90_e3). Per test year:
-- decline-5% overlap: each window's riskiest 5% of served rows; the mean over the
-  15 pairs of single trainings, against average(0, 1, 2) versus average(3, 4, 5);
-- AUC of the 3-training averaged score (both averages) against the mean AUC of
-  the single trainings.
-
-Rule: serve the average of 3 trainings if, in both years, the overlap rises by at
-least 0.10 and the averaged score's AUC is no more than 0.005 below the mean
-single-training AUC. Otherwise serve a single training, as now.
-
-Run:  PYTHONPATH=src .venv/bin/python notebooks/e3_averaging.py
-Out:  data/evaluation/e3_averaging.csv
-"""
-
 import sys
 from itertools import combinations
 from pathlib import Path

@@ -1,16 +1,3 @@
-/* Phone answers (Part 2 of a case), and the What if page under How it's built (2026-11-06), where a lender changes
- * one block's satellite reading or phone answers and sees where it would rank. Nothing there changes the Portfolio.
- * Since 2026-11-05 every block has a simulated applicant with six answers
- * (notebooks/mobile_applicants.py), and the Portfolio decision uses them.
- * This page lets the lender change one applicant's answers and see the
- * decision move (2026-10-30).
- * SIMULATED. No farmer's phone data exists. Each answer's weight comes from
- * notebooks/mobile_weights.py: the fusion model the capacity study fits on
- * the CNN's hold-out, at an assumed strength from other countries' studies.
- * Credit analogy: the satellite score is the champion score; the phone
- * answers are an overlay that adds or takes off points from it; the block is
- * then re-ranked and the Portfolio's decline rule applies unchanged. */
-
 /* Findex 2024 questions (con9, con12, con30a-h, con28, account_mob,
  * anydigpayment), coded as in canopy.mobile.phone_features. */
 const PHONE_Q = [

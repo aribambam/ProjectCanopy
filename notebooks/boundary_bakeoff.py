@@ -1,29 +1,3 @@
-"""Field-boundary bake-off (2026-10-09): which shape should each field's
-radar reading be averaged over? No parcel data exists, so five in-house
-candidates are compared:
-
-  square250       production: 250 m square around the sample point
-  ftw             Fields of The World polygon containing the point
-                  (global predictions, CC-BY-4.0); 250 m square where none
-  radar_large     radar-schedule segment (SNIC on monthly VH), 160 m seed
-                  spacing -> larger segments than the rejected 80 m pilot
-  square_x_radar  radar_large clipped to the 250 m square (square AND same field)
-  square150       150 m square
-
-Judged by (decided before any result):
-  1. the fixed-label robustness harness (same answer key for every shape,
-     20 jittered runs): within-season AUC and the decline-5% policy;
-  2. pixel homogeneity: mean within-shape standard deviation of VH on
-     monthly median composites (2024, ascending) -- lower = more likely one
-     field -- reported with the pixel count, since fewer pixels mean noisier
-     readings.
-
-Stages (each cached; re-run to resume):
-  .venv/bin/python notebooks/boundary_bakeoff.py outlines
-  .venv/bin/python notebooks/boundary_bakeoff.py extract [method]   (one method per process to parallelise)
-  .venv/bin/python notebooks/boundary_bakeoff.py homogeneity
-"""
-
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor

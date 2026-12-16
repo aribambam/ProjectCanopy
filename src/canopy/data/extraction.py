@@ -1,11 +1,3 @@
-"""Per-plot dual-orbit Sentinel-1 extraction.
-
-Ascending and descending passes are extracted and kept separate end to end —
-see the physics note in `sentinel1.s1_timeseries`. Within a pass direction,
-multiple `relativeOrbitNumber_start` tracks can cover one plot; each track is
-also kept separate. The series key is (plot, orbit_pass, relative_orbit).
-"""
-
 from pathlib import Path
 
 import pandas as pd

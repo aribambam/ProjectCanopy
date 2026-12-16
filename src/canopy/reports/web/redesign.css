@@ -1,5 +1,3 @@
-/* 10 Dec: second un-AI pass, on top of app.css and anim.css. Not on the real dashboard. */
-
 /* C. Big numbers in semibold SF Pro */
 .lgrid .big, .lgrid .w > b, .ins-big, .ranks b, .fig .v, .pipeline .pl-st b, .ov-tile .ov-v, .br-fig b{font-weight:600}
 .lgrid .big small, .ranks b small, .ins-big small{font-weight:400}

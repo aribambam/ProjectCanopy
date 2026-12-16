@@ -1,32 +1,3 @@
-"""What officers write, kept in one SQLite database (data/notes/canopy.db, git-ignored), 5 Dec 2026.
-
-Until 5 Dec these were six JSON files in data/notes. They move here so the records have a schema: every row names its
-case and its officer through foreign keys, the allowed values are checked by the database (a decision is approve,
-decline or visit; a tranche is held or released), and a save is one transaction. The radar, scores and season book stay
-as files (parquet, CSV): the dashboard only reads them.
-
-Tables (the ER diagram in the report, section 4.3):
-  officers         one row per name an officer has signed with (no logins in this prototype, so the name is typed in)
-  cases            one row per case written to: a block of the book ("block") or a new applicant ("new")
-  applicants       a new applicant's details (1 : 0..1 with cases)
-  applicant_log    what was done to an applicant and by whom
-  phone_records    each phone record uploaded or simulated for an applicant; the latest is the one in use
-  block_scores     each time an applicant's block was scored; the latest is the one in use
-  fields           fields an officer saved to a case; an adjusted field points at the one it replaces
-  case_notes       officers' notes on a case (append-only)
-  decisions        approve / decline / field visit on a case, or a clearing (append-only)
-  monitor_calls    the Monitor desk's calls about a loan this season (append-only)
-  policy           the lending policy now in force (one row)
-  policy_changes   who changed the policy, when and what
-
-Nested results from the model and the radar (a field's outline, planting history and score; a phone record's answers
-and months) are kept as JSON in a column: they are written and read whole, never queried piece by piece. The values
-that are queried (a field's risk, a decision, an outcome) are columns.
-
-Append-only tables keep their order by rowid, so "the latest" is the last row written for a case, as it was the last
-entry in the file. The first time the database is opened in a folder that still has the JSON files, they are imported
-in order and renamed *.json.imported, so nothing is lost and the import never runs twice.
-"""
 from __future__ import annotations
 
 import json

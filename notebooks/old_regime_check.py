@@ -1,19 +1,3 @@
-"""Why did 2018-2020 behave differently? (2026-11-06, exploratory; seen seasons only, changes no model, rule or decision)
-
-On the 2017 extension of the 584 blocks (data/timeseries_2017, own labels), the 9 Oct check found that weaker past crop
-growth goes with bad seasons from 2021 on, but the other way round in several 2018-2020 windows. This looks for where the
-reversal sits. Per window, for the two measurements that reversed (typical peak growth, growth speed), the AUC of the
-measurement read as "lower = riskier" (above 0.5 = the 2021-onwards direction):
-
-  1. kind of bad season: all bad seasons, missed seasons only, weak harvests only (each against normal seasons);
-  2. record length: the same, at matched length of history, on the production archive (from 2021) for 2022-2023;
-  3. place: north and south halves of the area (median latitude);
-  4. timing: window dates and spacing, share of blocks labelled, bad-season rate and its mix.
-
-Run:  PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/old_regime_check.py
-Out:  data/evaluation/old_regime_check.csv, old_regime_check.log
-"""
-
 import sys
 from pathlib import Path
 

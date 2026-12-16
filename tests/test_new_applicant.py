@@ -1,11 +1,3 @@
-"""New applicants (canopy.reports.new_applicants, canopy.reports.block_scoring), 2026-11-22.
-
-Asserts: (a) scoring a served block's own series as a new block gives its served score, drivers and routing;
-(b) an applicant's details are checked; (c) their fields are saved and scored like a case's; (d) a phone sheet is read,
-and a bad one is refused with every problem named; (e) scoring builds their block and says where it would rank among
-the 584, and a field changed afterwards marks the score out of date; (f) a withdrawn applicant leaves the list; (g) new
-applicants stay out of the Portfolio and the full table. Earth Engine is replaced by stored series."""
-
 import base64
 import io
 from pathlib import Path

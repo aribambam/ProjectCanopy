@@ -1,13 +1,3 @@
-/* New applicants (2026-11-22): a farmer who is not among the 584 (canopy.reports.new_applicants).
- * #/new: the officer enters who they are (name, age, phone number, address, and where they farm: a village or a GPS pin).
- * #/new/<id>: their page, in three steps. 1 Land: the officer saves their fields on the plot check (the same tools
- * as a case). 2 Phone record: a filled-in phone sheet, or a simulated one for testing. 3 Score: the 250 m block
- * around their largest field, scored by the same model as the 584, the phone push on top (phone.js, the same
- * arithmetic as a case), and where that would fall among the 584 under the current decline policy.
- * The 584 do not move: a new applicant is kept out of the Portfolio's counts, ranks and figures.
- * Names, ages and phone numbers never feed the score and are not sent to the second opinion.
- * Not in the saved online copy (no server). */
-
 const naApi = {
   get: id => getJSON(`/api/applicants/${encodeURIComponent(id)}`),
   create(body){ return this.send("POST", "/api/applicants", body); },

@@ -1,11 +1,3 @@
-"""The UAT pack for Project Canopy (30 Nov 2026), written to docs/uat/forms/: session guide, task card, observer
-sheet, tester form (APU layout: profile, 1-5 ratings, functionality Yes/No, comments, signature) and the results
-workbook that makes the Chapter 5 tables. Edit TASKS / UI / USE / FUNC below and run again to change the wording.
-
-Needs python-docx and openpyxl (python-docx is not in the canopy venv; any Python with both will do):
-    python notebooks/uat_forms.py
-Filled-in copies describe real people: keep them in docs/uat/results/, which git ignores.
-"""
 import sys
 from pathlib import Path
 

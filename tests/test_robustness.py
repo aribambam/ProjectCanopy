@@ -1,11 +1,3 @@
-"""Unit tests for the robustness harness's guard rails.
-
-Window alignment is the part that matters: on 2026-10-02 two of five jittered
-pipeline runs shifted a regional window's start by days, its id stopped
-matching TEST_WINDOWS, and the test set silently halved. These tests pin the
-fix: shifted windows map to their slot, far-off or colliding windows fail.
-"""
-
 import sys
 from pathlib import Path
 from types import SimpleNamespace

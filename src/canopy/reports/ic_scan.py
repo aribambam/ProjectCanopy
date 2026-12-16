@@ -1,19 +1,3 @@
-"""Scan a MyKad to fill in a new applicant's details (2026-11-22).
-
-The officer photographs the applicant's identity card on the New applicant form. The photo is read on this Mac by
-Apple's Vision text recogniser (tools/read_text.swift, compiled on first use into data/bin/read_text): it is not sent
-to any outside service, the second opinion included, and it is not kept (a temporary file, deleted after reading).
-
-From the card's text:
-  - the IC number gives the date of birth (YYMMDD), hence the age. The number itself is not stored or returned;
-    the page shows only its last four digits, so the officer can check the right card was read;
-  - the name is the line(s) under the number, before the address, in title case ("Rosli bin Hamid");
-  - the address is the lines after the name, to the postcode and state, in title case. It is where they live, not
-    necessarily where they farm, so it is not used to place them on the map (until 23 Nov it was matched to a
-    village; Arielle: a keyword match can pick the wrong one).
-Every field stays editable; the officer checks them against the card. A card the reader can't make sense of says so.
-"""
-
 import json
 import re
 import subprocess

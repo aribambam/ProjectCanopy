@@ -1,24 +1,3 @@
-"""Simulated applicants: farmer register, land holdings, six Findex answers and prepaid history (2026-11-07).
-
-SIMULATED. Since 7 Nov this builds every applicant the dashboard decides on (it supersedes
-mobile_applicants.py, whose helpers it reuses):
-  applicants.json    per block: its current holder's ID, six answers, SIM flag and eight prepaid features
-  farmers.csv        one row per farmer: ID, status, the six answers, SIM
-  holdings.csv       which farmer held which block, from when to when
-  phone_monthly.csv  one row per farmer per month from the SIM's first month (2021-01 .. 2026-10)
-  phone_features.csv one row per current application (as of 1 Nov 2026)
-  telco_checks.json  simulated shapes against Delinquency Telecom; each feature's link to the record
-
-Strength: as before, connectedness follows the block's season record at a strength r chosen so that phone
-data ALONE (now all 14 inputs, through the fusion weights of mobile_weights.py) sorts past bad seasons at
-the assumed middle level (AUC 0.68), averaged over 20 draws; of draws 0-99 the one closest is kept.
-Every farmer is anchored on the seasons they held the land for (current holders who took a block over included,
-since 7 Nov); the phone-only check uses only the current holder's seasons.
-
-Run:  PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/mobile_weights.py    (first: the weights)
-      PYTHONPATH=src ~/.venvs/canopy/bin/python notebooks/mobile_farmers.py [--calibrate [CSV]] [--excel XLSX]
-"""
-
 import argparse
 import json
 import sys

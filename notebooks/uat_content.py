@@ -1,9 +1,3 @@
-"""What the UAT asks, shared by the printed pack (notebooks/uat_forms.py) and the online UAT page (scripts/uat_web).
-
-Plain Python with no imports, so the online server can load it from the canopy venv. Each task has the observer's
-wording (ask, ok, watch) and, for the online page, what the tester reads on their own (online) and the question
-they answer in a box (answer), if any. {code} in the online text becomes the tester's code.
-"""
 TASKS = [
     dict(n="1", t="Find today's work", role="Underwriter", core=True,
          ask="You are a loan officer at the start of the planting season. How many farmers need your decision today? Open the first one.",

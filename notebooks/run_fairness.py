@@ -1,18 +1,3 @@
-"""Sub-group check (IR section 3.6), 2026-10-09. No farmer demographics exist,
-so groups are geographic (four quadrants of the sampling box, split at the
-median latitude / longitude) and structural (whether one field dominates the
-250 m box, from Fields of The World polygons). Production model, rolling folds,
-un-jittered, test rows the product would score (routing v2).
-
-For each group: test rows, bad-season rate, share declined under the pre-set
-"riskiest 5% within each season" policy, share of the group's bad seasons
-caught, and within-season AUC. The question is whether any group is declined
-out of proportion to its actual bad-season rate, or ranked much worse.
-
-Run from repo root:  .venv/bin/python notebooks/run_fairness.py
-Writes data/evaluation/fairness_subgroups.csv.
-"""
-
 import json
 import sys
 from pathlib import Path

@@ -1,9 +1,3 @@
-"""Officer decisions on the server (/api/plots/{name}/call, /api/officer-calls), 2026-11-23.
-
-Asserts: (a) a decision is signed and every reader sees it; (b) changing or clearing it adds an entry, the history
-stays; (c) a bad decision, a missing name or an unknown case is refused; (d) the full table's download carries the
-officer's decision and who made it."""
-
 import io
 
 from fastapi.testclient import TestClient

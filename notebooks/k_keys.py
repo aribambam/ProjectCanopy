@@ -1,11 +1,3 @@
-"""Stage K of docs/preregistration-2026-11-03-keys.md (rules committed in 0715187).
-
-Attenuation arithmetic, late planting in past seasons, the dated event test, negative control land, placebos and cloud checks.
-Nothing here reads 2026: radar is cut at LAST_S2 and Sentinel-2 is read only inside SEEN. Changes no model, label or decision.
-
-  PYTHONPATH=src python notebooks/k_keys.py extract [--workers 6]   planting dates, low-VH shares, plot and control NDVI by date
-  PYTHONPATH=src python notebooks/k_keys.py analyse [--workers 6]   writes data/evaluation/k_*.csv
-"""
 import argparse
 import json
 import sys

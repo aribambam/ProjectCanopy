@@ -1,12 +1,3 @@
-"""Task 9d: launches the Layer 3 demo dashboard.
-
-Serves only local artifacts already produced by run_layer9.py — no GEE
-calls at serve time. Run run_layer9.py first if data/scores/ is empty.
-
-Run:  .venv/bin/python notebooks/run_dashboard.py
-Then open http://127.0.0.1:8000/
-"""
-
 import sys
 from pathlib import Path
 

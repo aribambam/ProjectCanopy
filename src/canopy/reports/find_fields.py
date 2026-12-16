@@ -1,20 +1,3 @@
-"""Find the fields around a point automatically (2026-11-23): "Find fields here" on the plot check.
-
-The project's field outlines (data/fieldlevel_s2/fields.json) were cut from a segmentation of every clear Sentinel-2
-date (notebooks/s2_outlines.py: neighbouring 10 m pixels with the same history over the dates are one field;
-Felzenszwalb segmentation, the split setting k chosen without looking at results; a field is paddy if it reaches
-NDVI 0.6 and drops to 0.3). Only the fields whose centre lay in a sampled 250 m block were kept. This runs the same
-method, with the same settings, on the 2 km tile under a point and returns the paddy fields near it, so an officer
-can outline a new applicant's fields where no outline was kept. Nothing is downloaded: only tiles already on disk.
-
-E4 seal: only images from before 20 Mar 2026 are read (the tiles also hold later dates, added by the E4 pull; those
-files are never opened). The stored outlines were cut in Oct from dates to June 2026, so a field found here can
-differ slightly from the stored one in the same place.
-
-Like the stored outlines, these were never checked against surveyed boundaries: the officer checks each one on the
-imagery and can adjust its corners.
-"""
-
 import importlib.util
 import json
 from functools import lru_cache
